@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue';
-import { RouterLink } from 'vue-router';
+import { announce, MbTextField } from '@meadowboard/ui';
+import { computed, onBeforeUnmount, useId, watch } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
@@ -30,6 +31,51 @@ const items = computed(() =>
   allItems.value.filter((item) => item.project_id === project.value?.id).toSorted(compareRank),
 );
 const { ofItem } = useItemLabels();
+const projectStatuses = computed(() =>
+  statuses.value
+    .filter((s) => s.project_id === project.value?.id)
+    .toSorted((a, b) => a.position - b.position),
+);
+
+// Filters live in the URL, so a filtered list can be bookmarked and shared.
+const route = useRoute();
+const router = useRouter();
+const queryValue = (name: string) => {
+  const value = route.query[name];
+  return typeof value === 'string' ? value : '';
+};
+function setQuery(name: string, value: string) {
+  void router.replace({ query: { ...route.query, [name]: value || undefined } });
+}
+const search = computed({ get: () => queryValue('q'), set: (v) => setQuery('q', v) });
+const statusFilter = computed({
+  get: () => queryValue('status'),
+  set: (v) => setQuery('status', v),
+});
+const filterId = useId();
+
+const filtered = computed(() => {
+  const needle = search.value.trim().toLocaleLowerCase(i18n.locale.value);
+  return items.value.filter((item) => {
+    if (statusFilter.value && item.status_id !== statusFilter.value) return false;
+    if (!needle) return true;
+    const id = item.number != null ? `${project.value?.key}-${item.number}` : '';
+    return (
+      item.title.toLocaleLowerCase(i18n.locale.value).includes(needle) ||
+      id.toLocaleLowerCase(i18n.locale.value) === needle
+    );
+  });
+});
+const filtering = computed(() => search.value.trim() !== '' || statusFilter.value !== '');
+
+// Tell screen reader users how many items match, once typing pauses.
+let announceTimer: ReturnType<typeof setTimeout> | undefined;
+watch([() => filtered.value.length, filtering], ([count, active], [oldCount, wasActive]) => {
+  if (count === oldCount && active === wasActive) return;
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => announce(t('items.filter.result', { count })), 500);
+});
+onBeforeUnmount(() => clearTimeout(announceTimer));
 const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
 
 usePageTitle(() => project.value?.name ?? t('notFound.heading'));
@@ -39,11 +85,47 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
   <template v-if="project">
     <ProjectHeader :project="project" />
     <p v-if="items.length === 0" class="empty">{{ t('items.empty') }}</p>
+    <form
+      v-else
+      role="search"
+      class="filters"
+      :aria-label="t('items.filter.label')"
+      @submit.prevent
+    >
+      <MbTextField
+        v-model="search"
+        type="search"
+        :label="t('items.filter.search')"
+        autocomplete="off"
+      />
+      <div class="field">
+        <label :for="`${filterId}-status`">{{ t('items.filter.status') }}</label>
+        <select :id="`${filterId}-status`" v-model="statusFilter">
+          <option value="">{{ t('items.filter.allStatuses') }}</option>
+          <option v-for="status in projectStatuses" :key="status.id" :value="status.id">
+            {{ statusName(i18n, status) }}
+          </option>
+        </select>
+      </div>
+    </form>
+    <p v-if="items.length > 0 && filtered.length === 0" class="empty">
+      {{ t('items.filter.none') }}
+    </p>
     <!-- Focusable so keyboard users can scroll the table sideways on narrow screens. -->
-    <div v-else class="table-scroll" role="region" tabindex="0" :aria-labelledby="captionId">
+    <div
+      v-else-if="filtered.length > 0"
+      class="table-scroll"
+      role="region"
+      tabindex="0"
+      :aria-labelledby="captionId"
+    >
       <table class="items">
         <caption :id="captionId" class="mb-visually-hidden">
-          {{ t('items.caption', { project: project.name, count: items.length }) }}
+          {{
+            filtering
+              ? t('items.captionFiltered', { project: project.name, count: filtered.length })
+              : t('items.caption', { project: project.name, count: items.length })
+          }}
         </caption>
         <thead>
           <tr>
@@ -55,7 +137,7 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in items" :key="item.id">
+          <tr v-for="item in filtered" :key="item.id">
             <td class="id">
               <span v-if="item.number != null" translate="no"
                 >{{ project.key }}-{{ item.number }}</span
@@ -80,6 +162,46 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 </template>
 
 <style scoped>
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mb-space-3);
+  margin-block-end: var(--mb-space-4);
+}
+
+.filters > * {
+  flex: 1 1 14rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-1);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--mb-target-size);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+}
+
+.field select:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
 .empty {
   color: var(--mb-color-text-muted);
 }
