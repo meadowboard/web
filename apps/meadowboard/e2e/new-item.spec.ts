@@ -1,0 +1,78 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  expectNoAxeViolations,
+  openApp,
+  SAMPLE_WORKSPACE,
+  seedLocalData,
+  THEMES,
+} from './fixtures.ts';
+
+async function openProject(page: Page, path = '/projects/WEB') {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto(path);
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+}
+
+test('keyboard only: create an item, see it listed, and get focus back', async ({ page }) => {
+  await openProject(page);
+  const trigger = page.getByRole('button', { name: 'New item' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New item in Website' });
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
+    'Enter a title.',
+  );
+
+  await page.keyboard.type('Write the launch post');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Created Write the launch post.');
+  await expect(page.getByRole('rowheader', { name: 'Write the launch post' })).toBeVisible();
+});
+
+test('Escape and Cancel close without creating anything', async ({ page }) => {
+  await openProject(page);
+  const trigger = page.getByRole('button', { name: 'New item' });
+  const rows = page.getByRole('row');
+  const before = await rows.count();
+
+  await trigger.click();
+  await page.getByRole('textbox', { name: 'Title' }).fill('Never mind');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(rows).toHaveCount(before);
+});
+
+test('an item created on the board lands in the first backlog column and survives a reload', async ({
+  page,
+}) => {
+  await openProject(page, '/projects/WEB/board');
+  await page.getByRole('button', { name: 'New item' }).click();
+  await page.getByRole('textbox', { name: 'Title' }).fill('Plan the beta');
+  await page.getByRole('button', { name: 'Create item' }).click();
+  const backlog = page.getByRole('region', { name: /^Backlog / });
+  await expect(backlog.getByRole('heading', { level: 3, name: 'Plan the beta' })).toBeVisible();
+  await page.reload();
+  await expect(backlog.getByRole('heading', { level: 3, name: 'Plan the beta' })).toBeVisible();
+});
+
+for (const theme of THEMES) {
+  test(`the new item dialog has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openProject(page);
+    await page.getByRole('button', { name: 'New item' }).click();
+    await page.getByRole('button', { name: 'Create item' }).click();
+    await expect(page.getByText('Enter a title.')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}
