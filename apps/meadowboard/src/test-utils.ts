@@ -1,0 +1,32 @@
+import { MemoryStorage, SyncEngine, type StoredRecord } from '@meadowboard/sync-core';
+import { mount } from '@vue/test-utils';
+import { createMemoryHistory } from 'vue-router';
+import App from './App.vue';
+import { createI18n, loadMessages, type AppLocale } from './i18n/index.ts';
+import { createAppRouter } from './router.ts';
+import { createWorkspace } from './workspace/index.ts';
+
+/** Mounts the whole app at `path` with an in-memory engine holding `records`. */
+export async function mountApp(
+  options: { path?: string; locale?: AppLocale; records?: StoredRecord[] } = {},
+) {
+  const engine = new SyncEngine({ storage: new MemoryStorage() });
+  await engine.load();
+  if (options.records) await engine.applySnapshot(options.records, 1);
+  const locale = options.locale ?? 'en';
+  const i18n = createI18n({ locale, messages: await loadMessages(locale) });
+  const router = createAppRouter(createMemoryHistory());
+  await router.push(options.path ?? '/');
+  await router.isReady();
+  const wrapper = mount(App, {
+    attachTo: document.body,
+    global: { plugins: [i18n, createWorkspace(engine), router] },
+  });
+  await flush();
+  return { wrapper, router, engine };
+}
+
+/** Waits for lazy route components and the resulting renders. */
+export async function flush(): Promise<void> {
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve));
+}

@@ -27,3 +27,37 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
   }));
   expect(summary).toEqual([]);
 }
+
+export interface SeedRecord {
+  kind: string;
+  record: { id: string; [field: string]: unknown };
+}
+
+/**
+ * Writes records into the app's local database, as if they had been synced, and reloads.
+ * Call after the app has opened once, so the database and its stores exist.
+ */
+export async function seedLocalData(page: Page, records: SeedRecord[]): Promise<void> {
+  await page.evaluate(async (rows) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('meadowboard');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const tx = db.transaction(['records', 'meta'], 'readwrite');
+    for (const row of rows) tx.objectStore('records').put(row, [row.kind, row.record.id]);
+    tx.objectStore('meta').put(1, 'cursor');
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, records);
+  await page.reload();
+  await expect(page.getByRole('main')).toBeVisible();
+}
+
+export const SAMPLE_PROJECTS: SeedRecord[] = [
+  { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+  { kind: 'project', record: { id: 'p2', key: 'API', name: 'API gateway', archived_at: null } },
+];
