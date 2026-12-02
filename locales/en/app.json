@@ -100,5 +100,12 @@
   "newProject.error.nameRequired": "Enter a name.",
   "newProject.error.nameTooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}",
   "newProject.error.keyInvalid": "Use 2 to 10 capital letters or digits, starting with a letter.",
-  "newProject.error.keyTaken": "Another project already uses {key}."
+  "newProject.error.keyTaken": "Another project already uses {key}.",
+  "item.delete.button": "Delete item",
+  "item.delete.title": "Delete “{title}”?",
+  "item.delete.description": "The item is deleted with its comments, attachments and links. This cannot be undone.",
+  "item.delete.close": "Close",
+  "item.delete.cancel": "Keep item",
+  "item.delete.confirm": "Delete item",
+  "item.deleted": "Deleted {title}."
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { announce, MbButton, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { computed, ref, useId, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { formattingLocale } from '../i18n/locales.ts';
@@ -72,6 +72,21 @@ function base(): { base?: Record<string, unknown> } {
   return typeof confirmed?.version === 'number'
     ? { base: { item_version: confirmed.version } }
     : {};
+}
+
+const router = useRouter();
+const confirmingDelete = ref(false);
+
+async function deleteItem() {
+  const current = item.value;
+  const currentProject = project.value;
+  if (!current || !currentProject) return;
+  const options = base();
+  confirmingDelete.value = false;
+  // Leave the page first, so it never shows the item as missing.
+  await router.push({ name: 'project', params: { projectKey: currentProject.key } });
+  await engine.mutate('deleteItem', { item_id: current.id }, options);
+  announce(t('item.deleted', { title: current.title }));
 }
 
 async function save() {
@@ -255,8 +270,26 @@ async function setPriority(event: Event) {
             </label>
           </div>
         </fieldset>
+        <div class="danger">
+          <MbButton variant="secondary" @click="confirmingDelete = true">{{
+            t('item.delete.button')
+          }}</MbButton>
+        </div>
       </section>
     </div>
+    <MbDialog
+      v-model:open="confirmingDelete"
+      :title="t('item.delete.title', { title: item.title })"
+      :description="t('item.delete.description')"
+      :close-label="t('item.delete.close')"
+    >
+      <template #actions>
+        <MbButton variant="secondary" autofocus @click="confirmingDelete = false">{{
+          t('item.delete.cancel')
+        }}</MbButton>
+        <MbButton @click="deleteItem">{{ t('item.delete.confirm') }}</MbButton>
+      </template>
+    </MbDialog>
   </template>
   <NotFoundView v-else />
 </template>
@@ -297,6 +330,11 @@ h1 {
   .layout {
     grid-template-columns: minmax(0, 1fr) 16rem;
   }
+}
+
+.danger {
+  padding-block-start: var(--mb-space-4);
+  border-block-start: 1px solid var(--mb-color-border);
 }
 
 .main-column {

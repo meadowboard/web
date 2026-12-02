@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { flush, mountApp } from '../test-utils.ts';
 
 const records = [
@@ -171,6 +171,27 @@ describe('ItemView', () => {
       ['assign', { item_id: 'i1', assignee_actor_id: 'a2' }, { item_version: 4 }],
       ['assign', { item_id: 'i1', assignee_actor_id: null }, { item_version: 4 }],
     ]);
+  });
+
+  it('deletes the item after confirmation and returns to the list', async () => {
+    const { wrapper, engine, router } = await open();
+    const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)!;
+    await button('Delete item').trigger('click');
+    await flush();
+    expect(wrapper.get('dialog h2').text()).toBe('Delete “Write copy”?');
+    expect(engine.pendingMutations).toEqual([]);
+    await wrapper
+      .findAll('dialog button')
+      .find((b) => b.text() === 'Delete item')!
+      .trigger('click');
+    await flush();
+    await vi.waitUntil(() => router.currentRoute.value.name === 'project');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      ['deleteItem', { item_id: 'i1' }, { item_version: 4 }],
+    ]);
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB');
+    expect(wrapper.text()).not.toContain('Write copy');
   });
 
   it('shows labels in the list', async () => {
