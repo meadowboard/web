@@ -30,7 +30,18 @@ Storage is pluggable (`SyncStorage`). `IndexedDbStorage` keeps data on the devic
 - Polls while idle (`pollMs`) and coalesces sync requests made while a cycle runs.
 - `status` and `onStatus()` report `idle`, `syncing` or `offline` for the UI.
 
-`HttpTransport` implements the transport over the HTTP endpoints of `specs/openapi/v1.yaml`. A mutation the server refuses with a 4xx problem (other than 401, 408, 425 and 429) comes back as `rejected` with the problem's `reason_key`, so it leaves the queue. Network failures and 5xx responses reject and are retried. The WebSocket stream follows once its messages are specified.
+`HttpTransport` implements the transport over the HTTP endpoints of `specs/openapi/v1.yaml`. A mutation the server refuses with a 4xx problem (other than 401, 408, 425 and 429) comes back as `rejected` with the problem's `reason_key`, so it leaves the queue. Network failures and 5xx responses reject and are retried.
+
+## Sync stream
+
+`SyncStream` is the WebSocket client for `/v1/sync/stream` (subprotocol `meadowboard.sync.v1`). It is the live alternative to polling with `SyncClient`:
+
+- Connects with the engine's cursor and the project scopes, after loading a snapshot if there is no cursor yet. Changing scopes (`setScopes()`) loads a new snapshot.
+- Applies `event` messages in order, settles mutations from `result` messages, and passes `presence` on to `onPresence`.
+- Sends queued mutations in order with at most 100 unanswered, and resends unanswered ones after a reconnect.
+- Handles close codes as the spec says: `4000` re-bootstraps, `4001` reports `unauthorized`, `4003` reports `forbidden`, `4008` waits at least 60 s, `4009` reports `failed`, anything else reconnects with backoff from 1 s doubling to 60 s with jitter.
+- Closes and reconnects when nothing arrives for twice the heartbeat interval.
+- The socket, timers, clock and randomness are injectable for tests.
 
 ## Optimistic effects
 
