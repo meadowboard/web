@@ -60,3 +60,18 @@ export function compareRank(a: Item, b: Item): number {
   const right = b.rank ?? '';
   return left < right ? -1 : left > right ? 1 : 0;
 }
+
+/** A comment on an item. Unconfirmed comments have no `created_at` yet. */
+export interface Comment extends LocalRecord {
+  item_id: string;
+  author_actor_id: string | null;
+  body_md: string;
+  created_at?: string;
+  edited_at?: string | null;
+}
+
+/** A person, agent or app in the workspace. */
+export interface Actor extends LocalRecord {
+  kind: 'human' | 'agent' | 'app';
+  display_name: string;
+}

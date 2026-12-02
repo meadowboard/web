@@ -62,5 +62,16 @@
   "items.column.labels": "Labels",
   "item.field.labels": "Labels",
   "item.labelAdded": "Added label {label}.",
-  "item.labelRemoved": "Removed label {label}."
+  "item.labelRemoved": "Removed label {label}.",
+  "comments.heading": "Comments",
+  "comments.empty": "No comments yet.",
+  "comments.you": "You",
+  "comments.kind.agent": "Agent",
+  "comments.kind.app": "App",
+  "comments.pending": "Sending…",
+  "comments.field": "Add a comment",
+  "comments.submit": "Comment",
+  "comments.added": "Comment added.",
+  "comments.error.required": "Write a comment first.",
+  "comments.error.tooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}"
 }
