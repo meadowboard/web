@@ -73,7 +73,7 @@ const status = (
   record: {
     id,
     project_id: 'p1',
-    name_key: name ? null : `status.default.${category}`,
+    name_key: name ? null : `status.${category}`,
     name,
     category,
     position,

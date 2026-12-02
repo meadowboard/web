@@ -8,7 +8,7 @@ const records = [
     record: {
       id: 's1',
       project_id: 'p1',
-      name_key: 'status.default.backlog',
+      name_key: 'status.backlog',
       name: null,
       category: 'backlog',
       position: 0,
