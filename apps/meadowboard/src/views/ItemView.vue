@@ -1,0 +1,259 @@
+<script setup lang="ts">
+import { announce, MbButton, MbTextField } from '@meadowboard/ui';
+import { computed, ref, useId, watch } from 'vue';
+import { RouterLink } from 'vue-router';
+import { useI18n } from '../i18n/index.ts';
+import { usePageTitle } from '../page-title.ts';
+import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
+import NotFoundView from './NotFoundView.vue';
+import { statusName } from './status-name.ts';
+
+const props = defineProps<{ projectKey: string; itemId: string }>();
+const i18n = useI18n();
+const { t } = i18n;
+const engine = useEngine();
+const id = useId();
+
+/** The createItem and updateItemFields specs allow 1–500 characters after trimming. */
+const MAX_TITLE = 500;
+const PRIORITIES = [0, 1, 2, 3, 4] as const;
+
+const projects = useRecords<Project>('project');
+const items = useRecords<Item>('item');
+const allStatuses = useRecords<Status>('status');
+
+const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
+const item = computed(() =>
+  items.value.find((i) => i.id === props.itemId && i.project_id === project.value?.id),
+);
+const statuses = computed(() =>
+  allStatuses.value
+    .filter((s) => s.project_id === project.value?.id)
+    .toSorted((a, b) => a.position - b.position),
+);
+const displayId = computed(() =>
+  item.value?.number != null
+    ? `${project.value?.key}-${item.value.number}`
+    : t('items.numberPending'),
+);
+
+usePageTitle(() => item.value?.title ?? t('notFound.heading'));
+
+// The edit form starts from the item and is reset when another item is shown.
+const title = ref('');
+const body = ref('');
+const titleError = ref<string>();
+const form = ref<HTMLFormElement>();
+watch(
+  () => item.value?.id,
+  () => {
+    title.value = item.value?.title ?? '';
+    body.value = typeof item.value?.body_md === 'string' ? item.value.body_md : '';
+    titleError.value = undefined;
+  },
+  { immediate: true },
+);
+
+/** Sends the confirmed version, so the server can detect a conflicting change. */
+function base(): { base?: Record<string, unknown> } {
+  const confirmed = engine.getConfirmed('item', props.itemId);
+  return typeof confirmed?.version === 'number'
+    ? { base: { item_version: confirmed.version } }
+    : {};
+}
+
+async function save() {
+  const current = item.value;
+  if (!current) return;
+  const newTitle = title.value.trim();
+  titleError.value =
+    newTitle.length === 0
+      ? t('item.error.titleRequired')
+      : newTitle.length > MAX_TITLE
+        ? t('item.error.titleTooLong', { max: MAX_TITLE })
+        : undefined;
+  if (titleError.value) {
+    form.value?.querySelector('input')?.focus();
+    return;
+  }
+  const fields: Record<string, unknown> = {};
+  if (newTitle !== current.title) fields.title = newTitle;
+  const oldBody = typeof current.body_md === 'string' ? current.body_md : '';
+  if (body.value !== oldBody) fields.body_md = body.value;
+  if (Object.keys(fields).length === 0) {
+    announce(t('item.noChanges'));
+    return;
+  }
+  await engine.mutate('updateItemFields', { item_id: current.id, fields }, base());
+  title.value = newTitle;
+  announce(t('item.saved'));
+}
+
+async function setStatus(event: Event) {
+  const statusId = (event.target as HTMLSelectElement).value;
+  const status = statuses.value.find((s) => s.id === statusId);
+  if (!item.value || !status || statusId === item.value.status_id) return;
+  await engine.mutate('setStatus', { item_id: item.value.id, status_id: statusId }, base());
+  announce(t('item.statusChanged', { status: statusName(i18n, status) }));
+}
+
+async function setPriority(event: Event) {
+  const priority = Number((event.target as HTMLSelectElement).value);
+  if (!item.value || priority === (item.value.priority ?? 0)) return;
+  await engine.mutate('updateItemFields', { item_id: item.value.id, fields: { priority } }, base());
+  announce(
+    t('item.priorityChanged', { priority: t('items.priority', { priority: String(priority) }) }),
+  );
+}
+</script>
+
+<template>
+  <template v-if="project && item">
+    <nav :aria-label="t('nav.breadcrumb')" class="breadcrumb">
+      <ol>
+        <li>
+          <RouterLink :to="{ name: 'projects' }">{{ t('projects.heading') }}</RouterLink>
+        </li>
+        <li>
+          <RouterLink :to="{ name: 'project', params: { projectKey: project.key } }">
+            {{ project.name }}
+          </RouterLink>
+        </li>
+        <li aria-current="page" translate="no">{{ displayId }}</li>
+      </ol>
+    </nav>
+    <h1 tabindex="-1">{{ item.title }}</h1>
+
+    <div class="layout">
+      <form ref="form" class="details" novalidate @submit.prevent="save">
+        <MbTextField
+          v-model="title"
+          :label="t('item.field.title')"
+          :error="titleError"
+          required
+          autocomplete="off"
+        />
+        <div class="field">
+          <label :for="`${id}-body`">{{ t('item.field.description') }}</label>
+          <textarea :id="`${id}-body`" v-model="body" rows="8" maxlength="100000"></textarea>
+        </div>
+        <div>
+          <MbButton type="submit">{{ t('item.save') }}</MbButton>
+        </div>
+      </form>
+
+      <section class="properties" :aria-labelledby="`${id}-properties`">
+        <h2 :id="`${id}-properties`">{{ t('item.properties') }}</h2>
+        <div class="field">
+          <label :for="`${id}-status`">{{ t('item.field.status') }}</label>
+          <select :id="`${id}-status`" :value="item.status_id" @change="setStatus">
+            <option v-for="status in statuses" :key="status.id" :value="status.id">
+              {{ statusName(i18n, status) }}
+            </option>
+          </select>
+        </div>
+        <div class="field">
+          <label :for="`${id}-priority`">{{ t('item.field.priority') }}</label>
+          <select :id="`${id}-priority`" :value="String(item.priority ?? 0)" @change="setPriority">
+            <option v-for="p in PRIORITIES" :key="p" :value="String(p)">
+              {{ t('items.priority', { priority: String(p) }) }}
+            </option>
+          </select>
+        </div>
+      </section>
+    </div>
+  </template>
+  <NotFoundView v-else />
+</template>
+
+<style scoped>
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  margin: 0 0 var(--mb-space-2);
+  padding: 0;
+  list-style: none;
+  color: var(--mb-color-text-muted);
+}
+
+.breadcrumb li + li::before {
+  content: '/';
+  margin-inline-end: var(--mb-space-2);
+}
+
+.breadcrumb a {
+  color: var(--mb-color-link);
+}
+
+h1 {
+  margin-block: 0 var(--mb-space-4);
+  overflow-wrap: break-word;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mb-space-6);
+  align-items: start;
+}
+
+@media (min-width: 48rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 16rem;
+  }
+}
+
+.details,
+.properties {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-4);
+}
+
+.properties {
+  padding: var(--mb-space-4);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-surface);
+}
+
+.properties h2 {
+  margin: 0;
+  font-size: var(--mb-font-size-md);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-1);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field select,
+.field textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--mb-target-size);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+</style>

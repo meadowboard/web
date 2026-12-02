@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { flush, mountApp } from '../test-utils.ts';
+
+const records = [
+  { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+  { kind: 'project', record: { id: 'p2', key: 'API', name: 'API', archived_at: null } },
+  ...(
+    [
+      ['s1', 'status.default.todo', null, 'todo', 0],
+      ['s2', null, 'Doing', 'in_progress', 1],
+    ] as const
+  ).map(([id, name_key, name, category, position]) => ({
+    kind: 'status',
+    record: { id, project_id: 'p1', name_key, name, category, position },
+  })),
+  {
+    kind: 'item',
+    record: {
+      id: 'i1',
+      project_id: 'p1',
+      number: 7,
+      title: 'Write copy',
+      body_md: 'First draft',
+      status_id: 's1',
+      rank: 'a',
+      priority: 2,
+      version: 4,
+    },
+  },
+];
+
+const open = (path = '/projects/WEB/items/i1') => mountApp({ path, records });
+
+describe('ItemView', () => {
+  it('shows the item with its id, status and priority', async () => {
+    const { wrapper } = await open();
+    expect(wrapper.get('h1').text()).toBe('Write copy');
+    expect(wrapper.get('[aria-current="page"]').text()).toBe('WEB-7');
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('Write copy');
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('First draft');
+    const [status, priority] = wrapper.findAll('select');
+    expect((status!.element as HTMLSelectElement).value).toBe('s1');
+    expect(status!.findAll('option').map((o) => o.text())).toEqual(['To do', 'Doing']);
+    expect((priority!.element as HTMLSelectElement).value).toBe('2');
+    expect(document.title).toBe('Write copy · Meadowboard');
+  });
+
+  it('saves only changed fields, with the confirmed version as base', async () => {
+    const { wrapper, engine } = await open();
+    await wrapper.get('input').setValue('  Write the copy ');
+    await wrapper.get('form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      [
+        'updateItemFields',
+        { item_id: 'i1', fields: { title: 'Write the copy' } },
+        { item_version: 4 },
+      ],
+    ]);
+    expect(wrapper.get('h1').text()).toBe('Write the copy');
+  });
+
+  it('refuses an empty title', async () => {
+    const { wrapper, engine } = await open();
+    await wrapper.get('input').setValue(' ');
+    await wrapper.get('form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations).toEqual([]);
+    expect(wrapper.get('input').attributes('aria-invalid')).toBe('true');
+  });
+
+  it('changes status and priority', async () => {
+    const { wrapper, engine } = await open();
+    const [status, priority] = wrapper.findAll('select');
+    await status!.setValue('s2');
+    await priority!.setValue('4');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['setStatus', { item_id: 'i1', status_id: 's2' }],
+      ['updateItemFields', { item_id: 'i1', fields: { priority: 4 } }],
+    ]);
+  });
+
+  it.each([['/projects/WEB/items/missing'], ['/projects/API/items/i1']])(
+    'shows not found for %s',
+    async (path) => {
+      const { wrapper } = await open(path);
+      expect(wrapper.get('h1').text()).toBe('Page not found');
+    },
+  );
+
+  it('is linked from the list', async () => {
+    const { wrapper, router } = await open('/projects/WEB');
+    await wrapper.get('tbody a').trigger('click');
+    await flush();
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB/items/i1');
+  });
+});

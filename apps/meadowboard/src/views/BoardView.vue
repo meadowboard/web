@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { announce, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
@@ -88,7 +89,12 @@ async function move(item: Item, statusId: string) {
         <p v-if="column.items.length === 0" class="empty">{{ t('board.column.empty') }}</p>
         <ul v-else class="cards">
           <li v-for="item in column.items" :key="item.id" class="card" :data-item-id="item.id">
-            <h3 class="card-title">{{ item.title }}</h3>
+            <h3 class="card-title">
+              <RouterLink
+                :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
+                >{{ item.title }}</RouterLink
+              >
+            </h3>
             <p class="card-meta">
               <span v-if="item.number != null" class="id" translate="no">
                 {{ project.key }}-{{ item.number }}
@@ -167,6 +173,10 @@ async function move(item: Item, statusId: string) {
   font-size: 1rem;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.card-title a {
+  color: var(--mb-color-link);
 }
 
 .card-meta {

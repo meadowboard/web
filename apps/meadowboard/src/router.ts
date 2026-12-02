@@ -24,6 +24,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/projects/:projectKey/items/:itemId',
+        name: 'item',
+        component: () => import('./views/ItemView.vue'),
+        props: true,
+      },
+      {
         path: '/:path(.*)*',
         name: 'not-found',
         component: () => import('./views/NotFoundView.vue'),
