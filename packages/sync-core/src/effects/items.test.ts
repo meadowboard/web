@@ -60,6 +60,29 @@ describe('itemEffects', () => {
     });
   });
 
+  it.each([
+    [
+      { app: 'com.example.files', key: 'folder', value: 'Specs' },
+      undefined,
+      { 'com.example.files': { folder: 'Specs' } },
+    ],
+    [
+      { app: 'com.example.files', key: 'count', value: 3 },
+      { 'com.example.files': { folder: 'Specs' } },
+      { 'com.example.files': { folder: 'Specs', count: 3 } },
+    ],
+    [
+      { app: 'com.example.files', key: 'folder', value: null },
+      { 'com.example.files': { folder: 'Specs' }, 'org.other': { x: true } },
+      { 'org.other': { x: true } },
+    ],
+  ])('setCustomFieldValue %j on %j gives %j', (args, before, after) => {
+    const tables = view();
+    putRecord(tables, 'item', { ...base, ...(before ? { custom_fields: before } : {}) });
+    itemEffects.setCustomFieldValue!(tables, { item_id: 'i1', ...args }, context);
+    expect(getRecord(tables, 'item', 'i1')).toEqual({ ...base, custom_fields: after });
+  });
+
   it('creates an item with defaults, the backlog status and a rank after the last item', () => {
     const tables = run('createItem', { item_id: 'i9', project_id: 'p1', title: ' New ' });
     const item = getRecord(tables, 'item', 'i9')!;

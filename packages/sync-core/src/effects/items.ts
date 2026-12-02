@@ -1,6 +1,13 @@
 import type { OptimisticEffect } from '../engine.ts';
 import type { LocalRecord } from '../protocol.ts';
-import { getRecord, listRecords, purge, putRecord, type Tables } from '../tables.ts';
+import {
+  getRecord,
+  listRecords,
+  purge,
+  putRecord,
+  setCustomField,
+  type Tables,
+} from '../tables.ts';
 
 /**
  * Optimistic effects of the item and comment mutations, each exactly as its mutation spec
@@ -68,6 +75,7 @@ export const itemEffects: Record<string, OptimisticEffect> = {
       rank: rankAfterLast(view, args.project_id),
       confidential: args.confidential ?? false,
       embargo_until: args.embargo_until ?? null,
+      custom_fields: {},
       version: 1,
     });
   },
@@ -113,6 +121,16 @@ export const itemEffects: Record<string, OptimisticEffect> = {
     updateItem(view, args, () => ({
       confidential: args.confidential,
       embargo_until: args.embargo_until,
+    })),
+
+  setCustomFieldValue: (view, args) =>
+    updateItem(view, args, (item) => ({
+      custom_fields: setCustomField(
+        item.custom_fields,
+        String(args.app),
+        String(args.key),
+        args.value,
+      ),
     })),
 
   addComment(view, args, { actorId }) {

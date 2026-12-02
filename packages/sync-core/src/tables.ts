@@ -90,7 +90,9 @@ export function applyChanges(
 ): LocalRecord {
   const next: LocalRecord = { ...record };
   for (const [field, change] of Object.entries(changes)) {
-    if (isSetChange(change)) {
+    if (field === 'custom_fields') {
+      next.custom_fields = applyCustomFieldChanges(next.custom_fields, change);
+    } else if (isSetChange(change)) {
       const current = Array.isArray(next[field]) ? (next[field] as unknown[]) : [];
       const removed = new Set(change.removed ?? []);
       const kept = current.filter((value) => !removed.has(value));
@@ -100,6 +102,47 @@ export function applyChanges(
     }
   }
   return next;
+}
+
+type CustomFields = Record<string, Record<string, unknown>>;
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Applies `custom_fields` changes, nested by app id and key (`{from, to}` per key, `to: null`
+ * removes it). An app whose last key is removed is removed too.
+ */
+function applyCustomFieldChanges(current: unknown, changes: unknown): CustomFields {
+  const next: CustomFields = {};
+  if (isPlainObject(current)) {
+    for (const [app, fields] of Object.entries(current)) {
+      if (isPlainObject(fields)) next[app] = { ...fields };
+    }
+  }
+  if (!isPlainObject(changes)) return next;
+  for (const [app, keys] of Object.entries(changes)) {
+    if (!isPlainObject(keys)) continue;
+    const fields = { ...next[app] };
+    for (const [key, change] of Object.entries(keys)) {
+      if (!isPlainObject(change) || !('to' in change)) continue;
+      if (change.to === null) delete fields[key];
+      else fields[key] = change.to;
+    }
+    if (Object.keys(fields).length > 0) next[app] = fields;
+    else delete next[app];
+  }
+  return next;
+}
+
+/** Sets or clears one custom field value, as setCustomFieldValue describes. */
+export function setCustomField(
+  current: unknown,
+  app: string,
+  key: string,
+  value: unknown,
+): CustomFields {
+  return applyCustomFieldChanges(current, { [app]: { [key]: { to: value ?? null } } });
 }
 
 /** Records written and removed while applying an event. */
