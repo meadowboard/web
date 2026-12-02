@@ -1,10 +1,10 @@
 import { test } from '@playwright/test';
-import { expectNoAxeViolations, LOCALES, openApp, SCHEMES } from './fixtures.ts';
+import { expectNoAxeViolations, LOCALES, openApp, THEMES } from './fixtures.ts';
 
-for (const colorScheme of SCHEMES) {
+for (const theme of THEMES) {
   for (const locale of LOCALES) {
-    test(`app shell has no axe violations (${colorScheme}, ${locale})`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme });
+    test(`app shell has no axe violations (${theme.name}, ${locale})`, async ({ page }) => {
+      await page.emulateMedia(theme.media);
       await openApp(page, locale);
       await expectNoAxeViolations(page);
     });

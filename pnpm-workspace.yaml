@@ -2,24 +2,24 @@ packages:
   - apps/*
   - packages/*
 
-catalogMode: prefer
-
 catalog:
-  '@types/node': ^26.6.5
+  '@axe-core/playwright': ^4.14.1
+  '@formatjs/icu-messageformat-parser': ^3.5.23
+  '@playwright/test': 1.65.2
+  '@types/node': ^26.6.11
   '@vitejs/plugin-vue': ^6.1.1
   '@vue/test-utils': ^2.4.6
   happy-dom: ^21.0.4
+  intl-messageformat: ^12.2.1
   typescript: ^6.0.3
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite-plugin-pwa: ^2.0.0
   vite-plus: 1.8.0
   vue: ^3.5.46
-  vite-plugin-pwa: ^2.0.0
-  workbox-window: ^7.4.1
-  '@playwright/test': 1.65.2
-  '@axe-core/playwright': ^4.14.1
-  intl-messageformat: ^12.2.1
-  '@formatjs/icu-messageformat-parser': ^3.5.23
   vue-tsc: ^3.3.14
+  workbox-window: ^7.4.1
+
+catalogMode: prefer
 
 overrides:
   vite@*: 'catalog:'

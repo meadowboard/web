@@ -11,7 +11,9 @@
   },
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens/tokens.css",
+    "./base.css": "./src/tokens/base.css"
   },
   "scripts": {
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",

@@ -15,27 +15,19 @@ const { t } = useI18n();
   </main>
 </template>
 
-<style>
-:root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-}
-
-body {
-  margin: 0;
-}
-</style>
-
 <style scoped>
 .skip-link {
   position: absolute;
-  inset-block-start: 0.5rem;
-  inset-inline-start: 0.5rem;
-  padding-block: 0.5rem;
-  padding-inline: 1rem;
-  background: Canvas;
-  color: LinkText;
+  inset-block-start: var(--mb-space-2);
+  inset-inline-start: var(--mb-space-2);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target-size);
+  padding-inline: var(--mb-space-4);
+  border-radius: var(--mb-radius-sm);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-link);
   transform: translateY(-200%);
 }
 
@@ -46,17 +38,29 @@ body {
 .app-header {
   display: flex;
   align-items: center;
-  padding-block: 0.75rem;
-  padding-inline: 1rem;
-  border-block-end: 1px solid CanvasText;
+  padding-block: var(--mb-space-3);
+  padding-inline: var(--mb-space-4);
+  border-block-end: 1px solid var(--mb-color-border);
+  background-color: var(--mb-color-surface);
 }
 
 .app-name {
   font-weight: 600;
+  font-size: var(--mb-font-size-lg);
 }
 
 .app-main {
-  padding-block: 1rem;
-  padding-inline: 1rem;
+  padding-block: var(--mb-space-4);
+  padding-inline: var(--mb-space-4);
+}
+
+.app-main h1 {
+  margin-block: 0 var(--mb-space-2);
+  font-size: var(--mb-font-size-xl);
+}
+
+.app-main p {
+  margin-block: 0;
+  color: var(--mb-color-text-muted);
 }
 </style>
