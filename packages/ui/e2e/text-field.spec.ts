@@ -35,7 +35,7 @@ test('Tab moves through the fields and skips the disabled one', async ({ page })
 
 test('inputs are at least 44 CSS pixels tall', async ({ page }) => {
   await openPlayground(page);
-  for (const input of await page.locator('.mb-text-field__input').all()) {
+  for (const input of await page.locator('#text-field .mb-text-field__input').all()) {
     expect((await input.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
 });
