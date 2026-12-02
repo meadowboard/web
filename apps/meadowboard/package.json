@@ -12,7 +12,9 @@
     "test": "vp test"
   },
   "dependencies": {
+    "@formatjs/icu-messageformat-parser": "catalog:",
     "@meadowboard/ui": "workspace:*",
+    "intl-messageformat": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {

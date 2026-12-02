@@ -13,6 +13,8 @@ catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
   vue: ^3.5.46
+  intl-messageformat: ^12.2.1
+  '@formatjs/icu-messageformat-parser': ^3.5.23
   vue-tsc: ^3.3.14
 
 overrides:
