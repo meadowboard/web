@@ -40,6 +40,8 @@ describe.each(THEMES)('$theme theme', ({ theme, text }) => {
     ['text-muted', 'bg'],
     ['text-muted', 'surface'],
     ['link', 'bg'],
+    ['danger', 'bg'],
+    ['danger', 'surface'],
     ['on-accent', 'accent'],
     ['on-accent', 'accent-hover'],
   ])(`%s on %s reaches ${text}:1`, (fg, bg) => {
