@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog } from '@meadowboard/ui';
-import { computed, nextTick, ref } from 'vue';
+import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Label, type Project } from '../workspace/index.ts';
@@ -22,6 +22,66 @@ const archived = computed(() => Boolean(project.value?.archived_at));
 usePageTitle(() =>
   project.value ? t('settings.pageTitle', { project: project.value.name }) : t('notFound.heading'),
 );
+
+const MAX_NAME = 200;
+const name = ref('');
+const nameError = ref<string>();
+const detailsForm = ref<HTMLFormElement>();
+const detailsFormId = useId();
+
+// Fill the name field from the project, and again when another device renames it.
+watch(
+  () => project.value?.name,
+  (current) => {
+    name.value = current ?? '';
+    nameError.value = undefined;
+  },
+  { immediate: true },
+);
+
+async function saveDetails() {
+  const current = project.value;
+  if (!current) return;
+  const newName = name.value.trim();
+  nameError.value =
+    newName.length === 0
+      ? t('settings.details.error.required')
+      : newName.length > MAX_NAME
+        ? t('settings.details.error.tooLong', { max: MAX_NAME })
+        : undefined;
+  if (nameError.value) {
+    detailsForm.value?.querySelector('input')?.focus();
+    return;
+  }
+  if (newName !== current.name) {
+    await engine.mutate('updateProject', { project_id: current.id, fields: { name: newName } });
+  }
+  name.value = newName;
+  announce(t('settings.details.saved', { name: newName }));
+}
+
+const confirmingArchive = ref(false);
+const archiveSection = ref<HTMLElement>();
+
+async function archive() {
+  const current = project.value;
+  confirmingArchive.value = false;
+  if (!current) return;
+  await engine.mutate('archiveProject', { project_id: current.id });
+  announce(t('settings.archive.archived', { name: current.name }));
+  // The Archive button is replaced by Restore; keep focus there.
+  await nextTick();
+  archiveSection.value?.querySelector<HTMLElement>('button')?.focus();
+}
+
+async function restore() {
+  const current = project.value;
+  if (!current) return;
+  await engine.mutate('unarchiveProject', { project_id: current.id });
+  announce(t('settings.archive.restored', { name: current.name }));
+  await nextTick();
+  archiveSection.value?.querySelector<HTMLElement>('button')?.focus();
+}
 
 const section = ref<HTMLElement>();
 const editing = ref(false);
@@ -62,6 +122,27 @@ async function deleteLabel() {
 <template>
   <template v-if="project">
     <ProjectHeader :project="project" />
+    <section class="details" aria-labelledby="settings-details">
+      <h2 id="settings-details">{{ t('settings.details.heading') }}</h2>
+      <form
+        :id="detailsFormId"
+        ref="detailsForm"
+        class="details-form"
+        novalidate
+        @submit.prevent="saveDetails"
+      >
+        <MbTextField
+          v-model="name"
+          :label="t('settings.details.name')"
+          :description="t('settings.details.keyHelp', { key: project.key })"
+          :error="nameError"
+          :readonly="archived"
+          required
+          autocomplete="off"
+        />
+        <MbButton v-if="!archived" type="submit">{{ t('settings.details.save') }}</MbButton>
+      </form>
+    </section>
     <section ref="section" class="labels" aria-labelledby="settings-labels">
       <div class="section-head">
         <h2 id="settings-labels">{{ t('settings.labels.heading') }}</h2>
@@ -95,6 +176,34 @@ async function deleteLabel() {
         </li>
       </ul>
     </section>
+    <section ref="archiveSection" class="archive" aria-labelledby="settings-archive">
+      <h2 id="settings-archive">{{ t('settings.archive.heading') }}</h2>
+      <template v-if="archived">
+        <p>{{ t('settings.archive.archivedDescription') }}</p>
+        <MbButton variant="secondary" @click="restore">{{
+          t('settings.archive.restore')
+        }}</MbButton>
+      </template>
+      <template v-else>
+        <p>{{ t('settings.archive.description') }}</p>
+        <MbButton variant="secondary" @click="confirmingArchive = true">{{
+          t('settings.archive.archive')
+        }}</MbButton>
+      </template>
+    </section>
+    <MbDialog
+      v-model:open="confirmingArchive"
+      :title="t('settings.archive.confirmTitle', { name: project.name })"
+      :description="t('settings.archive.confirmDescription')"
+      :close-label="t('settings.archive.confirmClose')"
+    >
+      <template #actions>
+        <MbButton variant="secondary" autofocus @click="confirmingArchive = false">{{
+          t('settings.archive.confirmCancel')
+        }}</MbButton>
+        <MbButton @click="archive">{{ t('settings.archive.confirm') }}</MbButton>
+      </template>
+    </MbDialog>
     <LabelDialog v-model:open="editing" :project="project" :label="editingLabel" :labels="labels" />
     <MbDialog
       v-model:open="confirmingDelete"
@@ -114,6 +223,32 @@ async function deleteLabel() {
 </template>
 
 <style scoped>
+section + section {
+  margin-block-start: var(--mb-space-6);
+}
+
+.details h2,
+.archive h2 {
+  margin-block: 0 var(--mb-space-3);
+}
+
+.details-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mb-space-3);
+  max-inline-size: 40rem;
+}
+
+.details-form > :first-child {
+  flex: 1 1 16rem;
+}
+
+.archive p {
+  max-inline-size: 40rem;
+  margin-block: 0 var(--mb-space-3);
+}
+
 .section-head {
   display: flex;
   flex-wrap: wrap;

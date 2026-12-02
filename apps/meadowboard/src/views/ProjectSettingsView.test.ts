@@ -142,4 +142,71 @@ describe('ProjectSettingsView', () => {
     expect(wrapper.get('h1').text()).toBe('Page not found');
     wrapper.unmount();
   });
+
+  it('renames the project, trimming the name, and shows the key as fixed', async () => {
+    const { wrapper, engine } = await open();
+    const details = wrapper.get('section[aria-labelledby="settings-details"]');
+    expect(details.text()).toContain('The key WEB prefixes item numbers');
+    const input = details.get('input');
+    expect((input.element as HTMLInputElement).value).toBe('Website');
+    await input.setValue('  Marketing site ');
+    await details.get('form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'updateProject',
+      args: { project_id: 'p1', fields: { name: 'Marketing site' } },
+    });
+    expect(wrapper.get('h1').text()).toBe('Marketing site');
+    wrapper.unmount();
+  });
+
+  it('rejects an empty project name and queues nothing for an unchanged one', async () => {
+    const { wrapper, engine } = await open();
+    const details = wrapper.get('section[aria-labelledby="settings-details"]');
+    await details.get('input').setValue('   ');
+    await details.get('form').trigger('submit');
+    await flush();
+    expect(details.text()).toContain('Enter a name.');
+    expect(document.activeElement).toBe(details.get('input').element);
+    await details.get('input').setValue('Website');
+    await details.get('form').trigger('submit');
+    await flush();
+    expect(details.text()).not.toContain('Enter a name.');
+    expect(engine.pendingMutations).toEqual([]);
+    wrapper.unmount();
+  });
+
+  it('archives after confirming, then restores, keeping focus in the section', async () => {
+    const { wrapper, engine } = await open();
+    await clickButton(wrapper, 'Archive project');
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.text()).toContain('Archive Website?');
+    expect(document.activeElement?.textContent?.trim()).toBe('Keep active');
+    await dialog
+      .findAll('button')
+      .find((b) => b.text() === 'Archive project')!
+      .trigger('click');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'archiveProject',
+      args: { project_id: 'p1' },
+    });
+    expect(engine.get('project', 'p1')?.archived_at).toEqual(expect.any(String));
+    expect(wrapper.get('.title-row').text()).toContain('Archived');
+    expect(wrapper.find('[data-label-edit]').exists()).toBe(false);
+    expect(
+      wrapper.get('section[aria-labelledby="settings-details"] input').attributes(),
+    ).toHaveProperty('readonly');
+    expect(document.activeElement?.textContent?.trim()).toBe('Restore project');
+
+    await clickButton(wrapper, 'Restore project');
+    expect(engine.pendingMutations[1]).toMatchObject({
+      name: 'unarchiveProject',
+      args: { project_id: 'p1' },
+    });
+    expect(engine.get('project', 'p1')?.archived_at).toBeNull();
+    expect(wrapper.get('.title-row').text()).toContain('New item');
+    expect(document.activeElement?.textContent?.trim()).toBe('Archive project');
+    wrapper.unmount();
+  });
 });
