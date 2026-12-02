@@ -9,6 +9,7 @@ catalog:
   '@types/node': ^26.6.11
   '@vitejs/plugin-vue': ^6.1.1
   '@vue/test-utils': ^2.4.6
+  fake-indexeddb: ^6.2.8
   happy-dom: ^21.0.4
   intl-messageformat: ^12.2.1
   typescript: ^6.0.3
