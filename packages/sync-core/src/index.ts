@@ -5,6 +5,15 @@ export {
   type HttpTransportOptions,
   type Problem,
 } from './client/http.ts';
+export {
+  MAX_IN_FLIGHT,
+  SYNC_SUBPROTOCOL,
+  SyncStream,
+  type Presence,
+  type SocketLike,
+  type StreamStatus,
+  type SyncStreamOptions,
+} from './client/stream.ts';
 export { SyncClient, type SyncClientOptions, type SyncStatus } from './client/client.ts';
 export { CursorTooOldError, type EventPage, type SyncTransport } from './client/transport.ts';
 export { itemEffects } from './effects/items.ts';
