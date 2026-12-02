@@ -4,5 +4,11 @@
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": ["vite-plus/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "playground/**/*.ts",
+    "playground/**/*.vue",
+    "vite.config.ts"
+  ]
 }
