@@ -13,8 +13,10 @@ export type StatusCategory = 'backlog' | 'todo' | 'in_progress' | 'done' | 'canc
 /** A workflow state of one project. */
 export interface Status extends LocalRecord {
   project_id: string;
-  /** A message key for default statuses, or the name a project gave it. */
-  name_key: string;
+  /** Message key of a default status; null when the status has a custom name. */
+  name_key: string | null;
+  /** The custom name, or null for a default status. */
+  name: string | null;
   category: StatusCategory;
   position: number;
 }
@@ -28,6 +30,7 @@ export interface Item extends LocalRecord {
   status_id: string;
   /** 0 none, 1 urgent, 2 high, 3 medium, 4 low. */
   priority?: number;
+  label_ids?: string[];
   /** Fractional index; compare as a byte string. */
   rank?: string;
   version: number;

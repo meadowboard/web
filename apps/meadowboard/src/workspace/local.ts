@@ -1,4 +1,4 @@
-import { IndexedDbStorage, MemoryStorage, SyncEngine } from '@meadowboard/sync-core';
+import { IndexedDbStorage, itemEffects, MemoryStorage, SyncEngine } from '@meadowboard/sync-core';
 
 /**
  * The name of the local database. Until sign-in exists there is one; it will become one
@@ -12,11 +12,14 @@ export const LOCAL_DATABASE = 'meadowboard';
  */
 export async function openLocalEngine(): Promise<SyncEngine> {
   try {
-    const engine = new SyncEngine({ storage: new IndexedDbStorage({ name: LOCAL_DATABASE }) });
+    const engine = new SyncEngine({
+      storage: new IndexedDbStorage({ name: LOCAL_DATABASE }),
+      effects: itemEffects,
+    });
     await engine.load();
     return engine;
   } catch {
-    const engine = new SyncEngine({ storage: new MemoryStorage() });
+    const engine = new SyncEngine({ storage: new MemoryStorage(), effects: itemEffects });
     await engine.load();
     return engine;
   }

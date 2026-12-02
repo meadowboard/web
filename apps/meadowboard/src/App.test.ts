@@ -116,7 +116,8 @@ describe('App shell', () => {
           record: {
             id: 's1',
             project_id: 'p1',
-            name_key: 'In review',
+            name_key: null,
+            name: 'In review',
             category: 'in_progress',
             position: 1,
           },

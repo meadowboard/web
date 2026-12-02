@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
-import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
@@ -11,6 +10,7 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import NotFoundView from './NotFoundView.vue';
+import ProjectHeader from './ProjectHeader.vue';
 import { statusName } from './status-name.ts';
 
 const props = defineProps<{ projectKey: string }>();
@@ -33,15 +33,7 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 
 <template>
   <template v-if="project">
-    <nav :aria-label="t('nav.breadcrumb')" class="breadcrumb">
-      <ol>
-        <li>
-          <RouterLink :to="{ name: 'projects' }">{{ t('projects.heading') }}</RouterLink>
-        </li>
-        <li aria-current="page">{{ project.name }}</li>
-      </ol>
-    </nav>
-    <h1 tabindex="-1">{{ project.name }}</h1>
+    <ProjectHeader :project="project" />
     <p v-if="items.length === 0" class="empty">{{ t('items.empty') }}</p>
     <!-- Focusable so keyboard users can scroll the table sideways on narrow screens. -->
     <div v-else class="table-scroll" role="region" tabindex="0" :aria-labelledby="captionId">
@@ -77,25 +69,6 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 </template>
 
 <style scoped>
-.breadcrumb ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
-  margin: 0 0 var(--mb-space-2);
-  padding: 0;
-  list-style: none;
-  color: var(--mb-color-text-muted);
-}
-
-.breadcrumb li + li::before {
-  content: '/';
-  margin-inline-end: var(--mb-space-2);
-}
-
-.breadcrumb a {
-  color: var(--mb-color-link);
-}
-
 .empty {
   color: var(--mb-color-text-muted);
 }

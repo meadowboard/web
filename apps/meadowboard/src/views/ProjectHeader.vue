@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import { RouterLink } from 'vue-router';
+import { useI18n } from '../i18n/index.ts';
+import type { Project } from '../workspace/index.ts';
+
+defineProps<{ project: Project }>();
+const { t } = useI18n();
+</script>
+
+<template>
+  <nav :aria-label="t('nav.breadcrumb')" class="breadcrumb">
+    <ol>
+      <li>
+        <RouterLink :to="{ name: 'projects' }">{{ t('projects.heading') }}</RouterLink>
+      </li>
+      <li aria-current="page">{{ project.name }}</li>
+    </ol>
+  </nav>
+  <h1 tabindex="-1">{{ project.name }}</h1>
+  <nav :aria-label="t('views.label')" class="views">
+    <ul>
+      <li>
+        <RouterLink
+          :to="{ name: 'project', params: { projectKey: project.key } }"
+          exact-active-class="current"
+        >
+          {{ t('views.list') }}
+        </RouterLink>
+      </li>
+      <li>
+        <RouterLink
+          :to="{ name: 'board', params: { projectKey: project.key } }"
+          exact-active-class="current"
+        >
+          {{ t('views.board') }}
+        </RouterLink>
+      </li>
+    </ul>
+  </nav>
+</template>
+
+<style scoped>
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  margin: 0 0 var(--mb-space-2);
+  padding: 0;
+  list-style: none;
+  color: var(--mb-color-text-muted);
+}
+
+.breadcrumb li + li::before {
+  content: '/';
+  margin-inline-end: var(--mb-space-2);
+}
+
+.breadcrumb a {
+  color: var(--mb-color-link);
+}
+
+.views ul {
+  display: flex;
+  gap: var(--mb-space-2);
+  margin: 0 0 var(--mb-space-4);
+  padding: 0;
+  list-style: none;
+  border-block-end: 1px solid var(--mb-color-border);
+}
+
+.views a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target-size);
+  padding-inline: var(--mb-space-3);
+  border-block-end: 3px solid transparent;
+  color: var(--mb-color-text);
+  text-decoration: none;
+}
+
+.views a:hover {
+  text-decoration: underline;
+}
+
+/* The current view is marked by a bar and weight, not colour alone. */
+.views a.current {
+  border-block-end-color: var(--mb-color-accent);
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .views a.current {
+    border-block-end-color: Highlight;
+  }
+}
+</style>
