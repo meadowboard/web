@@ -92,6 +92,21 @@ test('keyboard only: read and add comments', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Comments' }).getByRole('article')).toHaveCount(3);
 });
 
+test('keyboard only: assign an agent, then unassign', async ({ page }) => {
+  await openItem(page);
+  const assignee = page.getByRole('combobox', { name: 'Assignee' });
+  await expect(assignee.locator('option:checked')).toHaveText('Unassigned');
+  await assignee.focus();
+  await assignee.selectOption({ label: 'Triage bot' });
+  await expect(page.getByRole('status')).toHaveText('Assigned to Triage bot.');
+  await page.reload();
+  await expect(
+    page.getByRole('combobox', { name: 'Assignee' }).locator('option:checked'),
+  ).toHaveText('Triage bot');
+  await page.getByRole('combobox', { name: 'Assignee' }).selectOption({ label: 'Unassigned' });
+  await expect(page.getByRole('status')).toHaveText('Unassigned.');
+});
+
 test('an empty title is refused with an error on the field', async ({ page }) => {
   await openItem(page);
   await page.getByRole('textbox', { name: 'Title' }).fill('');

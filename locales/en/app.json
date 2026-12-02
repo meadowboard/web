@@ -73,5 +73,12 @@
   "comments.submit": "Comment",
   "comments.added": "Comment added.",
   "comments.error.required": "Write a comment first.",
-  "comments.error.tooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}"
+  "comments.error.tooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}",
+  "item.field.assignee": "Assignee",
+  "item.unassigned": "Unassigned",
+  "item.assigneeGroup.human": "People",
+  "item.assigneeGroup.agent": "Agents",
+  "item.assigneeGroup.app": "Apps",
+  "item.assigned": "Assigned to {name}.",
+  "item.unassignedAnnouncement": "Unassigned."
 }

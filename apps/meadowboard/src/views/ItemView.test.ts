@@ -152,6 +152,27 @@ describe('ItemView', () => {
     expect(wrapper.get('.new textarea').attributes('aria-invalid')).toBe('true');
   });
 
+  it('assigns people and agents, grouped and sorted, and unassigns', async () => {
+    const { wrapper, engine } = await open();
+    const select = wrapper.get(`select[id$="-assignee"]`);
+    expect(
+      select
+        .findAll('optgroup')
+        .map((g) => [g.attributes('label'), g.findAll('option').map((o) => o.text())]),
+    ).toEqual([
+      ['People', ['Alex']],
+      ['Agents', ['Bot']],
+    ]);
+    await select.setValue('a2');
+    await flush();
+    await select.setValue('');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      ['assign', { item_id: 'i1', assignee_actor_id: 'a2' }, { item_version: 4 }],
+      ['assign', { item_id: 'i1', assignee_actor_id: null }, { item_version: 4 }],
+    ]);
+  });
+
   it('shows labels in the list', async () => {
     const { wrapper } = await open('/projects/WEB');
     expect(wrapper.get('tbody ul').attributes('aria-label')).toBe('Labels');

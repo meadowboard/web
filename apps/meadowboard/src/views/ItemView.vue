@@ -4,7 +4,15 @@ import { computed, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
+import {
+  useEngine,
+  useRecords,
+  type Actor,
+  type Item,
+  type Project,
+  type Status,
+} from '../workspace/index.ts';
 import ItemComments from './ItemComments.vue';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
@@ -114,6 +122,34 @@ async function toggleLabel(labelId: string, event: Event) {
   announce(t(checked ? 'item.labelAdded' : 'item.labelRemoved', { label: label.name }));
 }
 
+const actors = useRecords<Actor>('actor');
+const assigneeGroups = computed(() => {
+  const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
+  return (['human', 'agent', 'app'] as const).map((kind) => ({
+    kind,
+    actors: actors.value
+      .filter((actor) => actor.kind === kind)
+      .toSorted((a, b) => collator.compare(a.display_name, b.display_name)),
+  }));
+});
+
+async function setAssignee(event: Event) {
+  const value = (event.target as HTMLSelectElement).value;
+  const assignee = value === '' ? null : (actors.value.find((a) => a.id === value) ?? undefined);
+  if (!item.value || assignee === undefined) return;
+  if ((item.value.assignee_actor_id ?? null) === (assignee?.id ?? null)) return;
+  await engine.mutate(
+    'assign',
+    { item_id: item.value.id, assignee_actor_id: assignee?.id ?? null },
+    base(),
+  );
+  announce(
+    assignee
+      ? t('item.assigned', { name: assignee.display_name })
+      : t('item.unassignedAnnouncement'),
+  );
+}
+
 async function setPriority(event: Event) {
   const priority = Number((event.target as HTMLSelectElement).value);
   if (!item.value || priority === (item.value.priority ?? 0)) return;
@@ -178,6 +214,26 @@ async function setPriority(event: Event) {
             <option v-for="p in PRIORITIES" :key="p" :value="String(p)">
               {{ t('items.priority', { priority: String(p) }) }}
             </option>
+          </select>
+        </div>
+        <div class="field">
+          <label :for="`${id}-assignee`">{{ t('item.field.assignee') }}</label>
+          <select
+            :id="`${id}-assignee`"
+            :value="item.assignee_actor_id ?? ''"
+            @change="setAssignee"
+          >
+            <option value="">{{ t('item.unassigned') }}</option>
+            <template v-for="group in assigneeGroups" :key="group.kind">
+              <optgroup
+                v-if="group.actors.length > 0"
+                :label="t(`item.assigneeGroup.${group.kind}`)"
+              >
+                <option v-for="actor in group.actors" :key="actor.id" :value="actor.id">
+                  {{ actor.display_name }}
+                </option>
+              </optgroup>
+            </template>
           </select>
         </div>
         <fieldset v-if="projectLabels.length > 0" class="label-choices">
