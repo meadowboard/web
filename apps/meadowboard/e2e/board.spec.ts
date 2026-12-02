@@ -39,11 +39,13 @@ test('keyboard only: move a card to another column and keep focus on it', async 
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu', { name: 'Move Pick the hero illustration' });
   await expect(menu.getByRole('menuitem')).toHaveText([
+    'Down one place',
     'To Backlog',
     'To In progress',
     'To In review',
     'To Done',
   ]);
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
@@ -55,6 +57,33 @@ test('keyboard only: move a card to another column and keep focus on it', async 
   await expect(page.getByRole('status')).toHaveText(
     'Moved Pick the hero illustration to In review.',
   );
+});
+
+test('keyboard only: reorder a card within its column, and the order survives a reload', async ({
+  page,
+}) => {
+  await openBoard(page);
+  const move = page.getByRole('button', { name: 'Move Pick the hero illustration' });
+  await move.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'Move Pick the hero illustration' });
+  await expect(menu.getByRole('menuitem').first()).toHaveText('Down one place');
+  await page.keyboard.press('Enter');
+
+  const cards = column(page, 'To do').getByRole('heading', { level: 3 });
+  await expect(cards).toHaveText(['Set up the contact form', 'Pick the hero illustration']);
+  await expect(move).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText(
+    'Moved Pick the hero illustration to position 2 of 2.',
+  );
+
+  await move.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu.getByRole('menuitem').first()).toHaveText('Up one place');
+  await page.keyboard.press('Escape');
+
+  await page.reload();
+  await expect(cards).toHaveText(['Set up the contact form', 'Pick the hero illustration']);
 });
 
 test('pointer: move a card with two clicks, and the change survives a reload', async ({ page }) => {

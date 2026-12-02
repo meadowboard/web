@@ -107,5 +107,8 @@
   "item.delete.close": "Close",
   "item.delete.cancel": "Keep item",
   "item.delete.confirm": "Delete item",
-  "item.deleted": "Deleted {title}."
+  "item.deleted": "Deleted {title}.",
+  "board.move.up": "Up one place",
+  "board.move.down": "Down one place",
+  "board.reordered": "Moved {title} to position {position} of {count}."
 }

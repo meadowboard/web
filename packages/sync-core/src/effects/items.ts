@@ -8,6 +8,7 @@ import {
   setCustomField,
   type Tables,
 } from '../tables.ts';
+import { rankBetween } from './rank.ts';
 
 /**
  * Optimistic effects of the item and comment mutations, each exactly as its mutation spec
@@ -55,6 +56,19 @@ function rankAfterLast(view: Tables, projectId: unknown): string {
   return `${last}~`;
 }
 
+/** The target project's first status in the given category (see `specs/data-model.md`). */
+function statusInCategory(view: Tables, projectId: unknown, category: unknown): string | undefined {
+  return listRecords(view, 'status')
+    .filter((s) => s.project_id === projectId && s.category === category)
+    .toSorted((a, b) => Number(a.position) - Number(b.position))[0]?.id;
+}
+
+const byRank = (a: LocalRecord, b: LocalRecord) => {
+  const left = typeof a.rank === 'string' ? a.rank : '';
+  const right = typeof b.rank === 'string' ? b.rank : '';
+  return left < right ? -1 : left > right ? 1 : 0;
+};
+
 const has = (args: Record<string, unknown>, key: string) => key in args;
 
 export const itemEffects: Record<string, OptimisticEffect> = {
@@ -86,6 +100,53 @@ export const itemEffects: Record<string, OptimisticEffect> = {
     purge(view, 'item', id);
     for (const child of listRecords(view, 'item')) {
       if (child.parent_item_id === id) putRecord(view, 'item', { ...child, parent_item_id: null });
+    }
+  },
+
+  moveItem(view, args) {
+    const item = getRecord(view, 'item', String(args.item_id));
+    if (!item) return;
+    const target = has(args, 'project_id') ? args.project_id : item.project_id;
+    const changesProject = target !== item.project_id;
+    let rank = item.rank;
+    if (has(args, 'after_item_id')) {
+      const others = listRecords(view, 'item')
+        .filter((other) => other.project_id === target && other.id !== item.id)
+        .toSorted(byRank);
+      const index =
+        args.after_item_id === null ? -1 : others.findIndex((o) => o.id === args.after_item_id);
+      // An anchor the client does not have: leave the position to the server.
+      if (args.after_item_id === null || index >= 0) {
+        const before = index >= 0 ? others[index]?.rank : undefined;
+        const after = others[index + 1]?.rank;
+        rank =
+          rankBetween(
+            typeof before === 'string' ? before : undefined,
+            typeof after === 'string' ? after : undefined,
+          ) ?? rank;
+      }
+    } else if (changesProject) {
+      rank = rankAfterLast(view, target);
+    }
+    if (!changesProject) {
+      putRecord(view, 'item', { ...item, rank });
+      return;
+    }
+    const category = getRecord(view, 'status', String(item.status_id))?.category;
+    putRecord(view, 'item', {
+      ...item,
+      project_id: target,
+      rank,
+      number: null,
+      status_id: statusInCategory(view, target, category) ?? defaultStatus(view, target) ?? null,
+      label_ids: [],
+      cycle_id: null,
+      parent_item_id: null,
+    });
+    for (const child of listRecords(view, 'item')) {
+      if (child.parent_item_id === item.id) {
+        putRecord(view, 'item', { ...child, parent_item_id: null });
+      }
     }
   },
 

@@ -83,6 +83,35 @@ describe('itemEffects', () => {
     expect(getRecord(tables, 'item', 'i1')).toEqual({ ...base, custom_fields: after });
   });
 
+  it('moveItem places an item between its new neighbours', () => {
+    const tables = view();
+    putRecord(tables, 'item', { ...base, id: 'i3', number: 9, rank: 'a3' });
+    itemEffects.moveItem!(tables, { item_id: 'i2', after_item_id: 'i1' }, context);
+    const rank = String(getRecord(tables, 'item', 'i2')!.rank);
+    expect(rank > 'a1' && rank < 'a3').toBe(true);
+    itemEffects.moveItem!(tables, { item_id: 'i3', after_item_id: null }, context);
+    expect(String(getRecord(tables, 'item', 'i3')!.rank) < 'a1').toBe(true);
+    expect(getRecord(tables, 'item', 'i3')!.version).toBe(4);
+  });
+
+  it('moveItem to another project maps the status and clears project-bound fields', () => {
+    const tables = view();
+    putRecord(tables, 'status', { id: 's9', project_id: 'p2', category: 'backlog', position: 0 });
+    putRecord(tables, 'item', { ...base, id: 'i9', project_id: 'p2', rank: 'm' });
+    itemEffects.moveItem!(tables, { item_id: 'i1', project_id: 'p2' }, context);
+    expect(getRecord(tables, 'item', 'i1')).toEqual({
+      ...base,
+      project_id: 'p2',
+      number: null,
+      status_id: 's9',
+      label_ids: [],
+      cycle_id: null,
+      parent_item_id: null,
+      rank: 'm~',
+    });
+    expect(getRecord(tables, 'item', 'i2')!.parent_item_id).toBeNull();
+  });
+
   it('creates an item with defaults, the backlog status and a rank after the last item', () => {
     const tables = run('createItem', { item_id: 'i9', project_id: 'p1', title: ' New ' });
     const item = getRecord(tables, 'item', 'i9')!;

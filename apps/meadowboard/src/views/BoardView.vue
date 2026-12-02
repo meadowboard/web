@@ -50,13 +50,51 @@ usePageTitle(() =>
 
 const board = ref<HTMLElement>();
 
+const UP = 'order:up';
+const DOWN = 'order:down';
+
+/** The item's column, in board order. */
+function columnOf(item: Item): Item[] {
+  return columns.value.find((c) => c.status.id === item.status_id)?.items ?? [];
+}
+
 function moveTargets(item: Item) {
-  return statuses.value
-    .filter((s) => s.id !== item.status_id)
-    .map((s) => ({ id: s.id, label: t('board.move.to', { status: statusName(i18n, s) }) }));
+  const column = columnOf(item);
+  const index = column.findIndex((i) => i.id === item.id);
+  return [
+    ...(index > 0 ? [{ id: UP, label: t('board.move.up') }] : []),
+    ...(index >= 0 && index < column.length - 1 ? [{ id: DOWN, label: t('board.move.down') }] : []),
+    ...statuses.value
+      .filter((s) => s.id !== item.status_id)
+      .map((s) => ({ id: s.id, label: t('board.move.to', { status: statusName(i18n, s) }) })),
+  ];
+}
+
+/** Moves a card one place up or down in its column, using moveItem's after_item_id. */
+async function reorder(item: Item, direction: typeof UP | typeof DOWN) {
+  const column = columnOf(item);
+  const index = column.findIndex((i) => i.id === item.id);
+  // Up: after the card two places above (or first). Down: after the next card.
+  const anchor = direction === UP ? (column[index - 2]?.id ?? null) : column[index + 1]?.id;
+  if (anchor === undefined) return;
+  await engine.mutate('moveItem', { item_id: item.id, after_item_id: anchor });
+  await nextTick();
+  const position = columnOf(item).findIndex((i) => i.id === item.id) + 1;
+  announce(t('board.reordered', { title: item.title, position, count: column.length }));
+  focusMoveButton(item);
+}
+
+function focusMoveButton(item: Item) {
+  board.value
+    ?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(item.id)}"] [aria-haspopup="menu"]`)
+    ?.focus();
 }
 
 async function move(item: Item, statusId: string) {
+  if (statusId === UP || statusId === DOWN) {
+    await reorder(item, statusId);
+    return;
+  }
   const status = statuses.value.find((s) => s.id === statusId);
   if (!status) return;
   const confirmed = engine.getConfirmed('item', item.id);
@@ -68,9 +106,7 @@ async function move(item: Item, statusId: string) {
   announce(t('board.moved', { title: item.title, status: statusName(i18n, status) }));
   // The card is now in another column; keep focus on its move button there.
   await nextTick();
-  board.value
-    ?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(item.id)}"] [aria-haspopup="menu"]`)
-    ?.focus();
+  focusMoveButton(item);
 }
 </script>
 
