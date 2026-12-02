@@ -107,6 +107,34 @@ test('keyboard only: assign an agent, then unassign', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('Unassigned.');
 });
 
+test('keyboard only: delete an item after confirming', async ({ page }) => {
+  await openItem(page);
+  const remove = page.getByRole('button', { name: 'Delete item' });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Delete “Pick the hero illustration”?' });
+  await expect(dialog.getByRole('button', { name: 'Keep item' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(remove).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await dialog.getByRole('button', { name: 'Delete item' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Deleted Pick the hero illustration.');
+  await expect(page.getByRole('rowheader', { name: 'Pick the hero illustration' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('rowheader', { name: 'Pick the hero illustration' })).toHaveCount(0);
+});
+
+test('the delete confirmation has no axe violations', async ({ page }) => {
+  await openItem(page);
+  await page.getByRole('button', { name: 'Delete item' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expectNoAxeViolations(page);
+});
+
 test('an empty title is refused with an error on the field', async ({ page }) => {
   await openItem(page);
   await page.getByRole('textbox', { name: 'Title' }).fill('');
