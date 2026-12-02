@@ -22,6 +22,12 @@ export interface FieldChange {
   to: unknown;
 }
 
+/** The change of a set-valued field such as `label_ids`. */
+export interface SetChange {
+  added?: unknown[];
+  removed?: unknown[];
+}
+
 export interface SyncEvent {
   seq: number;
   id: string;
@@ -33,13 +39,8 @@ export interface SyncEvent {
   on_behalf_of?: ActorRef;
   subject: Subject;
   mutation?: { name: string; client_mutation_id: string };
-  payload: {
-    /** Full record, on `*.created` events. */
-    snapshot?: LocalRecord;
-    /** Field-level before and after values, on `*.updated` events. */
-    changes?: Record<string, FieldChange>;
-    [key: string]: unknown;
-  };
+  /** The `<Type>Payload` schema of the event type, for example `ItemUpdatedPayload`. */
+  payload: Record<string, unknown>;
 }
 
 export interface Mutation {
@@ -58,6 +59,22 @@ export interface MutationResult {
   seq?: number;
   /** Message key explaining a rejection or conflict, for the user's locale. */
   reason_key?: string;
+  /** On `conflict`: the current server values of the fields the mutation touches. */
+  current?: Record<string, unknown>;
+}
+
+/** The `Snapshot` schema: everything the caller may see in the requested projects at `seq`. */
+export interface Snapshot {
+  seq: number;
+  projects: LocalRecord[];
+  statuses: LocalRecord[];
+  labels: LocalRecord[];
+  cycles: LocalRecord[];
+  items: LocalRecord[];
+  item_links: { from_item_id: string; to_item_id: string; kind: string }[];
+  comments: LocalRecord[];
+  attachments: LocalRecord[];
+  actors: LocalRecord[];
 }
 
 /** A record in the local store. Every record has an `id`; other fields depend on its kind. */

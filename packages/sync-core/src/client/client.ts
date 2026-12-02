@@ -38,7 +38,6 @@ export class SyncClient {
   private failures = 0;
   private started = false;
   private after: number | null = null;
-  private readonly sent = new Set<string>();
   private currentStatus: SyncStatus = 'idle';
   private readonly listeners = new Set<(status: SyncStatus) => void>();
 
@@ -108,7 +107,6 @@ export class SyncClient {
         this.setStatus('idle');
       } catch {
         this.failures += 1;
-        this.sent.clear();
         this.setStatus('offline');
         this.schedule(this.retryDelay());
         return;
@@ -119,17 +117,16 @@ export class SyncClient {
 
   private async bootstrap(): Promise<void> {
     const snapshot = await this.transport.snapshot(this.options.scopes);
-    await this.engine.applySnapshot(snapshot.records, snapshot.seq);
+    await this.engine.applySnapshot(snapshot);
     this.after = snapshot.seq;
   }
 
   private async push(): Promise<void> {
-    for (const mutation of [...this.engine.pendingMutations]) {
-      const id = mutation.client_mutation_id;
-      if (this.sent.has(id)) continue;
+    // Answered mutations drop out of `unanswered`, so nothing is sent twice in one connection;
+    // after a failure, everything still unanswered is resent in order.
+    for (const mutation of this.engine.unanswered) {
       const result = await this.transport.submit(mutation);
-      this.sent.add(id);
-      await this.engine.settle(id, result);
+      await this.engine.settle(mutation.client_mutation_id, result);
     }
   }
 
@@ -146,9 +143,6 @@ export class SyncClient {
         continue;
       }
       if (page.events.length > 0) await this.engine.applyEvents(page.events);
-      for (const event of page.events) {
-        if (event.mutation) this.sent.delete(event.mutation.client_mutation_id);
-      }
       this.after = Math.max(page.next_after, this.engine.lastSeq ?? 0);
       if (page.events.length < limit) return;
     }

@@ -1,11 +1,29 @@
-import type { LocalRecord, SyncEvent } from './protocol.ts';
+import type { FieldChange, LocalRecord, SetChange, SyncEvent } from './protocol.ts';
 
-/** Records by kind (`project`, `item`, `comment`…) and id. */
+/** Records by kind (`project`, `item`, `item_link`, `comment`…) and id. */
 export type Tables = Map<string, Map<string, LocalRecord>>;
 
 export interface RecordKey {
   kind: string;
   id: string;
+}
+
+/** Snapshot table names and the record kind each holds (the event subject kinds). */
+export const SNAPSHOT_TABLES = {
+  projects: 'project',
+  statuses: 'status',
+  labels: 'label',
+  cycles: 'cycle',
+  items: 'item',
+  item_links: 'item_link',
+  comments: 'comment',
+  attachments: 'attachment',
+  actors: 'actor',
+} as const;
+
+/** Item links have no id of their own; this one is derived from their identity. */
+export function itemLinkId(link: { from_item_id: unknown; to_item_id: unknown; kind: unknown }) {
+  return `${String(link.from_item_id)}|${String(link.to_item_id)}|${String(link.kind)}`;
 }
 
 /** Which kinds hang off a parent record, through which field. Purging a parent purges these. */
@@ -19,6 +37,8 @@ export const CHILDREN: Record<string, { kind: string; field: string }[]> = {
   item: [
     { kind: 'comment', field: 'item_id' },
     { kind: 'attachment', field: 'item_id' },
+    { kind: 'item_link', field: 'from_item_id' },
+    { kind: 'item_link', field: 'to_item_id' },
   ],
 };
 
@@ -28,6 +48,10 @@ export function cloneTables(tables: Tables): Tables {
 
 export function getRecord(tables: Tables, kind: string, id: string): LocalRecord | undefined {
   return tables.get(kind)?.get(id);
+}
+
+export function listRecords(tables: Tables, kind: string): LocalRecord[] {
+  return [...(tables.get(kind)?.values() ?? [])];
 }
 
 export function putRecord(tables: Tables, kind: string, record: LocalRecord): void {
@@ -48,47 +72,143 @@ export function purge(tables: Tables, kind: string, id: string): RecordKey[] {
   const removed: RecordKey[] = [];
   if (deleteRecord(tables, kind, id)) removed.push({ kind, id });
   for (const child of CHILDREN[kind] ?? []) {
-    for (const record of [...(tables.get(child.kind)?.values() ?? [])]) {
+    for (const record of listRecords(tables, child.kind)) {
       if (record[child.field] === id) removed.push(...purge(tables, child.kind, record.id));
     }
   }
   return removed;
 }
 
-/** The action of an event type: `item.updated` → `updated`. */
-function eventAction(type: string): string {
-  return type.slice(type.lastIndexOf('.') + 1);
+function isSetChange(change: FieldChange | SetChange): change is SetChange {
+  return 'added' in change || 'removed' in change;
 }
 
-/**
- * Applies one server event to the tables. Returns the keys it touched (written or removed),
- * so storage can persist exactly those.
- */
-export function applyEvent(
-  tables: Tables,
-  event: SyncEvent,
-): { put: RecordKey[]; removed: RecordKey[] } {
-  const { kind, id } = event.subject;
-  const key = { kind, id };
-
-  if (event.type === 'access.revoked') return { put: [], removed: purge(tables, kind, id) };
-
-  switch (eventAction(event.type)) {
-    case 'created': {
-      const snapshot = event.payload.snapshot ?? { id };
-      putRecord(tables, kind, { ...snapshot, id });
-      return { put: [key], removed: [] };
-    }
-    case 'deleted':
-      return { put: [], removed: purge(tables, kind, id) };
-    default: {
-      const changes = event.payload.changes;
-      const current = getRecord(tables, kind, id);
-      if (!changes || !current) return { put: [], removed: [] };
-      const next: LocalRecord = { ...current };
-      for (const [field, change] of Object.entries(changes)) next[field] = change.to;
-      putRecord(tables, kind, next);
-      return { put: [key], removed: [] };
+/** Applies `{ from, to }` and `{ added, removed }` changes to a copy of the record. */
+export function applyChanges(
+  record: LocalRecord,
+  changes: Record<string, FieldChange | SetChange>,
+): LocalRecord {
+  const next: LocalRecord = { ...record };
+  for (const [field, change] of Object.entries(changes)) {
+    if (isSetChange(change)) {
+      const current = Array.isArray(next[field]) ? (next[field] as unknown[]) : [];
+      const removed = new Set(change.removed ?? []);
+      const kept = current.filter((value) => !removed.has(value));
+      next[field] = [...kept, ...(change.added ?? []).filter((value) => !kept.includes(value))];
+    } else {
+      next[field] = change.to;
     }
   }
+  return next;
+}
+
+/** Records written and removed while applying an event. */
+export interface Touched {
+  put: RecordKey[];
+  removed: RecordKey[];
+}
+
+/** The payload property that holds the full record on create events. */
+const CREATED_RECORD: Record<string, string> = {
+  'project.created': 'project',
+  'status.created': 'status',
+  'label.created': 'label',
+  'cycle.created': 'cycle',
+  'item.created': 'item',
+  'comment.created': 'comment',
+  'attachment.added': 'attachment',
+};
+
+const DELETED = new Set([
+  'status.deleted',
+  'label.deleted',
+  'cycle.deleted',
+  'item.deleted',
+  'comment.deleted',
+  'attachment.removed',
+]);
+
+/**
+ * Applies one server event to the tables (see `specs/events.md`). Unknown event types are
+ * skipped, as the spec requires. Returns the keys it wrote or removed, so storage can
+ * persist exactly those.
+ */
+export function applyEvent(tables: Tables, event: SyncEvent): Touched {
+  const touched: Touched = { put: [], removed: [] };
+  const { kind, id } = event.subject;
+  const payload = event.payload;
+  const put = (recordKind: string, record: LocalRecord) => {
+    putRecord(tables, recordKind, record);
+    touched.put.push({ kind: recordKind, id: record.id });
+  };
+  const update = (
+    recordKind: string,
+    recordId: string,
+    change: (r: LocalRecord) => LocalRecord,
+  ) => {
+    const current = getRecord(tables, recordKind, recordId);
+    if (current) put(recordKind, change(current));
+  };
+  const withVersion = (record: LocalRecord): LocalRecord =>
+    typeof payload.version === 'number' ? { ...record, version: payload.version } : record;
+
+  if (event.type === 'access.revoked' || DELETED.has(event.type)) {
+    touched.removed.push(...purge(tables, kind, id));
+    if (event.type === 'label.deleted') {
+      for (const item of listRecords(tables, 'item')) {
+        const labels = item.label_ids;
+        if (Array.isArray(labels) && labels.includes(id)) {
+          put('item', { ...item, label_ids: labels.filter((label) => label !== id) });
+        }
+      }
+    }
+    if (event.type === 'cycle.deleted') {
+      for (const item of listRecords(tables, 'item')) {
+        if (item.cycle_id === id) put('item', { ...item, cycle_id: null });
+      }
+    }
+    return touched;
+  }
+
+  const createdField = CREATED_RECORD[event.type];
+  if (createdField) {
+    const record = payload[createdField] as LocalRecord | undefined;
+    if (record) put(kind, { ...record, id });
+    if (event.type === 'project.created') {
+      for (const status of (payload.statuses as LocalRecord[] | undefined) ?? [])
+        put('status', status);
+    }
+    return touched;
+  }
+
+  switch (event.type) {
+    case 'project.archived':
+      update(kind, id, (r) => ({ ...r, archived_at: payload.archived_at }));
+      break;
+    case 'project.unarchived':
+      update(kind, id, (r) => ({ ...r, archived_at: null }));
+      break;
+    case 'item.link_added': {
+      const link = { from_item_id: id, to_item_id: payload.to_item_id, kind: payload.kind };
+      put('item_link', { id: itemLinkId(link), ...link });
+      update('item', id, withVersion);
+      break;
+    }
+    case 'item.link_removed': {
+      const linkId = itemLinkId({
+        from_item_id: id,
+        to_item_id: payload.to_item_id,
+        kind: payload.kind,
+      });
+      if (deleteRecord(tables, 'item_link', linkId))
+        touched.removed.push({ kind: 'item_link', id: linkId });
+      update('item', id, withVersion);
+      break;
+    }
+    default: {
+      const changes = payload.changes as Record<string, FieldChange | SetChange> | undefined;
+      if (changes) update(kind, id, (r) => withVersion(applyChanges(r, changes)));
+    }
+  }
+  return touched;
 }

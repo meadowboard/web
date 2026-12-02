@@ -35,7 +35,7 @@ describe('applyEvent', () => {
         seq: 1,
         type: 'item.created',
         subject: { kind: 'item', id: 'i3' },
-        payload: { snapshot: { id: 'i3', title: 'Three' } },
+        payload: { item: { id: 'i3', title: 'Three' } },
       }),
     );
     expect(getRecord(tables, 'item', 'i3')).toEqual({ id: 'i3', title: 'Three' });
