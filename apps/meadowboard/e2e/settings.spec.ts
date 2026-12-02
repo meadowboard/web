@@ -127,3 +127,24 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('an archived project offers no changes on the board or item page', async ({ page }) => {
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Archive project' }).click();
+  await page
+    .getByRole('dialog', { name: 'Archive Website?' })
+    .getByRole('button', { name: 'Archive project' })
+    .click();
+  await expect(page.getByRole('button', { name: 'Restore project' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Board' }).click();
+  await expect(page.getByRole('heading', { level: 3, name: 'Register the domain' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Move / })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Register the domain' }).click();
+  await expect(page.getByText("This item's project is archived")).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Status' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete item' })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+});

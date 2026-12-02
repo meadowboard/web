@@ -215,3 +215,40 @@ describe('ItemView', () => {
     expect(router.currentRoute.value.fullPath).toBe('/projects/WEB/items/i1');
   });
 });
+
+describe('ItemView in an archived project', () => {
+  it('shows the item read-only and offers no changes', async () => {
+    const archivedRecords = records.map((r) =>
+      r.kind === 'project' && r.record.id === 'p1'
+        ? { ...r, record: { ...r.record, archived_at: '2026-01-01T00:00:00Z' } }
+        : r,
+    );
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: archivedRecords,
+    });
+    expect(wrapper.text()).toContain(
+      "This item's project is archived, so the item can't be changed.",
+    );
+    const main = wrapper.get('main');
+    expect(main.get('input').attributes()).toHaveProperty('readonly');
+    expect(main.get('textarea').attributes()).toHaveProperty('readonly');
+    for (const select of main.findAll('select')) {
+      expect((select.element as HTMLSelectElement).disabled).toBe(true);
+    }
+    for (const box of main.findAll('input[type="checkbox"]')) {
+      expect((box.element as HTMLInputElement).disabled).toBe(true);
+    }
+    // Only buttons outside dialogs are on the page.
+    const buttons = main
+      .findAll('button')
+      .filter((b) => !b.element.closest('dialog'))
+      .map((b) => b.text());
+    expect(buttons).not.toContain('Save changes');
+    expect(buttons).not.toContain('Delete item');
+    expect(buttons).not.toContain('Comment');
+    expect(main.find('form.new').exists()).toBe(false);
+    expect(main.text()).toContain('Earlier');
+    wrapper.unmount();
+  });
+});

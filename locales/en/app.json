@@ -167,5 +167,6 @@
   "settings.archive.confirmDescription": "People and agents can still read it, but can't change it until it's restored.",
   "settings.archive.confirmClose": "Close",
   "settings.archive.confirmCancel": "Keep active",
-  "settings.archive.confirm": "Archive project"
+  "settings.archive.confirm": "Archive project",
+  "item.archivedNote": "This item's project is archived, so the item can't be changed."
 }

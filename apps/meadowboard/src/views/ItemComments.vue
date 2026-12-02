@@ -6,7 +6,7 @@ import { useI18n } from '../i18n/index.ts';
 import { useEngine, useRecords } from '../workspace/index.ts';
 import type { Actor, Comment } from '../workspace/index.ts';
 
-const props = defineProps<{ itemId: string }>();
+const props = defineProps<{ itemId: string; readOnly?: boolean }>();
 const i18n = useI18n();
 const { t } = i18n;
 const engine = useEngine();
@@ -87,7 +87,7 @@ async function submit() {
         </article>
       </li>
     </ol>
-    <form class="new" novalidate @submit.prevent="submit">
+    <form v-if="!readOnly" class="new" novalidate @submit.prevent="submit">
       <label :for="`${id}-body`">{{ t('comments.field') }}</label>
       <textarea
         :id="`${id}-body`"

@@ -29,6 +29,7 @@ const allStatuses = useRecords<Status>('status');
 
 const { ofItem } = useItemLabels();
 const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
+const archived = computed(() => Boolean(project.value?.archived_at));
 const statuses = computed(() =>
   allStatuses.value
     .filter((s) => s.project_id === project.value?.id)
@@ -142,7 +143,7 @@ async function move(item: Item, statusId: string) {
               <span v-else>{{ t('items.numberPending') }}</span>
               <span>{{ t('items.priority', { priority: String(item.priority ?? 0) }) }}</span>
             </p>
-            <MbMenuButton :items="moveTargets(item)" @select="move(item, $event)">
+            <MbMenuButton v-if="!archived" :items="moveTargets(item)" @select="move(item, $event)">
               <span aria-hidden="true">{{ t('board.move.button') }}</span>
               <span class="mb-visually-hidden">{{
                 t('board.move.label', { title: item.title })

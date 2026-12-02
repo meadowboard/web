@@ -127,4 +127,16 @@ describe('BoardView', () => {
     ]);
     wrapper.unmount();
   });
+
+  it('shows cards without Move menus when the project is archived', async () => {
+    const archivedRecords = records.map((r) =>
+      r.kind === 'project'
+        ? { ...r, record: { ...r.record, archived_at: '2026-01-01T00:00:00Z' } }
+        : r,
+    );
+    const { wrapper } = await mountApp({ path: '/projects/WEB/board', records: archivedRecords });
+    expect(columnsOf(wrapper)[0]!.cards).toEqual(['Pick font', 'Write copy']);
+    expect(wrapper.find('[aria-haspopup="menu"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
 });
