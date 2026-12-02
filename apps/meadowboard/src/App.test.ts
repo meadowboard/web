@@ -41,7 +41,7 @@ describe('App shell', () => {
     wrapper.unmount();
   });
 
-  it('lists projects by name, without archived ones, and opens one', async () => {
+  it('lists active projects by name, archived ones apart, and opens one', async () => {
     const { wrapper, router } = await mountApp({
       records: [
         project('p1', 'WEB', 'Website'),
@@ -49,10 +49,15 @@ describe('App shell', () => {
         project('p3', 'OLD', 'Archive me', '2026-01-01T00:00:00Z'),
       ],
     });
-    const links = wrapper.findAll('main li a');
+    const links = wrapper.findAll('main > ul li a');
     expect(links.map((link) => link.text().replace(/\s+/g, ' '))).toEqual([
       'api gateway API',
       'Website WEB',
+    ]);
+    const archived = wrapper.get('main details');
+    expect(archived.get('summary').text()).toBe('Archived projects (1)');
+    expect(archived.findAll('li a').map((link) => link.text().replace(/\s+/g, ' '))).toEqual([
+      'Archive me OLD',
     ]);
 
     await links[1]!.trigger('click');

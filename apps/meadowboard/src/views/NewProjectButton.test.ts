@@ -39,7 +39,7 @@ describe('New project', () => {
       name: 'createProject',
       args: { key: 'MOB', name: 'Mobile apps' },
     });
-    expect(wrapper.findAll('.project-name').map((n) => n.text())).toEqual([
+    expect(wrapper.findAll('main > ul .project-name').map((n) => n.text())).toEqual([
       'Mobile apps',
       'Website',
     ]);

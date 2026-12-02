@@ -19,7 +19,8 @@ const { t } = useI18n();
   </nav>
   <div class="title-row">
     <h1 tabindex="-1">{{ project.name }}</h1>
-    <NewItemButton :project="project" />
+    <p v-if="project.archived_at" class="archived">{{ t('project.archivedBadge') }}</p>
+    <NewItemButton v-else :project="project" />
   </div>
   <nav :aria-label="t('views.label')" class="views">
     <ul>
@@ -64,6 +65,16 @@ const { t } = useI18n();
 .title-row h1 {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.archived {
+  margin: 0;
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: 999px;
+  color: var(--mb-color-text-muted);
+  font-weight: 600;
 }
 
 .breadcrumb ol {

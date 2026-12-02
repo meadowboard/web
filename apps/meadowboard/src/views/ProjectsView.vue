@@ -10,12 +10,12 @@ const { t, locale } = useI18n();
 usePageTitle(() => t('projects.heading'));
 
 const all = useRecords<Project>('project');
-const projects = computed(() => {
+const sorted = computed(() => {
   const collator = new Intl.Collator(locale.value);
-  return all.value
-    .filter((project) => !project.archived_at)
-    .toSorted((a, b) => collator.compare(a.name, b.name));
+  return all.value.toSorted((a, b) => collator.compare(a.name, b.name));
 });
+const projects = computed(() => sorted.value.filter((project) => !project.archived_at));
+const archived = computed(() => sorted.value.filter((project) => project.archived_at));
 </script>
 
 <template>
@@ -35,9 +35,49 @@ const projects = computed(() => {
       </RouterLink>
     </li>
   </ul>
+  <details v-if="archived.length > 0" class="archived">
+    <summary>{{ t('projects.archived', { count: archived.length }) }}</summary>
+    <ul class="project-list">
+      <li v-for="project in archived" :key="project.id">
+        <RouterLink
+          class="project-link"
+          :to="{ name: 'project', params: { projectKey: project.key } }"
+        >
+          <span class="project-name">{{ project.name }}</span>{{ ' ' }}
+          <span class="project-key" translate="no">{{ project.key }}</span>
+        </RouterLink>
+      </li>
+    </ul>
+  </details>
 </template>
 
 <style scoped>
+.archived {
+  margin-block-start: var(--mb-space-6);
+}
+
+.archived summary {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--mb-target-size);
+  margin-block-end: var(--mb-space-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.archived summary::before {
+  content: '▸';
+  margin-inline-end: var(--mb-space-2);
+}
+
+.archived[open] summary::before {
+  content: '▾';
+}
+
+.archived summary::-webkit-details-marker {
+  display: none;
+}
+
 .title-row {
   display: flex;
   flex-wrap: wrap;

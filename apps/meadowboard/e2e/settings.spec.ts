@@ -70,6 +70,44 @@ test('delete a label after confirming, and items lose it', async ({ page }) => {
   );
 });
 
+test('keyboard only: rename the project, and the new name shows everywhere', async ({ page }) => {
+  await openSettings(page);
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await name.focus();
+  await name.fill('Marketing site');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Marketing site');
+  await expect(page.getByRole('status')).toHaveText('Saved the project name Marketing site.');
+  await expect(page).toHaveTitle('Settings · Marketing site · Meadowboard');
+  await page.getByRole('link', { name: 'Projects', exact: true }).first().click();
+  await expect(page.getByRole('link', { name: /Marketing site/ })).toBeVisible();
+});
+
+test('keyboard only: archive and restore the project', async ({ page }) => {
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Archive project' }).focus();
+  await page.keyboard.press('Enter');
+  const confirm = page.getByRole('dialog', { name: 'Archive Website?' });
+  await expect(confirm.getByRole('button', { name: 'Keep active' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+
+  await expect(confirm).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Restore project' })).toBeFocused();
+  await expect(page.getByText('Archived', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New item' })).toHaveCount(0);
+
+  await page.goto('/projects');
+  await expect(page.getByRole('link', { name: /Website/ })).toBeHidden();
+  await page.getByText('Archived projects (1)').click();
+  await page.getByRole('link', { name: /Website/ }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Restore project' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Archive project' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'New item' })).toBeVisible();
+});
+
 test('no horizontal page scroll on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openSettings(page);
