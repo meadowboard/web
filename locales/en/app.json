@@ -1,9 +1,16 @@
 {
   "app.skipToMain": "Skip to main content",
-  "app.home.heading": "Home",
-  "app.home.empty": "Nothing here yet.",
   "app.update.label": "App update",
   "app.update.available": "A new version is ready.",
   "app.update.reload": "Reload to update",
-  "app.offline.ready": "The app is ready to work offline."
+  "app.offline.ready": "The app is ready to work offline.",
+  "app.documentTitle": "{page} · Meadowboard",
+  "nav.main": "Main",
+  "nav.breadcrumb": "Breadcrumb",
+  "projects.heading": "Projects",
+  "projects.empty": "No projects yet. Projects you can see appear here once they sync.",
+  "items.empty": "No items in this project yet.",
+  "notFound.heading": "Page not found",
+  "notFound.body": "This page does not exist, or you no longer have access to it.",
+  "notFound.backToProjects": "Back to projects"
 }

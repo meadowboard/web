@@ -1,0 +1,27 @@
+import { createRouter, createWebHistory, type Router, type RouterHistory } from 'vue-router';
+
+export function createAppRouter(history: RouterHistory = createWebHistory()): Router {
+  return createRouter({
+    history,
+    routes: [
+      // Keep the query (such as `?locale=`) when redirecting.
+      { path: '/', redirect: (to) => ({ name: 'projects', query: to.query }) },
+      {
+        path: '/projects',
+        name: 'projects',
+        component: () => import('./views/ProjectsView.vue'),
+      },
+      {
+        path: '/projects/:projectKey',
+        name: 'project',
+        component: () => import('./views/ProjectView.vue'),
+        props: true,
+      },
+      {
+        path: '/:path(.*)*',
+        name: 'not-found',
+        component: () => import('./views/NotFoundView.vue'),
+      },
+    ],
+  });
+}

@@ -1,0 +1,48 @@
+import type { LocalRecord, SyncEngine } from '@meadowboard/sync-core';
+import { computed, inject, shallowRef, type App, type ComputedRef, type InjectionKey } from 'vue';
+
+export interface Workspace {
+  readonly engine: SyncEngine;
+  install(app: App): void;
+}
+
+interface WorkspaceState {
+  engine: SyncEngine;
+  /** Bumped on every engine change, so computed views re-read the engine. */
+  revision: { value: number };
+}
+
+const WORKSPACE_KEY: InjectionKey<WorkspaceState> = Symbol('workspace');
+
+/** Makes the engine's local data available to components as reactive views. */
+export function createWorkspace(engine: SyncEngine): Workspace {
+  const revision = shallowRef(0);
+  engine.subscribe(() => {
+    revision.value += 1;
+  });
+  return {
+    engine,
+    install(app) {
+      app.provide(WORKSPACE_KEY, { engine, revision });
+    },
+  };
+}
+
+function useState(): WorkspaceState {
+  const state = inject(WORKSPACE_KEY);
+  if (!state) throw new Error('useWorkspace() needs the workspace plugin');
+  return state;
+}
+
+export function useEngine(): SyncEngine {
+  return useState().engine;
+}
+
+/** All local records of a kind, recomputed whenever the local data changes. */
+export function useRecords<T extends LocalRecord = LocalRecord>(kind: string): ComputedRef<T[]> {
+  const { engine, revision } = useState();
+  return computed(() => {
+    void revision.value;
+    return engine.list(kind) as T[];
+  });
+}
