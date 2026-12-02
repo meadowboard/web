@@ -87,5 +87,18 @@
   "items.filter.allStatuses": "All statuses",
   "items.filter.none": "No items match these filters.",
   "items.filter.result": "{count, plural, =0 {No items match.} one {# item matches.} other {# items match.}}",
-  "items.captionFiltered": "Items in {project} matching the filters, {count, plural, one {# item} other {# items}}"
+  "items.captionFiltered": "Items in {project} matching the filters, {count, plural, one {# item} other {# items}}",
+  "newProject.button": "New project",
+  "newProject.title": "New project",
+  "newProject.close": "Close",
+  "newProject.field.name": "Name",
+  "newProject.field.key": "Key",
+  "newProject.field.keyHelp": "2 to 10 capital letters or digits, starting with a letter. Used in item IDs such as WEB-12.",
+  "newProject.cancel": "Cancel",
+  "newProject.submit": "Create project",
+  "newProject.created": "Created project {name}.",
+  "newProject.error.nameRequired": "Enter a name.",
+  "newProject.error.nameTooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}",
+  "newProject.error.keyInvalid": "Use 2 to 10 capital letters or digits, starting with a letter.",
+  "newProject.error.keyTaken": "Another project already uses {key}."
 }

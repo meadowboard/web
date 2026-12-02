@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useRecords, type Project } from '../workspace/index.ts';
+import NewProjectButton from './NewProjectButton.vue';
 
 const { t, locale } = useI18n();
 usePageTitle(() => t('projects.heading'));
@@ -18,7 +19,10 @@ const projects = computed(() => {
 </script>
 
 <template>
-  <h1 tabindex="-1">{{ t('projects.heading') }}</h1>
+  <div class="title-row">
+    <h1 tabindex="-1">{{ t('projects.heading') }}</h1>
+    <NewProjectButton />
+  </div>
   <p v-if="projects.length === 0" class="empty">{{ t('projects.empty') }}</p>
   <ul v-else class="project-list">
     <li v-for="project in projects" :key="project.id">
@@ -34,6 +38,19 @@ const projects = computed(() => {
 </template>
 
 <style scoped>
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  margin-block-end: var(--mb-space-4);
+}
+
+.title-row h1 {
+  margin: 0;
+}
+
 .project-list {
   display: grid;
   gap: var(--mb-space-2);
