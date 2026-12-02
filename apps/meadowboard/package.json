@@ -8,8 +8,9 @@
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
-    "test": "vp test"
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
+    "test": "vp test",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "catalog:",
@@ -18,6 +19,9 @@
     "vue": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
     "@vue/test-utils": "catalog:",
     "happy-dom": "catalog:",

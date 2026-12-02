@@ -28,6 +28,16 @@ pnpm exec vp run test
 pnpm exec vp run build
 ```
 
+Browser tests (axe-core, keyboard and pseudo-locale) use Playwright with Chromium:
+
+```sh
+cd apps/meadowboard
+pnpm exec playwright install chromium   # once
+pnpm exec playwright test
+```
+
+To use an existing Chromium instead of a downloaded one, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to its path.
+
 With the global `vp` CLI installed, drop the `pnpm exec` prefix.
 
 ## License
