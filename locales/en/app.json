@@ -20,5 +20,21 @@
   "items.column.priority": "Priority",
   "items.numberPending": "Not yet numbered",
   "items.priority": "{priority, select, 1 {Urgent} 2 {High} 3 {Medium} 4 {Low} other {No priority}}",
-  "status.unknown": "Unknown status"
+  "status.unknown": "Unknown status",
+  "status.default.backlog": "Backlog",
+  "status.default.todo": "To do",
+  "status.default.in_progress": "In progress",
+  "status.default.done": "Done",
+  "status.default.cancelled": "Cancelled",
+  "views.label": "Views",
+  "views.list": "List",
+  "views.board": "Board",
+  "board.column.count": "{count, plural, =0 {No items} one {# item} other {# items}}",
+  "board.column.empty": "Nothing here.",
+  "board.move.label": "Move {title}",
+  "board.move.button": "Move",
+  "board.move.to": "To {status}",
+  "board.moved": "Moved {title} to {status}.",
+  "board.empty": "This project has no statuses yet.",
+  "board.pageTitle": "Board · {project}"
 }

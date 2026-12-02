@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  expectNoAxeViolations,
+  openApp,
+  SAMPLE_WORKSPACE,
+  seedLocalData,
+  THEMES,
+} from './fixtures.ts';
+
+async function openBoard(page: Page) {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB/board');
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+}
+
+const column = (page: Page, name: string) =>
+  page.getByRole('region', { name: new RegExp(`^${name} `) });
+
+test('shows a column per status with its cards', async ({ page }) => {
+  await openBoard(page);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    /^Backlog\s*1 item$/,
+    /^To do\s*2 items$/,
+    /^In progress\s*1 item$/,
+    /^In review\s*No items$/,
+    /^Done\s*1 item$/,
+  ]);
+  await expect(column(page, 'To do').getByRole('heading', { level: 3 })).toHaveText([
+    'Pick the hero illustration',
+    'Set up the contact form',
+  ]);
+});
+
+test('keyboard only: move a card to another column and keep focus on it', async ({ page }) => {
+  await openBoard(page);
+  const move = page.getByRole('button', { name: 'Move Pick the hero illustration' });
+  await move.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'Move Pick the hero illustration' });
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'To Backlog',
+    'To In progress',
+    'To In review',
+    'To Done',
+  ]);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+
+  await expect(column(page, 'In review').getByRole('heading', { level: 3 })).toHaveText([
+    'Pick the hero illustration',
+  ]);
+  await expect(page.getByRole('button', { name: 'Move Pick the hero illustration' })).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText(
+    'Moved Pick the hero illustration to In review.',
+  );
+});
+
+test('pointer: move a card with two clicks, and the change survives a reload', async ({ page }) => {
+  await openBoard(page);
+  await page.getByRole('button', { name: 'Move Register the domain' }).click();
+  await page.getByRole('menuitem', { name: 'To Backlog' }).click();
+  await expect(column(page, 'Backlog').getByRole('heading', { level: 3 })).toContainText([
+    'Register the domain',
+  ]);
+  await page.reload();
+  await expect(column(page, 'Backlog').getByRole('heading', { level: 3 })).toContainText([
+    'Register the domain',
+  ]);
+});
+
+test('switch between list and board views', async ({ page }) => {
+  await openBoard(page);
+  const views = page.getByRole('navigation', { name: 'Views' });
+  await expect(views.getByRole('link', { name: 'Board' })).toHaveAttribute('aria-current', 'page');
+  await views.getByRole('link', { name: 'List' }).click();
+  await expect(page.getByRole('table')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+});
+
+test('no horizontal page scroll on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openBoard(page);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+for (const theme of THEMES) {
+  test(`the board has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openBoard(page);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Move Register the domain' }).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}

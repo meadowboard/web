@@ -1,4 +1,5 @@
 import {
+  itemEffects,
   MemoryStorage,
   SNAPSHOT_TABLES,
   SyncEngine,
@@ -16,7 +17,7 @@ import { createWorkspace } from './workspace/index.ts';
 export async function mountApp(
   options: { path?: string; locale?: AppLocale; records?: StoredRecord[] } = {},
 ) {
-  const engine = new SyncEngine({ storage: new MemoryStorage() });
+  const engine = new SyncEngine({ storage: new MemoryStorage(), effects: itemEffects });
   await engine.load();
   if (options.records) await engine.applySnapshot(snapshotOf(options.records, 1));
   const locale = options.locale ?? 'en';

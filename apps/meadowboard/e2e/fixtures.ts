@@ -62,9 +62,22 @@ export const SAMPLE_PROJECTS: SeedRecord[] = [
   { kind: 'project', record: { id: 'p2', key: 'API', name: 'API gateway', archived_at: null } },
 ];
 
-const status = (id: string, name_key: string, category: string, position: number): SeedRecord => ({
+/** A default status (translated from its key), or one with a custom `name`. */
+const status = (
+  id: string,
+  category: string,
+  position: number,
+  name: string | null = null,
+): SeedRecord => ({
   kind: 'status',
-  record: { id, project_id: 'p1', name_key, category, position },
+  record: {
+    id,
+    project_id: 'p1',
+    name_key: name ? null : `status.default.${category}`,
+    name,
+    category,
+    position,
+  },
 });
 const item = (
   id: string,
@@ -81,10 +94,11 @@ const item = (
 /** Two projects; the Website project has statuses and items. */
 export const SAMPLE_WORKSPACE: SeedRecord[] = [
   ...SAMPLE_PROJECTS,
-  status('s1', 'Backlog', 'backlog', 0),
-  status('s2', 'To do', 'todo', 1),
-  status('s3', 'In progress', 'in_progress', 2),
-  status('s4', 'Done', 'done', 3),
+  status('s1', 'backlog', 0),
+  status('s2', 'todo', 1),
+  status('s3', 'in_progress', 2),
+  status('s5', 'in_progress', 3, 'In review'),
+  status('s4', 'done', 4),
   item('i1', 1, 'Write the landing page copy', 's3', 'a0', 2),
   item('i2', 2, 'Pick the hero illustration', 's2', 'a1', 3),
   item('i3', 3, 'Set up the contact form', 's2', 'a2', 1),
