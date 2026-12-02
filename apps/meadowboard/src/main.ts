@@ -1,3 +1,5 @@
+import '@meadowboard/ui/tokens.css';
+import '@meadowboard/ui/base.css';
 import { createApp } from 'vue';
 import App from './App.vue';
 import { createI18n, loadMessages, negotiateLocale } from './i18n/index.ts';

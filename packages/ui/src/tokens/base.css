@@ -1,0 +1,35 @@
+/* Base element styles on top of the tokens. Import once, after tokens.css. */
+
+html {
+  font-family: var(--mb-font-family);
+  font-size: 100%;
+  line-height: var(--mb-line-height);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--mb-color-link);
+}
+
+:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

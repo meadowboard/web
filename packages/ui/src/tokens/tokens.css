@@ -1,0 +1,145 @@
+/*
+ * Meadowboard design tokens.
+ *
+ * Components use these custom properties only, never raw colours. Themes:
+ *   - light and dark follow `prefers-color-scheme`;
+ *   - high contrast follows `prefers-contrast: more` (text at 7:1 or more);
+ *   - `data-theme` on <html> overrides the media queries (light, dark, high-contrast-light,
+ *     high-contrast-dark).
+ * Forced colours (Windows High Contrast) are handled in components with system colours.
+ */
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --mb-color-bg: #ffffff;
+  --mb-color-surface: #f3f6f4;
+  --mb-color-text: #16201b;
+  --mb-color-text-muted: #4a5a52;
+  --mb-color-border: #6b7b73;
+  --mb-color-accent: #1e6b45;
+  --mb-color-accent-hover: #17573a;
+  --mb-color-on-accent: #ffffff;
+  --mb-color-focus: #1e6b45;
+  --mb-color-link: #1e6b45;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --mb-color-bg: #0e1511;
+    --mb-color-surface: #16201b;
+    --mb-color-text: #e8efeb;
+    --mb-color-text-muted: #a9b8b0;
+    --mb-color-border: #7d8f86;
+    --mb-color-accent: #8fd4a8;
+    --mb-color-accent-hover: #aee2c0;
+    --mb-color-on-accent: #0e1511;
+    --mb-color-focus: #8fd4a8;
+    --mb-color-link: #8fd4a8;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --mb-color-bg: #0e1511;
+  --mb-color-surface: #16201b;
+  --mb-color-text: #e8efeb;
+  --mb-color-text-muted: #a9b8b0;
+  --mb-color-border: #7d8f86;
+  --mb-color-accent: #8fd4a8;
+  --mb-color-accent-hover: #aee2c0;
+  --mb-color-on-accent: #0e1511;
+  --mb-color-focus: #8fd4a8;
+  --mb-color-link: #8fd4a8;
+}
+
+@media (prefers-contrast: more) {
+  :root:not([data-theme]) {
+    --mb-color-bg: #ffffff;
+    --mb-color-surface: #ffffff;
+    --mb-color-text: #000000;
+    --mb-color-text-muted: #1f2a24;
+    --mb-color-border: #000000;
+    --mb-color-accent: #0d3d26;
+    --mb-color-accent-hover: #000000;
+    --mb-color-on-accent: #ffffff;
+    --mb-color-focus: #000000;
+    --mb-color-link: #0d3d26;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --mb-color-bg: #000000;
+    --mb-color-surface: #000000;
+    --mb-color-text: #ffffff;
+    --mb-color-text-muted: #e3ebe6;
+    --mb-color-border: #ffffff;
+    --mb-color-accent: #b9f0cc;
+    --mb-color-accent-hover: #ffffff;
+    --mb-color-on-accent: #000000;
+    --mb-color-focus: #ffffff;
+    --mb-color-link: #b9f0cc;
+  }
+}
+
+:root[data-theme='high-contrast-light'] {
+  color-scheme: light;
+  --mb-color-bg: #ffffff;
+  --mb-color-surface: #ffffff;
+  --mb-color-text: #000000;
+  --mb-color-text-muted: #1f2a24;
+  --mb-color-border: #000000;
+  --mb-color-accent: #0d3d26;
+  --mb-color-accent-hover: #000000;
+  --mb-color-on-accent: #ffffff;
+  --mb-color-focus: #000000;
+  --mb-color-link: #0d3d26;
+}
+
+:root[data-theme='high-contrast-dark'] {
+  color-scheme: dark;
+  --mb-color-bg: #000000;
+  --mb-color-surface: #000000;
+  --mb-color-text: #ffffff;
+  --mb-color-text-muted: #e3ebe6;
+  --mb-color-border: #ffffff;
+  --mb-color-accent: #b9f0cc;
+  --mb-color-accent-hover: #ffffff;
+  --mb-color-on-accent: #000000;
+  --mb-color-focus: #ffffff;
+  --mb-color-link: #b9f0cc;
+}
+
+:root {
+  --mb-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mb-font-size-sm: 0.875rem;
+  --mb-font-size-md: 1rem;
+  --mb-font-size-lg: 1.25rem;
+  --mb-font-size-xl: 1.75rem;
+  --mb-line-height: 1.5;
+
+  --mb-space-1: 0.25rem;
+  --mb-space-2: 0.5rem;
+  --mb-space-3: 0.75rem;
+  --mb-space-4: 1rem;
+  --mb-space-6: 1.5rem;
+
+  --mb-radius-sm: 0.25rem;
+  --mb-radius-md: 0.5rem;
+
+  /* Interactive targets: 44px preferred, never below 24px (WCAG 2.5.8). */
+  --mb-target-size: 2.75rem;
+
+  --mb-focus-ring-width: 0.1875rem;
+  --mb-focus-ring-offset: 0.125rem;
+
+  --mb-duration-fast: 120ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mb-duration-fast: 0ms;
+  }
+}
