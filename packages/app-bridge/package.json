@@ -1,0 +1,24 @@
+{
+  "name": "@meadowboard/app-bridge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Framework-free postMessage bridge between Meadowboard and sandboxed app iframes.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meadowboard/web.git",
+    "directory": "packages/app-bridge"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vp test --passWithNoTests"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
