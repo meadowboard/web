@@ -2,5 +2,6 @@
 export { ANNOUNCE_DELAY_MS, announce, MbLiveRegion, type Politeness } from './Announcer/index.ts';
 export { MbButton } from './Button/index.ts';
 export { MbDialog } from './Dialog/index.ts';
+export { MbMenuButton, type MenuItem } from './MenuButton/index.ts';
 export { MbTabs, type TabItem } from './Tabs/index.ts';
 export { MbTextField } from './TextField/index.ts';
