@@ -19,3 +19,22 @@ The protocol is specified in `specs/app-bridge.md` in `meadowboard/server`, with
 - Never passes internal error text to the app.
 
 `sandboxFor()` and `frameUrl()` build the iframe's `sandbox` attribute and URL.
+
+## App side
+
+Inside the app's iframe:
+
+```ts
+import { connect } from '@meadowboard/app-bridge';
+
+const bridge = await connect({ allowedOrigins: ['https://acme.meadowboard.com'] });
+bridge.applyTheme(document.documentElement);
+document.documentElement.lang = bridge.locale;
+bridge.forwardEscape(document); // dialogs: unhandled Escape closes the dialog
+bridge.on('context.changed', render);
+bridge.ready();
+
+const { item } = await bridge.request('item.get');
+```
+
+`connect()` posts `hello` to the parent and accepts `connect` only from the parent window and one of `allowedOrigins`. `request()` rejects with a `BridgeRequestError` carrying the host's `reason_key` (and `scope` for missing scopes). Locally, `connect()` and `request()` can also reject with `bridge.timeout`, `bridge.version_unsupported` or `bridge.closed`; these never travel over the bridge.
