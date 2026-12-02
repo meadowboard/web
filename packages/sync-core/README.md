@@ -12,4 +12,4 @@ It must not depend on Vue or any other UI framework, so other clients can reuse 
 - **Pending queue**: `mutate(name, args)` queues a mutation with a UUIDv7 `client_mutation_id` and persists it.
 - **View**: the confirmed state with every pending mutation's optimistic effect replayed on top. An event carrying our own `client_mutation_id` confirms the mutation; `settle()` with `rejected` or `conflict` drops it, which rolls the view back, and reports it so the UI can show the localised `reason_key`.
 
-Optimistic effects are registered per mutation name and must match the mutation specs. Storage is pluggable (`SyncStorage`); `MemoryStorage` is included for tests.
+Optimistic effects are registered per mutation name and must match the mutation specs. Storage is pluggable (`SyncStorage`). `IndexedDbStorage` keeps data on the device and applies every batch in one transaction; use one database name per account and workspace. `MemoryStorage` is for tests and as a fallback. Both pass the shared contract tests in `src/storage/contract.ts`.

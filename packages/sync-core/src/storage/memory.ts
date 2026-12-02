@@ -16,14 +16,13 @@ export class MemoryStorage implements SyncStorage {
   }
 
   async write(batch: StorageBatch): Promise<void> {
+    // Clone first, so a value that cannot be stored rejects the whole batch.
+    const put = structuredClone(batch.put ?? []);
+    const putPending = structuredClone(batch.putPending ?? []);
     for (const { kind, id } of batch.delete ?? []) this.records.delete(`${kind}/${id}`);
-    for (const stored of batch.put ?? []) {
-      this.records.set(`${stored.kind}/${stored.record.id}`, structuredClone(stored));
-    }
+    for (const stored of put) this.records.set(`${stored.kind}/${stored.record.id}`, stored);
     for (const id of batch.deletePending ?? []) this.pending.delete(id);
-    for (const mutation of batch.putPending ?? []) {
-      this.pending.set(mutation.client_mutation_id, structuredClone(mutation));
-    }
+    for (const mutation of putPending) this.pending.set(mutation.client_mutation_id, mutation);
     if (batch.cursor !== undefined) this.cursor = batch.cursor;
   }
 
