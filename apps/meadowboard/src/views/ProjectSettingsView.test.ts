@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { flush, mountApp } from '../test-utils.ts';
+
+const project = (archived_at: string | null = null) => ({
+  kind: 'project',
+  record: { id: 'p1', key: 'WEB', name: 'Website', archived_at },
+});
+const labels = [
+  { id: 'l1', project_id: 'p1', name: 'Bug', color: 'red', version: 2 },
+  { id: 'l2', project_id: 'p1', name: 'Accessibility', color: 'purple', version: 1 },
+  { id: 'l3', project_id: 'p2', name: 'Elsewhere', color: 'blue', version: 1 },
+].map((record) => ({ kind: 'label', record }));
+const items = [
+  {
+    kind: 'item',
+    record: { id: 'i1', project_id: 'p1', title: 'Fix', label_ids: ['l1'], version: 4 },
+  },
+];
+
+type Wrapper = Awaited<ReturnType<typeof mountApp>>['wrapper'];
+
+const open = (archived_at: string | null = null) =>
+  mountApp({
+    path: '/projects/WEB/settings',
+    records: [project(archived_at), ...labels, ...items],
+  });
+
+const rows = (wrapper: Wrapper) =>
+  wrapper.findAll('.list li').map((li) => li.get('.name').text().replace(/\s+/g, ' '));
+
+async function clickButton(wrapper: Wrapper, name: string) {
+  const button = wrapper.findAll('button').find((b) => b.text().replace(/\s+/g, ' ') === name);
+  if (!button) throw new Error(`No button ${name}`);
+  await button.trigger('click');
+  await flush();
+}
+
+describe('ProjectSettingsView', () => {
+  it("lists the project's labels by name with their colour, and marks the Settings view", async () => {
+    const { wrapper } = await open();
+    expect(rows(wrapper)).toEqual(['Accessibility Purple', 'Bug Red']);
+    expect(wrapper.get('a.current').text()).toBe('Settings');
+    expect(document.title).toBe('Settings · Website · Meadowboard');
+    wrapper.unmount();
+  });
+
+  it('creates a label with the chosen colour', async () => {
+    const { wrapper, engine } = await open();
+    await clickButton(wrapper, 'New label');
+    await wrapper.get('dialog[open] input:not([type="radio"])').setValue(' Design ');
+    await wrapper.get('dialog[open] input[value="teal"]').setValue(true);
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'createLabel',
+      args: { project_id: 'p1', name: 'Design', color: 'teal' },
+    });
+    expect(rows(wrapper)).toEqual(['Accessibility Purple', 'Bug Red', 'Design Teal']);
+    wrapper.unmount();
+  });
+
+  it('rejects an empty name and a name the project already uses, ignoring case', async () => {
+    const { wrapper, engine } = await open();
+    await clickButton(wrapper, 'New label');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(wrapper.get('dialog[open]').text()).toContain('Enter a name.');
+    await wrapper.get('dialog[open] input:not([type="radio"])').setValue('bug');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(wrapper.get('dialog[open]').text()).toContain(
+      'This project already has a label called bug.',
+    );
+    expect(document.activeElement).toBe(
+      wrapper.get('dialog[open] input:not([type="radio"])').element,
+    );
+    expect(engine.pendingMutations).toEqual([]);
+    wrapper.unmount();
+  });
+
+  it('edits a label, sending only the changed fields', async () => {
+    const { wrapper, engine } = await open();
+    await clickButton(wrapper, 'Edit Bug');
+    const name = wrapper.get('dialog[open] input:not([type="radio"])');
+    expect((name.element as HTMLInputElement).value).toBe('Bug');
+    expect(
+      (wrapper.get('dialog[open] input[value="red"]').element as HTMLInputElement).checked,
+    ).toBe(true);
+    await wrapper.get('dialog[open] input[value="orange"]').setValue(true);
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'updateLabel',
+      args: { label_id: 'l1', fields: { color: 'orange' } },
+    });
+    expect(engine.pendingMutations[0]?.args.fields).not.toHaveProperty('name');
+    expect(rows(wrapper)).toEqual(['Accessibility Purple', 'Bug Orange']);
+    wrapper.unmount();
+  });
+
+  it('deletes a label after confirming, removes it from items and moves focus on', async () => {
+    const { wrapper, engine } = await open();
+    await clickButton(wrapper, 'Delete Accessibility');
+    const dialog = wrapper.findAll('dialog').find((d) => d.text().includes('Delete the label'))!;
+    expect(document.activeElement?.textContent?.trim()).toBe('Keep label');
+    await dialog
+      .findAll('button')
+      .find((b) => b.text() === 'Delete label')!
+      .trigger('click');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'deleteLabel',
+      args: { label_id: 'l2' },
+    });
+    expect(rows(wrapper)).toEqual(['Bug Red']);
+    expect(document.activeElement?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Edit Bug');
+
+    await clickButton(wrapper, 'Delete Bug');
+    const again = wrapper.findAll('dialog').find((d) => d.text().includes('Delete the label'))!;
+    await again
+      .findAll('button')
+      .find((b) => b.text() === 'Delete label')!
+      .trigger('click');
+    await flush();
+    expect(engine.get('item', 'i1')).toMatchObject({ label_ids: [], version: 4 });
+    expect(wrapper.text()).toContain('This project has no labels yet.');
+    expect(document.activeElement?.textContent?.trim()).toBe('New label');
+    wrapper.unmount();
+  });
+
+  it('shows labels read-only for an archived project', async () => {
+    const { wrapper } = await open('2026-01-01T00:00:00Z');
+    expect(rows(wrapper)).toEqual(['Accessibility Purple', 'Bug Red']);
+    expect(wrapper.text()).toContain("This project is archived, so its labels can't be changed.");
+    expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('New label');
+    expect(wrapper.find('[data-label-edit]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('shows not found for an unknown project', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/NOPE/settings', records: [project()] });
+    expect(wrapper.get('h1').text()).toBe('Page not found');
+    wrapper.unmount();
+  });
+});

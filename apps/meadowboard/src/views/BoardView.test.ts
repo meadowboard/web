@@ -117,12 +117,13 @@ describe('BoardView', () => {
     wrapper.unmount();
   });
 
-  it('links the list and board views and marks the current one', async () => {
+  it('links the list, board and settings views and marks the current one', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/board', records });
     const views = wrapper.get('nav[aria-label="Views"]');
     expect(views.findAll('a').map((a) => [a.text(), a.attributes('aria-current')])).toEqual([
       ['List', undefined],
       ['Board', 'page'],
+      ['Settings', undefined],
     ]);
     wrapper.unmount();
   });

@@ -24,6 +24,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/projects/:projectKey/settings',
+        name: 'settings',
+        component: () => import('./views/ProjectSettingsView.vue'),
+        props: true,
+      },
+      {
         path: '/projects/:projectKey/items/:itemId',
         name: 'item',
         component: () => import('./views/ItemView.vue'),

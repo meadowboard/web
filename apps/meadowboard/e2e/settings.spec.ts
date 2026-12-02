@@ -1,0 +1,91 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  expectNoAxeViolations,
+  openApp,
+  SAMPLE_WORKSPACE,
+  seedLocalData,
+  THEMES,
+} from './fixtures.ts';
+
+async function openSettings(page: Page) {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB/settings');
+  await expect(page.getByRole('heading', { level: 2, name: 'Labels' })).toBeVisible();
+}
+
+const labelList = (page: Page) =>
+  page.getByRole('region', { name: 'Labels' }).getByRole('listitem');
+
+test('keyboard only: create a label, then rename it, and it survives a reload', async ({
+  page,
+}) => {
+  await openSettings(page);
+  await page.getByRole('button', { name: 'New label' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New label' });
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
+  await page.keyboard.type('Research');
+  // Tab to the colour group, then pick Green with the arrow keys.
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('radio', { name: 'Grey' })).toBeFocused();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await expect(dialog.getByRole('radio', { name: 'Green' })).toBeChecked();
+  await page.keyboard.press('Enter');
+
+  await expect(dialog).toBeHidden();
+  await expect(labelList(page)).toHaveText([
+    /Copy\s*Blue/,
+    /Design\s*Purple/,
+    /Launch blocker\s*Red/,
+    /Research\s*Green/,
+  ]);
+  await expect(page.getByRole('status')).toHaveText('Created the label Research.');
+
+  await page.getByRole('button', { name: 'Edit Research' }).focus();
+  await page.keyboard.press('Enter');
+  const edit = page.getByRole('dialog', { name: 'Edit the label Research' });
+  await expect(edit.getByRole('textbox', { name: 'Name' })).toHaveValue('Research');
+  await edit.getByRole('textbox', { name: 'Name' }).fill('User research');
+  await page.keyboard.press('Enter');
+  await expect(edit).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Edit User research' })).toBeFocused();
+
+  await page.reload();
+  await expect(labelList(page).last()).toHaveText(/User research\s*Green/);
+});
+
+test('delete a label after confirming, and items lose it', async ({ page }) => {
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Delete Design' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete the label Design?' });
+  await expect(confirm.getByRole('button', { name: 'Keep label' })).toBeFocused();
+  await confirm.getByRole('button', { name: 'Delete label' }).click();
+  await expect(labelList(page)).toHaveText([/Copy/, /Launch blocker/]);
+  await expect(page.getByRole('button', { name: 'Edit Launch blocker' })).toBeFocused();
+
+  await page.getByRole('link', { name: 'List' }).click();
+  await expect(page.getByRole('row', { name: /Pick the hero illustration/ })).not.toContainText(
+    'Design',
+  );
+});
+
+test('no horizontal page scroll on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openSettings(page);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+for (const theme of THEMES) {
+  test(`settings have no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openSettings(page);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Edit Copy' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}
