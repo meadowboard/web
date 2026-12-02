@@ -56,6 +56,36 @@ describe('applyEvent', () => {
     expect(getRecord(tables, 'item', 'i1')).toMatchObject({ title: 'Uno', project_id: 'p1' });
   });
 
+  it('applies custom field changes nested by app and key', () => {
+    const tables = seeded();
+    putRecord(tables, 'item', {
+      id: 'i1',
+      project_id: 'p1',
+      custom_fields: { 'com.a': { size: 1, owner: 'x' }, 'com.b': { flag: true } },
+    });
+    applyEvent(
+      tables,
+      event({
+        seq: 1,
+        type: 'item.updated',
+        subject: { kind: 'item', id: 'i1' },
+        payload: {
+          changes: {
+            custom_fields: {
+              'com.a': { size: { from: 1, to: 2 }, owner: { from: 'x', to: null } },
+              'com.b': { flag: { from: true, to: null } },
+              'com.c': { url: { from: null, to: 'https://c.example' } },
+            },
+          },
+        },
+      }),
+    );
+    expect(getRecord(tables, 'item', 'i1')?.custom_fields).toEqual({
+      'com.a': { size: 2 },
+      'com.c': { url: 'https://c.example' },
+    });
+  });
+
   it('ignores updates for records the client does not have', () => {
     const tables = seeded();
     const result = applyEvent(
