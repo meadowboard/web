@@ -53,8 +53,8 @@ describe('New item', () => {
       .findAll('tbody tr')
       .map((row) => row.findAll('th, td').map((cell) => cell.text()));
     expect(rows).toEqual([
-      ['WEB-1', 'Existing', 'Backlog', 'No priority'],
-      ['Not yet numbered', 'Write the launch post', 'Backlog', 'No priority'],
+      ['WEB-1', 'Existing', '', 'Backlog', 'No priority'],
+      ['Not yet numbered', 'Write the launch post', '', 'Backlog', 'No priority'],
     ]);
     expect(wrapper.find('dialog').attributes('open')).toBeUndefined();
   });

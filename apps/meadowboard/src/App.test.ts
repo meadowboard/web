@@ -143,9 +143,9 @@ describe('App shell', () => {
       .map((row) => row.findAll('th, td').map((cell) => cell.text()));
     // 'B' sorts before 'a0' byte by byte.
     expect(rows).toEqual([
-      ['Not yet numbered', 'Item c', 'In review', 'Low'],
-      ['WEB-1', 'Item a', 'In review', 'No priority'],
-      ['WEB-2', 'Item b', 'In review', 'Urgent'],
+      ['Not yet numbered', 'Item c', '', 'In review', 'Low'],
+      ['WEB-1', 'Item a', '', 'In review', 'No priority'],
+      ['WEB-2', 'Item b', '', 'In review', 'Urgent'],
     ]);
     expect(wrapper.find('caption').text()).toBe('Items in Website, 3 items');
     wrapper.unmount();

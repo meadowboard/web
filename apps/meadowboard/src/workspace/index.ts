@@ -1,6 +1,8 @@
 export {
   compareRank,
   type Item,
+  type Label,
+  type LabelColor,
   type Project,
   type Status,
   type StatusCategory,

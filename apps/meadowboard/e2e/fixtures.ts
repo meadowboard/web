@@ -86,9 +86,14 @@ const item = (
   status_id: string,
   rank: string,
   priority = 0,
+  label_ids: string[] = [],
 ): SeedRecord => ({
   kind: 'item',
-  record: { id, project_id: 'p1', number, title, status_id, rank, priority, version: 1 },
+  record: { id, project_id: 'p1', number, title, status_id, rank, priority, label_ids, version: 1 },
+});
+const label = (id: string, name: string, color: string): SeedRecord => ({
+  kind: 'label',
+  record: { id, project_id: 'p1', name, color, version: 1 },
 });
 
 /** Two projects; the Website project has statuses and items. */
@@ -99,8 +104,11 @@ export const SAMPLE_WORKSPACE: SeedRecord[] = [
   status('s3', 'in_progress', 2),
   status('s5', 'in_progress', 3, 'In review'),
   status('s4', 'done', 4),
-  item('i1', 1, 'Write the landing page copy', 's3', 'a0', 2),
-  item('i2', 2, 'Pick the hero illustration', 's2', 'a1', 3),
+  label('l1', 'Design', 'purple'),
+  label('l2', 'Copy', 'blue'),
+  label('l3', 'Launch blocker', 'red'),
+  item('i1', 1, 'Write the landing page copy', 's3', 'a0', 2, ['l2', 'l3']),
+  item('i2', 2, 'Pick the hero illustration', 's2', 'a1', 3, ['l1']),
   item('i3', 3, 'Set up the contact form', 's2', 'a2', 1),
   item('i4', 4, 'Register the domain', 's4', 'a3'),
   item('i5', null, 'Draft the privacy notice', 's1', 'a4', 4),

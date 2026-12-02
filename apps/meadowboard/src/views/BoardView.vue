@@ -12,6 +12,8 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import LabelChips from './LabelChips.vue';
+import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { statusName } from './status-name.ts';
@@ -25,6 +27,7 @@ const projects = useRecords<Project>('project');
 const allItems = useRecords<Item>('item');
 const allStatuses = useRecords<Status>('status');
 
+const { ofItem } = useItemLabels();
 const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
 const statuses = computed(() =>
   allStatuses.value
@@ -95,6 +98,7 @@ async function move(item: Item, statusId: string) {
                 >{{ item.title }}</RouterLink
               >
             </h3>
+            <LabelChips :labels="ofItem(item)" />
             <p class="card-meta">
               <span v-if="item.number != null" class="id" translate="no">
                 {{ project.key }}-{{ item.number }}
