@@ -61,3 +61,33 @@ export const SAMPLE_PROJECTS: SeedRecord[] = [
   { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
   { kind: 'project', record: { id: 'p2', key: 'API', name: 'API gateway', archived_at: null } },
 ];
+
+const status = (id: string, name_key: string, category: string, position: number): SeedRecord => ({
+  kind: 'status',
+  record: { id, project_id: 'p1', name_key, category, position },
+});
+const item = (
+  id: string,
+  number: number | null,
+  title: string,
+  status_id: string,
+  rank: string,
+  priority = 0,
+): SeedRecord => ({
+  kind: 'item',
+  record: { id, project_id: 'p1', number, title, status_id, rank, priority, version: 1 },
+});
+
+/** Two projects; the Website project has statuses and items. */
+export const SAMPLE_WORKSPACE: SeedRecord[] = [
+  ...SAMPLE_PROJECTS,
+  status('s1', 'Backlog', 'backlog', 0),
+  status('s2', 'To do', 'todo', 1),
+  status('s3', 'In progress', 'in_progress', 2),
+  status('s4', 'Done', 'done', 3),
+  item('i1', 1, 'Write the landing page copy', 's3', 'a0', 2),
+  item('i2', 2, 'Pick the hero illustration', 's2', 'a1', 3),
+  item('i3', 3, 'Set up the contact form', 's2', 'a2', 1),
+  item('i4', 4, 'Register the domain', 's4', 'a3'),
+  item('i5', null, 'Draft the privacy notice', 's1', 'a4', 4),
+];

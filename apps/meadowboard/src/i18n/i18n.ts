@@ -9,6 +9,8 @@ export interface I18n {
   readonly locale: Readonly<Ref<AppLocale>>;
   /** Formats the ICU message with the given key. */
   t(key: string, values?: MessageValues): string;
+  /** Whether the catalogue has a message with this key. */
+  has(key: string): boolean;
   /** Formats a number with `Intl.NumberFormat`. */
   n(value: number | bigint, options?: Intl.NumberFormatOptions): string;
   /** Formats a date with `Intl.DateTimeFormat`. */
@@ -48,6 +50,10 @@ export function createI18n(options: { locale: AppLocale; messages: Messages }): 
         return key;
       }
       return String(message.format(values));
+    },
+    has(key) {
+      void locale.value;
+      return messages[key] !== undefined;
     },
     n(value, numberOptions) {
       return new Intl.NumberFormat(formattingLocale(locale.value), numberOptions).format(value);

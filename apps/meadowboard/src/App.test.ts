@@ -92,4 +92,61 @@ describe('App shell', () => {
     expect(wrapper.find('main a').attributes('href')).toBe('/projects');
     wrapper.unmount();
   });
+
+  it("lists a project's items by rank with ID, status and priority", async () => {
+    const item = (id: string, rank: string, extra: Record<string, unknown>) => ({
+      kind: 'item',
+      record: {
+        id,
+        project_id: 'p1',
+        title: `Item ${id}`,
+        status_id: 's1',
+        version: 1,
+        rank,
+        ...extra,
+      },
+    });
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB',
+      records: [
+        project('p1', 'WEB', 'Website'),
+        project('p2', 'API', 'API'),
+        {
+          kind: 'status',
+          record: {
+            id: 's1',
+            project_id: 'p1',
+            name_key: 'In review',
+            category: 'in_progress',
+            position: 1,
+          },
+        },
+        item('b', 'a1', { number: 2, priority: 1 }),
+        item('a', 'a0', { number: 1 }),
+        item('c', 'B', { number: null, priority: 4 }),
+        {
+          kind: 'item',
+          record: {
+            id: 'x',
+            project_id: 'p2',
+            title: 'Elsewhere',
+            status_id: 's9',
+            version: 1,
+            number: 1,
+          },
+        },
+      ],
+    });
+    const rows = wrapper
+      .findAll('tbody tr')
+      .map((row) => row.findAll('th, td').map((cell) => cell.text()));
+    // 'B' sorts before 'a0' byte by byte.
+    expect(rows).toEqual([
+      ['Not yet numbered', 'Item c', 'In review', 'Low'],
+      ['WEB-1', 'Item a', 'In review', 'No priority'],
+      ['WEB-2', 'Item b', 'In review', 'Urgent'],
+    ]);
+    expect(wrapper.find('caption').text()).toBe('Items in Website, 3 items');
+    wrapper.unmount();
+  });
 });

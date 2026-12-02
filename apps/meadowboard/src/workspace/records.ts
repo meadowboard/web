@@ -7,3 +7,35 @@ export interface Project extends LocalRecord {
   visibility?: 'workspace' | 'private' | 'public';
   archived_at?: string | null;
 }
+
+export type StatusCategory = 'backlog' | 'todo' | 'in_progress' | 'done' | 'cancelled';
+
+/** A workflow state of one project. */
+export interface Status extends LocalRecord {
+  project_id: string;
+  /** A message key for default statuses, or the name a project gave it. */
+  name_key: string;
+  category: StatusCategory;
+  position: number;
+}
+
+/** An item (task, bug, …) as the client sees it. */
+export interface Item extends LocalRecord {
+  project_id: string;
+  /** Unset until the server assigns it. */
+  number?: number | null;
+  title: string;
+  status_id: string;
+  /** 0 none, 1 urgent, 2 high, 3 medium, 4 low. */
+  priority?: number;
+  /** Fractional index; compare as a byte string. */
+  rank?: string;
+  version: number;
+}
+
+/** Compares ranks byte by byte, as the server does, not by locale. */
+export function compareRank(a: Item, b: Item): number {
+  const left = a.rank ?? '';
+  const right = b.rank ?? '';
+  return left < right ? -1 : left > right ? 1 : 0;
+}
