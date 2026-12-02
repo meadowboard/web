@@ -19,4 +19,28 @@ export const projectEffects: Record<string, OptimisticEffect> = {
       version: 1,
     });
   },
+
+  updateProject(view, args) {
+    const project = getRecord(view, 'project', String(args.project_id));
+    if (!project) return;
+    const fields = (args.fields ?? {}) as Record<string, unknown>;
+    const change: Record<string, unknown> = {};
+    if ('name' in fields) {
+      change.name = typeof fields.name === 'string' ? fields.name.trim() : fields.name;
+    }
+    if ('visibility' in fields) change.visibility = fields.visibility;
+    putRecord(view, 'project', { ...project, ...change });
+  },
+
+  // "The local time" is when the mutation was issued, so replays give the same result.
+  archiveProject(view, args, { mutation }) {
+    const project = getRecord(view, 'project', String(args.project_id));
+    if (!project || project.archived_at) return;
+    putRecord(view, 'project', { ...project, archived_at: mutation.issued_at });
+  },
+
+  unarchiveProject(view, args) {
+    const project = getRecord(view, 'project', String(args.project_id));
+    if (project) putRecord(view, 'project', { ...project, archived_at: null });
+  },
 };

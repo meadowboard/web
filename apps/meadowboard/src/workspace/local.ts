@@ -2,11 +2,12 @@ import {
   IndexedDbStorage,
   itemEffects,
   MemoryStorage,
+  labelEffects,
   projectEffects,
   SyncEngine,
 } from '@meadowboard/sync-core';
 
-const effects = { ...itemEffects, ...projectEffects };
+const effects = { ...itemEffects, ...labelEffects, ...projectEffects };
 
 /**
  * The name of the local database. Until sign-in exists there is one; it will become one
