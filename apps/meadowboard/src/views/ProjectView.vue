@@ -98,8 +98,10 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 }
 
 .items .title {
+  /* Keep titles readable on narrow screens; the region scrolls sideways instead. */
+  min-inline-size: 12rem;
   font-weight: 400;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .items .id {
@@ -109,6 +111,7 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 
 .pending {
   color: var(--mb-color-text-muted);
-  font-family: inherit;
+  font-family: var(--mb-font-family);
+  white-space: normal;
 }
 </style>

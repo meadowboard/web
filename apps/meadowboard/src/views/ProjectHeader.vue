@@ -2,6 +2,7 @@
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import type { Project } from '../workspace/index.ts';
+import NewItemButton from './NewItemButton.vue';
 
 defineProps<{ project: Project }>();
 const { t } = useI18n();
@@ -16,7 +17,10 @@ const { t } = useI18n();
       <li aria-current="page">{{ project.name }}</li>
     </ol>
   </nav>
-  <h1 tabindex="-1">{{ project.name }}</h1>
+  <div class="title-row">
+    <h1 tabindex="-1">{{ project.name }}</h1>
+    <NewItemButton :project="project" />
+  </div>
   <nav :aria-label="t('views.label')" class="views">
     <ul>
       <li>
@@ -40,6 +44,20 @@ const { t } = useI18n();
 </template>
 
 <style scoped>
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  margin-block-end: var(--mb-space-3);
+}
+
+.title-row h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .breadcrumb ol {
   display: flex;
   flex-wrap: wrap;

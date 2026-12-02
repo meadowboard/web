@@ -36,5 +36,14 @@
   "board.move.to": "To {status}",
   "board.moved": "Moved {title} to {status}.",
   "board.empty": "This project has no statuses yet.",
-  "board.pageTitle": "Board · {project}"
+  "board.pageTitle": "Board · {project}",
+  "newItem.button": "New item",
+  "newItem.title": "New item in {project}",
+  "newItem.close": "Close",
+  "newItem.field.title": "Title",
+  "newItem.cancel": "Cancel",
+  "newItem.submit": "Create item",
+  "newItem.error.required": "Enter a title.",
+  "newItem.error.tooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}",
+  "newItem.created": "Created {title}."
 }
