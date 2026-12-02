@@ -15,7 +15,7 @@ export const MAX_PENDING_REQUESTS = 20;
 export const MAX_ID_LENGTH = 64;
 
 export type SlotKind = 'item_side_panel' | 'item_action' | 'settings_page' | 'attachment_source';
-export type ThemeName = 'light' | 'dark' | 'high-contrast';
+export type ThemeName = 'light' | 'dark' | 'high-contrast-light' | 'high-contrast-dark';
 export type Tone = 'info' | 'success' | 'warning' | 'danger';
 
 export interface BridgeContext {
