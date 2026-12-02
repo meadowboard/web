@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { flush, mountApp } from '../test-utils.ts';
 
 const records = [
@@ -52,8 +52,8 @@ describe('BoardView', () => {
     await trigger.trigger('click');
     await flush();
     const options = card().findAll('[role="menuitem"]');
-    expect(options.map((o) => o.text())).toEqual(['To Doing', 'To Done']);
-    await options[0]!.trigger('click');
+    expect(options.map((o) => o.text())).toEqual(['Up one place', 'To Doing', 'To Done']);
+    await options[1]!.trigger('click');
     await flush();
 
     expect(columnsOf(wrapper)[1]).toEqual({ heading: 'Doing 1 item', cards: ['Write copy'] });
@@ -62,6 +62,58 @@ describe('BoardView', () => {
     ]);
     expect(engine.get('item', 'i1')?.version).toBe(5);
     expect(document.activeElement).toBe(card().get('[aria-haspopup="menu"]').element);
+    wrapper.unmount();
+  });
+
+  it('reorders a card within its column with moveItem, announces the place and keeps focus', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB/board', records });
+    const card = (id: string) => wrapper.get(`[data-item-id="${id}"]`);
+    const menuOf = async (id: string) => {
+      await card(id).get('[aria-haspopup="menu"]').trigger('click');
+      await flush();
+      return card(id).findAll('[role="menuitem"]');
+    };
+
+    // The first card can only go down; the last only up.
+    const first = await menuOf('i2');
+    expect(first.map((o) => o.text())).toEqual(['Down one place', 'To Doing', 'To Done']);
+    await first[0]!.trigger('click');
+    await flush();
+
+    expect(columnsOf(wrapper)[0]!.cards).toEqual(['Write copy', 'Pick font']);
+    expect(engine.pendingMutations).toMatchObject([
+      { name: 'moveItem', args: { item_id: 'i2', after_item_id: 'i1' } },
+    ]);
+    expect(engine.pendingMutations[0]).not.toHaveProperty('base.item_version');
+    expect(document.activeElement).toBe(card('i2').get('[aria-haspopup="menu"]').element);
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Moved Pick font to position 2 of 2.',
+      ),
+    );
+
+    const last = await menuOf('i2');
+    expect(last.map((o) => o.text())).toEqual(['Up one place', 'To Doing', 'To Done']);
+    await last[0]!.trigger('click');
+    await flush();
+
+    expect(columnsOf(wrapper)[0]!.cards).toEqual(['Pick font', 'Write copy']);
+    expect(engine.pendingMutations[1]).toMatchObject({
+      name: 'moveItem',
+      args: { item_id: 'i2', after_item_id: null },
+    });
+    wrapper.unmount();
+  });
+
+  it('offers no reorder for a card alone in its column', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB/board', records });
+    const card = wrapper.get('[data-item-id="i3"]');
+    await card.get('[aria-haspopup="menu"]').trigger('click');
+    await flush();
+    expect(card.findAll('[role="menuitem"]').map((o) => o.text())).toEqual([
+      'To To do',
+      'To Doing',
+    ]);
     wrapper.unmount();
   });
 
