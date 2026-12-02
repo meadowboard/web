@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { MbButton, MbTextField } from '../src/index.ts';
+import { MbButton, MbDialog, MbTextField } from '../src/index.ts';
 
 const clicks = ref(0);
 const bold = ref(false);
@@ -9,6 +9,13 @@ const email = ref('');
 const emailError = computed(() =>
   email.value.includes('@') ? undefined : 'Enter an email address.',
 );
+const renameOpen = ref(false);
+const projectName = ref('Meadow');
+const renamed = ref('Meadow');
+function saveRename() {
+  renamed.value = projectName.value;
+  renameOpen.value = false;
+}
 </script>
 
 <template>
@@ -43,6 +50,26 @@ const emailError = computed(() =>
         />
         <MbTextField label="Project key" model-value="MDW" disabled />
       </div>
+    </section>
+
+    <section id="dialog" aria-labelledby="dialog-heading">
+      <h2 id="dialog-heading">Dialog</h2>
+      <div class="row">
+        <MbButton variant="secondary" @click="renameOpen = true">Rename project</MbButton>
+      </div>
+      <p>Name: <output data-testid="project-name">{{ renamed }}</output></p>
+      <MbDialog
+        v-model:open="renameOpen"
+        title="Rename project"
+        description="The new name is shown to everyone in the workspace."
+        close-label="Close"
+      >
+        <MbTextField v-model="projectName" label="Project name" autocomplete="off" />
+        <template #actions>
+          <MbButton variant="secondary" @click="renameOpen = false">Cancel</MbButton>
+          <MbButton @click="saveRename">Save</MbButton>
+        </template>
+      </MbDialog>
     </section>
   </main>
 </template>
