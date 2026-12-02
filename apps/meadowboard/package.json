@@ -16,7 +16,8 @@
     "@formatjs/icu-messageformat-parser": "catalog:",
     "@meadowboard/ui": "workspace:*",
     "intl-messageformat": "catalog:",
-    "vue": "catalog:"
+    "vue": "catalog:",
+    "workbox-window": "catalog:"
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
@@ -27,6 +28,7 @@
     "happy-dom": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
+    "vite-plugin-pwa": "catalog:",
     "vite-plus": "catalog:",
     "vue-tsc": "catalog:"
   }
