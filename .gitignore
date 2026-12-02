@@ -1,0 +1,22 @@
+node_modules
+dist
+dist-ssr
+coverage
+*.local
+*.log
+.env
+.env.*
+!.env.example
+
+# Playwright
+test-results
+playwright-report
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+
+# Agent worktrees
+.claude/worktrees/
