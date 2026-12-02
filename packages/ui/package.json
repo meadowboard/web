@@ -16,10 +16,15 @@
     "./base.css": "./src/tokens/base.css"
   },
   "scripts": {
-    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
-    "test": "vp test --passWithNoTests"
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
+    "test": "vp test --passWithNoTests",
+    "dev": "vp dev playground --config vite.config.ts",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
     "@vue/test-utils": "catalog:",
     "happy-dom": "catalog:",

@@ -6,6 +6,18 @@ settings:
 
 catalogs:
   default:
+    '@axe-core/playwright':
+      specifier: ^4.14.1
+      version: 4.14.1
+    '@formatjs/icu-messageformat-parser':
+      specifier: ^3.5.23
+      version: 3.5.23
+    '@playwright/test':
+      specifier: 1.65.2
+      version: 1.65.2
+    '@types/node':
+      specifier: ^26.6.11
+      version: 26.6.11
     '@vitejs/plugin-vue':
       specifier: ^6.1.1
       version: 6.1.1
@@ -15,9 +27,18 @@ catalogs:
     happy-dom:
       specifier: ^21.0.4
       version: 21.0.4
+    intl-messageformat:
+      specifier: ^12.2.1
+      version: 12.2.1
     typescript:
       specifier: ^6.0.3
       version: 6.0.3
+    vite:
+      specifier: npm:@voidzero-dev/vite-plus-core@8.3.8001
+      version: 8.3.8001
+    vite-plugin-pwa:
+      specifier: ^2.0.0
+      version: 2.0.0
     vite-plus:
       specifier: 1.8.0
       version: 1.8.0
@@ -27,6 +48,9 @@ catalogs:
     vue-tsc:
       specifier: ^3.3.14
       version: 3.3.14
+    workbox-window:
+      specifier: ^7.4.1
+      version: 7.4.1
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8001
@@ -117,6 +141,15 @@ importers:
 
   packages/ui:
     devDependencies:
+      '@axe-core/playwright':
+        specifier: 'catalog:'
+        version: 4.14.1(playwright-core@1.65.2)
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.65.2
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
       '@vitejs/plugin-vue':
         specifier: 'catalog:'
         version: 6.1.1(vite@8.4.1(@types/node@26.6.11)(terser@5.51.4))(vue@3.5.46(typescript@6.0.3))

@@ -1,2 +1,2 @@
-// Public entry point of @meadowboard/ui. Components are exported from here as they are added.
-export {};
+// Public entry point of @meadowboard/ui.
+export { MbButton } from './Button/index.ts';
