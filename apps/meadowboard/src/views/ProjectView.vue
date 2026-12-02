@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
+import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
@@ -57,7 +58,12 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
               >
               <span v-else class="pending">{{ t('items.numberPending') }}</span>
             </td>
-            <th scope="row" class="title">{{ item.title }}</th>
+            <th scope="row" class="title">
+              <RouterLink
+                :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
+                >{{ item.title }}</RouterLink
+              >
+            </th>
             <td>{{ statusName(i18n, statusById.get(item.status_id)) }}</td>
             <td>{{ t('items.priority', { priority: String(item.priority ?? 0) }) }}</td>
           </tr>
@@ -102,6 +108,10 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
   min-inline-size: 12rem;
   font-weight: 400;
   overflow-wrap: break-word;
+}
+
+.items .title a {
+  color: var(--mb-color-link);
 }
 
 .items .id {

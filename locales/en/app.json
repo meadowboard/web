@@ -45,5 +45,17 @@
   "newItem.submit": "Create item",
   "newItem.error.required": "Enter a title.",
   "newItem.error.tooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}",
-  "newItem.created": "Created {title}."
+  "newItem.created": "Created {title}.",
+  "item.properties": "Properties",
+  "item.field.title": "Title",
+  "item.field.description": "Description",
+  "item.field.status": "Status",
+  "item.field.priority": "Priority",
+  "item.save": "Save changes",
+  "item.saved": "Changes saved.",
+  "item.noChanges": "No changes to save.",
+  "item.statusChanged": "Status set to {status}.",
+  "item.priorityChanged": "Priority set to {priority}.",
+  "item.error.titleRequired": "Enter a title.",
+  "item.error.titleTooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}"
 }
