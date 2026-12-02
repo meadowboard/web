@@ -23,3 +23,7 @@ Optimistic effects are registered per mutation name and must match the mutation 
 - On a network failure it switches to `offline` and retries with exponential backoff and jitter. Mutations are idempotent by `client_mutation_id`, so resending after a lost answer is safe.
 - Polls while idle (`pollMs`) and coalesces sync requests made while a cycle runs.
 - `status` and `onStatus()` report `idle`, `syncing` or `offline` for the UI.
+
+## Optimistic effects
+
+`itemEffects` holds the effects of the item mutations that change fields (`setStatus`, `assign`, `updateItemFields`, `addLabel`, `removeLabel`, `setConfidential`). Each one does exactly what the mutation's spec lists under "Optimistic client effect". Pass them to the engine as `effects`. Mutations that create or reorder items need ranks and default statuses, so they follow separately.

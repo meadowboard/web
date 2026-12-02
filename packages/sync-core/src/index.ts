@@ -13,6 +13,7 @@ export {
   type SyncChange,
   type SyncEngineOptions,
 } from './engine.ts';
+export { itemEffects } from './effects/items.ts';
 export { createUuidV7, timestampOf, uuidv7, type UuidV7Options } from './id/uuidv7.ts';
 export type * from './protocol.ts';
 export { IndexedDbStorage, type IndexedDbStorageOptions } from './storage/indexeddb.ts';
