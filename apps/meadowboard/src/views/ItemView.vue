@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
+import ItemComments from './ItemComments.vue';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import { statusName } from './status-name.ts';
@@ -141,22 +142,25 @@ async function setPriority(event: Event) {
     <h1 tabindex="-1">{{ item.title }}</h1>
 
     <div class="layout">
-      <form ref="form" class="details" novalidate @submit.prevent="save">
-        <MbTextField
-          v-model="title"
-          :label="t('item.field.title')"
-          :error="titleError"
-          required
-          autocomplete="off"
-        />
-        <div class="field">
-          <label :for="`${id}-body`">{{ t('item.field.description') }}</label>
-          <textarea :id="`${id}-body`" v-model="body" rows="8" maxlength="100000"></textarea>
-        </div>
-        <div>
-          <MbButton type="submit">{{ t('item.save') }}</MbButton>
-        </div>
-      </form>
+      <div class="main-column">
+        <form ref="form" class="details" novalidate @submit.prevent="save">
+          <MbTextField
+            v-model="title"
+            :label="t('item.field.title')"
+            :error="titleError"
+            required
+            autocomplete="off"
+          />
+          <div class="field">
+            <label :for="`${id}-body`">{{ t('item.field.description') }}</label>
+            <textarea :id="`${id}-body`" v-model="body" rows="8" maxlength="100000"></textarea>
+          </div>
+          <div>
+            <MbButton type="submit">{{ t('item.save') }}</MbButton>
+          </div>
+        </form>
+        <ItemComments :item-id="item.id" />
+      </div>
 
       <section class="properties" :aria-labelledby="`${id}-properties`">
         <h2 :id="`${id}-properties`">{{ t('item.properties') }}</h2>
@@ -237,6 +241,13 @@ h1 {
   .layout {
     grid-template-columns: minmax(0, 1fr) 16rem;
   }
+}
+
+.main-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-6);
+  min-inline-size: 0;
 }
 
 .details,

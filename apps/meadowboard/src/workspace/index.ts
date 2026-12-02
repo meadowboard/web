@@ -1,5 +1,7 @@
 export {
   compareRank,
+  type Actor,
+  type Comment,
   type Item,
   type Label,
   type LabelColor,

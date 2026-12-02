@@ -68,6 +68,30 @@ test('keyboard only: add and remove labels, shown in the list', async ({ page })
   ]);
 });
 
+test('keyboard only: read and add comments', async ({ page }) => {
+  await openItem(page);
+  const comments = page.getByRole('region', { name: 'Comments' });
+  await expect(comments.getByRole('article')).toHaveCount(2);
+  await expect(comments.getByRole('article').nth(1)).toContainText('Triage bot');
+  await expect(comments.getByRole('article').nth(1)).toContainText('Agent');
+
+  const field = comments.getByRole('textbox', { name: 'Add a comment' });
+  await field.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAccessibleDescription('Write a comment first.');
+
+  await field.fill('Going with the second one.');
+  await comments.getByRole('button', { name: 'Comment' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(comments.getByRole('article')).toHaveCount(3);
+  await expect(comments.getByRole('article').last()).toContainText('Going with the second one.');
+  await expect(page.getByRole('status')).toHaveText('Comment added.');
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Comments' }).getByRole('article')).toHaveCount(3);
+});
+
 test('an empty title is refused with an error on the field', async ({ page }) => {
   await openItem(page);
   await page.getByRole('textbox', { name: 'Title' }).fill('');

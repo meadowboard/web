@@ -13,6 +13,28 @@ const records = [
     kind: 'status',
     record: { id, project_id: 'p1', name_key, name, category, position },
   })),
+  { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Alex' } },
+  { kind: 'actor', record: { id: 'a2', kind: 'agent', display_name: 'Bot' } },
+  {
+    kind: 'comment',
+    record: {
+      id: 'c2',
+      item_id: 'i1',
+      author_actor_id: 'a2',
+      body_md: 'Later',
+      created_at: '2026-11-30T10:00:00Z',
+    },
+  },
+  {
+    kind: 'comment',
+    record: {
+      id: 'c1',
+      item_id: 'i1',
+      author_actor_id: 'a1',
+      body_md: 'Earlier',
+      created_at: '2026-11-30T09:00:00Z',
+    },
+  },
   { kind: 'label', record: { id: 'l1', project_id: 'p1', name: 'Zebra', color: 'gray' } },
   { kind: 'label', record: { id: 'l2', project_id: 'p1', name: 'Apple', color: 'red' } },
   { kind: 'label', record: { id: 'l3', project_id: 'p2', name: 'Other', color: 'blue' } },
@@ -97,6 +119,37 @@ describe('ItemView', () => {
       ['addLabel', { item_id: 'i1', label_id: 'l2' }],
       ['removeLabel', { item_id: 'i1', label_id: 'l1' }],
     ]);
+  });
+
+  it('lists comments oldest first, marks agents, and adds one', async () => {
+    const { wrapper, engine } = await open();
+    const meta = () => wrapper.findAll('.comment header').map((h) => h.text().replace(/\s+/g, ' '));
+    expect(wrapper.findAll('.comment .body').map((b) => b.text())).toEqual(['Earlier', 'Later']);
+    expect(meta()[1]).toMatch(/^Bot Agent /);
+    await wrapper.get('.new textarea').setValue('Looks good');
+    await wrapper.get('.new').trigger('submit');
+    await flush();
+    const [mutation] = engine.pendingMutations;
+    expect(mutation).toMatchObject({
+      name: 'addComment',
+      args: { item_id: 'i1', body_md: 'Looks good' },
+    });
+    expect(wrapper.findAll('.comment .body').map((b) => b.text())).toEqual([
+      'Earlier',
+      'Later',
+      'Looks good',
+    ]);
+    expect(meta()[2]).toBe('You Sending…');
+    expect((wrapper.get('.new textarea').element as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('refuses an empty comment', async () => {
+    const { wrapper, engine } = await open();
+    await wrapper.get('.new textarea').setValue('   ');
+    await wrapper.get('.new').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations).toEqual([]);
+    expect(wrapper.get('.new textarea').attributes('aria-invalid')).toBe('true');
   });
 
   it('shows labels in the list', async () => {
