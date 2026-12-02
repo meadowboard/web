@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { flush, mountApp } from '../test-utils.ts';
+
+const records = [
+  { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+  ...(
+    [
+      ['s1', 'status.default.todo', 'todo', 0],
+      ['s2', 'status.default.done', 'done', 1],
+    ] as const
+  ).map(([id, name_key, category, position]) => ({
+    kind: 'status',
+    record: { id, project_id: 'p1', name_key, name: null, category, position },
+  })),
+  ...(
+    [
+      ['i1', 1, 'Write copy', 's1', 'a1'],
+      ['i2', 2, 'Pick font', 's1', 'a2'],
+      ['i3', 3, 'Write tests', 's2', 'a3'],
+    ] as const
+  ).map(([id, number, title, status_id, rank]) => ({
+    kind: 'item',
+    record: { id, project_id: 'p1', number, title, status_id, rank, priority: 0, version: 1 },
+  })),
+];
+
+const titles = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
+  wrapper.findAll('tbody th').map((th) => th.text());
+
+describe('list filters', () => {
+  it('filters by title, case-insensitively, and keeps the filter in the URL', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB', records });
+    await wrapper.get('input[type="search"]').setValue('WRITE');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Write copy', 'Write tests']);
+    expect(router.currentRoute.value.query).toEqual({ q: 'WRITE' });
+    expect(wrapper.get('caption').text()).toBe('Items in Website matching the filters, 2 items');
+  });
+
+  it('matches an exact item id', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB?q=web-2', records });
+    expect(titles(wrapper)).toEqual(['Pick font']);
+  });
+
+  it('filters by status and combines filters', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB?q=write', records });
+    await wrapper.get('form[role="search"] select').setValue('s2');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Write tests']);
+  });
+
+  it('says when nothing matches', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB?q=zzz', records });
+    expect(wrapper.find('table').exists()).toBe(false);
+    expect(wrapper.text()).toContain('No items match these filters.');
+  });
+});

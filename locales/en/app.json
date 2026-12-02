@@ -80,5 +80,12 @@
   "item.assigneeGroup.agent": "Agents",
   "item.assigneeGroup.app": "Apps",
   "item.assigned": "Assigned to {name}.",
-  "item.unassignedAnnouncement": "Unassigned."
+  "item.unassignedAnnouncement": "Unassigned.",
+  "items.filter.label": "Filter items",
+  "items.filter.search": "Search titles",
+  "items.filter.status": "Status",
+  "items.filter.allStatuses": "All statuses",
+  "items.filter.none": "No items match these filters.",
+  "items.filter.result": "{count, plural, =0 {No items match.} one {# item matches.} other {# items match.}}",
+  "items.captionFiltered": "Items in {project} matching the filters, {count, plural, one {# item} other {# items}}"
 }
