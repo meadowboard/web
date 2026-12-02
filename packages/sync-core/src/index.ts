@@ -1,4 +1,10 @@
 // Public entry point of @meadowboard/sync-core. It must stay free of any UI framework.
+export {
+  HttpError,
+  HttpTransport,
+  type HttpTransportOptions,
+  type Problem,
+} from './client/http.ts';
 export { SyncClient, type SyncClientOptions, type SyncStatus } from './client/client.ts';
 export { CursorTooOldError, type EventPage, type SyncTransport } from './client/transport.ts';
 export { itemEffects } from './effects/items.ts';

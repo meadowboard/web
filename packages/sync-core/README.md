@@ -30,6 +30,8 @@ Storage is pluggable (`SyncStorage`). `IndexedDbStorage` keeps data on the devic
 - Polls while idle (`pollMs`) and coalesces sync requests made while a cycle runs.
 - `status` and `onStatus()` report `idle`, `syncing` or `offline` for the UI.
 
+`HttpTransport` implements the transport over the HTTP endpoints of `specs/openapi/v1.yaml`. A mutation the server refuses with a 4xx problem (other than 401, 408, 425 and 429) comes back as `rejected` with the problem's `reason_key`, so it leaves the queue. Network failures and 5xx responses reject and are retried. The WebSocket stream follows once its messages are specified.
+
 ## Optimistic effects
 
 `itemEffects` holds the effects of `createItem`, `deleteItem`, `setStatus`, `assign`, `updateItemFields`, `addLabel`, `removeLabel`, `setConfidential` and `addComment`, each as its mutation spec describes under "Optimistic client effect". Pass them to the engine as `effects`, with the signed-in `actorId`.
