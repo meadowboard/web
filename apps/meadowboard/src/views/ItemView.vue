@@ -37,6 +37,8 @@ const project = computed(() => projects.value.find((p) => p.key === props.projec
 const item = computed(() =>
   items.value.find((i) => i.id === props.itemId && i.project_id === project.value?.id),
 );
+// The server rejects every change to an archived project's items, so offer none.
+const archived = computed(() => Boolean(project.value?.archived_at));
 const statuses = computed(() =>
   allStatuses.value
     .filter((s) => s.project_id === project.value?.id)
@@ -191,6 +193,7 @@ async function setPriority(event: Event) {
       </ol>
     </nav>
     <h1 tabindex="-1">{{ item.title }}</h1>
+    <p v-if="archived" class="archived-note">{{ t('item.archivedNote') }}</p>
 
     <div class="layout">
       <div class="main-column">
@@ -199,25 +202,37 @@ async function setPriority(event: Event) {
             v-model="title"
             :label="t('item.field.title')"
             :error="titleError"
+            :readonly="archived"
             required
             autocomplete="off"
           />
           <div class="field">
             <label :for="`${id}-body`">{{ t('item.field.description') }}</label>
-            <textarea :id="`${id}-body`" v-model="body" rows="8" maxlength="100000"></textarea>
+            <textarea
+              :id="`${id}-body`"
+              v-model="body"
+              rows="8"
+              maxlength="100000"
+              :readonly="archived"
+            ></textarea>
           </div>
-          <div>
+          <div v-if="!archived">
             <MbButton type="submit">{{ t('item.save') }}</MbButton>
           </div>
         </form>
-        <ItemComments :item-id="item.id" />
+        <ItemComments :item-id="item.id" :read-only="archived" />
       </div>
 
       <section class="properties" :aria-labelledby="`${id}-properties`">
         <h2 :id="`${id}-properties`">{{ t('item.properties') }}</h2>
         <div class="field">
           <label :for="`${id}-status`">{{ t('item.field.status') }}</label>
-          <select :id="`${id}-status`" :value="item.status_id" @change="setStatus">
+          <select
+            :id="`${id}-status`"
+            :value="item.status_id"
+            :disabled="archived"
+            @change="setStatus"
+          >
             <option v-for="status in statuses" :key="status.id" :value="status.id">
               {{ statusName(i18n, status) }}
             </option>
@@ -225,7 +240,12 @@ async function setPriority(event: Event) {
         </div>
         <div class="field">
           <label :for="`${id}-priority`">{{ t('item.field.priority') }}</label>
-          <select :id="`${id}-priority`" :value="String(item.priority ?? 0)" @change="setPriority">
+          <select
+            :id="`${id}-priority`"
+            :value="String(item.priority ?? 0)"
+            :disabled="archived"
+            @change="setPriority"
+          >
             <option v-for="p in PRIORITIES" :key="p" :value="String(p)">
               {{ t('items.priority', { priority: String(p) }) }}
             </option>
@@ -236,6 +256,7 @@ async function setPriority(event: Event) {
           <select
             :id="`${id}-assignee`"
             :value="item.assignee_actor_id ?? ''"
+            :disabled="archived"
             @change="setAssignee"
           >
             <option value="">{{ t('item.unassigned') }}</option>
@@ -258,6 +279,7 @@ async function setPriority(event: Event) {
               :id="`${id}-label-${label.id}`"
               type="checkbox"
               :checked="(item.label_ids ?? []).includes(label.id)"
+              :disabled="archived"
               @change="toggleLabel(label.id, $event)"
             />
             <label :for="`${id}-label-${label.id}`">
@@ -270,7 +292,7 @@ async function setPriority(event: Event) {
             </label>
           </div>
         </fieldset>
-        <div class="danger">
+        <div v-if="!archived" class="danger">
           <MbButton variant="secondary" @click="confirmingDelete = true">{{
             t('item.delete.button')
           }}</MbButton>
@@ -295,6 +317,11 @@ async function setPriority(event: Event) {
 </template>
 
 <style scoped>
+.archived-note {
+  margin-block: 0 var(--mb-space-4);
+  color: var(--mb-color-text-muted);
+}
+
 .breadcrumb ol {
   display: flex;
   flex-wrap: wrap;
