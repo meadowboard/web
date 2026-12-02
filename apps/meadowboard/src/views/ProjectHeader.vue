@@ -39,6 +39,14 @@ const { t } = useI18n();
           {{ t('views.board') }}
         </RouterLink>
       </li>
+      <li>
+        <RouterLink
+          :to="{ name: 'settings', params: { projectKey: project.key } }"
+          exact-active-class="current"
+        >
+          {{ t('views.settings') }}
+        </RouterLink>
+      </li>
     </ul>
   </nav>
 </template>
