@@ -1,2 +1,21 @@
 // Public entry point of @meadowboard/sync-core. It must stay free of any UI framework.
+export {
+  SyncEngine,
+  type OptimisticEffect,
+  type RejectedMutation,
+  type SyncChange,
+  type SyncEngineOptions,
+} from './engine.ts';
 export { createUuidV7, timestampOf, uuidv7, type UuidV7Options } from './id/uuidv7.ts';
+export type * from './protocol.ts';
+export { MemoryStorage } from './storage/memory.ts';
+export type { StorageBatch, StoredRecord, StoredState, SyncStorage } from './storage/storage.ts';
+export {
+  applyEvent,
+  deleteRecord,
+  getRecord,
+  purge,
+  putRecord,
+  type RecordKey,
+  type Tables,
+} from './tables.ts';
