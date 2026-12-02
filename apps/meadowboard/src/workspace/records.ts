@@ -48,6 +48,7 @@ export interface Item extends LocalRecord {
   status_id: string;
   /** 0 none, 1 urgent, 2 high, 3 medium, 4 low. */
   priority?: number;
+  assignee_actor_id?: string | null;
   label_ids?: string[];
   /** Fractional index; compare as a byte string. */
   rank?: string;
