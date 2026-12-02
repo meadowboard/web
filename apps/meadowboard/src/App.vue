@@ -11,7 +11,8 @@ const main = ref<HTMLElement>();
 // After client-side navigation, move focus to the new page's heading so screen readers
 // announce it and keyboard users start from the top of the new content.
 useRouter().afterEach(async (to, from) => {
-  if (!from.matched.length || to.fullPath === from.fullPath) return;
+  // A query-only change (such as a filter) is not a new page; leave focus where it is.
+  if (!from.matched.length || to.path === from.path) return;
   await nextTick();
   (main.value?.querySelector<HTMLElement>('h1') ?? main.value)?.focus();
 });
