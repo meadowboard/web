@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vite-plus/test';
+import type { SyncEvent } from './protocol.ts';
+import { applyEvent, getRecord, putRecord, type Tables } from './tables.ts';
+
+function event(
+  partial: Partial<SyncEvent> & Pick<SyncEvent, 'seq' | 'type' | 'subject'>,
+): SyncEvent {
+  return {
+    id: `e${partial.seq}`,
+    schema_version: 1,
+    workspace_id: 'w',
+    occurred_at: '2026-12-02T20:00:00Z',
+    actor: { id: 'a', kind: 'human' },
+    payload: {},
+    ...partial,
+  };
+}
+
+function seeded(): Tables {
+  const tables: Tables = new Map();
+  putRecord(tables, 'project', { id: 'p1', name: 'Web' });
+  putRecord(tables, 'project', { id: 'p2', name: 'Server' });
+  putRecord(tables, 'item', { id: 'i1', project_id: 'p1', title: 'One' });
+  putRecord(tables, 'item', { id: 'i2', project_id: 'p2', title: 'Two' });
+  putRecord(tables, 'comment', { id: 'c1', item_id: 'i1', body_md: 'Hi' });
+  return tables;
+}
+
+describe('applyEvent', () => {
+  it('creates a record from the snapshot on *.created', () => {
+    const tables = seeded();
+    const result = applyEvent(
+      tables,
+      event({
+        seq: 1,
+        type: 'item.created',
+        subject: { kind: 'item', id: 'i3' },
+        payload: { snapshot: { id: 'i3', title: 'Three' } },
+      }),
+    );
+    expect(getRecord(tables, 'item', 'i3')).toEqual({ id: 'i3', title: 'Three' });
+    expect(result.put).toEqual([{ kind: 'item', id: 'i3' }]);
+  });
+
+  it('applies field-level changes on *.updated', () => {
+    const tables = seeded();
+    applyEvent(
+      tables,
+      event({
+        seq: 1,
+        type: 'item.updated',
+        subject: { kind: 'item', id: 'i1' },
+        payload: { changes: { title: { from: 'One', to: 'Uno' } } },
+      }),
+    );
+    expect(getRecord(tables, 'item', 'i1')).toMatchObject({ title: 'Uno', project_id: 'p1' });
+  });
+
+  it('ignores updates for records the client does not have', () => {
+    const tables = seeded();
+    const result = applyEvent(
+      tables,
+      event({
+        seq: 1,
+        type: 'item.updated',
+        subject: { kind: 'item', id: 'nope' },
+        payload: { changes: { title: { from: 'a', to: 'b' } } },
+      }),
+    );
+    expect(result).toEqual({ put: [], removed: [] });
+    expect(getRecord(tables, 'item', 'nope')).toBeUndefined();
+  });
+
+  it('removes a deleted item together with its comments', () => {
+    const tables = seeded();
+    const result = applyEvent(
+      tables,
+      event({ seq: 1, type: 'item.deleted', subject: { kind: 'item', id: 'i1' } }),
+    );
+    expect(getRecord(tables, 'item', 'i1')).toBeUndefined();
+    expect(getRecord(tables, 'comment', 'c1')).toBeUndefined();
+    expect(result.removed).toEqual([
+      { kind: 'item', id: 'i1' },
+      { kind: 'comment', id: 'c1' },
+    ]);
+  });
+
+  it('purges a project and everything under it on access.revoked', () => {
+    const tables = seeded();
+    applyEvent(
+      tables,
+      event({ seq: 1, type: 'access.revoked', subject: { kind: 'project', id: 'p1' } }),
+    );
+
+    expect(getRecord(tables, 'project', 'p1')).toBeUndefined();
+    expect(getRecord(tables, 'item', 'i1')).toBeUndefined();
+    expect(getRecord(tables, 'comment', 'c1')).toBeUndefined();
+    expect(getRecord(tables, 'project', 'p2')).toBeDefined();
+    expect(getRecord(tables, 'item', 'i2')).toBeDefined();
+  });
+
+  it('ignores ephemeral events without changes', () => {
+    const tables = seeded();
+    const result = applyEvent(
+      tables,
+      event({ seq: 1, type: 'presence.updated', subject: { kind: 'item', id: 'i1' } }),
+    );
+    expect(result).toEqual({ put: [], removed: [] });
+  });
+});
