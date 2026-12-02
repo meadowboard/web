@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { MbLiveRegion } from '@meadowboard/ui';
 import { useI18n } from './i18n/index.ts';
+import UpdatePrompt from './UpdatePrompt.vue';
 
 const { t } = useI18n();
 </script>
 
 <template>
   <a class="skip-link" href="#main">{{ t('app.skipToMain') }}</a>
+  <UpdatePrompt />
   <header class="app-header">
     <span class="app-name" translate="no">Meadowboard</span>
   </header>
@@ -13,6 +16,7 @@ const { t } = useI18n();
     <h1>{{ t('app.home.heading') }}</h1>
     <p>{{ t('app.home.empty') }}</p>
   </main>
+  <MbLiveRegion />
 </template>
 
 <style scoped>
