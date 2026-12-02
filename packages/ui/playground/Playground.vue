@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { MbButton, MbDialog, MbTabs, MbTextField } from '../src/index.ts';
+import { MbButton, MbDialog, MbMenuButton, MbTabs, MbTextField } from '../src/index.ts';
 
 const clicks = ref(0);
 const bold = ref(false);
@@ -9,6 +9,13 @@ const email = ref('');
 const emailError = computed(() =>
   email.value.includes('@') ? undefined : 'Enter an email address.',
 );
+const menuItems = [
+  { id: 'rename', label: 'Rename' },
+  { id: 'archive', label: 'Archive', disabled: true },
+  { id: 'duplicate', label: 'Duplicate' },
+  { id: 'delete', label: 'Delete' },
+];
+const lastAction = ref('');
 const tab = ref('overview');
 const tabs = [
   { id: 'overview', label: 'Overview' },
@@ -95,6 +102,12 @@ function saveRename() {
           <template #settings><p>Settings</p></template>
         </MbTabs>
       </div>
+    </section>
+
+    <section id="menu-button" aria-labelledby="menu-button-heading">
+      <h2 id="menu-button-heading">Menu button</h2>
+      <MbMenuButton :items="menuItems" @select="lastAction = $event">Actions</MbMenuButton>
+      <p>Last action: <output data-testid="last-action">{{ lastAction }}</output></p>
     </section>
   </main>
 </template>

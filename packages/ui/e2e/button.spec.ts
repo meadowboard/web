@@ -11,7 +11,7 @@ const THEMES = [
 
 async function open(page: Page, query = '') {
   await page.goto(`/${query}`);
-  await expect(page.getByRole('heading', { name: 'Button' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Button', exact: true })).toBeVisible();
 }
 
 const clicks = (page: Page) => page.getByTestId('clicks');
