@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
+import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import { statusName } from './status-name.ts';
 
@@ -22,6 +23,7 @@ const projects = useRecords<Project>('project');
 const items = useRecords<Item>('item');
 const allStatuses = useRecords<Status>('status');
 
+const { byProject } = useItemLabels();
 const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
 const item = computed(() =>
   items.value.find((i) => i.id === props.itemId && i.project_id === project.value?.id),
@@ -31,6 +33,7 @@ const statuses = computed(() =>
     .filter((s) => s.project_id === project.value?.id)
     .toSorted((a, b) => a.position - b.position),
 );
+const projectLabels = computed(() => byProject(project.value?.id));
 const displayId = computed(() =>
   item.value?.number != null
     ? `${project.value?.key}-${item.value.number}`
@@ -97,6 +100,19 @@ async function setStatus(event: Event) {
   announce(t('item.statusChanged', { status: statusName(i18n, status) }));
 }
 
+async function toggleLabel(labelId: string, event: Event) {
+  const current = item.value;
+  const label = projectLabels.value.find((l) => l.id === labelId);
+  if (!current || !label) return;
+  const checked = (event.target as HTMLInputElement).checked;
+  // addLabel and removeLabel commute, so they need no base version.
+  await engine.mutate(checked ? 'addLabel' : 'removeLabel', {
+    item_id: current.id,
+    label_id: labelId,
+  });
+  announce(t(checked ? 'item.labelAdded' : 'item.labelRemoved', { label: label.name }));
+}
+
 async function setPriority(event: Event) {
   const priority = Number((event.target as HTMLSelectElement).value);
   if (!item.value || priority === (item.value.priority ?? 0)) return;
@@ -160,6 +176,25 @@ async function setPriority(event: Event) {
             </option>
           </select>
         </div>
+        <fieldset v-if="projectLabels.length > 0" class="label-choices">
+          <legend>{{ t('item.field.labels') }}</legend>
+          <div v-for="label in projectLabels" :key="label.id" class="choice">
+            <input
+              :id="`${id}-label-${label.id}`"
+              type="checkbox"
+              :checked="(item.label_ids ?? []).includes(label.id)"
+              @change="toggleLabel(label.id, $event)"
+            />
+            <label :for="`${id}-label-${label.id}`">
+              <span
+                class="swatch"
+                :style="{ backgroundColor: `var(--mb-label-${label.color})` }"
+                aria-hidden="true"
+              ></span>
+              {{ label.name }}
+            </label>
+          </div>
+        </fieldset>
       </section>
     </div>
   </template>
@@ -249,6 +284,56 @@ h1 {
 
 .field textarea {
   resize: vertical;
+}
+
+.label-choices {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label-choices legend {
+  margin-block-end: var(--mb-space-1);
+  padding: 0;
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target-size);
+}
+
+.choice input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: 0;
+  accent-color: var(--mb-color-accent);
+}
+
+.choice label {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target-size);
+}
+
+.swatch {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: 50%;
+  flex: none;
+}
+
+@media (forced-colors: active) {
+  .swatch {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
 }
 
 .field select:focus-visible,

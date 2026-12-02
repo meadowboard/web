@@ -143,6 +143,20 @@
   --mb-focus-ring-offset: 0.125rem;
 
   --mb-duration-fast: 120ms;
+
+  /*
+   * Label swatches. Always shown next to the label's name, never alone, so they carry no
+   * meaning by themselves; mid tones keep them visible on light and dark backgrounds.
+   */
+  --mb-label-gray: #8a8f8c;
+  --mb-label-red: #d9534a;
+  --mb-label-orange: #e07b2a;
+  --mb-label-yellow: #d4aa1f;
+  --mb-label-green: #3f9e5f;
+  --mb-label-teal: #2a9c96;
+  --mb-label-blue: #3f7fd6;
+  --mb-label-purple: #8a63d2;
+  --mb-label-pink: #d45a9a;
 }
 
 @media (prefers-reduced-motion: reduce) {

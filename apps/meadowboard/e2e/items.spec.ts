@@ -12,10 +12,16 @@ test('a project lists its items in a table with headers', async ({ page }) => {
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
   const table = page.getByRole('table', { name: 'Items in Website, 5 items' });
-  await expect(table.getByRole('columnheader')).toHaveText(['ID', 'Title', 'Status', 'Priority']);
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'ID',
+    'Title',
+    'Labels',
+    'Status',
+    'Priority',
+  ]);
   await expect(table.getByRole('row')).toHaveCount(6);
   await expect(table.getByRole('row').nth(1)).toHaveText(
-    /WEB-1\s*Write the landing page copy\s*In progress\s*High/,
+    /WEB-1\s*Write the landing page copy\s*Copy\s*Launch blocker\s*In progress\s*High/,
   );
   await expect(table.getByRole('rowheader', { name: 'Draft the privacy notice' })).toBeVisible();
   await expect(table.getByRole('row').last()).toContainText('Not yet numbered');

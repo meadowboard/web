@@ -10,6 +10,8 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import LabelChips from './LabelChips.vue';
+import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { statusName } from './status-name.ts';
@@ -27,6 +29,7 @@ const project = computed(() => projects.value.find((p) => p.key === props.projec
 const items = computed(() =>
   allItems.value.filter((item) => item.project_id === project.value?.id).toSorted(compareRank),
 );
+const { ofItem } = useItemLabels();
 const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
 
 usePageTitle(() => project.value?.name ?? t('notFound.heading'));
@@ -46,6 +49,7 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
           <tr>
             <th scope="col">{{ t('items.column.id') }}</th>
             <th scope="col">{{ t('items.column.title') }}</th>
+            <th scope="col">{{ t('items.column.labels') }}</th>
             <th scope="col">{{ t('items.column.status') }}</th>
             <th scope="col">{{ t('items.column.priority') }}</th>
           </tr>
@@ -64,6 +68,7 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
                 >{{ item.title }}</RouterLink
               >
             </th>
+            <td><LabelChips :labels="ofItem(item)" /></td>
             <td>{{ statusName(i18n, statusById.get(item.status_id)) }}</td>
             <td>{{ t('items.priority', { priority: String(item.priority ?? 0) }) }}</td>
           </tr>

@@ -57,5 +57,10 @@
   "item.statusChanged": "Status set to {status}.",
   "item.priorityChanged": "Priority set to {priority}.",
   "item.error.titleRequired": "Enter a title.",
-  "item.error.titleTooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}"
+  "item.error.titleTooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}",
+  "labels.listLabel": "Labels",
+  "items.column.labels": "Labels",
+  "item.field.labels": "Labels",
+  "item.labelAdded": "Added label {label}.",
+  "item.labelRemoved": "Removed label {label}."
 }

@@ -13,10 +13,14 @@ const records = [
     kind: 'status',
     record: { id, project_id: 'p1', name_key, name, category, position },
   })),
+  { kind: 'label', record: { id: 'l1', project_id: 'p1', name: 'Zebra', color: 'gray' } },
+  { kind: 'label', record: { id: 'l2', project_id: 'p1', name: 'Apple', color: 'red' } },
+  { kind: 'label', record: { id: 'l3', project_id: 'p2', name: 'Other', color: 'blue' } },
   {
     kind: 'item',
     record: {
       id: 'i1',
+      label_ids: ['l1'],
       project_id: 'p1',
       number: 7,
       title: 'Write copy',
@@ -79,6 +83,26 @@ describe('ItemView', () => {
       ['setStatus', { item_id: 'i1', status_id: 's2' }],
       ['updateItemFields', { item_id: 'i1', fields: { priority: 4 } }],
     ]);
+  });
+
+  it("offers the project's labels sorted by name and toggles them", async () => {
+    const { wrapper, engine } = await open();
+    const boxes = wrapper.findAll('fieldset input[type="checkbox"]');
+    expect(wrapper.findAll('fieldset label').map((l) => l.text())).toEqual(['Apple', 'Zebra']);
+    expect(boxes.map((b) => (b.element as HTMLInputElement).checked)).toEqual([false, true]);
+    await boxes[0]!.setValue(true);
+    await boxes[1]!.setValue(false);
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['addLabel', { item_id: 'i1', label_id: 'l2' }],
+      ['removeLabel', { item_id: 'i1', label_id: 'l1' }],
+    ]);
+  });
+
+  it('shows labels in the list', async () => {
+    const { wrapper } = await open('/projects/WEB');
+    expect(wrapper.get('tbody ul').attributes('aria-label')).toBe('Labels');
+    expect(wrapper.findAll('tbody li').map((li) => li.text())).toEqual(['Zebra']);
   });
 
   it.each([['/projects/WEB/items/missing'], ['/projects/API/items/i1']])(

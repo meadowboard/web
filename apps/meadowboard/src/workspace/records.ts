@@ -21,6 +21,24 @@ export interface Status extends LocalRecord {
   position: number;
 }
 
+export type LabelColor =
+  | 'gray'
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'teal'
+  | 'blue'
+  | 'purple'
+  | 'pink';
+
+/** A label of one project. */
+export interface Label extends LocalRecord {
+  project_id: string;
+  name: string;
+  color: LabelColor;
+}
+
 /** An item (task, bug, …) as the client sees it. */
 export interface Item extends LocalRecord {
   project_id: string;

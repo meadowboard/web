@@ -44,6 +44,30 @@ test('keyboard only: rename an item and change its status and priority', async (
   ).toHaveText('Urgent');
 });
 
+test('keyboard only: add and remove labels, shown in the list', async ({ page }) => {
+  await openItem(page);
+  const labels = page.getByRole('group', { name: 'Labels' });
+  await expect(labels.getByRole('checkbox')).toHaveCount(3);
+  const blocker = labels.getByRole('checkbox', { name: 'Launch blocker' });
+  await blocker.focus();
+  await page.keyboard.press('Space');
+  await expect(blocker).toBeChecked();
+  await expect(page.getByRole('status')).toHaveText('Added label Launch blocker.');
+  const design = labels.getByRole('checkbox', { name: 'Design' });
+  await design.focus();
+  await page.keyboard.press('Space');
+  await expect(design).not.toBeChecked();
+
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Website' })
+    .click();
+  const row = page.getByRole('row', { name: /Pick the hero illustration/ });
+  await expect(row.getByRole('list', { name: 'Labels' }).getByRole('listitem')).toHaveText([
+    'Launch blocker',
+  ]);
+});
+
 test('an empty title is refused with an error on the field', async ({ page }) => {
   await openItem(page);
   await page.getByRole('textbox', { name: 'Title' }).fill('');
