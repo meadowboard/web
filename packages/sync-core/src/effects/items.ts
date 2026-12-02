@@ -1,0 +1,128 @@
+import type { OptimisticEffect } from '../engine.ts';
+import type { LocalRecord } from '../protocol.ts';
+import { getRecord, listRecords, purge, putRecord, type Tables } from '../tables.ts';
+
+/**
+ * Optimistic effects of the item and comment mutations, each exactly as its mutation spec
+ * describes under "Optimistic client effect" (`specs/mutations/<name>.md`). Effects never
+ * change `version`, and do nothing when their target is missing.
+ */
+
+const UPDATABLE_FIELDS = ['title', 'body_md', 'priority', 'cycle_id', 'parent_item_id'] as const;
+const STATUS_ORDER = ['backlog', 'todo'] as const;
+
+function updateItem(
+  view: Tables,
+  args: Record<string, unknown>,
+  change: (item: LocalRecord) => Partial<LocalRecord>,
+): void {
+  const item = getRecord(view, 'item', String(args.item_id));
+  if (item) putRecord(view, 'item', { ...item, ...change(item) });
+}
+
+function labelIds(item: LocalRecord): unknown[] {
+  return Array.isArray(item.label_ids) ? item.label_ids : [];
+}
+
+/** The project's first status in category `backlog`, else `todo` (see createItem). */
+function defaultStatus(view: Tables, projectId: unknown): string | undefined {
+  const statuses = listRecords(view, 'status')
+    .filter((s) => s.project_id === projectId)
+    .toSorted((a, b) => Number(a.position) - Number(b.position));
+  for (const category of STATUS_ORDER) {
+    const found = statuses.find((s) => s.category === category);
+    if (found) return found.id;
+  }
+  return undefined;
+}
+
+/** A provisional rank after every item of the project. The server's value replaces it. */
+function rankAfterLast(view: Tables, projectId: unknown): string {
+  let last = '';
+  for (const item of listRecords(view, 'item')) {
+    if (item.project_id === projectId && typeof item.rank === 'string' && item.rank > last) {
+      last = item.rank;
+    }
+  }
+  // Any string with `last` as a proper prefix sorts after it byte by byte.
+  return `${last}~`;
+}
+
+const has = (args: Record<string, unknown>, key: string) => key in args;
+
+export const itemEffects: Record<string, OptimisticEffect> = {
+  createItem(view, args) {
+    if (getRecord(view, 'item', String(args.item_id))) return;
+    putRecord(view, 'item', {
+      id: String(args.item_id),
+      project_id: args.project_id,
+      number: null,
+      title: typeof args.title === 'string' ? args.title.trim() : '',
+      body_md: has(args, 'body_md') ? args.body_md : '',
+      status_id: has(args, 'status_id') ? args.status_id : defaultStatus(view, args.project_id),
+      priority: has(args, 'priority') ? args.priority : 0,
+      assignee_actor_id: args.assignee_actor_id ?? null,
+      cycle_id: args.cycle_id ?? null,
+      parent_item_id: args.parent_item_id ?? null,
+      label_ids: Array.isArray(args.label_ids) ? [...args.label_ids] : [],
+      rank: rankAfterLast(view, args.project_id),
+      confidential: args.confidential ?? false,
+      embargo_until: args.embargo_until ?? null,
+      version: 1,
+    });
+  },
+
+  deleteItem(view, args) {
+    const id = String(args.item_id);
+    if (!getRecord(view, 'item', id)) return;
+    purge(view, 'item', id);
+    for (const child of listRecords(view, 'item')) {
+      if (child.parent_item_id === id) putRecord(view, 'item', { ...child, parent_item_id: null });
+    }
+  },
+
+  setStatus: (view, args) => updateItem(view, args, () => ({ status_id: args.status_id })),
+
+  assign: (view, args) =>
+    updateItem(view, args, () => ({ assignee_actor_id: args.assignee_actor_id })),
+
+  updateItemFields: (view, args) =>
+    updateItem(view, args, () => {
+      const fields = (args.fields ?? {}) as Record<string, unknown>;
+      const change: Partial<LocalRecord> = {};
+      for (const name of UPDATABLE_FIELDS) {
+        if (!(name in fields)) continue;
+        const value = fields[name];
+        change[name] = name === 'title' && typeof value === 'string' ? value.trim() : value;
+      }
+      return change;
+    }),
+
+  addLabel: (view, args) =>
+    updateItem(view, args, (item) => {
+      const labels = labelIds(item);
+      return { label_ids: labels.includes(args.label_id) ? labels : [...labels, args.label_id] };
+    }),
+
+  removeLabel: (view, args) =>
+    updateItem(view, args, (item) => ({
+      label_ids: labelIds(item).filter((id) => id !== args.label_id),
+    })),
+
+  setConfidential: (view, args) =>
+    updateItem(view, args, () => ({
+      confidential: args.confidential,
+      embargo_until: args.embargo_until,
+    })),
+
+  addComment(view, args, { actorId }) {
+    if (!getRecord(view, 'item', String(args.item_id))) return;
+    putRecord(view, 'comment', {
+      id: String(args.comment_id),
+      item_id: args.item_id,
+      author_actor_id: actorId ?? null,
+      body_md: args.body_md,
+      edited_at: null,
+    });
+  },
+};

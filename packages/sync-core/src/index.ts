@@ -1,15 +1,13 @@
 // Public entry point of @meadowboard/sync-core. It must stay free of any UI framework.
 export { SyncClient, type SyncClientOptions, type SyncStatus } from './client/client.ts';
+export { CursorTooOldError, type EventPage, type SyncTransport } from './client/transport.ts';
+export { itemEffects } from './effects/items.ts';
 export {
-  CursorTooOldError,
-  type EventPage,
-  type SnapshotPage,
-  type SyncTransport,
-} from './client/transport.ts';
-export {
+  snapshotRecords,
   SyncEngine,
+  type EffectContext,
+  type MutationOutcome,
   type OptimisticEffect,
-  type RejectedMutation,
   type SyncChange,
   type SyncEngineOptions,
 } from './engine.ts';
@@ -19,11 +17,15 @@ export { IndexedDbStorage, type IndexedDbStorageOptions } from './storage/indexe
 export { MemoryStorage } from './storage/memory.ts';
 export type { StorageBatch, StoredRecord, StoredState, SyncStorage } from './storage/storage.ts';
 export {
+  applyChanges,
   applyEvent,
   deleteRecord,
   getRecord,
+  itemLinkId,
+  listRecords,
   purge,
   putRecord,
+  SNAPSHOT_TABLES,
   type RecordKey,
   type Tables,
 } from './tables.ts';

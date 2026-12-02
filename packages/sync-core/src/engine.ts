@@ -1,50 +1,86 @@
 import { uuidv7 } from './id/uuidv7.ts';
-import type { LocalRecord, Mutation, MutationResult, SyncEvent } from './protocol.ts';
-import type { StorageBatch, SyncStorage } from './storage/storage.ts';
+import type { LocalRecord, Mutation, MutationResult, Snapshot, SyncEvent } from './protocol.ts';
+import type { StorageBatch, StoredRecord, SyncStorage } from './storage/storage.ts';
 import {
   applyEvent,
   cloneTables,
   getRecord,
+  itemLinkId,
   putRecord,
+  SNAPSHOT_TABLES,
   type RecordKey,
   type Tables,
 } from './tables.ts';
 
-/** Applies a mutation's optimistic effect to the local view. Must match the mutation spec. */
-export type OptimisticEffect = (view: Tables, args: Record<string, unknown>) => void;
+/** What an optimistic effect may know besides the view and the args. */
+export interface EffectContext {
+  /** The actor the client is signed in as, for effects that record an author. */
+  actorId: string | undefined;
+  mutation: Mutation;
+}
+
+/**
+ * Applies a mutation's optimistic effect to the local view. Must match the mutation spec,
+ * must do nothing when its target is missing, and must never change `version`.
+ */
+export type OptimisticEffect = (
+  view: Tables,
+  args: Record<string, unknown>,
+  context: EffectContext,
+) => void;
 
 export interface SyncEngineOptions {
   storage: SyncStorage;
   /** Optimistic effects by mutation name. Mutations without one only change state once confirmed. */
   effects?: Record<string, OptimisticEffect>;
+  /** The signed-in actor, passed to effects. */
+  actorId?: string;
   /** Creates `client_mutation_id`s. Defaults to UUIDv7. */
   newId?: () => string;
   /** Current time, for `issued_at`. Defaults to the system clock. */
   now?: () => Date;
 }
 
-export interface RejectedMutation {
+/** A mutation that left the queue without being applied. Show these to the user. */
+export interface MutationOutcome {
   mutation: Mutation;
-  result: MutationResult;
+  status: 'rejected' | 'conflict' | 'proposed';
+  reason_key?: string;
 }
 
 export type SyncChange =
   | { type: 'view' }
-  | { type: 'rejected'; rejected: RejectedMutation }
+  | { type: 'outcome'; outcome: MutationOutcome }
   | { type: 'reset' };
 
+/** Turns a `Snapshot` into stored records, one per row. */
+export function snapshotRecords(snapshot: Snapshot): StoredRecord[] {
+  const records: StoredRecord[] = [];
+  for (const [table, kind] of Object.entries(SNAPSHOT_TABLES)) {
+    for (const row of (snapshot[table as keyof typeof SNAPSHOT_TABLES] ?? []) as LocalRecord[]) {
+      const record = kind === 'item_link' ? { ...row, id: itemLinkId(row as never) } : row;
+      records.push({ kind, record });
+    }
+  }
+  return records;
+}
+
 /**
- * The client side of the sync protocol, independent of transport and UI.
+ * The client side of the sync protocol (`specs/mutations-and-sync.md`, "Client sync"),
+ * independent of transport and UI.
  *
  * It keeps two layers: the **confirmed** state, built only from server snapshots and events,
- * and the **pending** queue of local mutations. The visible **view** is the confirmed state
- * with every pending mutation's optimistic effect replayed on top. Confirming a mutation
- * removes it from the queue once its event has been applied; rejecting it just removes it,
- * which rolls the view back without any undo logic.
+ * and the **queue** of local mutations. The visible **view** is the confirmed state with every
+ * queued mutation's optimistic effect replayed on top, in order. A mutation leaves the queue
+ * when its own event is applied, when its `applied` result's `seq` has been reached, or with
+ * an outcome (rejected, conflict or proposed); leaving the queue
+ * removes its effect from the view without any undo logic.
  */
 export class SyncEngine {
   private confirmed: Tables = new Map();
   private pending: Mutation[] = [];
+  /** `applied` results whose `seq` the cursor has not reached yet, by client_mutation_id. */
+  private appliedAt = new Map<string, number>();
   private cursor: number | null = null;
   private view: Tables = new Map();
   private listeners = new Set<(change: SyncChange) => void>();
@@ -66,9 +102,14 @@ export class SyncEngine {
     return this.cursor;
   }
 
-  /** Mutations waiting for the server, oldest first. Send them in this order. */
+  /** Mutations in the queue, oldest first. */
   get pendingMutations(): readonly Mutation[] {
     return this.pending;
+  }
+
+  /** Queued mutations the server has not answered yet. Send (or resend) these in order. */
+  get unanswered(): readonly Mutation[] {
+    return this.pending.filter((m) => !this.appliedAt.has(m.client_mutation_id));
   }
 
   get(kind: string, id: string): LocalRecord | undefined {
@@ -79,16 +120,19 @@ export class SyncEngine {
     return [...(this.view.get(kind)?.values() ?? [])];
   }
 
+  /** The confirmed version of a record, without optimistic effects. Send it as `base`. */
+  getConfirmed(kind: string, id: string): LocalRecord | undefined {
+    return getRecord(this.confirmed, kind, id);
+  }
+
   subscribe(listener: (change: SyncChange) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  /** Replaces the confirmed state with a server snapshot. Pending mutations are kept. */
-  async applySnapshot(
-    records: { kind: string; record: LocalRecord }[],
-    seq: number,
-  ): Promise<void> {
+  /** Replaces the confirmed state with a server snapshot. The queue is kept and re-applied. */
+  async applySnapshot(snapshot: Snapshot): Promise<void> {
+    const records = snapshotRecords(snapshot);
     const before = this.confirmed;
     this.confirmed = new Map();
     for (const { kind, record } of records) putRecord(this.confirmed, kind, record);
@@ -97,25 +141,27 @@ export class SyncEngine {
       for (const id of map.keys())
         if (!getRecord(this.confirmed, kind, id)) removed.push({ kind, id });
     }
-    this.cursor = seq;
-    await this.options.storage.write({ put: records, delete: removed, cursor: seq });
+    this.cursor = snapshot.seq;
+    const confirmedIds = this.confirmReached();
+    await this.options.storage.write({
+      put: records,
+      delete: removed,
+      deletePending: confirmedIds,
+      cursor: snapshot.seq,
+    });
     this.rebuildView();
     this.emit({ type: 'view' });
   }
 
   /**
    * Applies server events in `seq` order. Events at or below the cursor were applied already
-   * and are skipped, so replays after a reconnect are harmless. An event that carries one of
-   * our `client_mutation_id`s confirms that mutation.
+   * and are skipped, so replays are harmless. An event that carries one of our
+   * `client_mutation_id`s confirms that mutation.
    */
   async applyEvents(events: SyncEvent[]): Promise<void> {
-    const batch: Required<Pick<StorageBatch, 'put' | 'delete' | 'deletePending'>> & StorageBatch = {
-      put: [],
-      delete: [],
-      deletePending: [],
-    };
     const touched = new Map<string, RecordKey>();
     const removed = new Map<string, RecordKey>();
+    const deletePending: string[] = [];
 
     for (const event of [...events].sort((a, b) => a.seq - b.seq)) {
       if (this.cursor !== null && event.seq <= this.cursor) continue;
@@ -129,25 +175,27 @@ export class SyncEngine {
         touched.delete(`${key.kind}/${key.id}`);
       }
       const own = event.mutation?.client_mutation_id;
-      if (own && this.pending.some((m) => m.client_mutation_id === own)) {
-        this.pending = this.pending.filter((m) => m.client_mutation_id !== own);
-        batch.deletePending.push(own);
-      }
+      if (own) deletePending.push(...this.leaveQueue((m) => m.client_mutation_id === own));
       this.cursor = event.seq;
     }
+    deletePending.push(...this.confirmReached());
 
+    const batch: StorageBatch = {
+      put: [],
+      delete: [...removed.values()],
+      deletePending,
+      cursor: this.cursor,
+    };
     for (const key of touched.values()) {
       const record = getRecord(this.confirmed, key.kind, key.id);
-      if (record) batch.put.push({ kind: key.kind, record });
+      if (record) batch.put!.push({ kind: key.kind, record });
     }
-    batch.delete.push(...removed.values());
-    batch.cursor = this.cursor;
     await this.options.storage.write(batch);
     this.rebuildView();
     this.emit({ type: 'view' });
   }
 
-  /** Queues a mutation, applies its optimistic effect and returns it for sending. */
+  /** Builds a mutation, queues it and applies its optimistic effect. Returns it for sending. */
   async mutate(
     name: string,
     args: Record<string, unknown>,
@@ -161,44 +209,88 @@ export class SyncEngine {
       ...(options.base ? { base: options.base } : {}),
       issued_at: (this.options.now?.() ?? new Date()).toISOString(),
     };
+    await this.enqueue(mutation);
+    return mutation;
+  }
+
+  /** Queues a mutation that is already built, and applies its optimistic effect. */
+  async enqueue(mutation: Mutation): Promise<void> {
     this.pending = [...this.pending, mutation];
     await this.options.storage.write({ putPending: [mutation] });
     this.rebuildView();
     this.emit({ type: 'view' });
-    return mutation;
   }
 
   /**
-   * Records the server's answer to a sent mutation. `applied` and `proposed` wait for the
-   * confirming event (a proposal never changes the item itself, so it is dropped from the
-   * queue). `rejected` and `conflict` drop it at once, which rolls the view back.
+   * Records the server's answer to a sent mutation. `applied` confirms it once the cursor
+   * reaches the result's `seq` (at once if it already has: a no-op emits no event).
+   * `rejected`, `conflict` and `proposed` take it out of the queue, which rolls the view back,
+   * and are reported as outcomes.
    */
   async settle(clientMutationId: string, result: MutationResult): Promise<void> {
     const mutation = this.pending.find((m) => m.client_mutation_id === clientMutationId);
-    if (!mutation || result.status === 'applied') return;
-    this.pending = this.pending.filter((m) => m !== mutation);
+    if (!mutation) return;
+    if (result.status === 'applied') {
+      // Without a seq there is nothing to wait for.
+      this.appliedAt.set(clientMutationId, result.seq ?? this.cursor ?? 0);
+      const confirmedIds = this.confirmReached();
+      if (confirmedIds.length === 0) return;
+      await this.options.storage.write({ deletePending: confirmedIds });
+      this.rebuildView();
+      this.emit({ type: 'view' });
+      return;
+    }
+    this.leaveQueue((m) => m === mutation);
     await this.options.storage.write({ deletePending: [clientMutationId] });
     this.rebuildView();
     this.emit({ type: 'view' });
-    if (result.status === 'rejected' || result.status === 'conflict') {
-      this.emit({ type: 'rejected', rejected: { mutation, result } });
-    }
+    this.emit({
+      type: 'outcome',
+      outcome: {
+        mutation,
+        status: result.status,
+        ...(result.reason_key ? { reason_key: result.reason_key } : {}),
+      },
+    });
   }
 
-  /** Deletes all local data, for sign-out or when the server says the cursor is too old. */
+  /** Deletes all local data, for sign-out. */
   async reset(): Promise<void> {
     await this.options.storage.clear();
     this.confirmed = new Map();
     this.pending = [];
+    this.appliedAt.clear();
     this.cursor = null;
     this.rebuildView();
     this.emit({ type: 'reset' });
   }
 
+  /** Removes matching mutations from the queue and returns their ids. */
+  private leaveQueue(match: (m: Mutation) => boolean): string[] {
+    const leaving = this.pending.filter(match).map((m) => m.client_mutation_id);
+    if (leaving.length === 0) return leaving;
+    this.pending = this.pending.filter((m) => !match(m));
+    for (const id of leaving) this.appliedAt.delete(id);
+    return leaving;
+  }
+
+  /** Confirms `applied` mutations whose result `seq` the cursor has reached. */
+  private confirmReached(): string[] {
+    const cursor = this.cursor;
+    if (cursor === null) return [];
+    return this.leaveQueue((m) => {
+      const seq = this.appliedAt.get(m.client_mutation_id);
+      return seq !== undefined && seq <= cursor;
+    });
+  }
+
   private rebuildView(): void {
     const view = cloneTables(this.confirmed);
     for (const mutation of this.pending) {
-      this.options.effects?.[mutation.name]?.(view, mutation.args);
+      this.options.effects?.[mutation.name]?.(view, mutation.args, {
+        actorId: this.options.actorId,
+        mutation,
+      });
     }
     this.view = view;
   }

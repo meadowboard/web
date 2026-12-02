@@ -6,13 +6,19 @@ It must not depend on Vue or any other UI framework, so other clients can reuse 
 
 ## Sync engine
 
-`SyncEngine` implements the client side of the sync protocol, independent of transport and UI:
+`SyncEngine` implements the client side of the sync protocol (`specs/mutations-and-sync.md`, "Client sync"), independent of transport and UI:
 
-- **Confirmed state**: built only from server snapshots (`applySnapshot`) and events (`applyEvents`). Events are applied in `seq` order; anything at or below the cursor is skipped, so replays after a reconnect are harmless. `*.created` stores the snapshot, `*.updated` applies field-level changes, and `*.deleted` and `access.revoked` purge the subject and everything under it.
-- **Pending queue**: `mutate(name, args)` queues a mutation with a UUIDv7 `client_mutation_id` and persists it.
-- **View**: the confirmed state with every pending mutation's optimistic effect replayed on top. An event carrying our own `client_mutation_id` confirms the mutation; `settle()` with `rejected` or `conflict` drops it, which rolls the view back, and reports it so the UI can show the localised `reason_key`.
+- **Confirmed state**: built only from server snapshots (`applySnapshot`, which takes the spec's `Snapshot`) and events (`applyEvents`). Events are applied in `seq` order; anything at or below the cursor is skipped, so replays are harmless. Every event type in `specs/events.md` that changes client data is handled (creates, field and set changes, deletes, archiving, links, `access.revoked`); unknown types are skipped. Item events also carry the item's new `version`.
+- **Queue**: `mutate(name, args)` builds a mutation with a UUIDv7 `client_mutation_id`; `enqueue(mutation)` queues one that is already built. Both persist it.
+- **View**: the confirmed state with every queued mutation's optimistic effect replayed on top, in order. Effects never change `version`, so `getConfirmed()` gives the version to send as `base.item_version`.
+- **Confirm and roll back**: a mutation leaves the queue when its own event is applied, or when its `applied` result's `seq` has been reached (a no-op emits no event). `rejected`, `conflict` and `proposed` results take it out at once, which rolls the view back, and are reported as `outcome` changes so the UI can show the localised `reason_key`.
+- **Resend**: `unanswered` lists the queued mutations without a result, to send again after reconnecting.
 
-Optimistic effects are registered per mutation name and must match the mutation specs. Storage is pluggable (`SyncStorage`). `IndexedDbStorage` keeps data on the device and applies every batch in one transaction; use one database name per account and workspace. `MemoryStorage` is for tests and as a fallback. Both pass the shared contract tests in `src/storage/contract.ts`.
+Storage is pluggable (`SyncStorage`). `IndexedDbStorage` keeps data on the device and applies every batch in one transaction; use one database name per account and workspace. `MemoryStorage` is for tests and as a fallback. Both pass the shared contract tests in `src/storage/contract.ts`.
+
+## Conformance
+
+`src/conformance/conformance.test.ts` runs the sync conformance vectors from the specs (copied into `conformance/`, see its README) against the engine and the effects.
 
 ## Sync client
 
@@ -23,3 +29,7 @@ Optimistic effects are registered per mutation name and must match the mutation 
 - On a network failure it switches to `offline` and retries with exponential backoff and jitter. Mutations are idempotent by `client_mutation_id`, so resending after a lost answer is safe.
 - Polls while idle (`pollMs`) and coalesces sync requests made while a cycle runs.
 - `status` and `onStatus()` report `idle`, `syncing` or `offline` for the UI.
+
+## Optimistic effects
+
+`itemEffects` holds the effects of `createItem`, `deleteItem`, `setStatus`, `assign`, `updateItemFields`, `addLabel`, `removeLabel`, `setConfidential` and `addComment`, each as its mutation spec describes under "Optimistic client effect". Pass them to the engine as `effects`, with the signed-in `actorId`.

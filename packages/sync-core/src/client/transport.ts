@@ -1,11 +1,4 @@
-import type { Mutation, MutationResult, SyncEvent } from '../protocol.ts';
-import type { StoredRecord } from '../storage/storage.ts';
-
-export interface SnapshotPage {
-  records: StoredRecord[];
-  /** The `seq` the snapshot is consistent with. Events after it follow. */
-  seq: number;
-}
+import type { Mutation, MutationResult, Snapshot, SyncEvent } from '../protocol.ts';
 
 export interface EventPage {
   events: SyncEvent[];
@@ -20,7 +13,7 @@ export interface EventPage {
  * {@link CursorTooOldError}.
  */
 export interface SyncTransport {
-  snapshot(scopes: readonly string[]): Promise<SnapshotPage>;
+  snapshot(scopes: readonly string[]): Promise<Snapshot>;
   events(after: number, limit: number): Promise<EventPage>;
   submit(mutation: Mutation): Promise<MutationResult>;
 }

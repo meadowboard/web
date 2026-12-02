@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import { SyncEngine, type OptimisticEffect, type SyncChange } from './engine.ts';
 import type { SyncEvent } from './protocol.ts';
 import { MemoryStorage } from './storage/memory.ts';
+import { itemSnapshot } from './test-helpers.ts';
 import { getRecord, putRecord } from './tables.ts';
 
 const effects: Record<string, OptimisticEffect> = {
@@ -51,10 +52,7 @@ describe('SyncEngine', () => {
     ids = 0;
     changes = [];
     engine = await makeEngine();
-    await engine.applySnapshot(
-      [{ kind: 'item', record: { id: 'i1', project_id: 'p1', title: 'Draft' } }],
-      10,
-    );
+    await engine.applySnapshot(itemSnapshot([{ id: 'i1', project_id: 'p1', title: 'Draft' }], 10));
   });
 
   it('starts from a snapshot and its cursor', () => {
@@ -99,8 +97,8 @@ describe('SyncEngine', () => {
       expect(engine.get('item', 'i1')?.title).toBe('Draft');
       expect(engine.pendingMutations).toEqual([]);
       expect(changes).toContainEqual({
-        type: 'rejected',
-        rejected: { mutation, result: { status, reason_key: 'errors.item.archived' } },
+        type: 'outcome',
+        outcome: { mutation, status, reason_key: 'errors.item.archived' },
       });
     },
   );
@@ -135,7 +133,7 @@ describe('SyncEngine', () => {
 
   it('removes records missing from a new snapshot but keeps pending mutations', async () => {
     await engine.mutate('setTitle', { item_id: 'i2', title: 'Ghost' });
-    await engine.applySnapshot([{ kind: 'item', record: { id: 'i2', title: 'Two' } }], 20);
+    await engine.applySnapshot(itemSnapshot([{ id: 'i2', title: 'Two' }], 20));
 
     expect(engine.get('item', 'i1')).toBeUndefined();
     expect(engine.get('item', 'i2')?.title).toBe('Ghost');

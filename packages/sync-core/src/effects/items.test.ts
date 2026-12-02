@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vite-plus/test';
+import type { EffectContext } from '../engine.ts';
+import type { LocalRecord } from '../protocol.ts';
+import { getRecord, listRecords, putRecord, type Tables } from '../tables.ts';
+import { itemEffects } from './items.ts';
+
+const base: LocalRecord = {
+  id: 'i1',
+  project_id: 'p1',
+  number: 7,
+  title: 'Draft',
+  status_id: 's1',
+  priority: 0,
+  label_ids: ['l1'],
+  assignee_actor_id: null,
+  parent_item_id: null,
+  rank: 'a1',
+  version: 4,
+};
+
+const context = { actorId: 'me', mutation: {} } as EffectContext;
+
+function view(): Tables {
+  const tables: Tables = new Map();
+  putRecord(tables, 'item', base);
+  putRecord(tables, 'item', { ...base, id: 'i2', number: 8, rank: 'a5', parent_item_id: 'i1' });
+  putRecord(tables, 'status', { id: 's2', project_id: 'p1', category: 'todo', position: 1 });
+  putRecord(tables, 'status', { id: 's1', project_id: 'p1', category: 'backlog', position: 0 });
+  putRecord(tables, 'comment', { id: 'c1', item_id: 'i1' });
+  return tables;
+}
+
+function run(name: string, args: Record<string, unknown>): Tables {
+  const tables = view();
+  itemEffects[name]!(tables, args, context);
+  return tables;
+}
+
+describe('itemEffects', () => {
+  it.each([
+    ['setStatus', { status_id: 's2' }, { status_id: 's2' }],
+    ['assign', { assignee_actor_id: 'a1' }, { assignee_actor_id: 'a1' }],
+    [
+      'updateItemFields',
+      { fields: { title: '  Ship it  ', priority: 2, cycle_id: null, status_id: 'ignored' } },
+      { title: 'Ship it', priority: 2, cycle_id: null },
+    ],
+    ['addLabel', { label_id: 'l2' }, { label_ids: ['l1', 'l2'] }],
+    ['addLabel', { label_id: 'l1' }, { label_ids: ['l1'] }],
+    ['removeLabel', { label_id: 'l1' }, { label_ids: [] }],
+    [
+      'setConfidential',
+      { confidential: true, embargo_until: null },
+      { confidential: true, embargo_until: null },
+    ],
+  ])('%s %j changes only %j and never the version', (name, args, expected) => {
+    expect(getRecord(run(name, { item_id: 'i1', ...args }), 'item', 'i1')).toEqual({
+      ...base,
+      ...expected,
+    });
+  });
+
+  it('creates an item with defaults, the backlog status and a rank after the last item', () => {
+    const tables = run('createItem', { item_id: 'i9', project_id: 'p1', title: ' New ' });
+    const item = getRecord(tables, 'item', 'i9')!;
+    expect(item).toMatchObject({
+      title: 'New',
+      number: null,
+      status_id: 's1',
+      priority: 0,
+      label_ids: [],
+      version: 1,
+    });
+    expect(String(item.rank) > 'a5').toBe(true);
+  });
+
+  it('deletes an item with its comments and clears the parent of its children', () => {
+    const tables = run('deleteItem', { item_id: 'i1' });
+    expect(getRecord(tables, 'item', 'i1')).toBeUndefined();
+    expect(listRecords(tables, 'comment')).toEqual([]);
+    expect(getRecord(tables, 'item', 'i2')?.parent_item_id).toBeNull();
+  });
+
+  it('adds a comment authored by the signed-in actor', () => {
+    const tables = run('addComment', { comment_id: 'c2', item_id: 'i1', body_md: 'Hi' });
+    expect(getRecord(tables, 'comment', 'c2')).toEqual({
+      id: 'c2',
+      item_id: 'i1',
+      author_actor_id: 'me',
+      body_md: 'Hi',
+      edited_at: null,
+    });
+  });
+
+  it.each(['setStatus', 'deleteItem', 'addComment'])(
+    '%s does nothing for a missing item',
+    (name) => {
+      const tables = run(name, {
+        item_id: 'gone',
+        status_id: 's2',
+        comment_id: 'c9',
+        body_md: 'x',
+      });
+      expect(tables).toEqual(view());
+    },
+  );
+});

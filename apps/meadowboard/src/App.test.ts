@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { PSEUDO_LOCALE } from './i18n/index.ts';
-import { flush, mountApp } from './test-utils.ts';
+import { flush, mountApp, snapshotOf } from './test-utils.ts';
 
 /** Visible text nodes, except those marked `translate="no"` (such as the product name). */
 function translatableText(root: Element): string[] {
@@ -78,7 +78,7 @@ describe('App shell', () => {
 
   it('updates the list when synced data changes', async () => {
     const { wrapper, engine } = await mountApp();
-    await engine.applySnapshot([project('p1', 'WEB', 'Website')], 2);
+    await engine.applySnapshot(snapshotOf([project('p1', 'WEB', 'Website')], 2));
     await flush();
     expect(wrapper.findAll('main li a').map((link) => link.text().replace(/\s+/g, ' '))).toEqual([
       'Website WEB',

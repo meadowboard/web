@@ -1,4 +1,10 @@
-import { MemoryStorage, SyncEngine, type StoredRecord } from '@meadowboard/sync-core';
+import {
+  MemoryStorage,
+  SNAPSHOT_TABLES,
+  SyncEngine,
+  type Snapshot,
+  type StoredRecord,
+} from '@meadowboard/sync-core';
 import { mount } from '@vue/test-utils';
 import { createMemoryHistory } from 'vue-router';
 import App from './App.vue';
@@ -12,7 +18,7 @@ export async function mountApp(
 ) {
   const engine = new SyncEngine({ storage: new MemoryStorage() });
   await engine.load();
-  if (options.records) await engine.applySnapshot(options.records, 1);
+  if (options.records) await engine.applySnapshot(snapshotOf(options.records, 1));
   const locale = options.locale ?? 'en';
   const i18n = createI18n({ locale, messages: await loadMessages(locale) });
   const router = createAppRouter(createMemoryHistory());
@@ -29,4 +35,13 @@ export async function mountApp(
 /** Waits for lazy route components and the resulting renders. */
 export async function flush(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve));
+}
+
+/** Builds a `Snapshot` from records of any kind. */
+export function snapshotOf(records: StoredRecord[], seq: number): Snapshot {
+  const snapshot = { seq } as Record<string, unknown>;
+  for (const [table, kind] of Object.entries(SNAPSHOT_TABLES)) {
+    snapshot[table] = records.filter((r) => r.kind === kind).map((r) => r.record);
+  }
+  return snapshot as unknown as Snapshot;
 }

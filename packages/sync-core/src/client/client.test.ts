@@ -1,15 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import { SyncEngine, type OptimisticEffect } from '../engine.ts';
-import type { Mutation, MutationResult, SyncEvent } from '../protocol.ts';
+import type { Mutation, MutationResult, Snapshot, SyncEvent } from '../protocol.ts';
+import { itemSnapshot } from '../test-helpers.ts';
 import { MemoryStorage } from '../storage/memory.ts';
 import { getRecord, putRecord } from '../tables.ts';
 import { SyncClient, type SyncStatus } from './client.ts';
-import {
-  CursorTooOldError,
-  type EventPage,
-  type SnapshotPage,
-  type SyncTransport,
-} from './transport.ts';
+import { CursorTooOldError, type EventPage, type SyncTransport } from './transport.ts';
 
 const effects: Record<string, OptimisticEffect> = {
   setTitle(view, args) {
@@ -55,12 +51,9 @@ class FakeServer implements SyncTransport {
     return event;
   }
 
-  async snapshot(): Promise<SnapshotPage> {
+  async snapshot(): Promise<Snapshot> {
     this.check('snapshot');
-    return {
-      records: [{ kind: 'item', record: { id: 'i1', project_id: 'p1', title: this.title } }],
-      seq: this.seq,
-    };
+    return itemSnapshot([{ id: 'i1', project_id: 'p1', title: this.title }], this.seq);
   }
 
   async events(after: number, limit: number): Promise<EventPage> {
