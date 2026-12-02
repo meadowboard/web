@@ -1,16 +1,33 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import { useRecords, type Project } from '../workspace/index.ts';
+import {
+  compareRank,
+  useRecords,
+  type Item,
+  type Project,
+  type Status,
+} from '../workspace/index.ts';
 import NotFoundView from './NotFoundView.vue';
+import { statusName } from './status-name.ts';
 
 const props = defineProps<{ projectKey: string }>();
-const { t } = useI18n();
+const captionId = useId();
+const i18n = useI18n();
+const { t } = i18n;
 
 const projects = useRecords<Project>('project');
+const allItems = useRecords<Item>('item');
+const statuses = useRecords<Status>('status');
+
 const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
+const items = computed(() =>
+  allItems.value.filter((item) => item.project_id === project.value?.id).toSorted(compareRank),
+);
+const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
+
 usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 </script>
 
@@ -25,7 +42,36 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
       </ol>
     </nav>
     <h1 tabindex="-1">{{ project.name }}</h1>
-    <p class="empty">{{ t('items.empty') }}</p>
+    <p v-if="items.length === 0" class="empty">{{ t('items.empty') }}</p>
+    <!-- Focusable so keyboard users can scroll the table sideways on narrow screens. -->
+    <div v-else class="table-scroll" role="region" tabindex="0" :aria-labelledby="captionId">
+      <table class="items">
+        <caption :id="captionId" class="mb-visually-hidden">
+          {{ t('items.caption', { project: project.name, count: items.length }) }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ t('items.column.id') }}</th>
+            <th scope="col">{{ t('items.column.title') }}</th>
+            <th scope="col">{{ t('items.column.status') }}</th>
+            <th scope="col">{{ t('items.column.priority') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in items" :key="item.id">
+            <td class="id">
+              <span v-if="item.number != null" translate="no"
+                >{{ project.key }}-{{ item.number }}</span
+              >
+              <span v-else class="pending">{{ t('items.numberPending') }}</span>
+            </td>
+            <th scope="row" class="title">{{ item.title }}</th>
+            <td>{{ statusName(i18n, statusById.get(item.status_id)) }}</td>
+            <td>{{ t('items.priority', { priority: String(item.priority ?? 0) }) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </template>
   <NotFoundView v-else />
 </template>
@@ -52,5 +98,44 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 
 .empty {
   color: var(--mb-color-text-muted);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.items {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.items th,
+.items td {
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border-block-end: 1px solid var(--mb-color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.items thead th {
+  color: var(--mb-color-text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.items .title {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.items .id {
+  font-family: ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.pending {
+  color: var(--mb-color-text-muted);
+  font-family: inherit;
 }
 </style>

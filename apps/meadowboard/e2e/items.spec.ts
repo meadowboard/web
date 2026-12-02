@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+import {
+  expectNoAxeViolations,
+  openApp,
+  SAMPLE_WORKSPACE,
+  seedLocalData,
+  THEMES,
+} from './fixtures.ts';
+
+test('a project lists its items in a table with headers', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const table = page.getByRole('table', { name: 'Items in Website, 5 items' });
+  await expect(table.getByRole('columnheader')).toHaveText(['ID', 'Title', 'Status', 'Priority']);
+  await expect(table.getByRole('row')).toHaveCount(6);
+  await expect(table.getByRole('row').nth(1)).toHaveText(
+    /WEB-1\s*Write the landing page copy\s*In progress\s*High/,
+  );
+  await expect(table.getByRole('rowheader', { name: 'Draft the privacy notice' })).toBeVisible();
+  await expect(table.getByRole('row').last()).toContainText('Not yet numbered');
+});
+
+test('the table scrolls inside itself on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  await expect(page.getByRole('table')).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+for (const theme of THEMES) {
+  test(`the item list has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openApp(page);
+    await seedLocalData(page, SAMPLE_WORKSPACE);
+    await page.goto('/projects/WEB');
+    await expect(page.getByRole('table')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}
