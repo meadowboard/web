@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { MbButton, MbDialog, MbTextField } from '../src/index.ts';
+import { MbButton, MbDialog, MbTabs, MbTextField } from '../src/index.ts';
 
 const clicks = ref(0);
 const bold = ref(false);
@@ -9,6 +9,13 @@ const email = ref('');
 const emailError = computed(() =>
   email.value.includes('@') ? undefined : 'Enter an email address.',
 );
+const tab = ref('overview');
+const tabs = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'activity', label: 'Activity' },
+  { id: 'settings', label: 'Settings' },
+];
+const rtlTab = ref('overview');
 const renameOpen = ref(false);
 const projectName = ref('Meadow');
 const renamed = ref('Meadow');
@@ -70,6 +77,24 @@ function saveRename() {
           <MbButton @click="saveRename">Save</MbButton>
         </template>
       </MbDialog>
+    </section>
+
+    <section id="tabs" aria-labelledby="tabs-heading">
+      <h2 id="tabs-heading">Tabs</h2>
+      <MbTabs v-model="tab" :tabs="tabs" label="Project">
+        <template #overview><p>Three open items, one due this week.</p></template>
+        <template #activity><p>No activity yet.</p></template>
+        <template #settings>
+          <MbTextField label="Project key" model-value="MDW" autocomplete="off" />
+        </template>
+      </MbTabs>
+      <div dir="rtl" data-testid="rtl-tabs">
+        <MbTabs v-model="rtlTab" :tabs="tabs" label="Project (right to left)">
+          <template #overview><p>Overview</p></template>
+          <template #activity><p>Activity</p></template>
+          <template #settings><p>Settings</p></template>
+        </MbTabs>
+      </div>
     </section>
   </main>
 </template>
