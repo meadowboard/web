@@ -91,6 +91,18 @@ export interface Comment extends LocalRecord {
   edited_at?: string | null;
 }
 
+/** A link to a file stored elsewhere. The core keeps the link, never the file. */
+export interface Attachment extends LocalRecord {
+  item_id: string;
+  url: string;
+  name: string;
+  mime_type?: string | null;
+  preview_url?: string | null;
+  source_app_actor_id?: string | null;
+  created_by_actor_id?: string | null;
+  created_at?: string;
+}
+
 /** A person, agent or app in the workspace. */
 export interface Actor extends LocalRecord {
   kind: 'human' | 'agent' | 'app';

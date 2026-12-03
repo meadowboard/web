@@ -263,6 +263,36 @@ test('keyboard only: find the item to link by its title', async ({ page }) => {
   await expect(field).toHaveValue('');
 });
 
+test('keyboard only: attach a link to a file, then remove it', async ({ page }) => {
+  await openItem(page);
+  const attachments = page.getByRole('region', { name: 'Attachments' });
+  await expect(attachments.getByText('No attachments.')).toBeVisible();
+
+  const url = attachments.getByRole('textbox', { name: 'Link to the file' });
+  await url.focus();
+  await page.keyboard.type('http://files.example/hero.png');
+  await page.keyboard.press('Enter');
+  await expect(url).toBeFocused();
+  await expect(url).toHaveAccessibleDescription(/Enter a full address that starts with https/);
+
+  await url.fill('');
+  await page.keyboard.type('https://files.example/art/hero-v2.png');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Hero, second draft');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Attached Hero, second draft.');
+  const link = attachments.getByRole('link', { name: 'Hero, second draft' });
+  await expect(link).toHaveAttribute('href', 'https://files.example/art/hero-v2.png');
+  await expect(url).toHaveValue('');
+
+  const remove = attachments.getByRole('button', { name: 'Remove attachment Hero, second draft' });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  await expect(attachments.getByText('No attachments.')).toBeVisible();
+  await expect(url).toBeFocused();
+  await expectNoAxeViolations(page);
+});
+
 test('keyboard only: move an item to another project', async ({ page }) => {
   await openItem(page);
   const move = page.getByRole('button', { name: 'Move to project' });

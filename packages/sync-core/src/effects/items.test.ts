@@ -235,3 +235,44 @@ describe('item link effects', () => {
     expect(listRecords(view, 'item_link').map((l) => l.kind)).toEqual(['relates']);
   });
 });
+
+describe('attachment effects', () => {
+  it('adds a link attachment created by the signed-in actor', () => {
+    const tables = run('addAttachment', {
+      attachment_id: 'f1',
+      item_id: 'i1',
+      url: 'https://files.example/spec.pdf',
+      name: 'spec.pdf',
+      mime_type: 'application/pdf',
+    });
+    expect(getRecord(tables, 'attachment', 'f1')).toEqual({
+      id: 'f1',
+      item_id: 'i1',
+      url: 'https://files.example/spec.pdf',
+      name: 'spec.pdf',
+      mime_type: 'application/pdf',
+      preview_url: null,
+      source_app_actor_id: null,
+      created_by_actor_id: 'me',
+    });
+  });
+
+  it('adds nothing to a missing item', () => {
+    const tables = run('addAttachment', {
+      attachment_id: 'f1',
+      item_id: 'gone',
+      url: 'https://files.example/a',
+      name: 'a',
+    });
+    expect(tables).toEqual(view());
+  });
+
+  it('removes an attachment, and removing it again changes nothing', () => {
+    const tables = view();
+    putRecord(tables, 'attachment', { id: 'f1', item_id: 'i1' });
+    itemEffects.removeAttachment!(tables, { attachment_id: 'f1' }, context);
+    expect(getRecord(tables, 'attachment', 'f1')).toBeUndefined();
+    itemEffects.removeAttachment!(tables, { attachment_id: 'f1' }, context);
+    expect(listRecords(tables, 'attachment')).toEqual([]);
+  });
+});
