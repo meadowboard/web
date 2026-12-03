@@ -109,3 +109,31 @@ test('keyboard only: the list shows assignees and sorts by them', async ({ page 
   await expect(page.getByRole('rowheader').nth(1)).toHaveText('Register the domain');
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: move several items to another status at once', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const bulk = page.getByRole('group', { name: 'Change several items' });
+  await expect(bulk).toContainText('No items selected');
+  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).focus();
+  await page.keyboard.press('Space');
+  await page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }).focus();
+  await page.keyboard.press('Space');
+  await expect(bulk).toContainText('2 selected');
+  await expect(bulk.getByRole('checkbox', { name: 'Select all shown' })).toHaveJSProperty(
+    'indeterminate',
+    true,
+  );
+  await expectNoAxeViolations(page);
+  await bulk.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Done' });
+  await bulk.getByRole('button', { name: 'Set status' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Moved 2 items to Done.');
+  await expect(bulk.getByRole('checkbox', { name: 'Select all shown' })).toBeFocused();
+  for (const title of ['Pick the hero illustration', 'Set up the contact form']) {
+    await expect(page.getByRole('row', { name: new RegExp(title) })).toContainText('Done');
+  }
+  await page.reload();
+  await expect(page.getByRole('row', { name: /Set up the contact form/ })).toContainText('Done');
+});
