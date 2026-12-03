@@ -252,6 +252,67 @@ describe('ItemView cycles', () => {
   });
 });
 
+describe('ItemView move to project', () => {
+  const withProjects = [
+    ...records,
+    { kind: 'project', record: { id: 'p3', key: 'OLD', name: 'Old', archived_at: '2026-01-01' } },
+    {
+      kind: 'status',
+      record: {
+        id: 's9',
+        project_id: 'p2',
+        name_key: 'status.todo',
+        name: null,
+        category: 'todo',
+        position: 0,
+      },
+    },
+  ];
+
+  it('moves the item to another project and follows it there', async () => {
+    const { wrapper, engine, router } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: withProjects,
+    });
+    const button = (text: string) =>
+      wrapper
+        .findAll('button')
+        .filter((b) => !b.element.closest('dialog:not([open])'))
+        .find((b) => b.text() === text)!;
+    await button('Move to project').trigger('click');
+    await flush();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.get('h2').text()).toBe('Move “Write copy” to another project');
+    // Archived projects and the current one are not offered.
+    expect(dialog.findAll('option').map((o) => o.text())).toEqual(['API']);
+    await dialog.get('form').trigger('submit');
+    await flush();
+    await vi.waitUntil(() => router.currentRoute.value.fullPath === '/projects/API/items/i1');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      ['moveItem', { item_id: 'i1', project_id: 'p2' }, { item_version: 4 }],
+    ]);
+    expect(wrapper.get('h1').text()).toBe('Write copy');
+    expect(wrapper.get('[aria-current="page"]').text()).toBe('Not yet numbered');
+    expect(engine.get('item', 'i1')).toMatchObject({ status_id: 's9', label_ids: [] });
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Moved Write copy to API.',
+      ),
+    );
+    wrapper.unmount();
+  });
+
+  it('offers no move when there is no other open project', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: records.filter((r) => !(r.kind === 'project' && r.record.id === 'p2')),
+    });
+    expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('Move to project');
+    wrapper.unmount();
+  });
+});
+
 describe('ItemView in an archived project', () => {
   it('shows the item read-only and offers no changes', async () => {
     const archivedRecords = records.map((r) =>

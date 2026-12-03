@@ -204,3 +204,34 @@ test('keyboard only: link items, follow the link, and remove it', async ({ page 
   await expect(otherLinks.getByRole('textbox', { name: 'Item' })).toBeFocused();
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: move an item to another project', async ({ page }) => {
+  await openItem(page);
+  const move = page.getByRole('button', { name: 'Move to project' });
+  await move.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', {
+    name: 'Move “Pick the hero illustration” to another project',
+  });
+  await expect(dialog).toBeVisible();
+  await expectNoAxeViolations(page);
+  const project = dialog.getByRole('combobox', { name: 'Project' });
+  await project.focus();
+  await expect(project.locator('option:checked')).toHaveText('API gateway');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Move item' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/API\/items\//);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
+  ).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText(
+    'Moved Pick the hero illustration to API gateway.',
+  );
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'API gateway' }),
+  ).toBeVisible();
+  await page.goto('/projects/WEB');
+  await expect(page.getByRole('rowheader', { name: 'Pick the hero illustration' })).toHaveCount(0);
+});
