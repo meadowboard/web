@@ -257,5 +257,13 @@
   "cycleDialog.save": "Save cycle",
   "cycleDialog.create": "Create cycle",
   "cycleDialog.saved": "Saved cycle {name}.",
-  "cycleDialog.created": "Created cycle {name}."
+  "cycleDialog.created": "Created cycle {name}.",
+  "item.move.button": "Move to project",
+  "item.move.title": "Move “{title}” to another project",
+  "item.move.description": "Its labels, cycle and parent item stay behind, because they belong to this project. Sub-items stay here too. The item gets a new number in the other project.",
+  "item.move.close": "Close",
+  "item.move.project": "Project",
+  "item.move.cancel": "Cancel",
+  "item.move.confirm": "Move item",
+  "item.move.moved": "Moved {title} to {project}."
 }
