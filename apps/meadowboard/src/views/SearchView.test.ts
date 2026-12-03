@@ -1,0 +1,70 @@
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { flush, mountApp } from '../test-utils.ts';
+
+const status = (id: string, project_id: string) => ({
+  kind: 'status',
+  record: { id, project_id, name_key: 'status.todo', name: null, category: 'todo', position: 0 },
+});
+const item = (id: string, project_id: string, number: number, title: string, rank: string) => ({
+  kind: 'item',
+  record: { id, project_id, number, title, rank, status_id: `s-${project_id}`, version: 1 },
+});
+
+const records = [
+  { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+  { kind: 'project', record: { id: 'p2', key: 'API', name: 'API', archived_at: null } },
+  status('s-p1', 'p1'),
+  status('s-p2', 'p2'),
+  item('i1', 'p1', 1, 'Write the landing page copy', 'a'),
+  item('i2', 'p1', 2, 'Pick the hero illustration', 'b'),
+  item('i3', 'p2', 2, 'Document the landing endpoint', 'a'),
+];
+
+const results = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
+  wrapper.findAll('.results li').map((li) => li.text().replace(/\s+/g, ' '));
+
+describe('Search', () => {
+  it('is linked from the header and explains itself before a search', async () => {
+    const { wrapper, router } = await mountApp({ records });
+    const link = wrapper.findAll('header nav a').find((a) => a.text() === 'Search')!;
+    await link.trigger('click');
+    // The first visit loads the page's code, which can take longer than a render.
+    await vi.waitUntil(() => router.currentRoute.value.name === 'search');
+    await flush();
+    expect(wrapper.get('h1').text()).toBe('Search');
+    expect(wrapper.get('form[role="search"]').attributes('aria-label')).toBe('Search items');
+    expect(wrapper.get('main').text()).toContain('Search the titles and IDs');
+    expect(document.title).toBe('Search · Meadowboard');
+    wrapper.unmount();
+  });
+
+  it('finds items by title across projects, grouped by project name', async () => {
+    const { wrapper } = await mountApp({ path: '/search?q=landing', records });
+    expect(results(wrapper)).toEqual([
+      'API-2 Document the landing endpoint API · To do',
+      'WEB-1 Write the landing page copy Website · To do',
+    ]);
+    expect(wrapper.get('.results a').attributes('href')).toBe('/projects/API/items/i3');
+    expect(wrapper.get('.count').text()).toBe('2 items found');
+    wrapper.unmount();
+  });
+
+  it('finds an item by its exact ID, and says when nothing matches', async () => {
+    const { wrapper, router } = await mountApp({ path: '/search?q=web-2', records });
+    expect(results(wrapper)).toEqual(['WEB-2 Pick the hero illustration Website · To do']);
+    await router.replace({ query: { q: 'nothing like this' } });
+    await flush();
+    expect(results(wrapper)).toEqual([]);
+    expect(wrapper.get('.count').text()).toBe('No items found');
+    wrapper.unmount();
+  });
+
+  it('keeps the search in the URL as you type', async () => {
+    const { wrapper, router } = await mountApp({ path: '/search', records });
+    await wrapper.get('input[type="search"]').setValue('hero');
+    await flush();
+    expect(router.currentRoute.value.query.q).toBe('hero');
+    expect(results(wrapper)).toHaveLength(1);
+    wrapper.unmount();
+  });
+});
