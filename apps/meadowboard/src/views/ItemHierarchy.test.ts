@@ -191,4 +191,34 @@ describe('ItemHierarchy', () => {
     ).toBe(false);
     wrapper.unmount();
   });
+
+  it('sums up how many sub-items are done', async () => {
+    const withDone = [
+      ...records.map((r) =>
+        r.record.id === 'i3' ? { ...r, record: { ...r.record, status_id: 's2' } } : r,
+      ),
+      {
+        kind: 'status',
+        record: {
+          id: 's2',
+          project_id: 'p1',
+          name_key: 'status.done',
+          name: null,
+          category: 'done',
+          position: 1,
+        },
+      },
+    ];
+    const parent = await mountApp({ path: '/projects/WEB/items/i1', records: withDone });
+    expect(parent.wrapper.get('section.hierarchy .summary').text()).toBe('1 of 2 done');
+    expect(parent.wrapper.get('section.hierarchy progress').attributes()).toMatchObject({
+      value: '1',
+      max: '2',
+      'aria-hidden': 'true',
+    });
+    parent.wrapper.unmount();
+    const leaf = await mountApp({ path: '/projects/WEB/items/i5', records: withDone });
+    expect(leaf.wrapper.find('section.hierarchy .summary').exists()).toBe(false);
+    leaf.wrapper.unmount();
+  });
 });

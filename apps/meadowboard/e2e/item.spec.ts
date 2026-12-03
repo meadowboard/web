@@ -370,3 +370,22 @@ test('keyboard only: create a sub-item from the item page', async ({ page }) => 
       .getByRole('link', { name: 'Shortlist three illustrators' }),
   ).toBeVisible();
 });
+
+test('the sub-items show how many are done', async ({ page }) => {
+  await openItem(page);
+  const hierarchy = page.getByRole('region', { name: 'Parent and sub-items' });
+  await hierarchy.getByRole('button', { name: 'New sub-item' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('textbox', { name: 'Title' })
+    .fill('Brief the illustrator');
+  await page.getByRole('dialog').getByRole('combobox', { name: 'Status' }).selectOption({
+    label: 'Done',
+  });
+  await page.getByRole('button', { name: 'Create item' }).click();
+  await hierarchy.getByRole('button', { name: 'New sub-item' }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Title' }).fill('Review sketches');
+  await page.getByRole('button', { name: 'Create item' }).click();
+  await expect(hierarchy).toContainText('1 of 2 done');
+  await expectNoAxeViolations(page);
+});

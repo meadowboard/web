@@ -325,6 +325,7 @@
   "hierarchy.setParent": "Set parent",
   "hierarchy.removeParent": "Remove parent",
   "hierarchy.children": "Sub-items",
+  "hierarchy.progress": "{done, number} of {total, number} done",
   "hierarchy.noChildren": "No sub-items.",
   "hierarchy.error.required": "Enter an item, such as {key}-12.",
   "hierarchy.error.notFound": "There is no item {reference} in {project}.",
