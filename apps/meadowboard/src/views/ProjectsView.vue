@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import { useRecords, type Project } from '../workspace/index.ts';
+import { useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
 import NewProjectButton from './NewProjectButton.vue';
 
 const { t, locale } = useI18n();
+const id = useId();
 usePageTitle(() => t('projects.heading'));
 
 const all = useRecords<Project>('project');
@@ -16,6 +17,28 @@ const sorted = computed(() => {
 });
 const projects = computed(() => sorted.value.filter((project) => !project.archived_at));
 const archived = computed(() => sorted.value.filter((project) => project.archived_at));
+
+const items = useRecords<Item>('item');
+const statuses = useRecords<Status>('status');
+/** Open (not done or cancelled) and done items per project. */
+const progress = computed(() => {
+  const category = new Map(statuses.value.map((s) => [s.id, s.category]));
+  const counts = new Map<string, { open: number; done: number }>();
+  for (const item of items.value) {
+    const entry = counts.get(item.project_id) ?? { open: 0, done: 0 };
+    const state = category.get(item.status_id);
+    if (state === 'done') entry.done++;
+    else if (state !== 'cancelled') entry.open++;
+    counts.set(item.project_id, entry);
+  }
+  return counts;
+});
+function progressText(project: Project): string {
+  const counts = progress.value.get(project.id);
+  return counts && counts.open + counts.done > 0
+    ? t('projects.progress', counts)
+    : t('projects.progressEmpty');
+}
 </script>
 
 <template>
@@ -26,11 +49,19 @@ const archived = computed(() => sorted.value.filter((project) => project.archive
   <p v-if="projects.length === 0" class="empty">{{ t('projects.empty') }}</p>
   <ul v-else class="project-list">
     <li v-for="project in projects" :key="project.id">
+      <!-- The counts describe the link rather than name it, so the name stays short. -->
       <RouterLink
         class="project-link"
         :to="{ name: 'project', params: { projectKey: project.key } }"
+        :aria-describedby="`${id}-${project.id}`"
       >
-        <span class="project-name">{{ project.name }}</span>{{ ' ' }}
+        <span class="project-title">
+          <span class="project-name">{{ project.name }}</span>{{ ' ' }}
+          <span :id="`${id}-${project.id}`" class="project-progress" aria-hidden="true">{{
+            progressText(project)
+          }}</span>
+        </span>
+        {{ ' ' }}
         <span class="project-key" translate="no">{{ project.key }}</span>
       </RouterLink>
     </li>
@@ -114,6 +145,17 @@ const archived = computed(() => sorted.value.filter((project) => project.archive
 
 .project-link:hover {
   border-color: var(--mb-color-text);
+}
+
+.project-title {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--mb-space-2);
+}
+
+.project-progress {
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
 }
 
 .project-name {

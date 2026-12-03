@@ -51,8 +51,8 @@ describe('App shell', () => {
     });
     const links = wrapper.findAll('main > ul li a');
     expect(links.map((link) => link.text().replace(/\s+/g, ' '))).toEqual([
-      'api gateway API',
-      'Website WEB',
+      'api gateway No items yet API',
+      'Website No items yet WEB',
     ]);
     const archived = wrapper.get('main details');
     expect(archived.get('summary').text()).toBe('Archived projects (1)');
@@ -86,7 +86,7 @@ describe('App shell', () => {
     await engine.applySnapshot(snapshotOf([project('p1', 'WEB', 'Website')], 2));
     await flush();
     expect(wrapper.findAll('main li a').map((link) => link.text().replace(/\s+/g, ' '))).toEqual([
-      'Website WEB',
+      'Website No items yet WEB',
     ]);
     wrapper.unmount();
   });
