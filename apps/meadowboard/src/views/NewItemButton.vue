@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/index.ts';
 import { useEngine, useRecords, type Project, type Status } from '../workspace/index.ts';
 import { useActorGroups } from './actors.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
+import { useItemLabels } from './labels.ts';
 import { statusName } from './status-name.ts';
 
 const props = defineProps<{ project: Project }>();
@@ -39,6 +40,9 @@ const cycleId = ref('');
 const statusId = ref('');
 const assigneeId = ref('');
 const { groups: assigneeGroups, byId: actorById } = useActorGroups();
+const { byProject } = useItemLabels();
+const labels = computed(() => byProject(props.project.id));
+const labelIds = ref<string[]>([]);
 
 const open = ref(false);
 const title = ref('');
@@ -60,6 +64,10 @@ function start() {
   const filtered = route.query.cycle;
   cycleId.value =
     typeof filtered === 'string' && cycles.value.some((c) => c.id === filtered) ? filtered : '';
+  // Start with the label the list or board is filtered by, if any.
+  const label = route.query.label;
+  labelIds.value =
+    typeof label === 'string' && labels.value.some((l) => l.id === label) ? [label] : [];
   // Start with the person the list or board is filtered by, if any.
   const assignee = route.query.assignee;
   assigneeId.value = typeof assignee === 'string' && actorById.value.has(assignee) ? assignee : '';
@@ -90,6 +98,9 @@ async function submit() {
     ...(priority.value !== '0' ? { priority: Number(priority.value) } : {}),
     ...(cycleId.value ? { cycle_id: cycleId.value } : {}),
     ...(assigneeId.value ? { assignee_actor_id: assigneeId.value } : {}),
+    ...(labelIds.value.length > 0
+      ? { label_ids: labels.value.filter((l) => labelIds.value.includes(l.id)).map((l) => l.id) }
+      : {}),
   });
   open.value = false;
   announce(t('newItem.created', { title: value }));
@@ -154,6 +165,25 @@ async function submit() {
           </select>
         </div>
       </div>
+      <fieldset v-if="labels.length > 0" class="label-choices">
+        <legend>{{ t('item.field.labels') }}</legend>
+        <div v-for="label in labels" :key="label.id" class="choice">
+          <input
+            :id="`${formId}-label-${label.id}`"
+            v-model="labelIds"
+            type="checkbox"
+            :value="label.id"
+          />
+          <label :for="`${formId}-label-${label.id}`">
+            <span
+              class="swatch"
+              :style="{ backgroundColor: `var(--mb-label-${label.color})` }"
+              aria-hidden="true"
+            ></span>
+            {{ label.name }}
+          </label>
+        </div>
+      </fieldset>
     </form>
     <template #actions>
       <MbButton variant="secondary" @click="open = false">{{ t('newItem.cancel') }}</MbButton>
@@ -196,6 +226,49 @@ async function submit() {
   background-color: var(--mb-color-bg);
   color: var(--mb-color-text);
   font: inherit;
+}
+
+.label-choices {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--mb-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label-choices legend {
+  margin-block-end: var(--mb-space-1);
+  padding: 0;
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target-size);
+}
+
+.choice input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: 0;
+  accent-color: var(--mb-color-accent);
+}
+
+.choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target-size);
+}
+
+.swatch {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: 50%;
+  flex: none;
 }
 
 .field select:focus-visible {

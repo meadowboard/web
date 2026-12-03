@@ -129,3 +129,21 @@ test('keyboard only: an item created on a filtered list goes to that person', as
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('row', { name: /Review the pricing copy/ })).toContainText(person);
 });
+
+test('keyboard only: add labels while creating an item', async ({ page }) => {
+  await openProject(page);
+  await page.getByRole('button', { name: 'New item' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New item in Website' });
+  await page.keyboard.type('Tidy the footer');
+  const labels = dialog.getByRole('group', { name: 'Labels' });
+  const first = labels.getByRole('checkbox').first();
+  const name = (await labels.locator('label').first().textContent())!.trim();
+  await first.focus();
+  await page.keyboard.press('Space');
+  await expect(first).toBeChecked();
+  await expectNoAxeViolations(page);
+  await dialog.getByRole('textbox', { name: 'Title' }).press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('row', { name: /Tidy the footer/ })).toContainText(name);
+});

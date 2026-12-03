@@ -203,4 +203,38 @@ describe('New item', () => {
       filtered.wrapper.unmount();
     }
   });
+
+  it('adds labels, starting with the label the view is filtered by', async () => {
+    const withLabels = [
+      ...records,
+      { kind: 'label', record: { id: 'l1', project_id: 'p1', name: 'Design', color: 'blue' } },
+      { kind: 'label', record: { id: 'l2', project_id: 'p1', name: 'Bug', color: 'red' } },
+      { kind: 'label', record: { id: 'l3', project_id: 'p2', name: 'Elsewhere', color: 'gray' } },
+    ];
+    const filtered = await mountApp({ path: '/projects/WEB?label=l1', records: withLabels });
+    await filtered.wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'New item')!
+      .trigger('click');
+    await flush();
+    const fieldset = filtered.wrapper.get('dialog[open] fieldset');
+    expect(fieldset.get('legend').text()).toBe('Labels');
+    expect(fieldset.findAll('label').map((l) => l.text())).toEqual(['Bug', 'Design']);
+    const boxes = fieldset.findAll('input[type="checkbox"]');
+    expect(boxes.map((b) => (b.element as HTMLInputElement).checked)).toEqual([false, true]);
+    await boxes[0]!.setValue(true);
+    await filtered.wrapper
+      .get('dialog[open] input[type="text"], dialog[open] input:not([type])')
+      .setValue('Fix the logo');
+    await filtered.wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(filtered.engine.pendingMutations[0]!.args.label_ids).toEqual(['l2', 'l1']);
+    filtered.wrapper.unmount();
+  });
+
+  it('shows no labels when the project has none', async () => {
+    const { wrapper } = await openDialog();
+    expect(wrapper.find('dialog fieldset').exists()).toBe(false);
+    wrapper.unmount();
+  });
 });
