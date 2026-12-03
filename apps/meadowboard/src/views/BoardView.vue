@@ -14,7 +14,7 @@ import {
 } from '../workspace/index.ts';
 import LabelChips from './LabelChips.vue';
 import { cycleDates } from './cycles.ts';
-import { NO_CYCLE, UNASSIGNED, useItemFilters } from './item-filters.ts';
+import { NO_CYCLE, PRIORITY_OPTIONS, UNASSIGNED, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
@@ -43,6 +43,7 @@ const {
   cycles,
   labelFilter,
   labels,
+  priorityFilter,
   assigneeFilter,
   assigneeGroups,
   actorById,
@@ -189,6 +190,15 @@ async function move(item: Item, statusId: string) {
           <option value="">{{ t('items.filter.allLabels') }}</option>
           <option v-for="label in labels" :key="label.id" :value="label.id">
             {{ label.name }}
+          </option>
+        </select>
+      </div>
+      <div class="field">
+        <label :for="`${filterId}-priority`">{{ t('items.filter.priority') }}</label>
+        <select :id="`${filterId}-priority`" v-model="priorityFilter">
+          <option value="">{{ t('items.filter.allPriorities') }}</option>
+          <option v-for="value in PRIORITY_OPTIONS" :key="value" :value="value">
+            {{ t('items.priority', { priority: value }) }}
           </option>
         </select>
       </div>
