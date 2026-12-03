@@ -279,4 +279,29 @@ describe('list filters', () => {
     );
     wrapper.unmount();
   });
+  it('filters by priority, most urgent first and "no priority" last', async () => {
+    const prioritised = records.map((r) =>
+      r.kind === 'item'
+        ? { ...r, record: { ...r.record, priority: { i1: 2, i2: 0, i3: 2 }[r.record.id] } }
+        : r,
+    );
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: prioritised });
+    const select = wrapper.get('form[role="search"] select[id$="-priority"]');
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'All priorities',
+      'Urgent',
+      'High',
+      'Medium',
+      'Low',
+      'No priority',
+    ]);
+    await select.setValue('2');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Write copy', 'Write tests']);
+    expect(router.currentRoute.value.query).toEqual({ priority: '2' });
+    await select.setValue('0');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Pick font']);
+    wrapper.unmount();
+  });
 });

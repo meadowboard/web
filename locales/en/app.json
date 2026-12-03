@@ -297,6 +297,8 @@
   "item.history.createdBy": "{date} by {name}",
   "items.filter.labelSelect": "Label",
   "items.filter.allLabels": "All labels",
+  "items.filter.priority": "Priority",
+  "items.filter.allPriorities": "All priorities",
   "items.filter.assignee": "Assignee",
   "items.filter.allAssignees": "All assignees"
 }

@@ -302,4 +302,18 @@ describe('BoardView filters', () => {
     expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element);
     wrapper.unmount();
   });
+  it('filters cards by priority and keeps it when switching to the list', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/board?priority=1',
+      records: records.map((r) =>
+        r.kind === 'item' && r.record.id === 'i3'
+          ? { ...r, record: { ...r.record, priority: 1 } }
+          : r,
+      ),
+    });
+    expect(columnsOf(wrapper).map((c) => c.cards)).toEqual([[], [], ['Buy domain']]);
+    const tab = wrapper.findAll('a').find((a) => a.text() === 'List')!;
+    expect(tab.attributes('href')).toBe('/projects/WEB?priority=1');
+    wrapper.unmount();
+  });
 });

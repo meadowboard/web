@@ -152,3 +152,19 @@ test('keyboard only: clear all filters and land back in the search field', async
   await expect(page.getByRole('status')).toHaveText('Filters cleared. 5 items.');
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: filter by priority on the list and the board', async ({ page }) => {
+  await openList(page);
+  const priority = page.getByRole('search').getByRole('combobox', { name: 'Priority' });
+  await priority.focus();
+  await priority.selectOption({ label: 'High' });
+  await expect(priority).toBeFocused();
+  await expect(page).toHaveURL(/priority=2/);
+  await expect(page.getByRole('rowheader')).toHaveText(['Write the landing page copy']);
+  await page.getByRole('link', { name: 'Board' }).click();
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Write the landing page copy']);
+  await expect(page.getByRole('search').getByRole('combobox', { name: 'Priority' })).toHaveValue(
+    '2',
+  );
+  await expectNoAxeViolations(page);
+});

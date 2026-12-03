@@ -13,11 +13,15 @@ export const NO_CYCLE = 'none';
 export const UNASSIGNED = 'none';
 
 /** The query parameters that the list and the board share when switching between them. */
-export const SHARED_FILTERS = ['q', 'cycle', 'label', 'assignee'] as const;
+export const SHARED_FILTERS = ['q', 'cycle', 'label', 'priority', 'assignee'] as const;
+
+/** Priorities in the order the filter offers them: most urgent first, "no priority" last. */
+export const PRIORITY_OPTIONS = ['1', '2', '3', '4', '0'] as const;
 
 /**
- * The search, cycle, label and assignee filters of a project's items. They live in the URL
- * (`q`, `cycle`, `label`, `assignee`), so a filtered view can be bookmarked and shared.
+ * The search, cycle, label, priority and assignee filters of a project's items. They live in
+ * the URL (`q`, `cycle`, `label`, `priority`, `assignee`), so a filtered view can be
+ * bookmarked and shared.
  */
 export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
   const route = useRoute();
@@ -44,6 +48,10 @@ export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
   });
   const { byProject } = useItemLabels();
   const labels = computed(() => byProject(toValue(project)?.id));
+  const priorityFilter = computed({
+    get: () => queryValue('priority'),
+    set: (v) => setQuery('priority', v),
+  });
   const assigneeFilter = computed({
     get: () => queryValue('assignee'),
     set: (v) => setQuery('assignee', v),
@@ -55,6 +63,7 @@ export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
     const cycle = cycleFilter.value;
     if (cycle === NO_CYCLE ? item.cycle_id : cycle && item.cycle_id !== cycle) return false;
     if (labelFilter.value && !(item.label_ids ?? []).includes(labelFilter.value)) return false;
+    if (priorityFilter.value && String(item.priority ?? 0) !== priorityFilter.value) return false;
     const assignee = assigneeFilter.value;
     if (
       assignee === UNASSIGNED
@@ -89,6 +98,7 @@ export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
       search.value.trim() !== '' ||
       cycleFilter.value !== '' ||
       labelFilter.value !== '' ||
+      priorityFilter.value !== '' ||
       assigneeFilter.value !== '',
   );
 
@@ -100,6 +110,7 @@ export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
     cycles,
     labelFilter,
     labels,
+    priorityFilter,
     assigneeFilter,
     assigneeGroups,
     actorById,
