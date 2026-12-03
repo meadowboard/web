@@ -161,4 +161,46 @@ describe('New item', () => {
     expect((preset.element as HTMLSelectElement).value).toBe('s2');
     filtered.wrapper.unmount();
   });
+
+  it('assigns the item, starting with the person the view is filtered by', async () => {
+    const withActors = [
+      ...records,
+      { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Ada' } },
+      { kind: 'actor', record: { id: 'a2', kind: 'agent', display_name: 'Triage bot' } },
+    ];
+    const plain = await mountApp({ path: '/projects/WEB', records: withActors });
+    await plain.wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'New item')!
+      .trigger('click');
+    await flush();
+    const select = plain.wrapper.get('dialog[open] select[id$="-assignee"]');
+    expect((select.element as HTMLSelectElement).value).toBe('');
+    expect(select.findAll('optgroup').map((g) => g.attributes('label'))).toEqual([
+      'People',
+      'Agents',
+    ]);
+    await select.setValue('a2');
+    await plain.wrapper.get('dialog[open] input').setValue('Sort the inbox');
+    await plain.wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(plain.engine.pendingMutations[0]!.args).toMatchObject({ assignee_actor_id: 'a2' });
+    plain.wrapper.unmount();
+
+    for (const [query, expected] of [
+      ['assignee=a1', 'a1'],
+      ['assignee=none', ''],
+      ['assignee=gone', ''],
+    ]) {
+      const filtered = await mountApp({ path: `/projects/WEB?${query}`, records: withActors });
+      await filtered.wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'New item')!
+        .trigger('click');
+      await flush();
+      const preset = filtered.wrapper.get('dialog[open] select[id$="-assignee"]');
+      expect((preset.element as HTMLSelectElement).value).toBe(expected);
+      filtered.wrapper.unmount();
+    }
+  });
 });
