@@ -120,4 +120,45 @@ describe('New item', () => {
     ]);
     wrapper.unmount();
   });
+  it('starts in the default status, or the one the list is filtered by, and sends a change', async () => {
+    const withTodo = [
+      ...records,
+      {
+        kind: 'status',
+        record: {
+          id: 's2',
+          project_id: 'p1',
+          name_key: 'status.todo',
+          name: null,
+          category: 'todo',
+          position: 1,
+        },
+      },
+    ];
+    const plain = await mountApp({ path: '/projects/WEB', records: withTodo });
+    await plain.wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'New item')!
+      .trigger('click');
+    await flush();
+    const select = plain.wrapper.get('dialog[open] select[id$="-status"]');
+    expect(select.findAll('option').map((o) => o.text())).toEqual(['Backlog', 'To do']);
+    expect((select.element as HTMLSelectElement).value).toBe('s1');
+    await select.setValue('s2');
+    await plain.wrapper.get('dialog[open] input').setValue('Start now');
+    await plain.wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(plain.engine.pendingMutations[0]!.args).toMatchObject({ status_id: 's2' });
+    plain.wrapper.unmount();
+
+    const filtered = await mountApp({ path: '/projects/WEB?status=s2', records: withTodo });
+    await filtered.wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'New item')!
+      .trigger('click');
+    await flush();
+    const preset = filtered.wrapper.get('dialog[open] select[id$="-status"]');
+    expect((preset.element as HTMLSelectElement).value).toBe('s2');
+    filtered.wrapper.unmount();
+  });
 });
