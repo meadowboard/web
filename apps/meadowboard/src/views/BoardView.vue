@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbMenuButton, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbMenuButton, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -48,6 +48,7 @@ const {
   actorById,
   matches,
   filtering,
+  clearFilters,
 } = useItemFilters(project);
 const filterId = useId();
 const projectItems = computed(() =>
@@ -67,12 +68,26 @@ const shownCount = computed(() => columns.value.reduce((sum, c) => sum + c.items
 
 // Tell screen reader users how many cards match, once typing pauses.
 let announceTimer: ReturnType<typeof setTimeout> | undefined;
+/** Set by the Clear filters button, so the next count announcement says so. */
+let cleared = false;
 watch([shownCount, filtering], ([count, active], [oldCount, wasActive]) => {
   if (count === oldCount && active === wasActive) return;
   clearTimeout(announceTimer);
-  announceTimer = setTimeout(() => announce(t('items.filter.result', { count })), 500);
+  announceTimer = setTimeout(() => {
+    announce(t(cleared ? 'items.filter.cleared' : 'items.filter.result', { count }));
+    cleared = false;
+  }, 500);
 });
 onBeforeUnmount(() => clearTimeout(announceTimer));
+
+const filterForm = ref<HTMLFormElement>();
+/** Clears every filter, then moves focus to the search field, since the button disappears. */
+async function clear() {
+  clearFilters();
+  cleared = true;
+  await nextTick();
+  filterForm.value?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+}
 
 usePageTitle(() =>
   project.value ? t('board.pageTitle', { project: project.value.name }) : t('notFound.heading'),
@@ -146,6 +161,7 @@ async function move(item: Item, statusId: string) {
     <p v-if="columns.length === 0" class="empty">{{ t('board.empty') }}</p>
     <form
       v-if="columns.length > 0 && projectItems.length > 0"
+      ref="filterForm"
       role="search"
       class="filters"
       :aria-label="t('items.filter.label')"
@@ -193,6 +209,9 @@ async function move(item: Item, statusId: string) {
           </template>
         </select>
       </div>
+      <MbButton v-if="filtering" variant="secondary" @click="clear">{{
+        t('items.filter.clear')
+      }}</MbButton>
     </form>
     <div v-if="columns.length > 0" ref="board" class="board">
       <section

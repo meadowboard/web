@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { flush, mountApp } from '../test-utils.ts';
 
 const records = [
@@ -254,5 +254,29 @@ describe('list filters', () => {
     const plain = await mountApp({ path: '/projects/WEB', records });
     expect(plain.wrapper.find('form[role="search"] select[id$="-assignee"]').exists()).toBe(false);
     plain.wrapper.unmount();
+  });
+  it('clears every filter but keeps the sort, and moves focus to the search', async () => {
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB?q=write&status=s1&cycle=c1&sort=-title',
+      records: withCycles,
+    });
+    expect(titles(wrapper)).toEqual(['Write copy']);
+    const clear = wrapper
+      .findAll('form[role="search"] button')
+      .find((b) => b.text() === 'Clear filters')!;
+    await clear.trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ sort: '-title' });
+    expect(titles(wrapper)).toEqual(['Write tests', 'Write copy', 'Pick font']);
+    expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element);
+    expect(wrapper.findAll('form[role="search"] button').map((b) => b.text())).not.toContain(
+      'Clear filters',
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Filters cleared. 3 items.',
+      ),
+    );
+    wrapper.unmount();
   });
 });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { announce, MbTextField } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, useId, watch } from 'vue';
+import { announce, MbButton, MbTextField } from '@meadowboard/ui';
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -55,6 +55,7 @@ const {
   actorById,
   matches,
   filtering: filteringShared,
+  clearFilters,
 } = useItemFilters(project);
 const statusFilter = computed({
   get: () => queryValue('status'),
@@ -141,12 +142,26 @@ const filtering = computed(() => filteringShared.value || statusFilter.value !==
 
 // Tell screen reader users how many items match, once typing pauses.
 let announceTimer: ReturnType<typeof setTimeout> | undefined;
+/** Set by the Clear filters button, so the next count announcement says so. */
+let cleared = false;
 watch([() => filtered.value.length, filtering], ([count, active], [oldCount, wasActive]) => {
   if (count === oldCount && active === wasActive) return;
   clearTimeout(announceTimer);
-  announceTimer = setTimeout(() => announce(t('items.filter.result', { count })), 500);
+  announceTimer = setTimeout(() => {
+    announce(t(cleared ? 'items.filter.cleared' : 'items.filter.result', { count }));
+    cleared = false;
+  }, 500);
 });
 onBeforeUnmount(() => clearTimeout(announceTimer));
+
+const filterForm = ref<HTMLFormElement>();
+/** Clears every filter, then moves focus to the search field, since the button disappears. */
+async function clear() {
+  clearFilters(['status']);
+  cleared = true;
+  await nextTick();
+  filterForm.value?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+}
 
 usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 </script>
@@ -157,6 +172,7 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
     <p v-if="items.length === 0" class="empty">{{ t('items.empty') }}</p>
     <form
       v-else
+      ref="filterForm"
       role="search"
       class="filters"
       :aria-label="t('items.filter.label')"
@@ -213,6 +229,9 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
           </template>
         </select>
       </div>
+      <MbButton v-if="filtering" variant="secondary" @click="clear">{{
+        t('items.filter.clear')
+      }}</MbButton>
     </form>
     <p v-if="items.length > 0 && filtered.length === 0" class="empty">
       {{ t('items.filter.none') }}
