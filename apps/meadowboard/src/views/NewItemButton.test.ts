@@ -71,4 +71,53 @@ describe('New item', () => {
     expect(wrapper.get('dialog').text()).toContain(message);
     expect(wrapper.get('dialog input').attributes('aria-invalid')).toBe('true');
   });
+
+  it('sets priority and cycle, starting in the cycle the view is filtered by', async () => {
+    const withCycles = [
+      ...records,
+      ...(
+        [
+          ['c1', 'Sprint 1', '2026-12-01'],
+          ['c2', 'Sprint 2', '2026-12-15'],
+        ] as const
+      ).map(([id, name, starts_on]) => ({
+        kind: 'cycle',
+        record: { id, project_id: 'p1', name, starts_on, ends_on: starts_on, version: 1 },
+      })),
+    ];
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/board?cycle=c2',
+      records: withCycles,
+    });
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'New item')!
+      .trigger('click');
+    await flush();
+    const cycle = wrapper.get('dialog[open] select[id$="-cycle"]');
+    expect((cycle.element as HTMLSelectElement).value).toBe('c2');
+    await wrapper.get('dialog[open] input').setValue('Plan the demo');
+    await wrapper.get('dialog[open] select[id$="-priority"]').setValue('2');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'createItem',
+      args: { title: 'Plan the demo', priority: 2, cycle_id: 'c2' },
+    });
+    wrapper.unmount();
+  });
+
+  it('sends neither priority nor cycle when left at their defaults', async () => {
+    const { wrapper, engine } = await openDialog();
+    expect(wrapper.find('dialog select[id$="-cycle"]').exists()).toBe(false);
+    await wrapper.get('dialog input').setValue('Plain');
+    await wrapper.get('dialog form').trigger('submit');
+    await flush();
+    expect(Object.keys(engine.pendingMutations[0]!.args).sort()).toEqual([
+      'item_id',
+      'project_id',
+      'title',
+    ]);
+    wrapper.unmount();
+  });
 });
