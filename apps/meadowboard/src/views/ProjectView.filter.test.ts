@@ -180,4 +180,50 @@ describe('list filters', () => {
     expect(plain.wrapper.find('form[role="search"] select[id$="-label"]').exists()).toBe(false);
     plain.wrapper.unmount();
   });
+  it('filters by assignee, grouped by kind, including unassigned items', async () => {
+    const withAssignees = [
+      ...records.map((r) =>
+        r.kind === 'item' && r.record.id !== 'i2'
+          ? {
+              ...r,
+              record: { ...r.record, assignee_actor_id: r.record.id === 'i1' ? 'a1' : 'a2' },
+            }
+          : r,
+      ),
+      { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Zoe' } },
+      { kind: 'actor', record: { id: 'a2', kind: 'agent', display_name: 'Triage bot' } },
+      { kind: 'actor', record: { id: 'a3', kind: 'human', display_name: 'Adam' } },
+    ];
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB',
+      records: withAssignees,
+    });
+    const select = wrapper.get('form[role="search"] select[id$="-assignee"]');
+    expect(select.findAll('optgroup').map((g) => g.attributes('label'))).toEqual([
+      'People',
+      'Agents',
+    ]);
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'All assignees',
+      'Unassigned',
+      'Adam',
+      'Zoe',
+      'Triage bot',
+    ]);
+    await select.setValue('a2');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Write tests']);
+    expect(router.currentRoute.value.query).toEqual({ assignee: 'a2' });
+    await select.setValue('none');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Pick font']);
+    await select.setValue('a3');
+    await flush();
+    expect(wrapper.text()).toContain('No items match');
+    wrapper.unmount();
+
+    const plain = await mountApp({ path: '/projects/WEB', records });
+    expect(plain.wrapper.find('form[role="search"] select[id$="-assignee"]').exists()).toBe(false);
+    plain.wrapper.unmount();
+  });
 });

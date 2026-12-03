@@ -112,3 +112,29 @@ test('keyboard only: filter by label on the list and the board', async ({ page }
   await expect(page.getByRole('search').getByRole('combobox', { name: 'Label' })).toHaveValue('l1');
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: filter by assignee on the list and the board', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(
+    page,
+    SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item' && row.record.title === 'Register the domain'
+        ? { ...row, record: { ...row.record, assignee_actor_id: 'a2' } }
+        : row,
+    ),
+  );
+  await page.goto('/projects/WEB');
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+  const assignee = page.getByRole('search').getByRole('combobox', { name: 'Assignee' });
+  await assignee.focus();
+  await assignee.selectOption({ label: 'Triage bot' });
+  await expect(assignee).toBeFocused();
+  await expect(page.getByRole('rowheader')).toHaveText(['Register the domain']);
+  await expect(page).toHaveURL(/assignee=a2/);
+  await page.getByRole('link', { name: 'Board' }).click();
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Register the domain']);
+  await expect(page.getByRole('search').getByRole('combobox', { name: 'Assignee' })).toHaveValue(
+    'a2',
+  );
+  await expectNoAxeViolations(page);
+});
