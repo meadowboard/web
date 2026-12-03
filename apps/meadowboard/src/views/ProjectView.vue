@@ -12,7 +12,9 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import BlockedNote from './BlockedNote.vue';
 import LabelChips from './LabelChips.vue';
+import { useOpenBlockers } from './blockers.ts';
 import { cycleDates } from './cycles.ts';
 import { NO_CYCLE, PRIORITY_OPTIONS, UNASSIGNED, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
@@ -66,6 +68,7 @@ const statusFilter = computed({
   set: (v) => setQuery('status', v),
 });
 const filterId = useId();
+const blockersOf = useOpenBlockers();
 
 // Sorting also lives in the URL: `sort=priority` ascending, `sort=-priority` descending.
 // Without it, items keep their manual order (rank), as on the board.
@@ -487,7 +490,10 @@ async function applyAssignee() {
             </th>
             <td><LabelChips :labels="ofItem(item)" /></td>
             <td>{{ assigneeName(item) }}</td>
-            <td>{{ statusName(i18n, statusById.get(item.status_id)) }}</td>
+            <td>
+              {{ statusName(i18n, statusById.get(item.status_id)) }}
+              <BlockedNote :blockers="blockersOf(item)" />
+            </td>
             <td>{{ t('items.priority', { priority: String(item.priority ?? 0) }) }}</td>
           </tr>
         </tbody>
