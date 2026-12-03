@@ -7,6 +7,7 @@ import { formattingLocale } from './i18n/locales.ts';
 import {
   compareRank,
   useRecords,
+  type Actor,
   type Item,
   type Project,
   type Status,
@@ -23,6 +24,7 @@ const router = useRouter();
 const projects = useRecords<Project>('project');
 const items = useRecords<Item>('item');
 const statuses = useRecords<Status>('status');
+const actors = useRecords<Actor>('actor');
 
 const open = ref(false);
 const query = ref('');
@@ -45,6 +47,7 @@ const targets = computed<Target[]>(() => {
   const collator = new Intl.Collator(formattingLocale(locale));
   const pages: Target[] = [
     { id: 'page:projects', label: t('projects.heading'), to: { name: 'projects' } },
+    { id: 'page:team', label: t('team.heading'), to: { name: 'team' } },
     { id: 'page:search', label: t('search.heading'), to: { name: 'search' } },
   ]
     .filter((page) => matches(page.label))
@@ -98,7 +101,17 @@ const targets = computed<Target[]>(() => {
     label: t('palette.searchAll', { query: query.value.trim() }),
     to: { name: 'search', query: { q: query.value.trim() } },
   };
-  return [...itemTargets, ...projectTargets, ...pages, searchAll];
+  const actorTargets: Target[] = actors.value
+    .filter((actor) => matches(actor.display_name))
+    .toSorted((a, b) => collator.compare(a.display_name, b.display_name))
+    .map((actor) => ({
+      id: `actor:${actor.id}`,
+      label: actor.display_name,
+      description: t(`team.kind.${actor.kind}`),
+      to: { name: 'actor', params: { actorId: actor.id } },
+    }));
+
+  return [...itemTargets, ...projectTargets, ...actorTargets, ...pages, searchAll];
 });
 
 const status = computed(() =>
