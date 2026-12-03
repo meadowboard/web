@@ -153,6 +153,8 @@ let announceTimer: ReturnType<typeof setTimeout> | undefined;
 let cleared = false;
 watch([() => filtered.value.length, filtering], ([count, active], [oldCount, wasActive]) => {
   if (count === oldCount && active === wasActive) return;
+  // Without a filter the count only changes through sync, which is not news.
+  if (!active && !wasActive) return;
   clearTimeout(announceTimer);
   announceTimer = setTimeout(() => {
     announce(t(cleared ? 'items.filter.cleared' : 'items.filter.result', { count }));
