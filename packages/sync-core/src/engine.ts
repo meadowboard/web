@@ -45,7 +45,7 @@ export interface SyncEngineOptions {
 /** A mutation that left the queue without being applied. Show these to the user. */
 export interface MutationOutcome {
   mutation: Mutation;
-  status: 'rejected' | 'conflict' | 'proposed';
+  status: 'rejected' | 'conflict' | 'proposed' | 'discarded';
   reason_key?: string;
 }
 
@@ -66,6 +66,15 @@ export function snapshotRecords(snapshot: Snapshot): StoredRecord[] {
   return records;
 }
 
+/** Every string inside a value, for finding the ids a mutation's args refer to. */
+function stringsIn(value: unknown, into = new Set<string>()): Set<string> {
+  if (typeof value === 'string') into.add(value);
+  else if (Array.isArray(value)) for (const v of value) stringsIn(v, into);
+  else if (value && typeof value === 'object')
+    for (const v of Object.values(value)) stringsIn(v, into);
+  return into;
+}
+
 /**
  * The client side of the sync protocol (`specs/mutations-and-sync.md`, "Client sync"),
  * independent of transport and UI.
@@ -74,7 +83,7 @@ export function snapshotRecords(snapshot: Snapshot): StoredRecord[] {
  * and the **queue** of local mutations. The visible **view** is the confirmed state with every
  * queued mutation's optimistic effect replayed on top, in order. A mutation leaves the queue
  * when its own event is applied, when its `applied` result's `seq` has been reached, or with
- * an outcome (rejected, conflict or proposed); leaving the queue
+ * an outcome (rejected, conflict, proposed, or discarded after a purge); leaving the queue
  * removes its effect from the view without any undo logic.
  */
 export class SyncEngine {
@@ -164,11 +173,14 @@ export class SyncEngine {
    * and are skipped, so replays are harmless. An event that carries one of our
    * `client_mutation_id`s confirms that mutation, except `proposal.*` events: they carry the
    * id of the mutation behind the proposal, but only the mutation's result settles it.
+   * `access.revoked` also discards queued mutations that refer to anything it purged, so
+   * nothing is sent about data the user can no longer see.
    */
   async applyEvents(events: SyncEvent[]): Promise<void> {
     const touched = new Map<string, RecordKey>();
     const removed = new Map<string, RecordKey>();
     const deletePending: string[] = [];
+    const discarded: Mutation[] = [];
 
     for (const event of [...events].sort((a, b) => a.seq - b.seq)) {
       if (this.cursor !== null && event.seq <= this.cursor) continue;
@@ -185,6 +197,12 @@ export class SyncEngine {
         ? undefined
         : event.mutation?.client_mutation_id;
       if (own) deletePending.push(...this.leaveQueue((m) => m.client_mutation_id === own));
+      if (event.type === 'access.revoked' && result.removed.length > 0) {
+        const gone = new Set(result.removed.map((key) => key.id));
+        const refersToGone = (m: Mutation) => [...stringsIn(m.args)].some((id) => gone.has(id));
+        discarded.push(...this.pending.filter(refersToGone));
+        deletePending.push(...this.leaveQueue(refersToGone));
+      }
       this.cursor = event.seq;
     }
     deletePending.push(...this.confirmReached());
@@ -202,6 +220,9 @@ export class SyncEngine {
     await this.options.storage.write(batch);
     this.rebuildView();
     this.emit({ type: 'view' });
+    for (const mutation of discarded) {
+      this.emit({ type: 'outcome', outcome: { mutation, status: 'discarded' } });
+    }
   }
 
   /** Builds a mutation, queues it and applies its optimistic effect. Returns it for sending. */

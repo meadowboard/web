@@ -13,5 +13,3 @@ git -C ../server rev-parse FETCH_HEAD > conformance/SPECS_REF
 ```
 
 Once the specs are published as `specs-v*` releases, the vectors come from the pinned release instead.
-
-`access-revoked-purges.json` is not copied yet: discarding queued mutations after `access.revoked` lands separately.

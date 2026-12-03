@@ -12,6 +12,7 @@ It must not depend on Vue or any other UI framework, so other clients can reuse 
 - **Queue**: `mutate(name, args)` builds a mutation with a UUIDv7 `client_mutation_id`; `enqueue(mutation)` queues one that is already built. Both persist it.
 - **View**: the confirmed state with every queued mutation's optimistic effect replayed on top, in order. Effects never change `version`, so `getConfirmed()` gives the version to send as `base.item_version`.
 - **Confirm and roll back**: a mutation leaves the queue when its own event is applied, or when its `applied` result's `seq` has been reached (a no-op emits no event). `rejected`, `conflict` and `proposed` results take it out at once, which rolls the view back, and are reported as `outcome` changes so the UI can show the localised `reason_key`.
+- **Purge**: `access.revoked` deletes the subject and everything under it, and discards queued mutations whose args refer to anything deleted. They are reported as `discarded` outcomes.
 - **Resend**: `unanswered` lists the queued mutations without a result, to send again after reconnecting.
 
 Storage is pluggable (`SyncStorage`). `IndexedDbStorage` keeps data on the device and applies every batch in one transaction; use one database name per account and workspace. `MemoryStorage` is for tests and as a fallback. Both pass the shared contract tests in `src/storage/contract.ts`.
