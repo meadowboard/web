@@ -58,6 +58,42 @@ const records = [
 const open = (path = '/projects/WEB/items/i1') => mountApp({ path, records });
 
 describe('ItemView', () => {
+  it('says under the title which open items block it', async () => {
+    const blocker = (id: string, number: number, status_id: string) => ({
+      kind: 'item',
+      record: { id, project_id: 'p1', number, title: id, status_id, rank: id, version: 1 },
+    });
+    const done = {
+      kind: 'status',
+      record: {
+        id: 's9',
+        project_id: 'p1',
+        name_key: 'status.done',
+        category: 'done',
+        position: 9,
+      },
+    };
+    const blocks = (from: string) => ({
+      kind: 'item_link',
+      record: { id: `${from}|i1|blocks`, from_item_id: from, to_item_id: 'i1', kind: 'blocks' },
+    });
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: [
+        ...records,
+        done,
+        blocker('b1', 9, 's1'),
+        blocker('b2', 3, 's2'),
+        blocker('b3', 4, 's9'),
+        blocks('b1'),
+        blocks('b2'),
+        blocks('b3'),
+      ],
+    });
+    expect(wrapper.get('h1 + .blocked').text()).toBe('Blocked by WEB-3 and WEB-9');
+    wrapper.unmount();
+  });
+
   it('shows the item with its id, status and priority', async () => {
     const { wrapper } = await open();
     expect(wrapper.get('h1').text()).toBe('Write copy');

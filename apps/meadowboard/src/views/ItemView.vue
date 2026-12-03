@@ -11,6 +11,8 @@ import ItemPager from './ItemPager.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
 import { useActorGroups } from './actors.ts';
+import BlockedNote from './BlockedNote.vue';
+import { useOpenBlockers } from './blockers.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
@@ -51,6 +53,8 @@ const displayId = computed(() =>
 );
 
 usePageTitle(() => item.value?.title ?? t('notFound.heading'));
+
+const blockersOf = useOpenBlockers();
 
 // The edit form starts from the item and is reset when another item is shown.
 const title = ref('');
@@ -216,6 +220,7 @@ async function setPriority(event: Event) {
       <ItemPager :project="project" :item="item" />
     </div>
     <h1 tabindex="-1">{{ item.title }}</h1>
+    <BlockedNote class="blocked-note" :blockers="blockersOf(item)" />
     <p v-if="archived" class="archived-note">{{ t('item.archivedNote') }}</p>
 
     <div class="layout">
@@ -379,6 +384,10 @@ async function setPriority(event: Event) {
 </template>
 
 <style scoped>
+.blocked-note {
+  margin-block: calc(-1 * var(--mb-space-2)) var(--mb-space-4);
+}
+
 .archived-note {
   margin-block: 0 var(--mb-space-4);
   color: var(--mb-color-text-muted);
