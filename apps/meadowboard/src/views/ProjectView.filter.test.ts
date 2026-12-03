@@ -96,4 +96,50 @@ describe('list filters', () => {
     expect(wrapper.find('select[id$="-cycle"]').exists()).toBe(false);
     wrapper.unmount();
   });
+
+  it('sorts by a column header: ascending, descending, then manual order', async () => {
+    const sortable = records.map((r) =>
+      r.kind === 'item'
+        ? {
+            ...r,
+            record: { ...r.record, priority: { i1: 3, i2: 0, i3: 1 }[r.record.id as 'i1'] },
+          }
+        : r,
+    );
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: sortable });
+    const header = (name: string) =>
+      wrapper.findAll('thead th').find((th) => th.text().startsWith(name))!;
+    expect(header('Labels').find('button').exists()).toBe(false);
+    expect(header('Priority').attributes('aria-sort')).toBeUndefined();
+
+    await header('Priority').get('button').trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ sort: 'priority' });
+    expect(header('Priority').attributes('aria-sort')).toBe('ascending');
+    // Urgent first, no priority last.
+    expect(titles(wrapper)).toEqual(['Write tests', 'Write copy', 'Pick font']);
+
+    await header('Priority').get('button').trigger('click');
+    await flush();
+    expect(header('Priority').attributes('aria-sort')).toBe('descending');
+    expect(titles(wrapper)).toEqual(['Pick font', 'Write copy', 'Write tests']);
+
+    await header('Priority').get('button').trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(header('Priority').attributes('aria-sort')).toBeUndefined();
+    expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['title', ['Pick font', 'Write copy', 'Write tests']],
+    ['-id', ['Write tests', 'Pick font', 'Write copy']],
+    ['-status', ['Write tests', 'Write copy', 'Pick font']],
+    ['unknown', ['Write copy', 'Pick font', 'Write tests']],
+  ])('sorts by ?sort=%s from the URL', async (sort, expected) => {
+    const { wrapper } = await mountApp({ path: `/projects/WEB?sort=${sort}`, records });
+    expect(titles(wrapper)).toEqual(expected);
+    wrapper.unmount();
+  });
 });

@@ -282,5 +282,8 @@
   "hierarchy.error.notFound": "There is no item {reference} in {project}.",
   "hierarchy.error.cycle": "An item can't be its own parent or sit under one of its sub-items.",
   "hierarchy.parentSet": "Parent set to {title}.",
-  "hierarchy.parentRemoved": "Removed parent {title}."
+  "hierarchy.parentRemoved": "Removed parent {title}.",
+  "items.sort.ascending": "Sorted by {column}, ascending.",
+  "items.sort.descending": "Sorted by {column}, descending.",
+  "items.sort.cleared": "Sorting removed. Items are in their manual order."
 }

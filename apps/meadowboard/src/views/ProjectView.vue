@@ -41,6 +41,8 @@ const projectStatuses = computed(() =>
     .toSorted((a, b) => a.position - b.position),
 );
 
+const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
+
 // Filters live in the URL, so a filtered list can be bookmarked and shared.
 const route = useRoute();
 const router = useRouter();
@@ -63,9 +65,61 @@ const cycleFilter = computed({
 const cycles = useProjectCycles(() => project.value?.id);
 const filterId = useId();
 
+// Sorting also lives in the URL: `sort=priority` ascending, `sort=-priority` descending.
+// Without it, items keep their manual order (rank), as on the board.
+const SORT_COLUMNS = ['id', 'title', 'status', 'priority'] as const;
+type SortColumn = (typeof SORT_COLUMNS)[number];
+/** The table's columns in order; all but Labels can be sorted. */
+const COLUMNS = ['id', 'title', 'labels', 'status', 'priority'] as const;
+const sort = computed(() => {
+  const value = queryValue('sort');
+  const descending = value.startsWith('-');
+  const column = (descending ? value.slice(1) : value) as SortColumn;
+  return SORT_COLUMNS.includes(column) ? { column, descending } : undefined;
+});
+
+function ariaSort(column: SortColumn) {
+  if (sort.value?.column !== column) return undefined;
+  return sort.value.descending ? 'descending' : 'ascending';
+}
+
+/** Ascending, then descending, then back to the manual order. */
+function toggleSort(column: SortColumn) {
+  const current = sort.value;
+  const next = current?.column !== column ? column : current.descending ? '' : `-${column}`;
+  setQuery('sort', next);
+  const label = t(`items.column.${column}`);
+  announce(
+    next === ''
+      ? t('items.sort.cleared')
+      : t(next.startsWith('-') ? 'items.sort.descending' : 'items.sort.ascending', {
+          column: label,
+        }),
+  );
+}
+
+// Urgent (1) first and "no priority" (0) last when ascending.
+const priorityOrder = (item: Item) => (item.priority ? item.priority : 5);
+const statusPosition = (item: Item) =>
+  statusById.value.get(item.status_id)?.position ?? Number.MAX_SAFE_INTEGER;
+const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivity: 'base' }));
+
+function compareBy(column: SortColumn, a: Item, b: Item): number {
+  switch (column) {
+    case 'id':
+      return (a.number ?? Number.MAX_SAFE_INTEGER) - (b.number ?? Number.MAX_SAFE_INTEGER);
+    case 'title':
+      return collator.value.compare(a.title, b.title);
+    case 'status':
+      return statusPosition(a) - statusPosition(b);
+    case 'priority':
+      return priorityOrder(a) - priorityOrder(b);
+  }
+}
+
 const filtered = computed(() => {
   const needle = search.value.trim().toLocaleLowerCase(i18n.locale.value);
-  return items.value.filter((item) => {
+  const matching = items.value.filter((item) => {
     if (statusFilter.value && item.status_id !== statusFilter.value) return false;
     const cycle = cycleFilter.value;
     if (cycle === NO_CYCLE ? item.cycle_id : cycle && item.cycle_id !== cycle) return false;
@@ -76,6 +130,13 @@ const filtered = computed(() => {
       id.toLocaleLowerCase(i18n.locale.value) === needle
     );
   });
+  const order = sort.value;
+  if (!order) return matching;
+  const direction = order.descending ? -1 : 1;
+  // Ties keep the manual order, so the result is stable.
+  return matching.toSorted(
+    (a, b) => direction * compareBy(order.column, a, b) || compareRank(a, b),
+  );
 });
 const filtering = computed(
   () => search.value.trim() !== '' || statusFilter.value !== '' || cycleFilter.value !== '',
@@ -89,7 +150,6 @@ watch([() => filtered.value.length, filtering], ([count, active], [oldCount, was
   announceTimer = setTimeout(() => announce(t('items.filter.result', { count })), 500);
 });
 onBeforeUnmount(() => clearTimeout(announceTimer));
-const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
 
 usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 </script>
@@ -152,11 +212,26 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
         </caption>
         <thead>
           <tr>
-            <th scope="col">{{ t('items.column.id') }}</th>
-            <th scope="col">{{ t('items.column.title') }}</th>
-            <th scope="col">{{ t('items.column.labels') }}</th>
-            <th scope="col">{{ t('items.column.status') }}</th>
-            <th scope="col">{{ t('items.column.priority') }}</th>
+            <template v-for="column in COLUMNS" :key="column">
+              <th v-if="column === 'labels'" scope="col">{{ t('items.column.labels') }}</th>
+              <th v-else scope="col" :aria-sort="ariaSort(column)">
+                <button type="button" class="sort" @click="toggleSort(column as SortColumn)">
+                  {{ t(`items.column.${column}`) }}
+                  <svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                    <path
+                      v-if="ariaSort(column as SortColumn) !== 'descending'"
+                      d="M8 3 12 8H4z"
+                      :class="{ active: ariaSort(column as SortColumn) === 'ascending' }"
+                    />
+                    <path
+                      v-if="ariaSort(column as SortColumn) !== 'ascending'"
+                      d="M8 13 4 8h8z"
+                      :class="{ active: ariaSort(column as SortColumn) === 'descending' }"
+                    />
+                  </svg>
+                </button>
+              </th>
+            </template>
           </tr>
         </thead>
         <tbody>
@@ -251,6 +326,40 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
   color: var(--mb-color-text-muted);
   font-weight: 600;
   white-space: nowrap;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  min-block-size: var(--mb-target-min, 24px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+.sort-icon {
+  inline-size: 1em;
+  block-size: 1em;
+  fill: currentColor;
+  opacity: 0.45;
+}
+
+.sort-icon .active {
+  opacity: 1;
+}
+
+[aria-sort] .sort {
+  color: var(--mb-color-text);
 }
 
 .items .title {
