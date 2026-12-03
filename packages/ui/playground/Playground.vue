@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { MbButton, MbDialog, MbMenuButton, MbTabs, MbTextField } from '../src/index.ts';
+import { MbButton, MbCombobox, MbDialog, MbMenuButton, MbTabs, MbTextField } from '../src/index.ts';
 
 const clicks = ref(0);
 const bold = ref(false);
@@ -16,6 +16,26 @@ const menuItems = [
   { id: 'delete', label: 'Delete' },
 ];
 const lastAction = ref('');
+const fruits = [
+  { id: 'apple', label: 'Apple' },
+  { id: 'apricot', label: 'Apricot', description: 'Stone fruit' },
+  { id: 'banana', label: 'Banana' },
+  { id: 'blackberry', label: 'Blackberry' },
+  { id: 'cherry', label: 'Cherry', description: 'Stone fruit' },
+];
+const fruitQuery = ref('');
+const fruitOptions = computed(() =>
+  fruits.filter((fruit) => fruit.label.toLowerCase().includes(fruitQuery.value.toLowerCase())),
+);
+const fruitStatus = computed(() =>
+  fruitQuery.value ? `${fruitOptions.value.length} results` : undefined,
+);
+const chosenFruit = ref('');
+const commandQuery = ref('');
+const commandOptions = computed(() =>
+  fruits.filter((fruit) => fruit.label.toLowerCase().includes(commandQuery.value.toLowerCase())),
+);
+const chosenCommand = ref('');
 const tab = ref('overview');
 const tabs = [
   { id: 'overview', label: 'Overview' },
@@ -108,6 +128,31 @@ function saveRename() {
       <h2 id="menu-button-heading">Menu button</h2>
       <MbMenuButton :items="menuItems" @select="lastAction = $event">Actions</MbMenuButton>
       <p>Last action: <output data-testid="last-action">{{ lastAction }}</output></p>
+    </section>
+
+    <section id="combobox" aria-labelledby="combobox-heading">
+      <h2 id="combobox-heading">Combobox</h2>
+      <div class="stack">
+        <MbCombobox
+          v-model="fruitQuery"
+          label="Fruit"
+          description="Type to filter."
+          :options="fruitOptions"
+          :status="fruitStatus"
+          empty-text="No fruit matches."
+          @select="chosenFruit = $event"
+        />
+        <p>Chosen: <output data-testid="chosen-fruit">{{ chosenFruit }}</output></p>
+        <MbCombobox
+          v-model="commandQuery"
+          label="Command"
+          inline
+          :options="commandOptions"
+          empty-text="No command matches."
+          @select="chosenCommand = $event"
+        />
+        <p>Ran: <output data-testid="chosen-command">{{ chosenCommand }}</output></p>
+      </div>
     </section>
   </main>
 </template>
