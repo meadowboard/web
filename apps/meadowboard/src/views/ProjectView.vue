@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
   compareRank,
+  useEngine,
   useRecords,
   type Item,
   type Project,
@@ -40,6 +41,8 @@ const projectStatuses = computed(() =>
 );
 
 const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
+const engine = useEngine();
+const bulkId = useId();
 
 // Filters live in the URL, so a filtered list can be bookmarked and shared.
 const {
@@ -165,6 +168,66 @@ async function clear() {
 }
 
 usePageTitle(() => project.value?.name ?? t('notFound.heading'));
+
+// Bulk changes act on the selected items that are shown, so nothing hidden by a filter
+// is changed by accident. The server rejects changes in an archived project, so offer none.
+const archived = computed(() => Boolean(project.value?.archived_at));
+const selected = ref(new Set<string>());
+watch(filtered, (shown) => {
+  const visible = new Set(shown.map((item) => item.id));
+  const kept = [...selected.value].filter((id) => visible.has(id));
+  if (kept.length !== selected.value.size) selected.value = new Set(kept);
+});
+const selectedItems = computed(() => filtered.value.filter((i) => selected.value.has(i.id)));
+const allSelected = computed(
+  () => filtered.value.length > 0 && selectedItems.value.length === filtered.value.length,
+);
+const someSelected = computed(() => selectedItems.value.length > 0 && !allSelected.value);
+
+function toggle(item: Item, event: Event) {
+  const next = new Set(selected.value);
+  if ((event.target as HTMLInputElement).checked) next.add(item.id);
+  else next.delete(item.id);
+  selected.value = next;
+}
+
+function toggleAll(event: Event) {
+  selected.value = (event.target as HTMLInputElement).checked
+    ? new Set(filtered.value.map((item) => item.id))
+    : new Set();
+}
+
+const bulkBar = ref<HTMLElement>();
+const bulkStatus = ref('');
+watch(
+  projectStatuses,
+  (list) => {
+    if (!list.some((s) => s.id === bulkStatus.value)) bulkStatus.value = list[0]?.id ?? '';
+  },
+  { immediate: true },
+);
+
+async function clearSelection() {
+  selected.value = new Set();
+  await nextTick();
+  bulkBar.value?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
+}
+
+async function applyStatus() {
+  const status = statusById.value.get(bulkStatus.value);
+  if (!status) return;
+  const changing = selectedItems.value.filter((item) => item.status_id !== status.id);
+  for (const item of changing) {
+    const confirmed = engine.getConfirmed('item', item.id);
+    await engine.mutate(
+      'setStatus',
+      { item_id: item.id, status_id: status.id },
+      typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
+    );
+  }
+  announce(t('items.bulk.statusSet', { count: changing.length, status: statusName(i18n, status) }));
+  await clearSelection();
+}
 </script>
 
 <template>
@@ -243,6 +306,43 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
         t('items.filter.clear')
       }}</MbButton>
     </form>
+    <div
+      v-if="!archived && filtered.length > 0"
+      ref="bulkBar"
+      class="bulk"
+      role="group"
+      :aria-label="t('items.bulk.label')"
+    >
+      <div class="select-all">
+        <input
+          :id="`${bulkId}-all`"
+          type="checkbox"
+          :checked="allSelected"
+          :indeterminate="someSelected"
+          @change="toggleAll"
+        />
+        <label :for="`${bulkId}-all`">{{ t('items.bulk.selectAll') }}</label>
+      </div>
+      <p class="count">
+        {{
+          selectedItems.length > 0
+            ? t('items.bulk.selected', { count: selectedItems.length })
+            : t('items.bulk.none')
+        }}
+      </p>
+      <template v-if="selectedItems.length > 0">
+        <div class="bulk-status">
+          <label :for="`${bulkId}-status`">{{ t('items.bulk.status') }}</label>
+          <select :id="`${bulkId}-status`" v-model="bulkStatus">
+            <option v-for="status in projectStatuses" :key="status.id" :value="status.id">
+              {{ statusName(i18n, status) }}
+            </option>
+          </select>
+        </div>
+        <MbButton @click="applyStatus">{{ t('items.bulk.apply') }}</MbButton>
+        <MbButton variant="secondary" @click="clearSelection">{{ t('items.bulk.clear') }}</MbButton>
+      </template>
+    </div>
     <p v-if="items.length > 0 && filtered.length === 0" class="empty">
       {{ t('items.filter.none') }}
     </p>
@@ -289,6 +389,22 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
         <tbody>
           <tr v-for="item in filtered" :key="item.id">
             <td class="id">
+              <input
+                v-if="!archived"
+                type="checkbox"
+                class="select"
+                :checked="selected.has(item.id)"
+                :aria-label="
+                  t('items.bulk.selectItem', {
+                    id:
+                      item.number != null
+                        ? `${project.key}-${item.number}`
+                        : t('items.numberPending'),
+                    title: item.title,
+                  })
+                "
+                @change="toggle(item, $event)"
+              />
               <span v-if="item.number != null" translate="no"
                 >{{ project.key }}-{{ item.number }}</span
               >
@@ -313,6 +429,62 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 </template>
 
 <style scoped>
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-4);
+  margin-block-end: var(--mb-space-3);
+}
+
+.select-all,
+.bulk-status {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target-size);
+}
+
+.bulk input[type='checkbox'],
+.items .select {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: 0;
+  accent-color: var(--mb-color-accent);
+}
+
+.items .select {
+  margin-inline-end: var(--mb-space-2);
+  vertical-align: middle;
+}
+
+.bulk .count {
+  margin: 0;
+  color: var(--mb-color-text-muted);
+}
+
+.bulk-status label {
+  font-weight: 600;
+}
+
+.bulk-status select {
+  min-block-size: var(--mb-target-size);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+}
+
+.bulk-status select:focus-visible,
+.bulk input[type='checkbox']:focus-visible,
+.items .select:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
