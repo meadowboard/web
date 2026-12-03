@@ -76,3 +76,19 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: create an urgent item', async ({ page }) => {
+  await openProject(page);
+  await page.getByRole('button', { name: 'New item' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New item in Website' });
+  await page.keyboard.type('Fix the broken signup');
+  await page.keyboard.press('Tab');
+  const priority = dialog.getByRole('combobox', { name: 'Priority' });
+  await expect(priority).toBeFocused();
+  await priority.selectOption({ label: 'Urgent' });
+  await dialog.getByRole('textbox', { name: 'Title' }).press('Enter');
+  await expect(dialog).toBeHidden();
+  const row = page.getByRole('row', { name: /Fix the broken signup/ });
+  await expect(row.getByRole('cell').last()).toHaveText('Urgent');
+});

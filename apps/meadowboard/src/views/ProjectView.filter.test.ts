@@ -74,7 +74,7 @@ describe('list filters', () => {
 
   it('filters by cycle or by no cycle, and keeps the filter in the URL', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: withCycles });
-    const select = wrapper.get('select[id$="-cycle"]');
+    const select = wrapper.get('form[role="search"] select[id$="-cycle"]');
     expect(select.findAll('option').map((o) => o.text())).toEqual([
       'All cycles',
       'No cycle',
@@ -93,7 +93,7 @@ describe('list filters', () => {
 
   it('offers no cycle filter when the project has no cycles', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
-    expect(wrapper.find('select[id$="-cycle"]').exists()).toBe(false);
+    expect(wrapper.find('form[role="search"] select[id$="-cycle"]').exists()).toBe(false);
     wrapper.unmount();
   });
 

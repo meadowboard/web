@@ -2,15 +2,24 @@
 import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
 import { ref, useId } from 'vue';
+import { useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, type Project } from '../workspace/index.ts';
+import { cycleDates, useProjectCycles } from './cycles.ts';
 
 const props = defineProps<{ project: Project }>();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const route = useRoute();
 const engine = useEngine();
 
 /** The createItem spec allows 1–500 characters after trimming. */
 const MAX_TITLE = 500;
+const PRIORITIES = [0, 1, 2, 3, 4] as const;
+
+const cycles = useProjectCycles(() => props.project.id);
+const priority = ref('0');
+const cycleId = ref('');
 
 const open = ref(false);
 const title = ref('');
@@ -21,6 +30,11 @@ const formId = useId();
 function start() {
   title.value = '';
   error.value = undefined;
+  priority.value = '0';
+  // Start in the cycle the list or board is filtered by, if any.
+  const filtered = route.query.cycle;
+  cycleId.value =
+    typeof filtered === 'string' && cycles.value.some((c) => c.id === filtered) ? filtered : '';
   open.value = true;
 }
 
@@ -42,6 +56,8 @@ async function submit() {
     item_id: uuidv7(),
     project_id: props.project.id,
     title: value,
+    ...(priority.value !== '0' ? { priority: Number(priority.value) } : {}),
+    ...(cycleId.value ? { cycle_id: cycleId.value } : {}),
   });
   open.value = false;
   announce(t('newItem.created', { title: value }));
@@ -55,7 +71,7 @@ async function submit() {
     :title="t('newItem.title', { project: project.name })"
     :close-label="t('newItem.close')"
   >
-    <form :id="formId" ref="form" novalidate @submit.prevent="submit">
+    <form :id="formId" ref="form" class="fields" novalidate @submit.prevent="submit">
       <MbTextField
         v-model="title"
         :label="t('newItem.field.title')"
@@ -63,6 +79,25 @@ async function submit() {
         required
         autocomplete="off"
       />
+      <div class="selects">
+        <div class="field">
+          <label :for="`${formId}-priority`">{{ t('item.field.priority') }}</label>
+          <select :id="`${formId}-priority`" v-model="priority">
+            <option v-for="p in PRIORITIES" :key="p" :value="String(p)">
+              {{ t('items.priority', { priority: String(p) }) }}
+            </option>
+          </select>
+        </div>
+        <div v-if="cycles.length > 0" class="field">
+          <label :for="`${formId}-cycle`">{{ t('item.field.cycle') }}</label>
+          <select :id="`${formId}-cycle`" v-model="cycleId">
+            <option value="">{{ t('item.noCycle') }}</option>
+            <option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
+              {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
+            </option>
+          </select>
+        </div>
+      </div>
     </form>
     <template #actions>
       <MbButton variant="secondary" @click="open = false">{{ t('newItem.cancel') }}</MbButton>
@@ -70,3 +105,45 @@ async function submit() {
     </template>
   </MbDialog>
 </template>
+
+<style scoped>
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-4);
+}
+
+.selects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--mb-space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-1);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--mb-target-size);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+}
+
+.field select:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+</style>
