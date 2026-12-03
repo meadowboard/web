@@ -331,3 +331,19 @@ test('the item page says when the item was created and last changed', async ({ p
   await expect(history.getByRole('definition').first()).toContainText('Nov 30, 2026');
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: step to the next and previous item', async ({ page }) => {
+  await openItem(page);
+  const pager = page.getByRole('navigation', { name: 'Previous and next item' });
+  const next = pager.getByRole('link', { name: /^Next / });
+  const nextTitle = (await next.locator('.title').textContent())!;
+  await next.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: nextTitle })).toBeFocused();
+  await expectNoAxeViolations(page);
+  await pager.getByRole('link', { name: /^Previous / }).focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
+  ).toBeFocused();
+});

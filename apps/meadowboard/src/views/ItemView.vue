@@ -7,6 +7,7 @@ import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
 import ItemComments from './ItemComments.vue';
 import ItemLinks from './ItemLinks.vue';
+import ItemPager from './ItemPager.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
 import { useActorGroups } from './actors.ts';
@@ -198,19 +199,22 @@ async function setPriority(event: Event) {
 
 <template>
   <template v-if="project && item">
-    <nav :aria-label="t('nav.breadcrumb')" class="breadcrumb">
-      <ol>
-        <li>
-          <RouterLink :to="{ name: 'projects' }">{{ t('projects.heading') }}</RouterLink>
-        </li>
-        <li>
-          <RouterLink :to="{ name: 'project', params: { projectKey: project.key } }">
-            {{ project.name }}
-          </RouterLink>
-        </li>
-        <li aria-current="page" translate="no">{{ displayId }}</li>
-      </ol>
-    </nav>
+    <div class="top">
+      <nav :aria-label="t('nav.breadcrumb')" class="breadcrumb">
+        <ol>
+          <li>
+            <RouterLink :to="{ name: 'projects' }">{{ t('projects.heading') }}</RouterLink>
+          </li>
+          <li>
+            <RouterLink :to="{ name: 'project', params: { projectKey: project.key } }">
+              {{ project.name }}
+            </RouterLink>
+          </li>
+          <li aria-current="page" translate="no">{{ displayId }}</li>
+        </ol>
+      </nav>
+      <ItemPager :project="project" :item="item" />
+    </div>
     <h1 tabindex="-1">{{ item.title }}</h1>
     <p v-if="archived" class="archived-note">{{ t('item.archivedNote') }}</p>
 
@@ -380,11 +384,19 @@ async function setPriority(event: Event) {
   color: var(--mb-color-text-muted);
 }
 
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-4);
+  margin-block-end: var(--mb-space-2);
+}
+
 .breadcrumb ol {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-2);
-  margin: 0 0 var(--mb-space-2);
+  margin: 0;
   padding: 0;
   list-style: none;
   color: var(--mb-color-text-muted);
