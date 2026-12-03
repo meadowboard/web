@@ -268,5 +268,19 @@
   "item.move.moved": "Moved {title} to {project}.",
   "items.filter.cycle": "Cycle",
   "items.filter.allCycles": "All cycles",
-  "items.filter.noCycle": "No cycle"
+  "items.filter.noCycle": "No cycle",
+  "hierarchy.heading": "Parent and sub-items",
+  "hierarchy.parent": "Parent item",
+  "hierarchy.noParent": "No parent item.",
+  "hierarchy.field.parent": "Parent item",
+  "hierarchy.field.parentHelp": "An item of this project, such as {key}-12.",
+  "hierarchy.setParent": "Set parent",
+  "hierarchy.removeParent": "Remove parent",
+  "hierarchy.children": "Sub-items",
+  "hierarchy.noChildren": "No sub-items.",
+  "hierarchy.error.required": "Enter an item, such as {key}-12.",
+  "hierarchy.error.notFound": "There is no item {reference} in {project}.",
+  "hierarchy.error.cycle": "An item can't be its own parent or sit under one of its sub-items.",
+  "hierarchy.parentSet": "Parent set to {title}.",
+  "hierarchy.parentRemoved": "Removed parent {title}."
 }
