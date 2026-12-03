@@ -15,6 +15,7 @@ import {
 } from '../workspace/index.ts';
 import ItemComments from './ItemComments.vue';
 import ItemLinks from './ItemLinks.vue';
+import { cycleDates, useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import { statusName } from './status-name.ts';
@@ -46,6 +47,7 @@ const statuses = computed(() =>
     .toSorted((a, b) => a.position - b.position),
 );
 const projectLabels = computed(() => byProject(project.value?.id));
+const cycles = useProjectCycles(() => project.value?.id);
 const displayId = computed(() =>
   item.value?.number != null
     ? `${project.value?.key}-${item.value.number}`
@@ -168,6 +170,19 @@ async function setAssignee(event: Event) {
   );
 }
 
+async function setCycle(event: Event) {
+  const value = (event.target as HTMLSelectElement).value;
+  const cycle = value === '' ? null : (cycles.value.find((c) => c.id === value) ?? undefined);
+  if (!item.value || cycle === undefined) return;
+  if ((item.value.cycle_id ?? null) === (cycle?.id ?? null)) return;
+  await engine.mutate(
+    'updateItemFields',
+    { item_id: item.value.id, fields: { cycle_id: cycle?.id ?? null } },
+    base(),
+  );
+  announce(cycle ? t('item.cycleSet', { name: cycle.name }) : t('item.cycleCleared'));
+}
+
 async function setPriority(event: Event) {
   const priority = Number((event.target as HTMLSelectElement).value);
   if (!item.value || priority === (item.value.priority ?? 0)) return;
@@ -250,6 +265,20 @@ async function setPriority(event: Event) {
           >
             <option v-for="p in PRIORITIES" :key="p" :value="String(p)">
               {{ t('items.priority', { priority: String(p) }) }}
+            </option>
+          </select>
+        </div>
+        <div class="field">
+          <label :for="`${id}-cycle`">{{ t('item.field.cycle') }}</label>
+          <select
+            :id="`${id}-cycle`"
+            :value="item.cycle_id ?? ''"
+            :disabled="archived"
+            @change="setCycle"
+          >
+            <option value="">{{ t('item.noCycle') }}</option>
+            <option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
+              {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
             </option>
           </select>
         </div>

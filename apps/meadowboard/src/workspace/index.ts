@@ -2,6 +2,7 @@ export {
   compareRank,
   type Actor,
   type Comment,
+  type Cycle,
   type Item,
   type ItemLink,
   type Label,

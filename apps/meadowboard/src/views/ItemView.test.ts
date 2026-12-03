@@ -216,6 +216,42 @@ describe('ItemView', () => {
   });
 });
 
+describe('ItemView cycles', () => {
+  const cycle = (id: string, project_id: string, name: string, starts_on: string) => ({
+    kind: 'cycle',
+    record: { id, project_id, name, starts_on, ends_on: starts_on, version: 1 },
+  });
+
+  it("offers the project's cycles by date, sets one and clears it", async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: [
+        ...records,
+        cycle('c2', 'p1', 'Later', '2026-12-20'),
+        cycle('c1', 'p1', 'Sooner', '2026-12-01'),
+        cycle('c3', 'p2', 'Other project', '2026-12-01'),
+      ],
+    });
+    const select = wrapper.get('select[id$="-cycle"]');
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'No cycle',
+      'Sooner (Dec 1, 2026)',
+      'Later (Dec 20, 2026)',
+    ]);
+    expect((select.element as HTMLSelectElement).value).toBe('');
+    await select.setValue('c2');
+    await flush();
+    expect((select.element as HTMLSelectElement).value).toBe('c2');
+    await select.setValue('');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      ['updateItemFields', { item_id: 'i1', fields: { cycle_id: 'c2' } }, { item_version: 4 }],
+      ['updateItemFields', { item_id: 'i1', fields: { cycle_id: null } }, { item_version: 4 }],
+    ]);
+    wrapper.unmount();
+  });
+});
+
 describe('ItemView in an archived project', () => {
   it('shows the item read-only and offers no changes', async () => {
     const archivedRecords = records.map((r) =>

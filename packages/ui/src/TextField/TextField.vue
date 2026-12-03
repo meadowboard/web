@@ -7,7 +7,7 @@ const props = withDefaults(
   defineProps<{
     /** Visible label. Required: placeholders are not labels. */
     label: string;
-    type?: 'text' | 'email' | 'search' | 'url' | 'password' | 'tel';
+    type?: 'text' | 'email' | 'search' | 'url' | 'password' | 'tel' | 'date';
     /** Help text shown under the label. */
     description?: string;
     /** Validation message. Setting it marks the field invalid. */

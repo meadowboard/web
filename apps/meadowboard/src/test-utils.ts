@@ -1,4 +1,5 @@
 import {
+  cycleEffects,
   itemEffects,
   labelEffects,
   projectEffects,
@@ -22,7 +23,13 @@ export async function mountApp(
 ) {
   const engine = new SyncEngine({
     storage: new MemoryStorage(),
-    effects: { ...itemEffects, ...labelEffects, ...projectEffects, ...statusEffects },
+    effects: {
+      ...cycleEffects,
+      ...itemEffects,
+      ...labelEffects,
+      ...projectEffects,
+      ...statusEffects,
+    },
   });
   await engine.load();
   if (options.records) await engine.applySnapshot(snapshotOf(options.records, 1));

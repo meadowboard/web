@@ -1,0 +1,159 @@
+<script setup lang="ts">
+import { announce, MbButton, MbDialog } from '@meadowboard/ui';
+import { computed, nextTick, ref, useId } from 'vue';
+import { useI18n } from '../i18n/index.ts';
+import { useEngine, type Cycle, type Project } from '../workspace/index.ts';
+import CycleDialog from './CycleDialog.vue';
+import { cycleDates, useProjectCycles } from './cycles.ts';
+
+const props = defineProps<{ project: Project; readOnly: boolean }>();
+const i18n = useI18n();
+const { t } = i18n;
+const engine = useEngine();
+
+const cycles = useProjectCycles(() => props.project.id);
+const section = ref<HTMLElement>();
+const headingId = useId();
+const editing = ref(false);
+const editingCycle = ref<Cycle>();
+const deleting = ref<Cycle>();
+const confirmingDelete = computed({
+  get: () => deleting.value !== undefined,
+  set: (open) => {
+    if (!open) deleting.value = undefined;
+  },
+});
+
+function startCreate() {
+  editingCycle.value = undefined;
+  editing.value = true;
+}
+
+function startEdit(cycle: Cycle) {
+  editingCycle.value = cycle;
+  editing.value = true;
+}
+
+async function deleteCycle() {
+  const cycle = deleting.value;
+  if (!cycle) return;
+  const index = cycles.value.findIndex((c) => c.id === cycle.id);
+  deleting.value = undefined;
+  await engine.mutate('deleteCycle', { cycle_id: cycle.id });
+  announce(t('settings.cycles.deleted', { name: cycle.name }));
+  // Focus the next cycle's Edit button, or the New cycle button when none is left.
+  await nextTick();
+  const buttons = section.value?.querySelectorAll<HTMLElement>('[data-cycle-edit]');
+  const target = buttons?.[Math.min(index, buttons.length - 1)];
+  (target ?? section.value?.querySelector<HTMLElement>('[data-cycle-new]'))?.focus();
+}
+</script>
+
+<template>
+  <section ref="section" class="cycles" :aria-labelledby="headingId">
+    <div class="section-head">
+      <h2 :id="headingId">{{ t('settings.cycles.heading') }}</h2>
+      <MbButton v-if="!readOnly" data-cycle-new @click="startCreate">{{
+        t('settings.cycles.new')
+      }}</MbButton>
+    </div>
+    <p class="help">{{ t('settings.cycles.help') }}</p>
+    <p v-if="cycles.length === 0" class="empty">{{ t('settings.cycles.empty') }}</p>
+    <ul v-else class="list">
+      <li v-for="cycle in cycles" :key="cycle.id" class="cycle">
+        <span class="name">
+          {{ cycle.name }}
+          <span class="dates">{{ cycleDates(i18n, cycle) }}</span>
+        </span>
+        <span v-if="!readOnly" class="actions">
+          <MbButton variant="secondary" data-cycle-edit @click="startEdit(cycle)">
+            {{ t('settings.cycles.edit') }}
+            <span class="mb-visually-hidden">{{ cycle.name }}</span>
+          </MbButton>
+          <MbButton variant="secondary" @click="deleting = cycle">
+            {{ t('settings.cycles.delete') }}
+            <span class="mb-visually-hidden">{{ cycle.name }}</span>
+          </MbButton>
+        </span>
+      </li>
+    </ul>
+    <CycleDialog v-model:open="editing" :project="project" :cycle="editingCycle" />
+    <MbDialog
+      v-model:open="confirmingDelete"
+      :title="t('settings.cycles.deleteTitle', { name: deleting?.name ?? '' })"
+      :description="t('settings.cycles.deleteDescription')"
+      :close-label="t('settings.cycles.deleteClose')"
+    >
+      <template #actions>
+        <MbButton variant="secondary" autofocus @click="deleting = undefined">{{
+          t('settings.cycles.deleteCancel')
+        }}</MbButton>
+        <MbButton @click="deleteCycle">{{ t('settings.cycles.deleteConfirm') }}</MbButton>
+      </template>
+    </MbDialog>
+  </section>
+</template>
+
+<style scoped>
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  margin-block-end: var(--mb-space-3);
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.help,
+.empty,
+.dates {
+  color: var(--mb-color-text-muted);
+}
+
+.help {
+  max-inline-size: 40rem;
+  margin-block: 0 var(--mb-space-3);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--mb-color-border);
+}
+
+.cycle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2) var(--mb-space-3);
+  padding-block: var(--mb-space-2);
+  border-block-end: 1px solid var(--mb-color-border);
+}
+
+.name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mb-space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.dates {
+  font-size: var(--mb-font-size-sm);
+  font-weight: normal;
+}
+
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+</style>
