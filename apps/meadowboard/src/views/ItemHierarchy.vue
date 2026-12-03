@@ -35,6 +35,18 @@ const parent = computed(() =>
 const children = computed(() =>
   projectItems.value.filter((i) => i.parent_item_id === props.item.id).toSorted(compareRank),
 );
+/** Done and total sub-items; cancelled ones count as neither. */
+const childProgress = computed(() => {
+  let done = 0;
+  let total = 0;
+  for (const child of children.value) {
+    const category = statusById.value.get(child.status_id)?.category;
+    if (category === 'cancelled') continue;
+    total++;
+    if (category === 'done') done++;
+  }
+  return { done, total };
+});
 
 /** Whether `candidate` is this item or below it, which the server refuses as a parent. */
 function isSelfOrDescendant(candidate: Item): boolean {
@@ -140,6 +152,15 @@ async function removeParent() {
       </div>
     </form>
     <h3>{{ t('hierarchy.children') }}</h3>
+    <div v-if="childProgress.total > 0" class="progress">
+      <p class="summary">{{ t('hierarchy.progress', childProgress) }}</p>
+      <!-- The text above says the same, so the bar is hidden from assistive technology. -->
+      <progress
+        :value="childProgress.done"
+        :max="childProgress.total"
+        aria-hidden="true"
+      ></progress>
+    </div>
     <p v-if="children.length === 0" class="empty">{{ t('hierarchy.noChildren') }}</p>
     <ul v-else class="list">
       <li v-for="child in children" :key="child.id" class="row">
@@ -166,6 +187,25 @@ async function removeParent() {
 </template>
 
 <style scoped>
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-3);
+}
+
+.summary {
+  margin: 0;
+  color: var(--mb-color-text-muted);
+}
+
+.progress progress {
+  flex: 1 1 8rem;
+  max-inline-size: 16rem;
+  block-size: 0.5rem;
+  accent-color: var(--mb-color-accent);
+}
+
 .hierarchy {
   display: flex;
   flex-direction: column;
