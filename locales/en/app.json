@@ -205,5 +205,22 @@
   "statusDialog.error.taken": "This project already has a status called {name}.",
   "statusDialog.error.lastInCategory": "This is the only {category} status, so its category can't change.",
   "statusDialog.created": "Created the status {name}.",
-  "statusDialog.saved": "Saved the status {name}."
+  "statusDialog.saved": "Saved the status {name}.",
+  "links.heading": "Links",
+  "links.empty": "No linked items.",
+  "links.relation.blocks": "Blocks",
+  "links.relation.blocked_by": "Blocked by",
+  "links.relation.relates": "Related to",
+  "links.relation.duplicates": "Duplicates",
+  "links.relation.duplicated_by": "Duplicated by",
+  "links.field.relation": "Relation",
+  "links.field.item": "Item",
+  "links.field.itemHelp": "Its reference, such as WEB-12.",
+  "links.add": "Add link",
+  "links.remove": "Remove link",
+  "links.added": "Linked: {relation} {title}.",
+  "links.removed": "Removed the link to {title}.",
+  "links.error.required": "Enter an item's reference.",
+  "links.error.notFound": "There's no item {reference}.",
+  "links.error.self": "An item can't be linked to itself."
 }

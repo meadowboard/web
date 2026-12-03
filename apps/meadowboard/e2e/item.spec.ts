@@ -174,3 +174,33 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: link items, follow the link, and remove it', async ({ page }) => {
+  await openItem(page);
+  const links = page.getByRole('region', { name: 'Links' });
+  await expect(links.getByText('No linked items.')).toBeVisible();
+
+  const relation = links.getByRole('combobox', { name: 'Relation' });
+  await relation.focus();
+  await relation.selectOption('blocked_by');
+  await page.keyboard.press('Tab');
+  await expect(links.getByRole('textbox', { name: 'Item' })).toBeFocused();
+  await page.keyboard.type('web-4');
+  await page.keyboard.press('Enter');
+
+  await expect(links.getByRole('heading', { level: 3 })).toHaveText(['Blocked by']);
+  await expect(page.getByRole('status')).toHaveText('Linked: Blocked by Register the domain.');
+
+  await links.getByRole('link', { name: 'Register the domain' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Register the domain' })).toBeFocused();
+  const otherLinks = page.getByRole('region', { name: 'Links' });
+  await expect(otherLinks.getByRole('heading', { level: 3 })).toHaveText(['Blocks']);
+  await expect(otherLinks.getByRole('link', { name: 'Pick the hero illustration' })).toBeVisible();
+
+  const remove = otherLinks.getByRole('button', { name: 'Remove link Pick the hero illustration' });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  await expect(otherLinks.getByText('No linked items.')).toBeVisible();
+  await expect(otherLinks.getByRole('textbox', { name: 'Item' })).toBeFocused();
+  await expectNoAxeViolations(page);
+});

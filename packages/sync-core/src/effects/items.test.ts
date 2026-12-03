@@ -157,3 +157,39 @@ describe('itemEffects', () => {
     },
   );
 });
+
+describe('item link effects', () => {
+  const context = { actorId: 'me', mutation: {} } as EffectContext;
+  const linkArgs = { from_item_id: 'i1', to_item_id: 'i2', kind: 'blocks' };
+
+  it('linkItems adds the link without changing either version', () => {
+    const view: Tables = new Map();
+    putRecord(view, 'item', { ...base });
+    putRecord(view, 'item', { ...base, id: 'i2', version: 2 });
+    itemEffects.linkItems!(view, linkArgs, context);
+    itemEffects.linkItems!(view, linkArgs, context);
+    expect(listRecords(view, 'item_link')).toEqual([
+      { id: 'i1|i2|blocks', from_item_id: 'i1', to_item_id: 'i2', kind: 'blocks' },
+    ]);
+    expect(getRecord(view, 'item', 'i1')?.version).toBe(4);
+    expect(getRecord(view, 'item', 'i2')?.version).toBe(2);
+  });
+
+  it('linkItems ignores a link to itself and a missing from item', () => {
+    const view: Tables = new Map();
+    putRecord(view, 'item', { ...base });
+    itemEffects.linkItems!(view, { ...linkArgs, to_item_id: 'i1' }, context);
+    itemEffects.linkItems!(view, { ...linkArgs, from_item_id: 'nope' }, context);
+    expect(listRecords(view, 'item_link')).toEqual([]);
+  });
+
+  it('unlinkItems removes only the matching link, and a missing one is a no-op', () => {
+    const view: Tables = new Map();
+    putRecord(view, 'item', { ...base });
+    itemEffects.linkItems!(view, linkArgs, context);
+    itemEffects.linkItems!(view, { ...linkArgs, kind: 'relates' }, context);
+    itemEffects.unlinkItems!(view, linkArgs, context);
+    itemEffects.unlinkItems!(view, linkArgs, context);
+    expect(listRecords(view, 'item_link').map((l) => l.kind)).toEqual(['relates']);
+  });
+});

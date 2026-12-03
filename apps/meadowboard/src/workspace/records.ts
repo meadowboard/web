@@ -62,6 +62,13 @@ export function compareRank(a: Item, b: Item): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+/** A directed relation between two items, possibly in different projects. */
+export interface ItemLink extends LocalRecord {
+  from_item_id: string;
+  to_item_id: string;
+  kind: 'blocks' | 'relates' | 'duplicates';
+}
+
 /** A comment on an item. Unconfirmed comments have no `created_at` yet. */
 export interface Comment extends LocalRecord {
   item_id: string;
