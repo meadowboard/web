@@ -3,6 +3,7 @@ import { announce, MbButton, MbDialog } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
 import { computed, nextTick, ref, useId } from 'vue';
 import { useI18n } from '../i18n/index.ts';
+import MarkdownView from '../markdown/MarkdownView.vue';
 import { useEngine, useRecords } from '../workspace/index.ts';
 import type { Actor, Comment } from '../workspace/index.ts';
 
@@ -179,7 +180,7 @@ async function deleteComment() {
             </div>
           </form>
           <template v-else>
-            <p class="body">{{ comment.body_md }}</p>
+            <MarkdownView class="body" :source="comment.body_md" :heading-level="3" />
             <div v-if="!readOnly && isOwn(comment)" class="actions">
               <MbButton
                 variant="secondary"
@@ -286,9 +287,7 @@ async function deleteComment() {
 }
 
 .body {
-  margin: var(--mb-space-2) 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
+  margin-block-start: var(--mb-space-2);
 }
 
 .edited {

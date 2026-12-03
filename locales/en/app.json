@@ -385,5 +385,9 @@
   "team.work": "{open, plural, =0 {Nothing open} one {# open item} other {# open items}}, {done, plural, =0 {none done} one {# done} other {# done}}",
   "team.nothingOpen": "No open items are assigned here.",
   "team.finished": "{count, plural, one {# finished item} other {# finished items}}",
-  "team.finishedContext": "{project} · {status}"
+  "team.finishedContext": "{project} · {status}",
+  "item.description.write": "Write",
+  "item.description.preview": "Preview",
+  "item.description.help": "You can use Markdown for headings, lists, links, tables and task lists.",
+  "item.description.empty": "Nothing to preview yet."
 }

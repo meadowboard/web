@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbTabs, MbTextField } from '@meadowboard/ui';
 import { computed, ref, useId, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
+import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
 import ItemAttachments from './ItemAttachments.vue';
@@ -62,6 +63,11 @@ const title = ref('');
 const body = ref('');
 const titleError = ref<string>();
 const form = ref<HTMLFormElement>();
+const descriptionTab = ref('write');
+const descriptionTabs = computed(() => [
+  { id: 'write', label: t('item.description.write') },
+  { id: 'preview', label: t('item.description.preview') },
+]);
 watch(
   () => item.value?.id,
   () => {
@@ -235,16 +241,30 @@ async function setPriority(event: Event) {
             required
             autocomplete="off"
           />
-          <div class="field">
-            <label :for="`${id}-body`">{{ t('item.field.description') }}</label>
-            <textarea
-              :id="`${id}-body`"
-              v-model="body"
-              rows="8"
-              maxlength="100000"
-              :readonly="archived"
-            ></textarea>
-          </div>
+          <MbTabs
+            v-model="descriptionTab"
+            :tabs="descriptionTabs"
+            :label="t('item.field.description')"
+          >
+            <template #write>
+              <div class="field">
+                <label :for="`${id}-body`">{{ t('item.field.description') }}</label>
+                <p :id="`${id}-body-help`" class="help">{{ t('item.description.help') }}</p>
+                <textarea
+                  :id="`${id}-body`"
+                  v-model="body"
+                  rows="8"
+                  maxlength="100000"
+                  :readonly="archived"
+                  :aria-describedby="`${id}-body-help`"
+                ></textarea>
+              </div>
+            </template>
+            <template #preview>
+              <MarkdownView v-if="body.trim()" class="description" :source="body" />
+              <p v-else class="help">{{ t('item.description.empty') }}</p>
+            </template>
+          </MbTabs>
           <div v-if="!archived">
             <MbButton type="submit">{{ t('item.save') }}</MbButton>
           </div>
@@ -498,6 +518,16 @@ h1 {
 
 .field label {
   font-weight: 600;
+}
+
+.help {
+  margin: 0;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.description {
+  min-block-size: var(--mb-target-size);
 }
 
 .field select,

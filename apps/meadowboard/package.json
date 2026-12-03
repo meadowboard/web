@@ -17,6 +17,8 @@
     "@meadowboard/sync-core": "workspace:*",
     "@meadowboard/ui": "workspace:*",
     "intl-messageformat": "catalog:",
+    "micromark": "catalog:",
+    "micromark-extension-gfm": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:",
     "workbox-window": "catalog:"
