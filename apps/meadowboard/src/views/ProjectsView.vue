@@ -3,8 +3,9 @@ import { computed, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import { useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
+import { useRecords, type Project } from '../workspace/index.ts';
 import NewProjectButton from './NewProjectButton.vue';
+import { useProgress } from './progress.ts';
 
 const { t, locale } = useI18n();
 const id = useId();
@@ -18,25 +19,12 @@ const sorted = computed(() => {
 const projects = computed(() => sorted.value.filter((project) => !project.archived_at));
 const archived = computed(() => sorted.value.filter((project) => project.archived_at));
 
-const items = useRecords<Item>('item');
-const statuses = useRecords<Status>('status');
 /** Open (not done or cancelled) and done items per project. */
-const progress = computed(() => {
-  const category = new Map(statuses.value.map((s) => [s.id, s.category]));
-  const counts = new Map<string, { open: number; done: number }>();
-  for (const item of items.value) {
-    const entry = counts.get(item.project_id) ?? { open: 0, done: 0 };
-    const state = category.get(item.status_id);
-    if (state === 'done') entry.done++;
-    else if (state !== 'cancelled') entry.open++;
-    counts.set(item.project_id, entry);
-  }
-  return counts;
-});
+const progress = useProgress((item) => item.project_id);
 function progressText(project: Project): string {
   const counts = progress.value.get(project.id);
   return counts && counts.open + counts.done > 0
-    ? t('projects.progress', counts)
+    ? t('projects.progress', { ...counts })
     : t('projects.progressEmpty');
 }
 </script>
