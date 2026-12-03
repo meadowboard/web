@@ -46,7 +46,12 @@ describe('CommandPalette', () => {
   it('opens with Control+K and lists pages and active projects', async () => {
     const { wrapper } = await openPalette();
     expect(wrapper.find('[role="combobox"]').exists()).toBe(true);
-    expect(options(wrapper)).toEqual(['Projects Page', 'Search Page', 'Website Project WEB']);
+    expect(options(wrapper)).toEqual([
+      'Projects Page',
+      'Team Page',
+      'Search Page',
+      'Website Project WEB',
+    ]);
     wrapper.unmount();
   });
 

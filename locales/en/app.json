@@ -372,5 +372,18 @@
   "attachments.removed": "Removed the attachment {name}.",
   "attachments.error.urlRequired": "Enter the link to the file.",
   "attachments.error.urlInvalid": "Enter a full address that starts with https://.",
-  "attachments.error.nameTooLong": "Use at most {max, number} characters."
+  "attachments.error.nameTooLong": "Use at most {max, number} characters.",
+  "team.heading": "Team",
+  "team.intro": "Everyone who works in this workspace, people and agents alike, with the items assigned to them.",
+  "team.empty": "No one here yet. People, agents and apps appear once they sync.",
+  "team.group.human": "People",
+  "team.group.agent": "Agents",
+  "team.group.app": "Apps",
+  "team.kind.human": "Person",
+  "team.kind.agent": "Agent",
+  "team.kind.app": "App",
+  "team.work": "{open, plural, =0 {Nothing open} one {# open item} other {# open items}}, {done, plural, =0 {none done} one {# done} other {# done}}",
+  "team.nothingOpen": "No open items are assigned here.",
+  "team.finished": "{count, plural, one {# finished item} other {# finished items}}",
+  "team.finishedContext": "{project} · {status}"
 }
