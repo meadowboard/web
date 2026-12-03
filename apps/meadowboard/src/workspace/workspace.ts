@@ -46,3 +46,12 @@ export function useRecords<T extends LocalRecord = LocalRecord>(kind: string): C
     return engine.list(kind) as T[];
   });
 }
+
+/** How many local changes are still waiting to be sent to the server. */
+export function usePendingCount(): ComputedRef<number> {
+  const { engine, revision } = useState();
+  return computed(() => {
+    void revision.value;
+    return engine.pendingMutations.length;
+  });
+}
