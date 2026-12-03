@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Label, type Project } from '../workspace/index.ts';
 import LabelDialog from './LabelDialog.vue';
+import ProjectStatuses from './ProjectStatuses.vue';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
@@ -143,6 +144,7 @@ async function deleteLabel() {
         <MbButton v-if="!archived" type="submit">{{ t('settings.details.save') }}</MbButton>
       </form>
     </section>
+    <ProjectStatuses :project="project" :read-only="archived" />
     <section ref="section" class="labels" aria-labelledby="settings-labels">
       <div class="section-head">
         <h2 id="settings-labels">{{ t('settings.labels.heading') }}</h2>

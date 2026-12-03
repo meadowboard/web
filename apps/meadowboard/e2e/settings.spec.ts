@@ -148,3 +148,43 @@ test('an archived project offers no changes on the board or item page', async ({
   await expect(page.getByRole('button', { name: 'Delete item' })).toHaveCount(0);
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: reorder and delete statuses, and the board follows', async ({ page }) => {
+  await openSettings(page);
+  const actions = page.getByRole('button', { name: 'Actions for In review' });
+  await actions.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'Actions for In review' });
+  await expect(menu.getByRole('menuitem')).toHaveText(['Edit', 'Move up', 'Move down', 'Delete']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(actions).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Moved In review to position 3 of 5.');
+
+  await page.getByRole('link', { name: 'Board' }).click();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    /^Backlog/,
+    /^To do/,
+    /^In review/,
+    /^In progress/,
+    /^Done/,
+  ]);
+
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Actions for In progress' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete the status In progress?' });
+  const replacement = confirm.getByRole('combobox', { name: 'Move its items to' });
+  await expect(replacement).toBeFocused();
+  await expect(replacement).toHaveValue(/.+/);
+  await replacement.selectOption({ label: 'Done' });
+  await confirm.getByRole('button', { name: 'Delete status' }).click();
+
+  await page.getByRole('link', { name: 'Board' }).click();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    /^Backlog/,
+    /^To do/,
+    /^In review/,
+    /^Done\s*2 items/,
+  ]);
+});
