@@ -157,8 +157,8 @@ export class SyncEngine {
   /**
    * Applies server events in `seq` order. Events at or below the cursor were applied already
    * and are skipped, so replays are harmless. An event that carries one of our
-   * `client_mutation_id`s confirms that mutation, except `proposal.created`: only the
-   * `proposed` result settles a mutation that became a proposal.
+   * `client_mutation_id`s confirms that mutation, except `proposal.*` events: they carry the
+   * id of the mutation behind the proposal, but only the mutation's result settles it.
    */
   async applyEvents(events: SyncEvent[]): Promise<void> {
     const touched = new Map<string, RecordKey>();
@@ -176,8 +176,9 @@ export class SyncEngine {
         removed.set(`${key.kind}/${key.id}`, key);
         touched.delete(`${key.kind}/${key.id}`);
       }
-      const own =
-        event.type === 'proposal.created' ? undefined : event.mutation?.client_mutation_id;
+      const own = event.type.startsWith('proposal.')
+        ? undefined
+        : event.mutation?.client_mutation_id;
       if (own) deletePending.push(...this.leaveQueue((m) => m.client_mutation_id === own));
       this.cursor = event.seq;
     }
