@@ -213,20 +213,59 @@ async function clearSelection() {
   bulkBar.value?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
 }
 
-async function applyStatus() {
-  const status = statusById.value.get(bulkStatus.value);
-  if (!status) return;
-  const changing = selectedItems.value.filter((item) => item.status_id !== status.id);
+/** Sends one mutation per selected item that `needsChange`, then announces and resets. */
+async function applyToSelected(
+  needsChange: (item: Item) => boolean,
+  mutate: (item: Item, base: { base?: Record<string, unknown> }) => Promise<unknown>,
+  message: (count: number) => string,
+) {
+  const changing = selectedItems.value.filter(needsChange);
   for (const item of changing) {
     const confirmed = engine.getConfirmed('item', item.id);
-    await engine.mutate(
-      'setStatus',
-      { item_id: item.id, status_id: status.id },
+    await mutate(
+      item,
       typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
     );
   }
-  announce(t('items.bulk.statusSet', { count: changing.length, status: statusName(i18n, status) }));
+  announce(message(changing.length));
   await clearSelection();
+}
+
+async function applyStatus() {
+  const status = statusById.value.get(bulkStatus.value);
+  if (!status) return;
+  await applyToSelected(
+    (item) => item.status_id !== status.id,
+    (item, base) => engine.mutate('setStatus', { item_id: item.id, status_id: status.id }, base),
+    (count) => t('items.bulk.statusSet', { count, status: statusName(i18n, status) }),
+  );
+}
+
+const bulkPriority = ref('0');
+async function applyPriority() {
+  const priority = Number(bulkPriority.value);
+  const label = t('items.priority', { priority: bulkPriority.value });
+  await applyToSelected(
+    (item) => (item.priority ?? 0) !== priority,
+    (item, base) =>
+      engine.mutate('updateItemFields', { item_id: item.id, fields: { priority } }, base),
+    (count) => t('items.bulk.prioritySet', { count, priority: label }),
+  );
+}
+
+const bulkAssignee = ref('');
+async function applyAssignee() {
+  const actor = bulkAssignee.value ? actorById.value.get(bulkAssignee.value) : undefined;
+  if (bulkAssignee.value && !actor) return;
+  const id = actor?.id ?? null;
+  await applyToSelected(
+    (item) => (item.assignee_actor_id ?? null) !== id,
+    (item, base) => engine.mutate('assign', { item_id: item.id, assignee_actor_id: id }, base),
+    (count) =>
+      actor
+        ? t('items.bulk.assigned', { count, name: actor.display_name })
+        : t('items.bulk.unassigned', { count }),
+  );
 }
 </script>
 
@@ -331,15 +370,45 @@ async function applyStatus() {
         }}
       </p>
       <template v-if="selectedItems.length > 0">
-        <div class="bulk-status">
+        <div class="bulk-action">
           <label :for="`${bulkId}-status`">{{ t('items.bulk.status') }}</label>
           <select :id="`${bulkId}-status`" v-model="bulkStatus">
             <option v-for="status in projectStatuses" :key="status.id" :value="status.id">
               {{ statusName(i18n, status) }}
             </option>
           </select>
+          <MbButton variant="secondary" @click="applyStatus">{{ t('items.bulk.apply') }}</MbButton>
         </div>
-        <MbButton @click="applyStatus">{{ t('items.bulk.apply') }}</MbButton>
+        <div class="bulk-action">
+          <label :for="`${bulkId}-priority`">{{ t('items.bulk.priority') }}</label>
+          <select :id="`${bulkId}-priority`" v-model="bulkPriority">
+            <option v-for="value in PRIORITY_OPTIONS" :key="value" :value="value">
+              {{ t('items.priority', { priority: value }) }}
+            </option>
+          </select>
+          <MbButton variant="secondary" @click="applyPriority">{{
+            t('items.bulk.applyPriority')
+          }}</MbButton>
+        </div>
+        <div class="bulk-action">
+          <label :for="`${bulkId}-assignee`">{{ t('items.bulk.assignee') }}</label>
+          <select :id="`${bulkId}-assignee`" v-model="bulkAssignee">
+            <option value="">{{ t('item.unassigned') }}</option>
+            <template v-for="group in assigneeGroups" :key="group.kind">
+              <optgroup
+                v-if="group.actors.length > 0"
+                :label="t(`item.assigneeGroup.${group.kind}`)"
+              >
+                <option v-for="actor in group.actors" :key="actor.id" :value="actor.id">
+                  {{ actor.display_name }}
+                </option>
+              </optgroup>
+            </template>
+          </select>
+          <MbButton variant="secondary" @click="applyAssignee">{{
+            t('items.bulk.assign')
+          }}</MbButton>
+        </div>
         <MbButton variant="secondary" @click="clearSelection">{{ t('items.bulk.clear') }}</MbButton>
       </template>
     </div>
@@ -438,7 +507,7 @@ async function applyStatus() {
 }
 
 .select-all,
-.bulk-status {
+.bulk-action {
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
@@ -463,11 +532,11 @@ async function applyStatus() {
   color: var(--mb-color-text-muted);
 }
 
-.bulk-status label {
+.bulk-action label {
   font-weight: 600;
 }
 
-.bulk-status select {
+.bulk-action select {
   min-block-size: var(--mb-target-size);
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);
@@ -478,7 +547,7 @@ async function applyStatus() {
   font: inherit;
 }
 
-.bulk-status select:focus-visible,
+.bulk-action select:focus-visible,
 .bulk input[type='checkbox']:focus-visible,
 .items .select:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);

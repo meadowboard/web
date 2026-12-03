@@ -137,3 +137,26 @@ test('keyboard only: move several items to another status at once', async ({ pag
   await page.reload();
   await expect(page.getByRole('row', { name: /Set up the contact form/ })).toContainText('Done');
 });
+
+test('keyboard only: assign and prioritise several items at once', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const bulk = page.getByRole('group', { name: 'Change several items' });
+  await bulk.getByRole('checkbox', { name: 'Select all shown' }).focus();
+  await page.keyboard.press('Space');
+  await bulk.getByRole('combobox', { name: 'Priority' }).selectOption({ label: 'Low' });
+  await bulk.getByRole('button', { name: 'Set priority' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText(/^Set \d+ items to priority Low\.$/);
+  await expect(page.getByRole('row', { name: /Register the domain/ })).toContainText('Low');
+
+  await page.getByRole('checkbox', { name: /^Select WEB-4 / }).focus();
+  await page.keyboard.press('Space');
+  await bulk.getByRole('combobox', { name: 'Assignee' }).selectOption({ label: 'Triage bot' });
+  await expectNoAxeViolations(page);
+  await bulk.getByRole('button', { name: 'Assign' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Assigned 1 item to Triage bot.');
+  await expect(page.getByRole('row', { name: /Register the domain/ })).toContainText('Triage bot');
+});

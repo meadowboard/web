@@ -104,4 +104,55 @@ describe('bulk status change', () => {
     expect(wrapper.find('tbody input[type="checkbox"]').exists()).toBe(false);
     wrapper.unmount();
   });
+
+  it('sets the priority of the selected items', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    await box(wrapper, 'WEB-3 Write tests').setValue(true);
+    await wrapper.get('.bulk select[id$="-priority"]').setValue('1');
+    await wrapper
+      .findAll('.bulk button')
+      .find((b) => b.text() === 'Set priority')!
+      .trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      ['updateItemFields', { item_id: 'i1', fields: { priority: 1 } }, { item_version: 1 }],
+      ['updateItemFields', { item_id: 'i3', fields: { priority: 1 } }, { item_version: 1 }],
+    ]);
+    expect(wrapper.findAll('tbody tr').map((r) => r.findAll('td').at(-1)!.text())).toEqual([
+      'Urgent',
+      'No priority',
+      'Urgent',
+    ]);
+    wrapper.unmount();
+  });
+
+  it('assigns and unassigns the selected items', async () => {
+    const withActor = [
+      ...records,
+      { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Ada' } },
+    ];
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: withActor });
+    await selectAll(wrapper).setValue(true);
+    const assignee = wrapper.get('.bulk select[id$="-assignee"]');
+    expect(assignee.findAll('option').map((o) => o.text())).toEqual(['Unassigned', 'Ada']);
+    await assignee.setValue('a1');
+    const assign = () => wrapper.findAll('.bulk button').find((b) => b.text() === 'Assign')!;
+    await assign().trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['assign', { item_id: 'i1', assignee_actor_id: 'a1' }],
+      ['assign', { item_id: 'i2', assignee_actor_id: 'a1' }],
+      ['assign', { item_id: 'i3', assignee_actor_id: 'a1' }],
+    ]);
+    await box(wrapper, 'WEB-2 Pick font').setValue(true);
+    await wrapper.get('.bulk select[id$="-assignee"]').setValue('');
+    await assign().trigger('click');
+    await flush();
+    expect(engine.pendingMutations.at(-1)!.args).toEqual({
+      item_id: 'i2',
+      assignee_actor_id: null,
+    });
+    wrapper.unmount();
+  });
 });
