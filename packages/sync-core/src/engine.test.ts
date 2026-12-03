@@ -103,6 +103,52 @@ describe('SyncEngine', () => {
     },
   );
 
+  it('is not confirmed by proposal.created, only settled by the proposed result', async () => {
+    const mutation = await engine.mutate('setTitle', { item_id: 'i1', title: 'Final' });
+    await engine.applyEvents([
+      {
+        seq: 11,
+        id: 'e11',
+        type: 'proposal.created',
+        schema_version: 1,
+        workspace_id: 'w',
+        occurred_at: '2026-12-02T20:00:00Z',
+        actor: { id: 'a', kind: 'agent' },
+        subject: { kind: 'proposal', id: 'pr1', project_id: 'p1' },
+        mutation: { name: 'setTitle', client_mutation_id: mutation.client_mutation_id },
+        payload: { proposal: { id: 'pr1', item_id: 'i1', status: 'open' } },
+      },
+    ]);
+    expect(engine.lastSeq).toBe(11);
+    expect(engine.pendingMutations).toEqual([mutation]);
+    expect(engine.get('item', 'i1')?.title).toBe('Final');
+    expect(engine.list('proposal')).toEqual([]);
+
+    await engine.settle(mutation.client_mutation_id, { status: 'proposed', seq: 11 });
+    expect(engine.pendingMutations).toEqual([]);
+    expect(engine.get('item', 'i1')?.title).toBe('Draft');
+    expect(changes).toContainEqual({ type: 'outcome', outcome: { mutation, status: 'proposed' } });
+  });
+
+  it('only moves the cursor for events about things it does not sync', async () => {
+    await engine.applyEvents([
+      {
+        seq: 11,
+        id: 'e11',
+        type: 'agent.updated',
+        schema_version: 1,
+        workspace_id: 'w',
+        occurred_at: '2026-12-02T20:00:00Z',
+        actor: { id: 'a', kind: 'human' },
+        subject: { kind: 'agent', id: 'ag1' },
+        payload: { changes: { display_name: { from: 'Bot', to: 'Triage bot' } } },
+      },
+    ]);
+    expect(engine.lastSeq).toBe(11);
+    expect(engine.list('agent')).toEqual([]);
+    expect(engine.list('item')).toEqual([{ id: 'i1', project_id: 'p1', title: 'Draft' }]);
+  });
+
   it('keeps optimistic changes on top of other actors’ events', async () => {
     await engine.mutate('setTitle', { item_id: 'i1', title: 'Mine' });
     await engine.applyEvents([updated(11, 'i1', 'Theirs')]);
