@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test';
+import {
+  expectNoAxeViolations,
+  openApp,
+  SAMPLE_WORKSPACE,
+  seedLocalData,
+  THEMES,
+} from './fixtures.ts';
+
+test('keyboard only: search every project and open a result', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Search' })
+    .focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  const field = page.getByRole('searchbox', { name: 'Search all items' });
+  await expect(field).toBeFocused();
+  await page.keyboard.type('hero');
+  await expect(page.getByRole('status')).toHaveText('1 item found');
+  await expect(page).toHaveURL(/\?q=hero$/);
+  await page.keyboard.press('Tab');
+  const result = page.getByRole('link', { name: /Pick the hero illustration/ });
+  await expect(result).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
+  ).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole('searchbox', { name: 'Search all items' })).toHaveValue('hero');
+});
+
+for (const theme of THEMES) {
+  test(`search results have no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openApp(page);
+    await seedLocalData(page, SAMPLE_WORKSPACE);
+    await page.goto('/search?q=the');
+    await expect(page.getByRole('listitem').first()).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}

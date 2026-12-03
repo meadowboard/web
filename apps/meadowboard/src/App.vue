@@ -28,6 +28,9 @@ useRouter().afterEach(async (to, from) => {
         <li>
           <RouterLink :to="{ name: 'projects' }">{{ t('projects.heading') }}</RouterLink>
         </li>
+        <li>
+          <RouterLink :to="{ name: 'search' }">{{ t('search.heading') }}</RouterLink>
+        </li>
       </ul>
     </nav>
   </header>

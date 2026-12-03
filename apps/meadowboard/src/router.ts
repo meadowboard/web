@@ -36,6 +36,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/search',
+        name: 'search',
+        component: () => import('./views/SearchView.vue'),
+      },
+      {
         path: '/:path(.*)*',
         name: 'not-found',
         component: () => import('./views/NotFoundView.vue'),
