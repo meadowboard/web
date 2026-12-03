@@ -45,6 +45,7 @@ const {
   labels,
   assigneeFilter,
   assigneeGroups,
+  actorById,
   matches,
   filtering,
 } = useItemFilters(project);
@@ -220,6 +221,11 @@ async function move(item: Item, statusId: string) {
               </span>
               <span v-else>{{ t('items.numberPending') }}</span>
               <span>{{ t('items.priority', { priority: String(item.priority ?? 0) }) }}</span>
+              <span v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)">{{
+                t('board.card.assignee', {
+                  name: actorById.get(item.assignee_actor_id)!.display_name,
+                })
+              }}</span>
             </p>
             <MbMenuButton v-if="!archived" :items="moveTargets(item)" @select="move(item, $event)">
               <span aria-hidden="true">{{ t('board.move.button') }}</span>

@@ -60,6 +60,8 @@
   "item.error.titleTooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}",
   "labels.listLabel": "Labels",
   "items.column.labels": "Labels",
+  "items.column.assignee": "Assignee",
+  "board.card.assignee": "Assigned to {name}",
   "item.field.labels": "Labels",
   "item.labelAdded": "Added label {label}.",
   "item.labelRemoved": "Removed label {label}.",

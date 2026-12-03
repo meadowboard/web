@@ -18,5 +18,6 @@ export function useActorGroups() {
         .toSorted((a, b) => collator.compare(a.display_name, b.display_name)),
     }));
   });
-  return { actors, groups };
+  const byId = computed(() => new Map(actors.value.map((actor) => [actor.id, actor])));
+  return { actors, groups, byId };
 }
