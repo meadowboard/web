@@ -1,11 +1,24 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router';
+import { computed } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import type { Project } from '../workspace/index.ts';
+import { SHARED_FILTERS } from './item-filters.ts';
 import NewItemButton from './NewItemButton.vue';
 
 defineProps<{ project: Project }>();
 const { t } = useI18n();
+const route = useRoute();
+
+// The list and the board share their search and cycle filters, so switching keeps them.
+const sharedQuery = computed(() =>
+  Object.fromEntries(
+    SHARED_FILTERS.filter((name) => typeof route.query[name] === 'string').map((name) => [
+      name,
+      route.query[name],
+    ]),
+  ),
+);
 </script>
 
 <template>
@@ -26,7 +39,7 @@ const { t } = useI18n();
     <ul>
       <li>
         <RouterLink
-          :to="{ name: 'project', params: { projectKey: project.key } }"
+          :to="{ name: 'project', params: { projectKey: project.key }, query: sharedQuery }"
           exact-active-class="current"
         >
           {{ t('views.list') }}
@@ -34,7 +47,7 @@ const { t } = useI18n();
       </li>
       <li>
         <RouterLink
-          :to="{ name: 'board', params: { projectKey: project.key } }"
+          :to="{ name: 'board', params: { projectKey: project.key }, query: sharedQuery }"
           exact-active-class="current"
         >
           {{ t('views.board') }}
