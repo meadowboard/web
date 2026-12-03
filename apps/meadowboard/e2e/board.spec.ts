@@ -156,7 +156,13 @@ test('a card says which open items block it', async ({ page }) => {
   await links.getByRole('combobox', { name: 'Relation' }).selectOption({ label: 'Blocked by' });
   await links.getByRole('textbox', { name: 'Item' }).fill('WEB-3');
   await links.getByRole('button', { name: 'Add link' }).click();
-  await page.goto('/projects/WEB/board');
+  await expect(links.getByRole('listitem')).toContainText(['WEB-3']);
+  // Navigate inside the app, so the check doesn't depend on the local write finishing first.
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Website' })
+    .click();
+  await page.getByRole('link', { name: 'Board' }).click();
   const card = page.getByRole('listitem').filter({
     has: page.getByRole('heading', { level: 3, name: 'Pick the hero illustration' }),
   });
