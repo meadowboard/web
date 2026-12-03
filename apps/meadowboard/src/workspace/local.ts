@@ -1,5 +1,6 @@
 import {
   IndexedDbStorage,
+  cycleEffects,
   itemEffects,
   MemoryStorage,
   labelEffects,
@@ -8,7 +9,13 @@ import {
   SyncEngine,
 } from '@meadowboard/sync-core';
 
-const effects = { ...itemEffects, ...labelEffects, ...projectEffects, ...statusEffects };
+const effects = {
+  ...cycleEffects,
+  ...itemEffects,
+  ...labelEffects,
+  ...projectEffects,
+  ...statusEffects,
+};
 
 /**
  * The name of the local database. Until sign-in exists there is one; it will become one

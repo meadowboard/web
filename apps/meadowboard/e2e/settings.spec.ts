@@ -188,3 +188,64 @@ test('keyboard only: reorder and delete statuses, and the board follows', async 
     /^Done\s*2 items/,
   ]);
 });
+
+test('keyboard only: create a cycle, put an item in it, then delete the cycle', async ({
+  page,
+}) => {
+  await openSettings(page);
+  const cycles = page.getByRole('region', { name: 'Cycles' });
+  await expect(cycles.getByText('This project has no cycles yet.')).toBeVisible();
+  await cycles.getByRole('button', { name: 'New cycle' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New cycle' });
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
+  await page.keyboard.type('Launch sprint');
+  await dialog.getByLabel('Starts on').fill('2026-12-07');
+  await dialog.getByLabel('Ends on').fill('2026-12-06');
+  await dialog.getByLabel('Ends on').press('Enter');
+  await expect(dialog.getByLabel('Ends on')).toBeFocused();
+  await expect(dialog.getByLabel('Ends on')).toHaveAccessibleDescription(
+    "The cycle includes this day. The end date can't be before the start date.",
+  );
+  await dialog.getByLabel('Ends on').fill('2026-12-20');
+  await dialog.getByLabel('Ends on').press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('Created cycle Launch sprint.');
+  await expect(cycles.getByRole('listitem')).toHaveText([/Launch sprint\s+Dec 7 – 20, 2026/]);
+
+  await page.goto('/projects/WEB');
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).click();
+  const cycle = page.getByRole('combobox', { name: 'Cycle' });
+  await cycle.focus();
+  await cycle.selectOption({ label: 'Launch sprint (Dec 7 – 20, 2026)' });
+  await expect(page.getByRole('status')).toHaveText('Cycle set to Launch sprint.');
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Cycle' }).locator('option:checked')).toHaveText(
+    'Launch sprint (Dec 7 – 20, 2026)',
+  );
+
+  await page.goto('/projects/WEB/settings');
+  const remove = cycles.getByRole('button', { name: 'Delete Launch sprint' });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  const confirm = page.getByRole('dialog', { name: 'Delete cycle “Launch sprint”?' });
+  await expect(confirm.getByRole('button', { name: 'Keep cycle' })).toBeFocused();
+  await expectNoAxeViolations(page);
+  await confirm.getByRole('button', { name: 'Delete cycle' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(cycles.getByText('This project has no cycles yet.')).toBeVisible();
+  await expect(cycles.getByRole('button', { name: 'New cycle' })).toBeFocused();
+
+  await page.goto('/projects/WEB');
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).click();
+  await expect(page.getByRole('combobox', { name: 'Cycle' }).locator('option:checked')).toHaveText(
+    'No cycle',
+  );
+});
+
+test('the new cycle dialog has no axe violations', async ({ page }) => {
+  await openSettings(page);
+  await page.getByRole('button', { name: 'New cycle' }).click();
+  await expect(page.getByRole('dialog', { name: 'New cycle' })).toBeVisible();
+  await expectNoAxeViolations(page);
+});

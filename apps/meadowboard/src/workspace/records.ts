@@ -39,6 +39,14 @@ export interface Label extends LocalRecord {
   color: LabelColor;
 }
 
+/** A time box of one project. Dates are calendar dates (YYYY-MM-DD), both days included. */
+export interface Cycle extends LocalRecord {
+  project_id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+}
+
 /** An item (task, bug, …) as the client sees it. */
 export interface Item extends LocalRecord {
   project_id: string;
@@ -50,6 +58,7 @@ export interface Item extends LocalRecord {
   priority?: number;
   assignee_actor_id?: string | null;
   label_ids?: string[];
+  cycle_id?: string | null;
   /** Fractional index; compare as a byte string. */
   rank?: string;
   version: number;

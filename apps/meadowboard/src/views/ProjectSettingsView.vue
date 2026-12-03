@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Label, type Project } from '../workspace/index.ts';
 import LabelDialog from './LabelDialog.vue';
+import ProjectCycles from './ProjectCycles.vue';
 import ProjectStatuses from './ProjectStatuses.vue';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
@@ -178,6 +179,7 @@ async function deleteLabel() {
         </li>
       </ul>
     </section>
+    <ProjectCycles :project="project" :read-only="archived" />
     <section ref="archiveSection" class="archive" aria-labelledby="settings-archive">
       <h2 id="settings-archive">{{ t('settings.archive.heading') }}</h2>
       <template v-if="archived">
