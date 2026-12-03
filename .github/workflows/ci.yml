@@ -40,7 +40,15 @@ jobs:
           cache: true
       - name: Install Chromium
         working-directory: apps/meadowboard
-        run: vp exec playwright install --with-deps chromium
+        timeout-minutes: 16
+        # The download or the apt step sometimes stalls for good. Give each attempt five
+        # minutes and try up to three times instead of waiting for the job timeout.
+        run: |
+          for attempt in 1 2 3; do
+            timeout 300 vp exec playwright install --with-deps chromium && exit 0
+            echo "::warning::Chromium install attempt $attempt failed or stalled"
+          done
+          exit 1
       - name: Run Playwright (app)
         working-directory: apps/meadowboard
         run: vp exec playwright test
