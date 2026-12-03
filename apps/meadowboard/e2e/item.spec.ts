@@ -92,6 +92,46 @@ test('keyboard only: read and add comments', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Comments' }).getByRole('article')).toHaveCount(3);
 });
 
+test('keyboard only: edit and delete your own comment', async ({ page }) => {
+  await openItem(page);
+  const comments = page.getByRole('region', { name: 'Comments' });
+  await expect(comments.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  await comments.getByRole('textbox', { name: 'Add a comment' }).fill('First tkae');
+  await comments.getByRole('button', { name: 'Comment' }).click();
+  const mine = comments.getByRole('article').last();
+
+  const edit = mine.getByRole('button', { name: 'Edit' });
+  await edit.focus();
+  await page.keyboard.press('Enter');
+  const field = mine.getByRole('textbox', { name: 'Edit comment' });
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await field.fill('First take');
+  await expectNoAxeViolations(page);
+  await mine.getByRole('button', { name: 'Save' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Comment updated.');
+  await expect(mine).toContainText('First take');
+  await expect(mine).toContainText('Edited');
+  await expect(edit).toBeFocused();
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Delete this comment?' });
+  await expect(dialog.getByRole('button', { name: 'Keep comment' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('Comment deleted.');
+  await expect(comments.getByRole('article')).toHaveCount(2);
+  await expect(comments.getByRole('textbox', { name: 'Add a comment' })).toBeFocused();
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Comments' }).getByRole('article')).toHaveCount(2);
+});
+
 test('keyboard only: assign an agent, then unassign', async ({ page }) => {
   await openItem(page);
   const assignee = page.getByRole('combobox', { name: 'Assignee' });

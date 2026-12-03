@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { announce, MbButton } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
-import { computed, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, useRecords } from '../workspace/index.ts';
 import type { Actor, Comment } from '../workspace/index.ts';
@@ -43,14 +43,15 @@ const body = ref('');
 const error = ref<string>();
 const textarea = ref<HTMLTextAreaElement>();
 
+function validate(value: string): string | undefined {
+  if (value.trim().length === 0) return t('comments.error.required');
+  if (value.length > MAX_BODY) return t('comments.error.tooLong', { max: MAX_BODY });
+  return undefined;
+}
+
 async function submit() {
   const value = body.value;
-  error.value =
-    value.trim().length === 0
-      ? t('comments.error.required')
-      : value.length > MAX_BODY
-        ? t('comments.error.tooLong', { max: MAX_BODY })
-        : undefined;
+  error.value = validate(value);
   if (error.value) {
     textarea.value?.focus();
     return;
@@ -63,10 +64,79 @@ async function submit() {
   body.value = '';
   announce(t('comments.added'));
 }
+
+const section = ref<HTMLElement>();
+
+/**
+ * Only the author may edit a comment, and the server checks it. Comments written on this
+ * device before sign-in have no author yet, so they count as the user's own.
+ */
+function isOwn(comment: Comment): boolean {
+  return (comment.author_actor_id ?? null) === (engine.actorId ?? null);
+}
+
+function focusAction(commentId: string, action: 'edit' | 'delete') {
+  section.value
+    ?.querySelector<HTMLElement>(`[data-comment="${commentId}"][data-action="${action}"]`)
+    ?.focus();
+}
+
+const editingId = ref<string>();
+const draft = ref('');
+const editError = ref<string>();
+const editField = ref<HTMLTextAreaElement[]>();
+
+async function startEdit(comment: Comment) {
+  editingId.value = comment.id;
+  draft.value = comment.body_md;
+  editError.value = undefined;
+  await nextTick();
+  editField.value?.[0]?.focus();
+}
+
+async function stopEdit() {
+  const commentId = editingId.value;
+  editingId.value = undefined;
+  await nextTick();
+  if (commentId) focusAction(commentId, 'edit');
+}
+
+async function saveEdit(comment: Comment) {
+  const value = draft.value;
+  editError.value = validate(value);
+  if (editError.value) {
+    editField.value?.[0]?.focus();
+    return;
+  }
+  if (value !== comment.body_md) {
+    // Only the author edits, so the spec makes this last-writer-wins without a base.
+    await engine.mutate('editComment', { comment_id: comment.id, body_md: value });
+    announce(t('comments.edited.announcement'));
+  }
+  await stopEdit();
+}
+
+const deleting = ref<Comment>();
+const confirmingDelete = computed({
+  get: () => deleting.value !== undefined,
+  set: (open) => {
+    if (!open) deleting.value = undefined;
+  },
+});
+
+async function deleteComment() {
+  const comment = deleting.value;
+  deleting.value = undefined;
+  if (!comment) return;
+  await engine.mutate('deleteComment', { comment_id: comment.id });
+  announce(t('comments.delete.done'));
+  await nextTick();
+  textarea.value?.focus();
+}
 </script>
 
 <template>
-  <section class="comments" :aria-labelledby="`${id}-heading`">
+  <section ref="section" class="comments" :aria-labelledby="`${id}-heading`">
     <h2 :id="`${id}-heading`">{{ t('comments.heading') }}</h2>
     <p v-if="comments.length === 0" class="empty">{{ t('comments.empty') }}</p>
     <ol v-else class="list">
@@ -81,9 +151,54 @@ async function submit() {
             <time v-if="comment.created_at" :datetime="comment.created_at">{{
               i18n.d(new Date(comment.created_at), { dateStyle: 'medium', timeStyle: 'short' })
             }}</time>
-            <span v-else class="pending">{{ t('comments.pending') }}</span>
+            <span v-else class="pending">{{ t('comments.pending') }}</span>{{ ' ' }}
+            <span v-if="comment.edited_at" class="edited">{{ t('comments.edited.badge') }}</span>
           </header>
-          <p class="body">{{ comment.body_md }}</p>
+          <form
+            v-if="editingId === comment.id"
+            class="edit"
+            novalidate
+            @submit.prevent="saveEdit(comment)"
+            @keydown.esc.prevent="stopEdit"
+          >
+            <label :for="`${id}-edit`">{{ t('comments.edit.field') }}</label>
+            <textarea
+              :id="`${id}-edit`"
+              ref="editField"
+              v-model="draft"
+              rows="4"
+              :aria-invalid="editError ? 'true' : undefined"
+              :aria-describedby="editError ? `${id}-edit-error` : undefined"
+            ></textarea>
+            <p v-if="editError" :id="`${id}-edit-error`" class="error">{{ editError }}</p>
+            <div class="actions">
+              <MbButton type="submit">{{ t('comments.edit.save') }}</MbButton>
+              <MbButton variant="secondary" @click="stopEdit">{{
+                t('comments.edit.cancel')
+              }}</MbButton>
+            </div>
+          </form>
+          <template v-else>
+            <p class="body">{{ comment.body_md }}</p>
+            <div v-if="!readOnly && isOwn(comment)" class="actions">
+              <MbButton
+                variant="secondary"
+                :data-comment="comment.id"
+                data-action="edit"
+                :aria-describedby="`${id}-${comment.id}`"
+                @click="startEdit(comment)"
+                >{{ t('comments.edit.button') }}</MbButton
+              >
+              <MbButton
+                variant="secondary"
+                :data-comment="comment.id"
+                data-action="delete"
+                :aria-describedby="`${id}-${comment.id}`"
+                @click="deleting = comment"
+                >{{ t('comments.delete.button') }}</MbButton
+              >
+            </div>
+          </template>
         </article>
       </li>
     </ol>
@@ -102,6 +217,19 @@ async function submit() {
         <MbButton type="submit" variant="secondary">{{ t('comments.submit') }}</MbButton>
       </div>
     </form>
+    <MbDialog
+      v-model:open="confirmingDelete"
+      :title="t('comments.delete.title')"
+      :description="t('comments.delete.description')"
+      :close-label="t('comments.delete.close')"
+    >
+      <template #actions>
+        <MbButton variant="secondary" autofocus @click="confirmingDelete = false">{{
+          t('comments.delete.cancel')
+        }}</MbButton>
+        <MbButton @click="deleteComment">{{ t('comments.delete.confirm') }}</MbButton>
+      </template>
+    </MbDialog>
   </section>
 </template>
 
@@ -163,6 +291,28 @@ async function submit() {
   overflow-wrap: break-word;
 }
 
+.edited {
+  font-style: italic;
+}
+
+.edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-1);
+  margin-block-start: var(--mb-space-2);
+}
+
+.edit label {
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  margin-block-start: var(--mb-space-2);
+}
+
 .new {
   display: flex;
   flex-direction: column;
@@ -173,7 +323,8 @@ async function submit() {
   font-weight: 600;
 }
 
-.new textarea {
+.new textarea,
+.edit textarea {
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: var(--mb-target-size);
@@ -187,12 +338,14 @@ async function submit() {
   resize: vertical;
 }
 
-.new textarea[aria-invalid='true'] {
+.new textarea[aria-invalid='true'],
+.edit textarea[aria-invalid='true'] {
   border-width: 3px;
   border-color: var(--mb-color-danger);
 }
 
-.new textarea:focus-visible {
+.new textarea:focus-visible,
+.edit textarea:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
 }
