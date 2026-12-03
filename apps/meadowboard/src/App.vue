@@ -3,6 +3,7 @@ import { MbLiveRegion } from '@meadowboard/ui';
 import { nextTick, ref } from 'vue';
 import { RouterLink, RouterView, useRouter } from 'vue-router';
 import { useI18n } from './i18n/index.ts';
+import CommandPalette from './CommandPalette.vue';
 import SyncState from './SyncState.vue';
 import UpdatePrompt from './UpdatePrompt.vue';
 
@@ -34,6 +35,7 @@ useRouter().afterEach(async (to, from) => {
         </li>
       </ul>
     </nav>
+    <CommandPalette />
     <SyncState />
   </header>
   <main id="main" ref="main" class="app-main" tabindex="-1">
