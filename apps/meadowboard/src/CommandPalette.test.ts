@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { flush, mountApp } from './test-utils.ts';
+
+const records = [
+  { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+  {
+    kind: 'project',
+    record: { id: 'p2', key: 'OLD', name: 'Old site', archived_at: '2026-01-01T00:00:00Z' },
+  },
+  {
+    kind: 'status',
+    record: {
+      id: 's1',
+      project_id: 'p1',
+      name_key: 'status.todo',
+      name: null,
+      category: 'todo',
+      position: 0,
+    },
+  },
+  ...[1, 2, 3].map((number) => ({
+    kind: 'item',
+    record: {
+      id: `i${number}`,
+      project_id: 'p1',
+      number,
+      title: `Task ${number}`,
+      rank: String(number),
+      status_id: 's1',
+      version: 1,
+    },
+  })),
+];
+
+async function openPalette() {
+  const app = await mountApp({ records, path: '/projects' });
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+  await flush();
+  return app;
+}
+
+const options = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
+  wrapper.findAll('[role="option"]').map((option) => option.text().replace(/\s+/g, ' '));
+
+describe('CommandPalette', () => {
+  it('opens with Control+K and lists pages and active projects', async () => {
+    const { wrapper } = await openPalette();
+    expect(wrapper.find('[role="combobox"]').exists()).toBe(true);
+    expect(options(wrapper)).toEqual(['Projects Page', 'Search Page', 'Website Project WEB']);
+    wrapper.unmount();
+  });
+
+  it('puts an exact ID match first, then other matches, then a full search', async () => {
+    const { wrapper } = await openPalette();
+    await wrapper.get('[role="combobox"]').setValue('web-2');
+    await flush();
+    expect(options(wrapper)).toEqual([
+      'WEB-2 Task 2 Website · To do',
+      'Search all items for “web-2”',
+    ]);
+    await wrapper.get('[role="combobox"]').setValue('task');
+    await flush();
+    expect(options(wrapper)).toEqual([
+      'WEB-1 Task 1 Website · To do',
+      'WEB-2 Task 2 Website · To do',
+      'WEB-3 Task 3 Website · To do',
+      'Search all items for “task”',
+    ]);
+    expect(wrapper.find('.mb-combobox__status').text()).toBe('4 results');
+    wrapper.unmount();
+  });
+
+  it('goes to the chosen target', async () => {
+    const { wrapper, router } = await openPalette();
+    await wrapper.get('[role="combobox"]').setValue('web-3');
+    await flush();
+    await wrapper.get('[role="combobox"]').trigger('keydown', { key: 'Enter' });
+    // The first visit loads the page's code, which can take longer than a render.
+    await vi.waitUntil(() => router.currentRoute.value.name === 'item');
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB/items/i3');
+    wrapper.unmount();
+  });
+});

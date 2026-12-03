@@ -1,0 +1,189 @@
+<script setup lang="ts">
+import { MbCombobox, MbDialog, type ComboboxOption } from '@meadowboard/ui';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRouter, type RouteLocationRaw } from 'vue-router';
+import { useI18n } from './i18n/index.ts';
+import { formattingLocale } from './i18n/locales.ts';
+import {
+  compareRank,
+  useRecords,
+  type Item,
+  type Project,
+  type Status,
+} from './workspace/index.ts';
+import { statusName } from './views/status-name.ts';
+
+/** At most this many items are listed, so the list stays short enough to scan. */
+const MAX_ITEMS = 20;
+
+const i18n = useI18n();
+const { t } = i18n;
+const router = useRouter();
+
+const projects = useRecords<Project>('project');
+const items = useRecords<Item>('item');
+const statuses = useRecords<Status>('status');
+
+const open = ref(false);
+const query = ref('');
+
+const isApple = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
+const shortcut = isApple ? '⌘ K' : 'Ctrl K';
+
+interface Target extends ComboboxOption {
+  to: RouteLocationRaw;
+}
+
+const needle = computed(() => query.value.trim().toLocaleLowerCase(i18n.locale.value));
+
+function matches(text: string): boolean {
+  return text.toLocaleLowerCase(i18n.locale.value).includes(needle.value);
+}
+
+const targets = computed<Target[]>(() => {
+  const locale = i18n.locale.value;
+  const collator = new Intl.Collator(formattingLocale(locale));
+  const pages: Target[] = [
+    { id: 'page:projects', label: t('projects.heading'), to: { name: 'projects' } },
+    { id: 'page:search', label: t('search.heading'), to: { name: 'search' } },
+  ]
+    .filter((page) => matches(page.label))
+    .map((page) => ({ ...page, description: t('palette.kind.page') }));
+
+  const visibleProjects = projects.value
+    .filter((project) => !project.archived_at)
+    .toSorted((a, b) => collator.compare(a.name, b.name));
+  const projectTargets: Target[] = visibleProjects
+    .filter((project) => matches(project.name) || matches(project.key))
+    .map((project) => ({
+      id: `project:${project.id}`,
+      label: project.name,
+      description: t('palette.kind.project', { key: project.key }),
+      to: { name: 'project', params: { projectKey: project.key } },
+    }));
+
+  if (!needle.value) return [...pages, ...projectTargets];
+
+  const projectById = new Map(visibleProjects.map((project) => [project.id, project]));
+  const statusById = new Map(statuses.value.map((status) => [status.id, status]));
+  const itemTargets = items.value
+    .flatMap((item) => {
+      const project = projectById.get(item.project_id);
+      if (!project) return [];
+      const ref = item.number != null ? `${project.key}-${item.number}` : '';
+      const exact = ref !== '' && ref.toLocaleLowerCase(locale) === needle.value;
+      if (!exact && !matches(item.title)) return [];
+      return [{ item, project, ref, exact }];
+    })
+    // An exact ID match comes first; the rest by project, then in each project's own order.
+    .toSorted(
+      (a, b) =>
+        Number(b.exact) - Number(a.exact) ||
+        collator.compare(a.project.name, b.project.name) ||
+        compareRank(a.item, b.item),
+    )
+    .slice(0, MAX_ITEMS)
+    .map(({ item, project, ref }) => ({
+      id: `item:${item.id}`,
+      label: ref ? t('palette.itemLabel', { ref, title: item.title }) : item.title,
+      description: t('palette.kind.item', {
+        project: project.name,
+        status: statusName(i18n, statusById.get(item.status_id)),
+      }),
+      to: { name: 'item', params: { projectKey: project.key, itemId: item.id } },
+    }));
+
+  const searchAll: Target = {
+    id: 'search',
+    label: t('palette.searchAll', { query: query.value.trim() }),
+    to: { name: 'search', query: { q: query.value.trim() } },
+  };
+  return [...itemTargets, ...projectTargets, ...pages, searchAll];
+});
+
+const status = computed(() =>
+  needle.value ? t('palette.count', { count: targets.value.length }) : undefined,
+);
+
+async function go(id: string) {
+  const target = targets.value.find((candidate) => candidate.id === id);
+  if (!target) return;
+  open.value = false;
+  await router.push(target.to);
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return;
+  if (!(isApple ? event.metaKey : event.ctrlKey)) return;
+  event.preventDefault();
+  open.value = true;
+}
+
+// Start fresh each time it opens. The dialog is only rendered while open.
+watch(open, (value) => {
+  if (value) query.value = '';
+});
+
+onMounted(() => document.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
+</script>
+
+<template>
+  <button
+    type="button"
+    class="palette-button"
+    aria-haspopup="dialog"
+    :aria-keyshortcuts="isApple ? 'Meta+K' : 'Control+K'"
+    @click="open = true"
+  >
+    <span>{{ t('palette.open') }}</span>
+    <kbd translate="no" aria-hidden="true">{{ shortcut }}</kbd>
+  </button>
+  <MbDialog
+    v-if="open"
+    v-model:open="open"
+    :title="t('palette.title')"
+    :close-label="t('palette.close')"
+  >
+    <MbCombobox
+      v-model="query"
+      :label="t('palette.field')"
+      :options="targets"
+      :status="status"
+      :empty-text="t('palette.empty')"
+      inline
+      autofocus
+      @select="go"
+    />
+  </MbDialog>
+</template>
+
+<style scoped>
+.palette-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target-size);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.palette-button:focus-visible {
+  outline: 2px solid var(--mb-color-focus);
+  outline-offset: 2px;
+}
+
+kbd {
+  padding-inline: var(--mb-space-1);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-sm);
+  color: var(--mb-color-text-muted);
+  font-family: ui-monospace, monospace;
+  font-size: var(--mb-font-size-sm);
+}
+</style>

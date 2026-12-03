@@ -348,5 +348,16 @@
   "items.filter.priority": "Priority",
   "items.filter.allPriorities": "All priorities",
   "items.filter.assignee": "Assignee",
-  "items.filter.allAssignees": "All assignees"
+  "items.filter.allAssignees": "All assignees",
+  "palette.open": "Go to…",
+  "palette.title": "Go to",
+  "palette.field": "Project, item or page",
+  "palette.close": "Close",
+  "palette.empty": "Nothing matches.",
+  "palette.count": "{count, plural, =0 {No results} one {# result} other {# results}}",
+  "palette.kind.page": "Page",
+  "palette.kind.project": "Project {key}",
+  "palette.kind.item": "{project} · {status}",
+  "palette.itemLabel": "{ref} {title}",
+  "palette.searchAll": "Search all items for “{query}”"
 }
