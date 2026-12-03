@@ -49,6 +49,8 @@
   "board.pageTitle": "Board · {project}",
   "newItem.button": "New item",
   "newItem.title": "New item in {project}",
+  "newItem.subItemButton": "New sub-item",
+  "newItem.subItemTitle": "New sub-item of {title}",
   "newItem.close": "Close",
   "newItem.field.title": "Title",
   "newItem.cancel": "Cancel",

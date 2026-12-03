@@ -347,3 +347,26 @@ test('keyboard only: step to the next and previous item', async ({ page }) => {
     page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
   ).toBeFocused();
 });
+
+test('keyboard only: create a sub-item from the item page', async ({ page }) => {
+  await openItem(page);
+  const hierarchy = page.getByRole('region', { name: 'Parent and sub-items' });
+  const trigger = hierarchy.getByRole('button', { name: 'New sub-item' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New sub-item of Pick the hero illustration' });
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await expectNoAxeViolations(page);
+  await page.keyboard.type('Shortlist three illustrators');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Created Shortlist three illustrators.');
+  await expect(hierarchy.getByRole('link', { name: 'Shortlist three illustrators' })).toBeVisible();
+  await page.reload();
+  await expect(
+    page
+      .getByRole('region', { name: 'Parent and sub-items' })
+      .getByRole('link', { name: 'Shortlist three illustrators' }),
+  ).toBeVisible();
+});

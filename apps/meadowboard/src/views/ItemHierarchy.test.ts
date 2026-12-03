@@ -129,4 +129,66 @@ describe('ItemHierarchy', () => {
     expect(section(wrapper).text()).toContain('No parent item.');
     wrapper.unmount();
   });
+
+  it("creates a sub-item from the item page, in the parent's cycle", async () => {
+    const withCycle = [
+      ...records.map((r) =>
+        r.record.id === 'i1' ? { ...r, record: { ...r.record, cycle_id: 'c1' } } : r,
+      ),
+      {
+        kind: 'cycle',
+        record: {
+          id: 'c1',
+          project_id: 'p1',
+          name: 'Sprint 1',
+          starts_on: '2026-12-01',
+          ends_on: '2026-12-14',
+          version: 1,
+        },
+      },
+    ];
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: withCycle,
+    });
+    const button = wrapper
+      .get('section.hierarchy')
+      .findAll('button')
+      .find((b) => b.text() === 'New sub-item')!;
+    await button.trigger('click');
+    await flush();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.get('h2').text()).toBe('New sub-item of Launch');
+    expect((dialog.get('select[id$="-cycle"]').element as HTMLSelectElement).value).toBe('c1');
+    await dialog.get('input').setValue('Book the venue');
+    await dialog.get('form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'createItem',
+      args: { project_id: 'p1', title: 'Book the venue', parent_item_id: 'i1', cycle_id: 'c1' },
+    });
+    expect(
+      wrapper
+        .get('section.hierarchy')
+        .findAll('ul.list li')
+        .map((li) => li.text().replace(/\s+/g, ' ')),
+    ).toContain('Book the venue To do');
+    wrapper.unmount();
+  });
+
+  it('offers no new sub-item in an archived project', async () => {
+    const archived = records.map((r) =>
+      r.kind === 'project'
+        ? { ...r, record: { ...r.record, archived_at: '2026-12-01T00:00:00Z' } }
+        : r,
+    );
+    const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records: archived });
+    expect(
+      wrapper
+        .get('section.hierarchy')
+        .findAll('button')
+        .some((b) => b.text() === 'New sub-item'),
+    ).toBe(false);
+    wrapper.unmount();
+  });
 });

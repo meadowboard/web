@@ -11,6 +11,7 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import NewItemButton from './NewItemButton.vue';
 import { statusName } from './status-name.ts';
 
 /** The parent and sub-items of `item`, which belongs to `project`. */
@@ -158,6 +159,9 @@ async function removeParent() {
         }}</span>
       </li>
     </ul>
+    <div v-if="!readOnly">
+      <NewItemButton :project="project" :parent="item" />
+    </div>
   </section>
 </template>
 
