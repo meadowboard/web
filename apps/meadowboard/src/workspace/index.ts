@@ -11,4 +11,10 @@ export {
   type Status,
   type StatusCategory,
 } from './records.ts';
-export { createWorkspace, useEngine, useRecords, type Workspace } from './workspace.ts';
+export {
+  createWorkspace,
+  useEngine,
+  usePendingCount,
+  useRecords,
+  type Workspace,
+} from './workspace.ts';
