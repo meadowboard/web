@@ -1,5 +1,11 @@
 import type { SyncEngine } from '../engine.ts';
-import type { Mutation, MutationResult, Snapshot, SyncEvent } from '../protocol.ts';
+import {
+  isDeferred,
+  type Mutation,
+  type MutationResult,
+  type Snapshot,
+  type SyncEvent,
+} from '../protocol.ts';
 
 /** The subprotocol from `specs/sync/stream.md`. */
 export const SYNC_SUBPROTOCOL = 'meadowboard.sync.v1';
@@ -90,6 +96,9 @@ export class SyncStream {
   private heartbeatMs = 30_000;
   private lastMessageAt = 0;
   private inFlight = new Set<string>();
+  /** While the server defers mutations (`problem.rate_limited`), nothing is sent until then. */
+  private deferredUntil = 0;
+  private resendTimer: unknown;
   /** Messages are applied one after another, in arrival order. */
   private chain: Promise<void> = Promise.resolve();
   private scopes: readonly string[];
@@ -208,6 +217,7 @@ export class SyncStream {
         break;
       case 'result':
         this.inFlight.delete(message.client_mutation_id);
+        if (isDeferred(message.result)) this.defer(message.result.retry_after_seconds);
         await engine.settle(message.client_mutation_id, message.result);
         this.flush();
         break;
@@ -253,10 +263,33 @@ export class SyncStream {
     }
   }
 
-  /** Sends unanswered mutations in order, keeping at most MAX_IN_FLIGHT without a result. */
+  /**
+   * Holds back sending until `seconds` from now. The server answers every later mutation on
+   * the connection the same way until the deferred one is resent, so the queue keeps its order.
+   */
+  private defer(seconds: number | undefined): void {
+    const until = this.now() + Math.max(1, seconds ?? 1) * 1000;
+    if (until <= this.deferredUntil) return;
+    this.deferredUntil = until;
+    this.clear(this.resendTimer);
+    this.resendTimer = undefined;
+  }
+
+  /**
+   * Sends unanswered mutations in order, keeping at most MAX_IN_FLIGHT without a result.
+   * While deferred, it waits and resends everything still unanswered afterwards.
+   */
   private flush(): void {
     const socket = this.socket;
     if (!socket || socket.readyState !== OPEN) return;
+    const wait = this.deferredUntil - this.now();
+    if (wait > 0) {
+      this.resendTimer ??= this.set(() => {
+        this.resendTimer = undefined;
+        this.flush();
+      }, wait);
+      return;
+    }
     for (const mutation of this.options.engine.unanswered) {
       if (this.inFlight.size >= MAX_IN_FLIGHT) break;
       if (this.inFlight.has(mutation.client_mutation_id)) continue;
@@ -300,8 +333,10 @@ export class SyncStream {
   private cancelTimers(): void {
     this.clear(this.timer);
     this.clear(this.watchdog);
+    this.clear(this.resendTimer);
     this.timer = undefined;
     this.watchdog = undefined;
+    this.resendTimer = undefined;
   }
 
   private set(run: () => void, ms: number): unknown {

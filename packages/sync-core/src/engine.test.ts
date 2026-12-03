@@ -103,6 +103,21 @@ describe('SyncEngine', () => {
     },
   );
 
+  it('keeps a rate-limited mutation queued with its effect, to be resent', async () => {
+    const mutation = await engine.mutate('setTitle', { item_id: 'i1', title: 'Final' });
+    changes = [];
+    await engine.settle(mutation.client_mutation_id, {
+      status: 'rejected',
+      reason_key: 'problem.rate_limited',
+      retry_after_seconds: 2,
+    });
+
+    expect(engine.get('item', 'i1')?.title).toBe('Final');
+    expect(engine.pendingMutations).toEqual([mutation]);
+    expect(engine.unanswered).toEqual([mutation]);
+    expect(changes).toEqual([]);
+  });
+
   it('is not confirmed by proposal.created, only settled by the proposed result', async () => {
     const mutation = await engine.mutate('setTitle', { item_id: 'i1', title: 'Final' });
     await engine.applyEvents([

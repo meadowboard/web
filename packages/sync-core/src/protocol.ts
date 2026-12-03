@@ -61,6 +61,22 @@ export interface MutationResult {
   reason_key?: string;
   /** On `conflict`: the current server values of the fields the mutation touches. */
   current?: Record<string, unknown>;
+  /**
+   * Only on the sync socket, with status `rejected` and reason `problem.rate_limited`: the
+   * server stored nothing, and the mutation is resent after this many seconds.
+   */
+  retry_after_seconds?: number;
+}
+
+/** The reason for a transient refusal: the mutation stays queued and is resent later. */
+export const RATE_LIMITED = 'problem.rate_limited';
+
+/**
+ * Whether a result defers the mutation instead of answering it (`specs/mutations/README.md`,
+ * "Transient answers"). A deferred mutation keeps its place in the queue and its effect.
+ */
+export function isDeferred(result: MutationResult): boolean {
+  return result.status === 'rejected' && result.reason_key === RATE_LIMITED;
 }
 
 /** The `Snapshot` schema: everything the caller may see in the requested projects at `seq`. */

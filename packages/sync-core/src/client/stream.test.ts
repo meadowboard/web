@@ -249,6 +249,40 @@ describe('SyncStream', () => {
     },
   );
 
+  it('holds back rate-limited mutations and resends them in order after retry_after_seconds', async () => {
+    await connect();
+    await stream.mutate('updateItemFields', { item_id: 'i1', fields: { title: 'One' } });
+    await stream.mutate('updateItemFields', { item_id: 'i1', fields: { title: 'Two' } });
+    const sentIds = () =>
+      socket().sent.map((m) => (m.mutation as { client_mutation_id: string }).client_mutation_id);
+    expect(sentIds()).toEqual(['m1', 'm2']);
+    for (const [id, seconds] of [
+      ['m1', 2],
+      ['m2', 3],
+    ] as const) {
+      socket().receive({
+        type: 'result',
+        client_mutation_id: id,
+        result: {
+          status: 'rejected',
+          reason_key: 'problem.rate_limited',
+          retry_after_seconds: seconds,
+        },
+      });
+    }
+    await settle();
+    expect(sentIds()).toEqual(['m1', 'm2']);
+    expect(title()).toBe('Two');
+    expect(engine.pendingMutations.map((m) => m.client_mutation_id)).toEqual(['m1', 'm2']);
+    await stream.mutate('updateItemFields', { item_id: 'i1', fields: { title: 'Three' } });
+    expect(sentIds()).toEqual(['m1', 'm2']);
+
+    const resend = timers.queue.find((t) => t.ms === 3000)!;
+    clock = 3000;
+    resend.run();
+    expect(sentIds()).toEqual(['m1', 'm2', 'm1', 'm2', 'm3']);
+  });
+
   it('waits at least 60 s after being rate limited', async () => {
     await connect();
     socket().drop(4008);

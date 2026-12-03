@@ -15,10 +15,21 @@ export class HttpError extends Error {
   constructor(
     readonly status: number,
     readonly problem: Problem | undefined,
+    /** From a `Retry-After` header: how long to wait before trying again. */
+    readonly retryAfterMs?: number,
   ) {
     super(problem?.title ?? `HTTP ${status}`);
     this.name = 'HttpError';
   }
+}
+
+/** Parses `Retry-After` (delay seconds or an HTTP date) into milliseconds from `now`. */
+export function parseRetryAfter(value: string | null, now: number): number | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
+  const at = Date.parse(trimmed);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
 }
 
 export interface HttpTransportOptions {
@@ -29,6 +40,8 @@ export interface HttpTransportOptions {
   headers?: () => Record<string, string> | Promise<Record<string, string>>;
   /** Defaults to `same-origin`, so the web client's session cookie is sent. */
   credentials?: RequestCredentials;
+  /** Current time in milliseconds, for `Retry-After` dates. */
+  now?: () => number;
 }
 
 /** Status codes that mean "try again later", not "the server refused this mutation". */
@@ -39,9 +52,10 @@ const RETRYABLE = new Set([401, 408, 425, 429]);
  * `GET /sync/events` (410 when the cursor is too old) and `POST /mutations`.
  *
  * A mutation the server refuses with a 4xx problem (other than authentication and rate
- * limits) comes back as a `rejected` result with the problem's `reason_key`, so it leaves
- * the queue instead of being retried forever. Network failures and 5xx responses reject,
- * and the client retries them.
+ * limits) or with `501` comes back as a `rejected` result with the problem's `reason_key`, so
+ * it leaves the queue instead of being retried forever. Network failures, `429`, `401` and
+ * other 5xx responses are transient (`specs/mutations/README.md`): they reject with an
+ * {@link HttpError}, carrying any `Retry-After`, and the client keeps the queue and retries.
  */
 export class HttpTransport implements SyncTransport {
   private readonly base: string;
@@ -73,6 +87,12 @@ export class HttpTransport implements SyncTransport {
         body: JSON.stringify(mutation),
       });
     } catch (error) {
+      if (error instanceof HttpError && error.status === 501) {
+        return {
+          status: 'rejected',
+          reason_key: error.problem?.reason_key ?? 'mutation.not_implemented',
+        };
+      }
       if (
         error instanceof HttpError &&
         error.status >= 400 &&
@@ -106,7 +126,11 @@ export class HttpTransport implements SyncTransport {
       } catch {
         problem = undefined;
       }
-      throw new HttpError(response.status, problem);
+      throw new HttpError(
+        response.status,
+        problem,
+        parseRetryAfter(response.headers.get('Retry-After'), (this.options.now ?? Date.now)()),
+      );
     }
     return (await response.json()) as T;
   }

@@ -22,6 +22,9 @@ class FakeServer implements SyncTransport {
   compactedBefore = 0;
   online = true;
   reject = new Set<string>();
+  /** Answered with problem.rate_limited: nothing is stored, so a resend can apply. */
+  defer = new Set<string>();
+  failWith: Error | undefined;
   submitted: string[] = [];
   results = new Map<string, MutationResult>();
   calls: string[] = [];
@@ -29,6 +32,7 @@ class FakeServer implements SyncTransport {
   private check(call: string) {
     this.calls.push(call);
     if (!this.online) throw new TypeError('Failed to fetch');
+    if (this.failWith) throw this.failWith;
   }
 
   edit(title: string, clientMutationId?: string): SyncEvent {
@@ -67,6 +71,9 @@ class FakeServer implements SyncTransport {
     this.check(`submit ${mutation.client_mutation_id}`);
     const id = mutation.client_mutation_id;
     this.submitted.push(id);
+    if (this.defer.has(id)) {
+      return { status: 'rejected', reason_key: 'problem.rate_limited', retry_after_seconds: 1 };
+    }
     const known = this.results.get(id);
     if (known) return known;
     const result: MutationResult = this.reject.has(id)
@@ -102,6 +109,7 @@ describe('SyncClient', () => {
   let client: SyncClient;
   let statuses: SyncStatus[];
   let ids: number;
+  let clock: number;
 
   async function makeClient(storage = new MemoryStorage(), pageSize = 2) {
     engine = new SyncEngine({ storage, effects, newId: () => `m${++ids}` });
@@ -115,6 +123,7 @@ describe('SyncClient', () => {
       maxRetryMs: 8000,
       pollMs: 30_000,
       random: () => 1,
+      now: () => clock,
       setTimer: timers.setTimer,
       clearTimer: timers.clearTimer,
     });
@@ -128,6 +137,7 @@ describe('SyncClient', () => {
     timers = new ManualTimers();
     statuses = [];
     ids = 0;
+    clock = 0;
     await makeClient();
   });
 
@@ -199,6 +209,36 @@ describe('SyncClient', () => {
     expect(engine.pendingMutations).toEqual([]);
     expect(title()).toBe('Second');
     expect(timers.queue.map((t) => t.ms)).toEqual([30_000]);
+  });
+
+  it('waits at least as long as Retry-After before trying again', async () => {
+    await client.start();
+    server.failWith = Object.assign(new Error('rate limited'), { retryAfterMs: 45_000 });
+    await client.mutate('setTitle', { item_id: 'i1', title: 'Later' });
+    await client.sync();
+    expect(client.status).toBe('offline');
+    expect(timers.queue.map((t) => t.ms)).toEqual([45_000]);
+    expect(title()).toBe('Later');
+  });
+
+  it('stops at a deferred mutation, keeping it and those after it queued in order', async () => {
+    await client.start();
+    server.defer.add('m1');
+    await client.mutate('setTitle', { item_id: 'i1', title: 'One' });
+    await client.mutate('setTitle', { item_id: 'i1', title: 'Two' });
+    await client.sync();
+    expect(server.submitted).toEqual(['m1']);
+    expect(engine.pendingMutations.map((m) => m.client_mutation_id)).toEqual(['m1', 'm2']);
+    expect(title()).toBe('Two');
+    expect(timers.queue.map((t) => t.ms)).toEqual([1000]);
+
+    server.defer.clear();
+    clock = 1000;
+    await timers.fire();
+    await client.sync();
+    expect(server.submitted).toEqual(['m1', 'm1', 'm2']);
+    expect(engine.pendingMutations).toEqual([]);
+    expect(title()).toBe('Two');
   });
 
   it('resends a mutation whose answer was lost, and the server answers it once', async () => {
