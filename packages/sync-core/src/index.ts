@@ -32,6 +32,7 @@ export {
 } from './engine.ts';
 export { createUuidV7, timestampOf, uuidv7, type UuidV7Options } from './id/uuidv7.ts';
 export type * from './protocol.ts';
+export { isDeferred, RATE_LIMITED } from './protocol.ts';
 export { IndexedDbStorage, type IndexedDbStorageOptions } from './storage/indexeddb.ts';
 export { MemoryStorage } from './storage/memory.ts';
 export type { StorageBatch, StoredRecord, StoredState, SyncStorage } from './storage/storage.ts';

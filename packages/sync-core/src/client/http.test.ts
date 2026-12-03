@@ -90,6 +90,36 @@ describe('HttpTransport', () => {
     expect((error as HttpError).status).toBe(status);
   });
 
+  it('turns 501 into a rejected result, since an upgrade may take long', async () => {
+    const { fetch } = fakeFetch(() => problem(501, 'mutation.not_implemented'));
+    const transport = new HttpTransport({ baseUrl: '/v1', fetch });
+    expect(await transport.submit(mutation)).toEqual({
+      status: 'rejected',
+      reason_key: 'mutation.not_implemented',
+    });
+  });
+
+  it.each([
+    ['7', 7000],
+    ['Thu, 03 Dec 2026 00:00:30 GMT', 30_000],
+    ['soon', undefined],
+  ])('reads Retry-After %j on 429', async (header, expected) => {
+    const { fetch } = fakeFetch(
+      () =>
+        new Response('{}', {
+          status: 429,
+          headers: { 'Content-Type': 'application/problem+json', 'Retry-After': header },
+        }),
+    );
+    const transport = new HttpTransport({
+      baseUrl: '/v1',
+      fetch,
+      now: () => Date.parse('2026-12-03T00:00:00Z'),
+    });
+    const error = await transport.submit(mutation).catch((e: unknown) => e);
+    expect((error as HttpError).retryAfterMs).toBe(expected);
+  });
+
   it('rejects on a network failure', async () => {
     const { fetch } = fakeFetch(() => Promise.reject(new TypeError('Failed to fetch')));
     const transport = new HttpTransport({ baseUrl: '/v1', fetch });

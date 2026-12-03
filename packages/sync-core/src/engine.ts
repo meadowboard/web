@@ -1,5 +1,6 @@
 import { uuidv7 } from './id/uuidv7.ts';
 import type { LocalRecord, Mutation, MutationResult, Snapshot, SyncEvent } from './protocol.ts';
+import { isDeferred } from './protocol.ts';
 import type { StorageBatch, StoredRecord, SyncStorage } from './storage/storage.ts';
 import {
   applyEvent,
@@ -227,11 +228,12 @@ export class SyncEngine {
    * Records the server's answer to a sent mutation. `applied` confirms it once the cursor
    * reaches the result's `seq` (at once if it already has: a no-op emits no event).
    * `rejected`, `conflict` and `proposed` take it out of the queue, which rolls the view back,
-   * and are reported as outcomes.
+   * and are reported as outcomes. A deferred result (`problem.rate_limited`) changes nothing:
+   * the mutation stays queued with its effect, and stays in `unanswered` to be resent.
    */
   async settle(clientMutationId: string, result: MutationResult): Promise<void> {
     const mutation = this.pending.find((m) => m.client_mutation_id === clientMutationId);
-    if (!mutation) return;
+    if (!mutation || isDeferred(result)) return;
     if (result.status === 'applied') {
       // Without a seq there is nothing to wait for.
       this.appliedAt.set(clientMutationId, result.seq ?? this.cursor ?? 0);

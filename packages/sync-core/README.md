@@ -30,7 +30,9 @@ Storage is pluggable (`SyncStorage`). `IndexedDbStorage` keeps data on the devic
 - Polls while idle (`pollMs`) and coalesces sync requests made while a cycle runs.
 - `status` and `onStatus()` report `idle`, `syncing` or `offline` for the UI.
 
-`HttpTransport` implements the transport over the HTTP endpoints of `specs/openapi/v1.yaml`. A mutation the server refuses with a 4xx problem (other than 401, 408, 425 and 429) comes back as `rejected` with the problem's `reason_key`, so it leaves the queue. Network failures and 5xx responses reject and are retried.
+`HttpTransport` implements the transport over the HTTP endpoints of `specs/openapi/v1.yaml`. A mutation the server refuses with a 4xx problem (other than 401, 408, 425 and 429) or with 501 comes back as `rejected` with the problem's `reason_key`, so it leaves the queue. Network failures, 429 and other 5xx responses are transient: they reject, the queue stays as it is, and `SyncClient` retries with backoff, waiting at least as long as `Retry-After`.
+
+A `rejected` result with `problem.rate_limited` is a deferral, not an answer (`specs/mutations/README.md`, "Transient answers"). The engine keeps the mutation queued with its optimistic effect and reports no outcome. `SyncClient` and `SyncStream` stop sending until `retry_after_seconds` has passed, then resend everything still unanswered in queue order.
 
 ## Sync stream
 

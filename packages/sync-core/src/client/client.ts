@@ -1,5 +1,5 @@
 import type { SyncEngine } from '../engine.ts';
-import type { Mutation } from '../protocol.ts';
+import { isDeferred, type Mutation } from '../protocol.ts';
 import { CursorTooOldError, type SyncTransport } from './transport.ts';
 
 export type SyncStatus = 'idle' | 'syncing' | 'offline';
@@ -18,6 +18,8 @@ export interface SyncClientOptions {
   pollMs?: number;
   /** Random number in [0, 1), for retry jitter. */
   random?: () => number;
+  /** Current time in milliseconds, for deferrals. */
+  now?: () => number;
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (timer: unknown) => void;
 }
@@ -38,6 +40,8 @@ export class SyncClient {
   private failures = 0;
   private started = false;
   private after: number | null = null;
+  /** After a deferred result, nothing is sent before this time. */
+  private deferredUntil = 0;
   private currentStatus: SyncStatus = 'idle';
   private readonly listeners = new Set<(status: SyncStatus) => void>();
 
@@ -105,14 +109,19 @@ export class SyncClient {
         await this.pull();
         this.failures = 0;
         this.setStatus('idle');
-      } catch {
+      } catch (error) {
         this.failures += 1;
         this.setStatus('offline');
-        this.schedule(this.retryDelay());
+        // A transport error may say how long to wait (HttpError's `Retry-After`).
+        const retryAfter = (error as { retryAfterMs?: unknown } | null)?.retryAfterMs;
+        this.schedule(Math.max(this.retryDelay(), typeof retryAfter === 'number' ? retryAfter : 0));
         return;
       }
     } while (this.again);
-    if (this.options.pollMs) this.schedule(this.options.pollMs);
+    // Come back for a deferred mutation, or to poll, whichever is sooner.
+    const deferred = this.deferredUntil - this.now();
+    const next = Math.min(deferred > 0 ? deferred : Infinity, this.options.pollMs || Infinity);
+    if (next < Infinity) this.schedule(next);
   }
 
   private async bootstrap(): Promise<void> {
@@ -124,9 +133,15 @@ export class SyncClient {
   private async push(): Promise<void> {
     // Answered mutations drop out of `unanswered`, so nothing is sent twice in one connection;
     // after a failure, everything still unanswered is resent in order.
+    if (this.now() < this.deferredUntil) return;
     for (const mutation of this.engine.unanswered) {
       const result = await this.transport.submit(mutation);
       await this.engine.settle(mutation.client_mutation_id, result);
+      if (isDeferred(result)) {
+        // It stays queued; stop there so nothing overtakes it, and resend it later.
+        this.deferredUntil = this.now() + Math.max(1, result.retry_after_seconds ?? 1) * 1000;
+        return;
+      }
     }
   }
 
@@ -146,6 +161,10 @@ export class SyncClient {
       this.after = Math.max(page.next_after, this.engine.lastSeq ?? 0);
       if (page.events.length < limit) return;
     }
+  }
+
+  private now(): number {
+    return (this.options.now ?? Date.now)();
   }
 
   private retryDelay(): number {
