@@ -287,5 +287,8 @@
   "items.sort.descending": "Sorted by {column}, descending.",
   "items.sort.cleared": "Sorting removed. Items are in their manual order.",
   "projects.progress": "{open, plural, =0 {Nothing open} one {# open item} other {# open items}}, {done, plural, =0 {none done} one {# done} other {# done}}",
-  "projects.progressEmpty": "No items yet"
+  "projects.progressEmpty": "No items yet",
+  "item.history.created": "Created",
+  "item.history.updated": "Last changed",
+  "item.history.createdBy": "{date} by {name}"
 }

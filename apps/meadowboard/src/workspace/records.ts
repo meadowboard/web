@@ -60,6 +60,9 @@ export interface Item extends LocalRecord {
   label_ids?: string[];
   cycle_id?: string | null;
   parent_item_id?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  created_by_actor_id?: string | null;
   /** Fractional index; compare as a byte string. */
   rank?: string;
   version: number;

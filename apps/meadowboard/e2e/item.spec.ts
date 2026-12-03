@@ -267,3 +267,27 @@ test('keyboard only: set a parent, see the sub-item there, and remove the parent
   await expect(page.getByRole('status')).toHaveText('Removed parent Register the domain.');
   await expectNoAxeViolations(page);
 });
+
+test('the item page says when the item was created and last changed', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, [
+    ...SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item' && row.record.id === 'i2'
+        ? {
+            ...row,
+            record: {
+              ...row.record,
+              created_at: '2026-11-30T09:00:00Z',
+              updated_at: '2026-12-01T15:30:00Z',
+            },
+          }
+        : row,
+    ),
+  ]);
+  await page.goto('/projects/WEB');
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).click();
+  const history = page.locator('.history');
+  await expect(history.getByRole('term')).toHaveText(['Created', 'Last changed']);
+  await expect(history.getByRole('definition').first()).toContainText('Nov 30, 2026');
+  await expectNoAxeViolations(page);
+});

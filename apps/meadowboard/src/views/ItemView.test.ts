@@ -313,6 +313,42 @@ describe('ItemView move to project', () => {
   });
 });
 
+describe('ItemView history', () => {
+  it('shows when and by whom the item was created and last changed', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: records.map((r) =>
+        r.kind === 'item'
+          ? {
+              ...r,
+              record: {
+                ...r.record,
+                created_at: '2026-11-30T09:00:00Z',
+                updated_at: '2026-12-01T15:30:00Z',
+                created_by_actor_id: 'a2',
+              },
+            }
+          : r,
+      ),
+    });
+    const rows = wrapper
+      .findAll('.history > div')
+      .map((row) => [row.get('dt').text(), row.get('dd').text()]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]![0]).toBe('Created');
+    expect(rows[0]![1]).toMatch(/^Nov 30, 2026, .+ by Bot$/);
+    expect(rows[1]![0]).toBe('Last changed');
+    expect(rows[1]![1]).toMatch(/^Dec 1, 2026, /);
+    wrapper.unmount();
+  });
+
+  it('shows nothing before the server has confirmed the item', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records });
+    expect(wrapper.find('.history').exists()).toBe(false);
+    wrapper.unmount();
+  });
+});
+
 describe('ItemView in an archived project', () => {
   it('shows the item read-only and offers no changes', async () => {
     const archivedRecords = records.map((r) =>
