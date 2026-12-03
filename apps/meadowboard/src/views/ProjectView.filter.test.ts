@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { flush, mountApp } from '../test-utils.ts';
+import { flush, mountApp, snapshotOf } from '../test-utils.ts';
 
 const records = [
   { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
@@ -45,6 +45,23 @@ const titles = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
   wrapper.findAll('tbody th').map((th) => th.text());
 
 describe('list filters', () => {
+  it('announces no count when the items change while no filter is set', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    const live = () => document.querySelector('[data-mb-live="polite"]')?.textContent ?? '';
+    const before = live();
+    await engine.applySnapshot(
+      snapshotOf(
+        records.filter((r) => r.record.id !== 'i3'),
+        2,
+      ),
+    );
+    await flush();
+    expect(titles(wrapper)).toEqual(['Write copy', 'Pick font']);
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(live()).toBe(before);
+    wrapper.unmount();
+  });
+
   it('filters by title, case-insensitively, and keeps the filter in the URL', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB', records });
     await wrapper.get('input[type="search"]').setValue('WRITE');
