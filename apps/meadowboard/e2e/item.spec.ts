@@ -235,3 +235,35 @@ test('keyboard only: move an item to another project', async ({ page }) => {
   await page.goto('/projects/WEB');
   await expect(page.getByRole('rowheader', { name: 'Pick the hero illustration' })).toHaveCount(0);
 });
+
+test('keyboard only: set a parent, see the sub-item there, and remove the parent', async ({
+  page,
+}) => {
+  await openItem(page);
+  const hierarchy = page.getByRole('region', { name: 'Parent and sub-items' });
+  const field = hierarchy.getByRole('textbox', { name: 'Parent item' });
+  await field.focus();
+  await page.keyboard.type('WEB-2');
+  await page.keyboard.press('Enter');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAccessibleDescription(
+    "An item of this project, such as WEB-12. An item can't be its own parent or sit under one of its sub-items.",
+  );
+  await field.fill('web-4');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Parent set to Register the domain.');
+  const remove = hierarchy.getByRole('button', { name: 'Remove parent Register the domain' });
+  await expect(remove).toBeFocused();
+
+  await hierarchy.getByRole('link', { name: 'Register the domain' }).click();
+  const parentPage = page.getByRole('region', { name: 'Parent and sub-items' });
+  await expect(parentPage.getByRole('listitem')).toHaveText([/WEB-2\s+Pick the hero illustration/]);
+  await parentPage.getByRole('link', { name: 'Pick the hero illustration' }).click();
+  await page.reload();
+  const again = page.getByRole('region', { name: 'Parent and sub-items' });
+  await again.getByRole('button', { name: 'Remove parent Register the domain' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(again.getByRole('textbox', { name: 'Parent item' })).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Removed parent Register the domain.');
+  await expectNoAxeViolations(page);
+});

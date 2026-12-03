@@ -15,6 +15,7 @@ import {
 } from '../workspace/index.ts';
 import ItemComments from './ItemComments.vue';
 import ItemLinks from './ItemLinks.vue';
+import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
 import { cycleDates, useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
@@ -243,6 +244,7 @@ async function setPriority(event: Event) {
           </div>
         </form>
         <ItemLinks :item="item" :read-only="archived" />
+        <ItemHierarchy :item="item" :project="project" :read-only="archived" />
         <ItemComments :item-id="item.id" :read-only="archived" />
       </div>
 
