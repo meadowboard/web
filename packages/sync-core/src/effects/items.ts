@@ -1,7 +1,9 @@
 import type { OptimisticEffect } from '../engine.ts';
 import type { LocalRecord } from '../protocol.ts';
 import {
+  deleteRecord,
   getRecord,
+  itemLinkId,
   listRecords,
   purge,
   putRecord,
@@ -193,6 +195,22 @@ export const itemEffects: Record<string, OptimisticEffect> = {
         args.value,
       ),
     })),
+
+  // Links are commutative and may join items of different projects.
+  linkItems(view, args) {
+    if (args.from_item_id === args.to_item_id) return;
+    if (!getRecord(view, 'item', String(args.from_item_id))) return;
+    const link = { from_item_id: args.from_item_id, to_item_id: args.to_item_id, kind: args.kind };
+    putRecord(view, 'item_link', { id: itemLinkId(link), ...link });
+  },
+
+  unlinkItems(view, args) {
+    deleteRecord(
+      view,
+      'item_link',
+      itemLinkId({ from_item_id: args.from_item_id, to_item_id: args.to_item_id, kind: args.kind }),
+    );
+  },
 
   addComment(view, args, { actorId }) {
     if (!getRecord(view, 'item', String(args.item_id))) return;

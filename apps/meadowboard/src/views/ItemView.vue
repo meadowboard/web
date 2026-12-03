@@ -14,6 +14,7 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import ItemComments from './ItemComments.vue';
+import ItemLinks from './ItemLinks.vue';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import { statusName } from './status-name.ts';
@@ -220,6 +221,7 @@ async function setPriority(event: Event) {
             <MbButton type="submit">{{ t('item.save') }}</MbButton>
           </div>
         </form>
+        <ItemLinks :item="item" :read-only="archived" />
         <ItemComments :item-id="item.id" :read-only="archived" />
       </div>
 

@@ -64,7 +64,7 @@ describe('ItemView', () => {
     expect(wrapper.get('[aria-current="page"]').text()).toBe('WEB-7');
     expect((wrapper.get('input').element as HTMLInputElement).value).toBe('Write copy');
     expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('First draft');
-    const [status, priority] = wrapper.findAll('select');
+    const [status, priority] = wrapper.get('.properties').findAll('select');
     expect((status!.element as HTMLSelectElement).value).toBe('s1');
     expect(status!.findAll('option').map((o) => o.text())).toEqual(['To do', 'Doing']);
     expect((priority!.element as HTMLSelectElement).value).toBe('2');
@@ -97,7 +97,7 @@ describe('ItemView', () => {
 
   it('changes status and priority', async () => {
     const { wrapper, engine } = await open();
-    const [status, priority] = wrapper.findAll('select');
+    const [status, priority] = wrapper.get('.properties').findAll('select');
     await status!.setValue('s2');
     await priority!.setValue('4');
     await flush();

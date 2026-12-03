@@ -3,6 +3,7 @@ export {
   type Actor,
   type Comment,
   type Item,
+  type ItemLink,
   type Label,
   type LabelColor,
   type Project,
