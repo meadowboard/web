@@ -47,4 +47,4 @@ A `rejected` result with `problem.rate_limited` is a deferral, not an answer (`s
 
 ## Optimistic effects
 
-`itemEffects` holds the effects of `createItem`, `deleteItem`, `setStatus`, `assign`, `updateItemFields`, `addLabel`, `removeLabel`, `setConfidential` and `addComment`, each as its mutation spec describes under "Optimistic client effect". Pass them to the engine as `effects`, with the signed-in `actorId`.
+`itemEffects` holds the effects of `createItem`, `deleteItem`, `setStatus`, `assign`, `updateItemFields`, `addLabel`, `removeLabel`, `setConfidential`, `moveItem`, `linkItems`, `unlinkItems`, `addComment`, `editComment` and `deleteComment`, each as its mutation spec describes under "Optimistic client effect". Pass them to the engine as `effects`, with the signed-in `actorId`.
