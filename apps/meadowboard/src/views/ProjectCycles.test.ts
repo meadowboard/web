@@ -72,6 +72,46 @@ describe('ProjectCycles', () => {
     wrapper.unmount();
   });
 
+  it("counts each cycle's open and done items and links to the list filtered by it", async () => {
+    const statuses = (
+      [
+        ['s1', 'todo'],
+        ['s2', 'done'],
+        ['s3', 'cancelled'],
+      ] as const
+    ).map(([id, category], position) => ({
+      kind: 'status',
+      record: {
+        id,
+        project_id: 'p1',
+        name_key: `status.${category}`,
+        name: null,
+        category,
+        position,
+      },
+    }));
+    const extra = (['s1', 's2', 's3'] as const).map((status_id, n) => ({
+      kind: 'item',
+      record: { id: `x${n}`, project_id: 'p1', title: 'X', cycle_id: 'c1', status_id, version: 1 },
+    }));
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/settings',
+      records: [project(), ...cycles, ...statuses, ...extra],
+    });
+    const progress = section(wrapper)
+      .findAll('li .progress')
+      .map((p) => p.text());
+    expect(progress).toEqual(['1 open item, 1 done', 'No items in this cycle']);
+    const link = section(wrapper).get('li a');
+    expect(link.text()).toBe('Sprint 1');
+    expect(link.attributes('href')).toBe('/projects/WEB?cycle=c1');
+    const described = (link.attributes('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent?.trim().replace(/\s+/g, ' '));
+    expect(described).toEqual(['Dec 1 – 14, 2026', '1 open item, 1 done']);
+    wrapper.unmount();
+  });
+
   it('says when there are no cycles', async () => {
     const { wrapper } = await open(null, []);
     expect(section(wrapper).text()).toContain('This project has no cycles yet.');

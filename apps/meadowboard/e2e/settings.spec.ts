@@ -229,6 +229,14 @@ test('keyboard only: create a cycle, put an item in it, then delete the cycle', 
   );
 
   await page.goto('/projects/WEB/settings');
+  const cycleLink = cycles.getByRole('link', { name: 'Launch sprint' });
+  await expect(cycleLink).toHaveAccessibleDescription('Dec 7 – 20, 2026 1 open item, none done');
+  await cycleLink.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\?cycle=/);
+  await expect(page.getByRole('rowheader')).toHaveText(['Pick the hero illustration']);
+
+  await page.goto('/projects/WEB/settings');
   const remove = cycles.getByRole('button', { name: 'Delete Launch sprint' });
   await remove.focus();
   await page.keyboard.press('Enter');

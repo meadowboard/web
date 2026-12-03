@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
+import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, type Cycle, type Project } from '../workspace/index.ts';
 import CycleDialog from './CycleDialog.vue';
 import { cycleDates, useProjectCycles } from './cycles.ts';
+import { useProgress } from './progress.ts';
 
 const props = defineProps<{ project: Project; readOnly: boolean }>();
 const i18n = useI18n();
@@ -12,6 +14,13 @@ const { t } = i18n;
 const engine = useEngine();
 
 const cycles = useProjectCycles(() => props.project.id);
+const progress = useProgress((item) => item.cycle_id);
+function progressText(cycle: Cycle): string {
+  const counts = progress.value.get(cycle.id);
+  return counts && counts.open + counts.done > 0
+    ? t('settings.cycles.progress', { ...counts })
+    : t('settings.cycles.progressEmpty');
+}
 const section = ref<HTMLElement>();
 const headingId = useId();
 const editing = ref(false);
@@ -61,9 +70,24 @@ async function deleteCycle() {
     <p v-if="cycles.length === 0" class="empty">{{ t('settings.cycles.empty') }}</p>
     <ul v-else class="list">
       <li v-for="cycle in cycles" :key="cycle.id" class="cycle">
-        <span class="name">
-          {{ cycle.name }}
-          <span class="dates">{{ cycleDates(i18n, cycle) }}</span>
+        <span class="summary">
+          <span class="name">
+            <RouterLink
+              :to="{
+                name: 'project',
+                params: { projectKey: project.key },
+                query: { cycle: cycle.id },
+              }"
+              :aria-describedby="`${headingId}-${cycle.id}-dates ${headingId}-${cycle.id}-progress`"
+              >{{ cycle.name }}</RouterLink
+            >{{ ' ' }}
+            <span :id="`${headingId}-${cycle.id}-dates`" class="dates">{{
+              cycleDates(i18n, cycle)
+            }}</span>
+          </span>
+          <span :id="`${headingId}-${cycle.id}-progress`" class="progress">{{
+            progressText(cycle)
+          }}</span>
         </span>
         <span v-if="!readOnly" class="actions">
           <MbButton variant="secondary" data-cycle-edit @click="startEdit(cycle)">
@@ -149,6 +173,17 @@ async function deleteCycle() {
 .dates {
   font-size: var(--mb-font-size-sm);
   font-weight: normal;
+}
+
+.summary {
+  display: grid;
+  gap: var(--mb-space-1);
+  min-inline-size: 0;
+}
+
+.progress {
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
 }
 
 .actions {
