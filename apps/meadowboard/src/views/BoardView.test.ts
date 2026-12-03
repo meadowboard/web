@@ -272,4 +272,22 @@ describe('BoardView filters', () => {
     expect(tab.attributes('href')).toBe('/projects/WEB?assignee=a1');
     wrapper.unmount();
   });
+  it('names the assignee on a card', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/board',
+      records: [
+        ...records.map((r) =>
+          r.kind === 'item' && r.record.id === 'i3'
+            ? { ...r, record: { ...r.record, assignee_actor_id: 'a1' } }
+            : r,
+        ),
+        { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Alex' } },
+      ],
+    });
+    const metas = wrapper.findAll('.card-meta').map((m) => m.text());
+    expect(metas.filter((m) => m.includes('Assigned to'))).toEqual([
+      expect.stringContaining('Assigned to Alex'),
+    ]);
+    wrapper.unmount();
+  });
 });

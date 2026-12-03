@@ -52,6 +52,7 @@ const {
   labels,
   assigneeFilter,
   assigneeGroups,
+  actorById,
   matches,
   filtering: filteringShared,
 } = useItemFilters(project);
@@ -63,10 +64,10 @@ const filterId = useId();
 
 // Sorting also lives in the URL: `sort=priority` ascending, `sort=-priority` descending.
 // Without it, items keep their manual order (rank), as on the board.
-const SORT_COLUMNS = ['id', 'title', 'status', 'priority'] as const;
+const SORT_COLUMNS = ['id', 'title', 'assignee', 'status', 'priority'] as const;
 type SortColumn = (typeof SORT_COLUMNS)[number];
 /** The table's columns in order; all but Labels can be sorted. */
-const COLUMNS = ['id', 'title', 'labels', 'status', 'priority'] as const;
+const COLUMNS = ['id', 'title', 'labels', 'assignee', 'status', 'priority'] as const;
 const sort = computed(() => {
   const value = queryValue('sort');
   const descending = value.startsWith('-');
@@ -99,6 +100,8 @@ const priorityOrder = (item: Item) => (item.priority ? item.priority : 5);
 const statusPosition = (item: Item) =>
   statusById.value.get(item.status_id)?.position ?? Number.MAX_SAFE_INTEGER;
 const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivity: 'base' }));
+const assigneeName = (item: Item) =>
+  item.assignee_actor_id ? actorById.value.get(item.assignee_actor_id)?.display_name : undefined;
 
 function compareBy(column: SortColumn, a: Item, b: Item): number {
   switch (column) {
@@ -106,6 +109,15 @@ function compareBy(column: SortColumn, a: Item, b: Item): number {
       return (a.number ?? Number.MAX_SAFE_INTEGER) - (b.number ?? Number.MAX_SAFE_INTEGER);
     case 'title':
       return collator.value.compare(a.title, b.title);
+    case 'assignee': {
+      // Unassigned items come last when ascending.
+      const left = assigneeName(a);
+      const right = assigneeName(b);
+      if (left === undefined || right === undefined) {
+        return (left === undefined ? 1 : 0) - (right === undefined ? 1 : 0);
+      }
+      return collator.value.compare(left, right);
+    }
     case 'status':
       return statusPosition(a) - statusPosition(b);
     case 'priority':
@@ -260,6 +272,7 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
               >
             </th>
             <td><LabelChips :labels="ofItem(item)" /></td>
+            <td>{{ assigneeName(item) }}</td>
             <td>{{ statusName(i18n, statusById.get(item.status_id)) }}</td>
             <td>{{ t('items.priority', { priority: String(item.priority ?? 0) }) }}</td>
           </tr>

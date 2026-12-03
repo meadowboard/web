@@ -48,7 +48,7 @@ export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
     get: () => queryValue('assignee'),
     set: (v) => setQuery('assignee', v),
   });
-  const { groups: assigneeGroups } = useActorGroups();
+  const { groups: assigneeGroups, byId: actorById } = useActorGroups();
 
   /** Whether the item matches the search (title or exact id) and every other filter. */
   function matches(item: Item): boolean {
@@ -92,6 +92,7 @@ export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
     labels,
     assigneeFilter,
     assigneeGroups,
+    actorById,
     matches,
     filtering,
   };

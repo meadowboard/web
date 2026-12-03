@@ -16,6 +16,7 @@ test('a project lists its items in a table with headers', async ({ page }) => {
     'ID',
     'Title',
     'Labels',
+    'Assignee',
     'Status',
     'Priority',
   ]);
@@ -81,5 +82,30 @@ test('keyboard only: sort the list by a column and back to the manual order', as
   await expect(page.getByRole('status')).toHaveText(
     'Sorting removed. Items are in their manual order.',
   );
+  await expectNoAxeViolations(page);
+});
+
+test('keyboard only: the list shows assignees and sorts by them', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(
+    page,
+    SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item' && row.record.title === 'Register the domain'
+        ? { ...row, record: { ...row.record, assignee_actor_id: 'a2' } }
+        : row.kind === 'item' && row.record.title === 'Set up the contact form'
+          ? { ...row, record: { ...row.record, assignee_actor_id: 'a1' } }
+          : row,
+    ),
+  );
+  await page.goto('/projects/WEB');
+  const header = page.getByRole('columnheader', { name: 'Assignee' });
+  await header.getByRole('button', { name: 'Assignee' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(header).toHaveAttribute('aria-sort', 'ascending');
+  await expect(page.getByRole('rowheader').nth(0)).toHaveText('Set up the contact form');
+  await expect(page.getByRole('row', { name: /Set up the contact form/ })).toContainText(
+    'Alex Novak',
+  );
+  await expect(page.getByRole('rowheader').nth(1)).toHaveText('Register the domain');
   await expectNoAxeViolations(page);
 });

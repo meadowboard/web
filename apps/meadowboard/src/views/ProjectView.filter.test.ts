@@ -143,6 +143,35 @@ describe('list filters', () => {
     wrapper.unmount();
   });
 
+  it('shows the assignee and sorts by name, unassigned last', async () => {
+    const assigned = [
+      ...records.map((r) =>
+        r.kind === 'item' && r.record.id !== 'i2'
+          ? {
+              ...r,
+              record: { ...r.record, assignee_actor_id: r.record.id === 'i1' ? 'a1' : 'a2' },
+            }
+          : r,
+      ),
+      { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Zoe' } },
+      { kind: 'actor', record: { id: 'a2', kind: 'agent', display_name: 'Ada bot' } },
+    ];
+    const { wrapper } = await mountApp({ path: '/projects/WEB?sort=assignee', records: assigned });
+    const rows = wrapper
+      .findAll('tbody tr')
+      .map((row) => row.findAll('th, td').map((cell) => cell.text()));
+    expect(rows.map((row) => [row[1], row[3]])).toEqual([
+      ['Write tests', 'Ada bot'],
+      ['Write copy', 'Zoe'],
+      ['Pick font', ''],
+    ]);
+    wrapper.unmount();
+
+    const descending = await mountApp({ path: '/projects/WEB?sort=-assignee', records: assigned });
+    expect(titles(descending.wrapper)).toEqual(['Pick font', 'Write copy', 'Write tests']);
+    descending.wrapper.unmount();
+  });
+
   it('filters by label, and offers no label filter without labels', async () => {
     const withLabels = [
       ...records.map((r) =>
