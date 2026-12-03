@@ -148,7 +148,7 @@ test('keyboard only: search the board, and the filter carries over to the list',
   await expectNoAxeViolations(page);
 });
 
-test('a card says which open items block it', async ({ page }) => {
+test('a card and a list row say which open items block it', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB/items/i2');
@@ -167,5 +167,11 @@ test('a card says which open items block it', async ({ page }) => {
     has: page.getByRole('heading', { level: 3, name: 'Pick the hero illustration' }),
   });
   await expect(card).toContainText('Blocked by WEB-3');
+  await expectNoAxeViolations(page);
+  await page.getByRole('link', { name: 'List' }).click();
+  const row = page.getByRole('row').filter({
+    has: page.getByRole('rowheader', { name: 'Pick the hero illustration' }),
+  });
+  await expect(row).toContainText('Blocked by WEB-3');
   await expectNoAxeViolations(page);
 });

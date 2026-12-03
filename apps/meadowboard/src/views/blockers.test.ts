@@ -36,7 +36,7 @@ const records = [
   { kind: 'item_link', record: { id: 'r', from_item_id: 'i2', to_item_id: 'i1', kind: 'relates' } },
 ];
 
-describe('blocked cards', () => {
+describe('blocked items', () => {
   it('names the open items that block a card, across projects, sorted', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/board', records });
     const card = (id: string) => wrapper.get(`.card[data-item-id="${id}"]`);
@@ -44,6 +44,15 @@ describe('blocked cards', () => {
     // Done blockers no longer block.
     expect(card('i2').find('.blocked').exists()).toBe(false);
     expect(card('i3').find('.blocked').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('says the same in the status column of the list', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    const row = (title: string) =>
+      wrapper.findAll('tbody tr').find((tr) => tr.get('th').text() === title)!;
+    expect(row('Launch').get('.blocked').text()).toBe('Blocked by API-1 and WEB-2');
+    expect(row('Write copy').find('.blocked').exists()).toBe(false);
     wrapper.unmount();
   });
 });
