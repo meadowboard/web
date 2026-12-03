@@ -49,6 +49,16 @@ describe('MbCombobox', () => {
     expect(listbox().isVisible()).toBe(false);
   });
 
+  it('marks the input invalid and describes it with the error', () => {
+    mountCombobox({ description: 'Pick one', error: 'Pick a fruit.' });
+    const ids = input().attributes('aria-describedby')!.split(' ');
+    expect(ids.map((id) => document.getElementById(id)?.textContent?.trim())).toEqual([
+      'Pick one',
+      'Pick a fruit.',
+    ]);
+    expect(input().attributes('aria-invalid')).toBe('true');
+  });
+
   it('expands on ArrowDown, then moves through the options and wraps', async () => {
     mountCombobox();
     await press('ArrowDown');

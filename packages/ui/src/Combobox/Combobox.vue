@@ -19,6 +19,8 @@ const props = withDefaults(
     options: ComboboxOption[];
     /** Help text shown under the label. */
     description?: string;
+    /** Validation message. Setting it marks the field invalid. */
+    error?: string;
     /** Shown instead of the listbox when it is expanded and there are no options. */
     emptyText?: string;
     /** Announced politely when it changes, for example the number of matches. */
@@ -29,6 +31,7 @@ const props = withDefaults(
   }>(),
   {
     description: undefined,
+    error: undefined,
     emptyText: undefined,
     status: undefined,
     inline: false,
@@ -43,6 +46,13 @@ const inputId = `${id}-input`;
 const labelId = `${id}-label`;
 const listboxId = `${id}-listbox`;
 const descriptionId = `${id}-description`;
+const errorId = `${id}-error`;
+const describedBy = computed(
+  () =>
+    [props.description ? descriptionId : null, props.error ? errorId : null]
+      .filter(Boolean)
+      .join(' ') || undefined,
+);
 const optionId = (index: number) => `${id}-option-${index}`;
 
 const open = ref(false);
@@ -153,7 +163,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 </script>
 
 <template>
-  <div ref="root" class="mb-combobox" :class="{ 'mb-combobox--inline': inline }">
+  <div
+    ref="root"
+    class="mb-combobox"
+    :class="{ 'mb-combobox--inline': inline, 'mb-combobox--invalid': error }"
+  >
     <label :id="labelId" class="mb-combobox__label" :for="inputId">{{ label }}</label>
     <p v-if="description" :id="descriptionId" class="mb-combobox__description">
       {{ description }}
@@ -171,11 +185,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       :aria-expanded="expanded"
       :aria-controls="listboxId"
       :aria-activedescendant="activeDescendant"
-      :aria-describedby="description ? descriptionId : undefined"
+      :aria-describedby="describedBy"
+      :aria-invalid="error ? 'true' : undefined"
       :disabled="disabled"
       @input="onInput"
       @keydown="onKeydown"
     />
+    <p v-if="error" :id="errorId" class="mb-combobox__error">{{ error }}</p>
     <ul
       v-show="expanded && options.length > 0"
       :id="listboxId"
@@ -253,6 +269,18 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   cursor: not-allowed;
 }
 
+.mb-combobox--invalid .mb-combobox__input {
+  border-width: 3px;
+  border-color: var(--mb-color-danger);
+}
+
+.mb-combobox__error {
+  margin: 0;
+  color: var(--mb-color-danger);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 600;
+}
+
 .mb-combobox__listbox {
   position: absolute;
   z-index: 10;
@@ -326,6 +354,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 @media (forced-colors: active) {
   .mb-combobox__input {
     border-color: FieldText;
+  }
+
+  .mb-combobox--invalid .mb-combobox__input {
+    border-color: Mark;
   }
 
   .mb-combobox__option[aria-selected='true'] {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbCombobox, type ComboboxOption } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -67,6 +67,38 @@ const relationId = useId();
 const relation = ref<Relation>('relates');
 const target = ref('');
 const targetError = ref<string>();
+
+/** At most this many suggestions, so the list stays short enough to scan. */
+const MAX_SUGGESTIONS = 8;
+
+/** Items to link to: references that start with the text first, then titles that contain it. */
+const suggestions = computed<ComboboxOption[]>(() => {
+  const needle = target.value.trim().toLocaleLowerCase();
+  if (!needle) return [];
+  const candidates = items.value.flatMap((other) => {
+    const ref = reference(other);
+    if (!ref || other.id === props.item.id) return [];
+    const byRef = ref.toLocaleLowerCase().startsWith(needle);
+    if (!byRef && !other.title.toLocaleLowerCase().includes(needle)) return [];
+    return [{ other, ref, byRef }];
+  });
+  return candidates
+    .toSorted(
+      (a, b) =>
+        Number(b.byRef) - Number(a.byRef) ||
+        a.ref.localeCompare(b.ref, undefined, { numeric: true }),
+    )
+    .slice(0, MAX_SUGGESTIONS)
+    .map(({ other, ref }) => ({ id: other.id, label: ref, description: other.title }));
+});
+
+function pick(id: string) {
+  const other = itemsById.value.get(id);
+  const ref = other && reference(other);
+  if (!ref) return;
+  target.value = ref;
+  targetError.value = undefined;
+}
 
 async function add() {
   const wanted = target.value.trim().toUpperCase();
@@ -163,14 +195,13 @@ async function remove(row: Row) {
         </select>
       </div>
       <div class="target-field">
-        <MbTextField
+        <MbCombobox
           v-model="target"
           :label="t('links.field.item')"
           :description="t('links.field.itemHelp')"
           :error="targetError"
-          autocomplete="off"
-          spellcheck="false"
-          translate="no"
+          :options="suggestions"
+          @select="pick"
         />
       </div>
       <div>
