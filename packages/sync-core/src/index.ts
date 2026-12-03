@@ -18,6 +18,7 @@ export { SyncClient, type SyncClientOptions, type SyncStatus } from './client/cl
 export { CursorTooOldError, type EventPage, type SyncTransport } from './client/transport.ts';
 export { itemEffects } from './effects/items.ts';
 export { labelEffects } from './effects/labels.ts';
+export { statusEffects } from './effects/statuses.ts';
 export { projectEffects } from './effects/projects.ts';
 export {
   snapshotRecords,
