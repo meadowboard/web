@@ -178,10 +178,10 @@ describe('ItemView', () => {
     const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)!;
     await button('Delete item').trigger('click');
     await flush();
-    expect(wrapper.get('dialog h2').text()).toBe('Delete “Write copy”?');
+    expect(wrapper.get('dialog[open] h2').text()).toBe('Delete “Write copy”?');
     expect(engine.pendingMutations).toEqual([]);
     await wrapper
-      .findAll('dialog button')
+      .findAll('dialog[open] button')
       .find((b) => b.text() === 'Delete item')!
       .trigger('click');
     await flush();
