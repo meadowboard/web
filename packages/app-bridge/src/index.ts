@@ -1,5 +1,12 @@
 // Public entry point of @meadowboard/app-bridge. It must stay free of any UI framework.
 export {
+  BridgeConnection,
+  BridgeRequestError,
+  connect,
+  CONNECT_TIMEOUT_MS,
+  type ConnectOptions,
+} from './app.ts';
+export {
   BridgeFailure,
   BridgeHost,
   frameUrl,
