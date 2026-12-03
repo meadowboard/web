@@ -4,13 +4,14 @@ import { uuidv7 } from '@meadowboard/sync-core';
 import { computed, ref, useId } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
-import { useEngine, useRecords, type Project, type Status } from '../workspace/index.ts';
+import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
 import { useActorGroups } from './actors.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
 import { statusName } from './status-name.ts';
 
-const props = defineProps<{ project: Project }>();
+/** With `parent`, the item is created as a sub-item of it. */
+const props = defineProps<{ project: Project; parent?: Item }>();
 const i18n = useI18n();
 const { t } = i18n;
 const route = useRoute();
@@ -61,7 +62,8 @@ function start() {
       ? status
       : defaultStatusId.value;
   // Start in the cycle the list or board is filtered by, if any.
-  const filtered = route.query.cycle;
+  // A sub-item starts in its parent's cycle.
+  const filtered = props.parent ? props.parent.cycle_id : route.query.cycle;
   cycleId.value =
     typeof filtered === 'string' && cycles.value.some((c) => c.id === filtered) ? filtered : '';
   // Start with the label the list or board is filtered by, if any.
@@ -92,6 +94,7 @@ async function submit() {
     item_id: uuidv7(),
     project_id: props.project.id,
     title: value,
+    ...(props.parent ? { parent_item_id: props.parent.id } : {}),
     ...(statusId.value && statusId.value !== defaultStatusId.value
       ? { status_id: statusId.value }
       : {}),
@@ -108,13 +111,20 @@ async function submit() {
 </script>
 
 <template>
-  <MbButton @click="start">{{ t('newItem.button') }}</MbButton>
+  <MbButton :variant="parent ? 'secondary' : 'primary'" @click="start">{{
+    parent ? t('newItem.subItemButton') : t('newItem.button')
+  }}</MbButton>
   <MbDialog
     v-model:open="open"
-    :title="t('newItem.title', { project: project.name })"
+    :title="
+      parent
+        ? t('newItem.subItemTitle', { title: parent.title })
+        : t('newItem.title', { project: project.name })
+    "
     :close-label="t('newItem.close')"
   >
-    <form :id="formId" ref="form" class="fields" novalidate @submit.prevent="submit">
+    <!-- Rendered only while open, so a closed dialog adds no fields to the page. -->
+    <form v-if="open" :id="formId" ref="form" class="fields" novalidate @submit.prevent="submit">
       <MbTextField
         v-model="title"
         :label="t('newItem.field.title')"
