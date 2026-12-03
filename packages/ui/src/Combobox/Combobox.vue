@@ -1,0 +1,336 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+
+export interface ComboboxOption {
+  id: string;
+  /** Visible text, already translated. */
+  label: string;
+  /** Secondary text shown after the label, already translated. */
+  description?: string;
+}
+
+defineOptions({ inheritAttrs: false });
+
+const props = withDefaults(
+  defineProps<{
+    /** Visible label. Required: placeholders are not labels. */
+    label: string;
+    /** The options that match the current text. The caller filters them. */
+    options: ComboboxOption[];
+    /** Help text shown under the label. */
+    description?: string;
+    /** Shown instead of the listbox when it is expanded and there are no options. */
+    emptyText?: string;
+    /** Announced politely when it changes, for example the number of matches. */
+    status?: string;
+    /** Keeps the listbox always shown, as in a command palette. */
+    inline?: boolean;
+    disabled?: boolean;
+  }>(),
+  {
+    description: undefined,
+    emptyText: undefined,
+    status: undefined,
+    inline: false,
+  },
+);
+
+const query = defineModel<string>({ default: '' });
+const emit = defineEmits<{ select: [id: string] }>();
+
+const id = useId();
+const inputId = `${id}-input`;
+const labelId = `${id}-label`;
+const listboxId = `${id}-listbox`;
+const descriptionId = `${id}-description`;
+const optionId = (index: number) => `${id}-option-${index}`;
+
+const open = ref(false);
+const active = ref(-1);
+const root = ref<HTMLElement>();
+const listbox = ref<HTMLElement>();
+
+const expanded = computed(() => props.inline || open.value);
+const activeDescendant = computed(() =>
+  expanded.value && active.value >= 0 && active.value < props.options.length
+    ? optionId(active.value)
+    : undefined,
+);
+
+function setActive(index: number) {
+  active.value = index;
+  void nextTick(() => {
+    const element = listbox.value?.querySelector<HTMLElement>(`#${CSS.escape(optionId(index))}`);
+    element?.scrollIntoView?.({ block: 'nearest' });
+  });
+}
+
+function expand() {
+  if (!props.disabled) open.value = true;
+}
+
+function collapse() {
+  open.value = false;
+  if (!props.inline) active.value = -1;
+}
+
+function move(offset: number) {
+  const count = props.options.length;
+  if (count === 0) return;
+  if (active.value < 0) setActive(offset > 0 ? 0 : count - 1);
+  else setActive((active.value + offset + count) % count);
+}
+
+function choose(index: number) {
+  const option = props.options[index];
+  if (!option) return;
+  emit('select', option.id);
+  collapse();
+}
+
+function onInput() {
+  expand();
+  active.value = props.inline && props.options.length > 0 ? 0 : -1;
+}
+
+function onKeydown(event: KeyboardEvent) {
+  const { key, altKey } = event;
+  if (key === 'ArrowDown' || key === 'ArrowUp') {
+    event.preventDefault();
+    if (altKey) {
+      if (key === 'ArrowDown') expand();
+      else collapse();
+    } else if (!expanded.value) {
+      expand();
+    } else {
+      move(key === 'ArrowDown' ? 1 : -1);
+    }
+  } else if (key === 'Enter') {
+    if (expanded.value && active.value >= 0) {
+      event.preventDefault();
+      choose(active.value);
+    }
+  } else if (key === 'Escape') {
+    if (props.inline) {
+      if (query.value) {
+        event.preventDefault();
+        event.stopPropagation();
+        query.value = '';
+      }
+    } else if (open.value) {
+      event.preventDefault();
+      collapse();
+    } else if (query.value) {
+      event.preventDefault();
+      query.value = '';
+    }
+  } else if (key === 'Tab') {
+    collapse();
+  }
+}
+
+// Keep the active option when it is still there; in inline mode, default to the top match.
+watch(
+  () => props.options.map((option) => option.id),
+  (ids, previous) => {
+    const activeId = previous?.[active.value];
+    const kept = activeId === undefined ? -1 : ids.indexOf(activeId);
+    if (kept >= 0) active.value = kept;
+    else active.value = props.inline && ids.length > 0 ? 0 : -1;
+  },
+  { immediate: true },
+);
+
+function onDocumentPointerDown(event: PointerEvent) {
+  if (!root.value?.contains(event.target as Node)) collapse();
+}
+
+watch(open, (value) => {
+  if (value) document.addEventListener('pointerdown', onDocumentPointerDown, true);
+  else document.removeEventListener('pointerdown', onDocumentPointerDown, true);
+});
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointerDown, true));
+</script>
+
+<template>
+  <div ref="root" class="mb-combobox" :class="{ 'mb-combobox--inline': inline }">
+    <label :id="labelId" class="mb-combobox__label" :for="inputId">{{ label }}</label>
+    <p v-if="description" :id="descriptionId" class="mb-combobox__description">
+      {{ description }}
+    </p>
+    <input
+      v-bind="$attrs"
+      :id="inputId"
+      v-model="query"
+      class="mb-combobox__input"
+      type="text"
+      role="combobox"
+      autocomplete="off"
+      spellcheck="false"
+      aria-autocomplete="list"
+      :aria-expanded="expanded"
+      :aria-controls="listboxId"
+      :aria-activedescendant="activeDescendant"
+      :aria-describedby="description ? descriptionId : undefined"
+      :disabled="disabled"
+      @input="onInput"
+      @keydown="onKeydown"
+    />
+    <ul
+      v-show="expanded && options.length > 0"
+      :id="listboxId"
+      ref="listbox"
+      role="listbox"
+      class="mb-combobox__listbox"
+      :aria-labelledby="labelId"
+      @pointerdown.prevent
+    >
+      <li
+        v-for="(option, index) in options"
+        :id="optionId(index)"
+        :key="option.id"
+        role="option"
+        class="mb-combobox__option"
+        :aria-selected="index === active ? 'true' : undefined"
+        @click="choose(index)"
+        @pointermove="active = index"
+      >
+        <span class="mb-combobox__option-label">{{ option.label }}</span>
+        <!-- A real space, so the accessible name doesn't run the two texts together. -->
+        <template v-if="option.description">{{ ' ' }}</template>
+        <span v-if="option.description" class="mb-combobox__option-description">
+          {{ option.description }}
+        </span>
+      </li>
+    </ul>
+    <p
+      v-if="expanded && options.length === 0 && emptyText"
+      role="status"
+      class="mb-combobox__empty"
+    >
+      {{ emptyText }}
+    </p>
+    <p v-if="status" role="status" class="mb-combobox__status">{{ status }}</p>
+  </div>
+</template>
+
+<style scoped>
+.mb-combobox {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-1);
+  max-inline-size: 100%;
+}
+
+.mb-combobox__label {
+  font-weight: 600;
+}
+
+.mb-combobox__description {
+  margin: 0;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.mb-combobox__input {
+  box-sizing: border-box;
+  min-block-size: var(--mb-target-size);
+  inline-size: 100%;
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+}
+
+.mb-combobox__input:disabled {
+  border-style: dashed;
+  background-color: var(--mb-color-surface);
+  color: var(--mb-color-text-muted);
+  cursor: not-allowed;
+}
+
+.mb-combobox__listbox {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: calc(100% + var(--mb-space-1));
+  inset-inline: 0;
+  box-sizing: border-box;
+  max-block-size: min(20rem, 60vh);
+  margin: 0;
+  padding: var(--mb-space-1);
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+}
+
+.mb-combobox--inline .mb-combobox__listbox {
+  position: static;
+  /* The listbox is a flex item, where z-index applies even unpositioned. */
+  z-index: auto;
+  box-shadow: none;
+}
+
+.mb-combobox__option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--mb-space-2);
+  box-sizing: border-box;
+  min-block-size: var(--mb-target-size);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--mb-radius-sm);
+  color: var(--mb-color-text);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.mb-combobox__option[aria-selected='true'] {
+  border-inline-start-color: var(--mb-color-accent);
+  background-color: var(--mb-color-surface);
+  outline: 2px solid var(--mb-color-focus);
+  outline-offset: -2px;
+}
+
+.mb-combobox__option-description {
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.mb-combobox__empty {
+  margin: 0;
+  padding-block: var(--mb-space-2);
+  color: var(--mb-color-text-muted);
+}
+
+.mb-combobox__status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (forced-colors: active) {
+  .mb-combobox__input {
+    border-color: FieldText;
+  }
+
+  .mb-combobox__option[aria-selected='true'] {
+    border-inline-start-color: Highlight;
+    outline-color: Highlight;
+  }
+}
+</style>
