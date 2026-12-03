@@ -110,3 +110,22 @@ test('keyboard only: create an urgent item', async ({ page }) => {
   const row = page.getByRole('row', { name: /Fix the broken signup/ });
   await expect(row.getByRole('cell').last()).toHaveText('Urgent');
 });
+
+test('keyboard only: an item created on a filtered list goes to that person', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const filter = page.getByRole('combobox', { name: 'Assignee' });
+  const person = (await filter.locator('optgroup option').first().textContent())!.trim();
+  await filter.selectOption({ label: person });
+  await page.getByRole('button', { name: 'New item' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New item in Website' });
+  await expect(
+    dialog.getByRole('combobox', { name: 'Assignee' }).locator('option:checked'),
+  ).toHaveText(person);
+  await page.keyboard.type('Review the pricing copy');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('row', { name: /Review the pricing copy/ })).toContainText(person);
+});

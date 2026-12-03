@@ -5,6 +5,7 @@ import { computed, ref, useId } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, useRecords, type Project, type Status } from '../workspace/index.ts';
+import { useActorGroups } from './actors.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
 import { statusName } from './status-name.ts';
 
@@ -36,6 +37,8 @@ const defaultStatusId = computed(
 const priority = ref('0');
 const cycleId = ref('');
 const statusId = ref('');
+const assigneeId = ref('');
+const { groups: assigneeGroups, byId: actorById } = useActorGroups();
 
 const open = ref(false);
 const title = ref('');
@@ -57,6 +60,9 @@ function start() {
   const filtered = route.query.cycle;
   cycleId.value =
     typeof filtered === 'string' && cycles.value.some((c) => c.id === filtered) ? filtered : '';
+  // Start with the person the list or board is filtered by, if any.
+  const assignee = route.query.assignee;
+  assigneeId.value = typeof assignee === 'string' && actorById.value.has(assignee) ? assignee : '';
   open.value = true;
 }
 
@@ -83,6 +89,7 @@ async function submit() {
       : {}),
     ...(priority.value !== '0' ? { priority: Number(priority.value) } : {}),
     ...(cycleId.value ? { cycle_id: cycleId.value } : {}),
+    ...(assigneeId.value ? { assignee_actor_id: assigneeId.value } : {}),
   });
   open.value = false;
   announce(t('newItem.created', { title: value }));
@@ -128,6 +135,22 @@ async function submit() {
             <option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
               {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
             </option>
+          </select>
+        </div>
+        <div class="field">
+          <label :for="`${formId}-assignee`">{{ t('item.field.assignee') }}</label>
+          <select :id="`${formId}-assignee`" v-model="assigneeId">
+            <option value="">{{ t('item.unassigned') }}</option>
+            <template v-for="group in assigneeGroups" :key="group.kind">
+              <optgroup
+                v-if="group.actors.length > 0"
+                :label="t(`item.assigneeGroup.${group.kind}`)"
+              >
+                <option v-for="actor in group.actors" :key="actor.id" :value="actor.id">
+                  {{ actor.display_name }}
+                </option>
+              </optgroup>
+            </template>
           </select>
         </div>
       </div>
