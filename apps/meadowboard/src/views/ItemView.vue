@@ -150,6 +150,18 @@ async function toggleLabel(labelId: string, event: Event) {
 }
 
 const actors = useRecords<Actor>('actor');
+
+/** When and by whom the item was created and last changed, once the server confirmed it. */
+const history = computed(() => {
+  const current = item.value;
+  const created = typeof current?.created_at === 'string' ? current.created_at : undefined;
+  if (!current || !created) return undefined;
+  const updated = typeof current.updated_at === 'string' ? current.updated_at : undefined;
+  const creator = actors.value.find((a) => a.id === current.created_by_actor_id);
+  return { created, updated: updated && updated !== created ? updated : undefined, creator };
+});
+const formatTime = (iso: string) =>
+  i18n.d(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
 const assigneeGroups = computed(() => {
   const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
   return (['human', 'agent', 'app'] as const).map((kind) => ({
@@ -331,6 +343,25 @@ async function setPriority(event: Event) {
             </label>
           </div>
         </fieldset>
+        <dl v-if="history" class="history">
+          <div>
+            <dt>{{ t('item.history.created') }}</dt>
+            <dd>
+              {{
+                history.creator
+                  ? t('item.history.createdBy', {
+                      date: formatTime(history.created),
+                      name: history.creator.display_name,
+                    })
+                  : formatTime(history.created)
+              }}
+            </dd>
+          </div>
+          <div v-if="history.updated">
+            <dt>{{ t('item.history.updated') }}</dt>
+            <dd>{{ formatTime(history.updated) }}</dd>
+          </div>
+        </dl>
         <div v-if="!archived" class="danger">
           <MbButton v-if="moveTargets.length > 0" variant="secondary" @click="moving = true">{{
             t('item.move.button')
@@ -400,6 +431,22 @@ h1 {
   .layout {
     grid-template-columns: minmax(0, 1fr) 16rem;
   }
+}
+
+.history {
+  display: grid;
+  gap: var(--mb-space-2);
+  margin: 0;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.history dt {
+  font-weight: 600;
+}
+
+.history dd {
+  margin: 0;
 }
 
 .danger {
