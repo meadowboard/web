@@ -63,3 +63,38 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: filter by cycle', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, [
+    ...SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item' && row.record.id === 'i2'
+        ? { ...row, record: { ...row.record, cycle_id: 'c1' } }
+        : row,
+    ),
+    {
+      kind: 'cycle',
+      record: {
+        id: 'c1',
+        project_id: 'p1',
+        name: 'Launch sprint',
+        starts_on: '2026-12-07',
+        ends_on: '2026-12-20',
+        version: 1,
+      },
+    },
+  ]);
+  await page.goto('/projects/WEB');
+  const cycle = page.getByRole('search').getByRole('combobox', { name: 'Cycle' });
+  await cycle.focus();
+  await cycle.selectOption({ label: 'Launch sprint (Dec 7 – 20, 2026)' });
+  await expect(cycle).toBeFocused();
+  await expect(page.getByRole('rowheader')).toHaveText(['Pick the hero illustration']);
+  await expect(page.getByRole('status')).toHaveText('1 item matches.');
+  await expect(page).toHaveURL(/cycle=c1/);
+  await page.reload();
+  await expect(page.getByRole('rowheader')).toHaveText(['Pick the hero illustration']);
+  await page.getByRole('combobox', { name: 'Cycle' }).selectOption({ label: 'No cycle' });
+  await expect(page.getByRole('rowheader', { name: 'Pick the hero illustration' })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+});

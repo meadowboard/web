@@ -12,10 +12,14 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import LabelChips from './LabelChips.vue';
+import { cycleDates, useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { statusName } from './status-name.ts';
+
+/** The cycle filter value for items in no cycle. */
+const NO_CYCLE = 'none';
 
 const props = defineProps<{ projectKey: string }>();
 const captionId = useId();
@@ -52,12 +56,19 @@ const statusFilter = computed({
   get: () => queryValue('status'),
   set: (v) => setQuery('status', v),
 });
+const cycleFilter = computed({
+  get: () => queryValue('cycle'),
+  set: (v) => setQuery('cycle', v),
+});
+const cycles = useProjectCycles(() => project.value?.id);
 const filterId = useId();
 
 const filtered = computed(() => {
   const needle = search.value.trim().toLocaleLowerCase(i18n.locale.value);
   return items.value.filter((item) => {
     if (statusFilter.value && item.status_id !== statusFilter.value) return false;
+    const cycle = cycleFilter.value;
+    if (cycle === NO_CYCLE ? item.cycle_id : cycle && item.cycle_id !== cycle) return false;
     if (!needle) return true;
     const id = item.number != null ? `${project.value?.key}-${item.number}` : '';
     return (
@@ -66,7 +77,9 @@ const filtered = computed(() => {
     );
   });
 });
-const filtering = computed(() => search.value.trim() !== '' || statusFilter.value !== '');
+const filtering = computed(
+  () => search.value.trim() !== '' || statusFilter.value !== '' || cycleFilter.value !== '',
+);
 
 // Tell screen reader users how many items match, once typing pauses.
 let announceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -104,6 +117,16 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
           <option value="">{{ t('items.filter.allStatuses') }}</option>
           <option v-for="status in projectStatuses" :key="status.id" :value="status.id">
             {{ statusName(i18n, status) }}
+          </option>
+        </select>
+      </div>
+      <div v-if="cycles.length > 0 || cycleFilter" class="field">
+        <label :for="`${filterId}-cycle`">{{ t('items.filter.cycle') }}</label>
+        <select :id="`${filterId}-cycle`" v-model="cycleFilter">
+          <option value="">{{ t('items.filter.allCycles') }}</option>
+          <option :value="NO_CYCLE">{{ t('items.filter.noCycle') }}</option>
+          <option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
+            {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
           </option>
         </select>
       </div>
