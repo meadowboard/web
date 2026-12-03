@@ -118,32 +118,38 @@ describe('SyncEngine', () => {
     expect(changes).toEqual([]);
   });
 
-  it('is not confirmed by proposal.created, only settled by the proposed result', async () => {
-    const mutation = await engine.mutate('setTitle', { item_id: 'i1', title: 'Final' });
-    await engine.applyEvents([
-      {
-        seq: 11,
-        id: 'e11',
-        type: 'proposal.created',
-        schema_version: 1,
-        workspace_id: 'w',
-        occurred_at: '2026-12-02T20:00:00Z',
-        actor: { id: 'a', kind: 'agent' },
-        subject: { kind: 'proposal', id: 'pr1', project_id: 'p1' },
-        mutation: { name: 'setTitle', client_mutation_id: mutation.client_mutation_id },
-        payload: { proposal: { id: 'pr1', item_id: 'i1', status: 'open' } },
-      },
-    ]);
-    expect(engine.lastSeq).toBe(11);
-    expect(engine.pendingMutations).toEqual([mutation]);
-    expect(engine.get('item', 'i1')?.title).toBe('Final');
-    expect(engine.list('proposal')).toEqual([]);
+  it.each(['proposal.created', 'proposal.superseded', 'proposal.conflict'])(
+    'is not confirmed by %s, only settled by its result',
+    async (type) => {
+      const mutation = await engine.mutate('setTitle', { item_id: 'i1', title: 'Final' });
+      await engine.applyEvents([
+        {
+          seq: 11,
+          id: 'e11',
+          type,
+          schema_version: 1,
+          workspace_id: 'w',
+          occurred_at: '2026-12-02T20:00:00Z',
+          actor: { id: 'a', kind: 'agent' },
+          subject: { kind: 'proposal', id: 'pr1', project_id: 'p1' },
+          mutation: { name: 'setTitle', client_mutation_id: mutation.client_mutation_id },
+          payload: { proposal: { id: 'pr1', item_id: 'i1', status: 'open' } },
+        },
+      ]);
+      expect(engine.lastSeq).toBe(11);
+      expect(engine.pendingMutations).toEqual([mutation]);
+      expect(engine.get('item', 'i1')?.title).toBe('Final');
+      expect(engine.list('proposal')).toEqual([]);
 
-    await engine.settle(mutation.client_mutation_id, { status: 'proposed', seq: 11 });
-    expect(engine.pendingMutations).toEqual([]);
-    expect(engine.get('item', 'i1')?.title).toBe('Draft');
-    expect(changes).toContainEqual({ type: 'outcome', outcome: { mutation, status: 'proposed' } });
-  });
+      await engine.settle(mutation.client_mutation_id, { status: 'proposed', seq: 11 });
+      expect(engine.pendingMutations).toEqual([]);
+      expect(engine.get('item', 'i1')?.title).toBe('Draft');
+      expect(changes).toContainEqual({
+        type: 'outcome',
+        outcome: { mutation, status: 'proposed' },
+      });
+    },
+  );
 
   it('only moves the cursor for events about things it does not sync', async () => {
     await engine.applyEvents([
