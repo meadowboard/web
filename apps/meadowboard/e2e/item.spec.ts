@@ -293,6 +293,42 @@ test('keyboard only: attach a link to a file, then remove it', async ({ page }) 
   await expectNoAxeViolations(page);
 });
 
+test('keyboard only: preview a Markdown description; comments render Markdown', async ({
+  page,
+}) => {
+  await openItem(page);
+  const description = page.getByRole('textbox', { name: 'Description' });
+  await description.fill(
+    '# Goals\n\n- [x] Pick a style\n- [ ] Draw it\n\n| Size | Use |\n| - | - |\n| 2x | Retina |\n\n<script>alert(1)</script> [bad](javascript:alert(1))',
+  );
+  const tabs = page.getByRole('tablist', { name: 'Description' });
+  await tabs.getByRole('tab', { name: 'Write' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.getByRole('tab', { name: 'Preview' })).toHaveAttribute('aria-selected', 'true');
+  const preview = page.getByRole('tabpanel', { name: 'Preview' });
+  await expect(preview.getByRole('heading', { level: 3, name: 'Goals' })).toBeVisible();
+  await expect(preview.getByRole('checkbox', { name: 'Pick a style' })).toBeChecked();
+  await expect(preview.getByRole('checkbox', { name: 'Draw it' })).not.toBeChecked();
+  await expect(preview.getByRole('cell', { name: 'Retina' })).toBeVisible();
+  await expect(preview).toContainText('<script>alert(1)</script>');
+  await expect(preview.getByRole('link')).toHaveCount(0);
+  await expectNoAxeViolations(page);
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(description).toBeVisible();
+
+  const comments = page.getByRole('region', { name: 'Comments' });
+  await comments
+    .getByRole('textbox', { name: 'Add a comment' })
+    .fill('See **the guide** at https://example.com/guide');
+  await comments.getByRole('button', { name: 'Comment' }).click();
+  await expect(comments.locator('strong', { hasText: 'the guide' })).toBeVisible();
+  await expect(comments.getByRole('link', { name: 'https://example.com/guide' })).toHaveAttribute(
+    'href',
+    'https://example.com/guide',
+  );
+});
+
 test('keyboard only: move an item to another project', async ({ page }) => {
   await openItem(page);
   const move = page.getByRole('button', { name: 'Move to project' });
