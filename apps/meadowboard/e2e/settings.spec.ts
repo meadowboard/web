@@ -215,6 +215,10 @@ test('keyboard only: create a cycle, put an item in it, then delete the cycle', 
 
   await page.goto('/projects/WEB');
   await page.getByRole('link', { name: 'Pick the hero illustration' }).click();
+  // The list has a Cycle filter too, so wait for the item page.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
+  ).toBeFocused();
   const cycle = page.getByRole('combobox', { name: 'Cycle' });
   await cycle.focus();
   await cycle.selectOption({ label: 'Launch sprint (Dec 7 – 20, 2026)' });
