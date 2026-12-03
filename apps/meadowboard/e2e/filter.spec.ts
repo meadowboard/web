@@ -138,3 +138,17 @@ test('keyboard only: filter by assignee on the list and the board', async ({ pag
   );
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: clear all filters and land back in the search field', async ({ page }) => {
+  await openList(page, '?q=contact&label=l1&sort=-title');
+  await expect(page.getByRole('rowheader')).toHaveCount(0);
+  const clear = page.getByRole('button', { name: 'Clear filters' });
+  await clear.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('searchbox', { name: 'Search titles' })).toBeFocused();
+  await expect(page).toHaveURL(/\/projects\/WEB\?sort=-title$/);
+  await expect(page.getByRole('rowheader')).toHaveCount(5);
+  await expect(clear).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText('Filters cleared. 5 items.');
+  await expectNoAxeViolations(page);
+});

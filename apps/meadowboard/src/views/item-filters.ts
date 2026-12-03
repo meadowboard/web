@@ -74,6 +74,16 @@ export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
     );
   }
 
+  /**
+   * Removes these filters and any `extra` ones (such as the list's status) from the URL,
+   * keeping the rest (such as the sort order).
+   */
+  function clearFilters(extra: readonly string[] = []) {
+    const query = { ...route.query };
+    for (const name of [...SHARED_FILTERS, ...extra]) delete query[name];
+    void router.replace({ query });
+  }
+
   const filtering = computed(
     () =>
       search.value.trim() !== '' ||
@@ -95,5 +105,6 @@ export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
     actorById,
     matches,
     filtering,
+    clearFilters,
   };
 }

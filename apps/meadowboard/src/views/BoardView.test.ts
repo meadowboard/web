@@ -290,4 +290,16 @@ describe('BoardView filters', () => {
     ]);
     wrapper.unmount();
   });
+  it('clears its filters with one button, which only shows while filtering', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB/board?q=domain', records });
+    const clearButton = () =>
+      wrapper.findAll('form[role="search"] button').find((b) => b.text() === 'Clear filters');
+    expect(columnsOf(wrapper).map((c) => c.cards)).toEqual([[], [], ['Buy domain']]);
+    await clearButton()!.trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(clearButton()).toBeUndefined();
+    expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element);
+    wrapper.unmount();
+  });
 });
