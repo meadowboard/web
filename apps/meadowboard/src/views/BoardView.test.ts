@@ -140,3 +140,101 @@ describe('BoardView', () => {
     wrapper.unmount();
   });
 });
+
+describe('BoardView filters', () => {
+  const withCycle = [
+    ...records.map((r) =>
+      r.kind === 'item' && r.record.id !== 'i2'
+        ? { ...r, record: { ...r.record, cycle_id: 'c1' } }
+        : r,
+    ),
+    {
+      kind: 'cycle',
+      record: {
+        id: 'c1',
+        project_id: 'p1',
+        name: 'Sprint 1',
+        starts_on: '2026-12-01',
+        ends_on: '2026-12-14',
+        version: 1,
+      },
+    },
+  ];
+
+  it('filters cards by cycle and search, keeping columns and counts', async () => {
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB/board?cycle=c1',
+      records: withCycle,
+    });
+    expect(columnsOf(wrapper)).toEqual([
+      { heading: 'To do 1 item', cards: ['Write copy'] },
+      { heading: 'Doing No items', cards: [] },
+      { heading: 'Done 1 item', cards: ['Buy domain'] },
+    ]);
+    await wrapper.get('input[type="search"]').setValue('buy');
+    await flush();
+    expect(columnsOf(wrapper).map((c) => c.cards)).toEqual([[], [], ['Buy domain']]);
+    expect(router.currentRoute.value.query).toEqual({ cycle: 'c1', q: 'buy' });
+    wrapper.unmount();
+  });
+
+  it('moves up relative to the cards that are shown', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/board?cycle=none',
+      records: [
+        ...withCycle,
+        {
+          kind: 'item',
+          record: {
+            id: 'i4',
+            project_id: 'p1',
+            number: 4,
+            title: 'Hidden',
+            status_id: 's1',
+            rank: 'a05',
+            cycle_id: 'c1',
+            priority: 0,
+            version: 1,
+          },
+        },
+        {
+          kind: 'item',
+          record: {
+            id: 'i5',
+            project_id: 'p1',
+            number: 5,
+            title: 'Shown',
+            status_id: 's1',
+            rank: 'a1',
+            priority: 0,
+            version: 1,
+          },
+        },
+      ],
+    });
+    expect(columnsOf(wrapper)[0]!.cards).toEqual(['Pick font', 'Shown']);
+    const card = () => wrapper.get('[data-item-id="i5"]');
+    await card().get('[aria-haspopup="menu"]').trigger('click');
+    await flush();
+    await card()
+      .findAll('[role="menuitem"]')
+      .find((o) => o.text() === 'Up one place')!
+      .trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['moveItem', { item_id: 'i5', after_item_id: null }],
+    ]);
+    expect(columnsOf(wrapper)[0]!.cards).toEqual(['Shown', 'Pick font']);
+    wrapper.unmount();
+  });
+
+  it('keeps the search and cycle filters when switching to the list', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/board?cycle=c1&q=copy',
+      records: withCycle,
+    });
+    const tab = wrapper.findAll('a').find((a) => a.text() === 'List')!;
+    expect(tab.attributes('href')).toBe('/projects/WEB?q=copy&cycle=c1');
+    wrapper.unmount();
+  });
+});

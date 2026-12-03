@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { announce, MbTextField } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, useId, watch } from 'vue';
-import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
@@ -12,14 +12,12 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import LabelChips from './LabelChips.vue';
-import { cycleDates, useProjectCycles } from './cycles.ts';
+import { cycleDates } from './cycles.ts';
+import { NO_CYCLE, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { statusName } from './status-name.ts';
-
-/** The cycle filter value for items in no cycle. */
-const NO_CYCLE = 'none';
 
 const props = defineProps<{ projectKey: string }>();
 const captionId = useId();
@@ -44,25 +42,19 @@ const projectStatuses = computed(() =>
 const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
 
 // Filters live in the URL, so a filtered list can be bookmarked and shared.
-const route = useRoute();
-const router = useRouter();
-const queryValue = (name: string) => {
-  const value = route.query[name];
-  return typeof value === 'string' ? value : '';
-};
-function setQuery(name: string, value: string) {
-  void router.replace({ query: { ...route.query, [name]: value || undefined } });
-}
-const search = computed({ get: () => queryValue('q'), set: (v) => setQuery('q', v) });
+const {
+  queryValue,
+  setQuery,
+  search,
+  cycleFilter,
+  cycles,
+  matches,
+  filtering: filteringShared,
+} = useItemFilters(project);
 const statusFilter = computed({
   get: () => queryValue('status'),
   set: (v) => setQuery('status', v),
 });
-const cycleFilter = computed({
-  get: () => queryValue('cycle'),
-  set: (v) => setQuery('cycle', v),
-});
-const cycles = useProjectCycles(() => project.value?.id);
 const filterId = useId();
 
 // Sorting also lives in the URL: `sort=priority` ascending, `sort=-priority` descending.
@@ -118,18 +110,9 @@ function compareBy(column: SortColumn, a: Item, b: Item): number {
 }
 
 const filtered = computed(() => {
-  const needle = search.value.trim().toLocaleLowerCase(i18n.locale.value);
-  const matching = items.value.filter((item) => {
-    if (statusFilter.value && item.status_id !== statusFilter.value) return false;
-    const cycle = cycleFilter.value;
-    if (cycle === NO_CYCLE ? item.cycle_id : cycle && item.cycle_id !== cycle) return false;
-    if (!needle) return true;
-    const id = item.number != null ? `${project.value?.key}-${item.number}` : '';
-    return (
-      item.title.toLocaleLowerCase(i18n.locale.value).includes(needle) ||
-      id.toLocaleLowerCase(i18n.locale.value) === needle
-    );
-  });
+  const matching = items.value.filter(
+    (item) => (!statusFilter.value || item.status_id === statusFilter.value) && matches(item),
+  );
   const order = sort.value;
   if (!order) return matching;
   const direction = order.descending ? -1 : 1;
@@ -138,9 +121,7 @@ const filtered = computed(() => {
     (a, b) => direction * compareBy(order.column, a, b) || compareRank(a, b),
   );
 });
-const filtering = computed(
-  () => search.value.trim() !== '' || statusFilter.value !== '' || cycleFilter.value !== '',
-);
+const filtering = computed(() => filteringShared.value || statusFilter.value !== '');
 
 // Tell screen reader users how many items match, once typing pauses.
 let announceTimer: ReturnType<typeof setTimeout> | undefined;

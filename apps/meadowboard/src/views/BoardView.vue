@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { announce, MbMenuButton } from '@meadowboard/ui';
-import { computed, nextTick, ref } from 'vue';
+import { announce, MbMenuButton, MbTextField } from '@meadowboard/ui';
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -13,6 +13,8 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import LabelChips from './LabelChips.vue';
+import { cycleDates } from './cycles.ts';
+import { NO_CYCLE, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
@@ -35,15 +37,31 @@ const statuses = computed(() =>
     .filter((s) => s.project_id === project.value?.id)
     .toSorted((a, b) => a.position - b.position),
 );
+const { search, cycleFilter, cycles, matches, filtering } = useItemFilters(project);
+const filterId = useId();
+const projectItems = computed(() =>
+  allItems.value.filter((item) => item.project_id === project.value?.id),
+);
+// Cards hidden by a filter are left out, so moving up or down is relative to what is shown.
 const columns = computed(() =>
   statuses.value.map((status) => ({
     status,
     name: statusName(i18n, status),
-    items: allItems.value
-      .filter((item) => item.project_id === project.value?.id && item.status_id === status.id)
+    items: projectItems.value
+      .filter((item) => item.status_id === status.id && matches(item))
       .toSorted(compareRank),
   })),
 );
+const shownCount = computed(() => columns.value.reduce((sum, c) => sum + c.items.length, 0));
+
+// Tell screen reader users how many cards match, once typing pauses.
+let announceTimer: ReturnType<typeof setTimeout> | undefined;
+watch([shownCount, filtering], ([count, active], [oldCount, wasActive]) => {
+  if (count === oldCount && active === wasActive) return;
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => announce(t('items.filter.result', { count })), 500);
+});
+onBeforeUnmount(() => clearTimeout(announceTimer));
 
 usePageTitle(() =>
   project.value ? t('board.pageTitle', { project: project.value.name }) : t('notFound.heading'),
@@ -115,7 +133,31 @@ async function move(item: Item, statusId: string) {
   <template v-if="project">
     <ProjectHeader :project="project" />
     <p v-if="columns.length === 0" class="empty">{{ t('board.empty') }}</p>
-    <div v-else ref="board" class="board">
+    <form
+      v-if="columns.length > 0 && projectItems.length > 0"
+      role="search"
+      class="filters"
+      :aria-label="t('items.filter.label')"
+      @submit.prevent
+    >
+      <MbTextField
+        v-model="search"
+        type="search"
+        :label="t('items.filter.search')"
+        autocomplete="off"
+      />
+      <div v-if="cycles.length > 0 || cycleFilter" class="field">
+        <label :for="`${filterId}-cycle`">{{ t('items.filter.cycle') }}</label>
+        <select :id="`${filterId}-cycle`" v-model="cycleFilter">
+          <option value="">{{ t('items.filter.allCycles') }}</option>
+          <option :value="NO_CYCLE">{{ t('items.filter.noCycle') }}</option>
+          <option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
+            {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
+          </option>
+        </select>
+      </div>
+    </form>
+    <div v-if="columns.length > 0" ref="board" class="board">
       <section
         v-for="column in columns"
         :key="column.status.id"
@@ -158,6 +200,46 @@ async function move(item: Item, statusId: string) {
 </template>
 
 <style scoped>
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mb-space-3);
+  margin-block-end: var(--mb-space-4);
+}
+
+.filters > * {
+  flex: 0 1 20rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-1);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--mb-target-size);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+}
+
+.field select:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
 .board {
   /* Columns wrap instead of scrolling sideways, so nothing clips the move menus. */
   display: grid;

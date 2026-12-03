@@ -127,3 +127,23 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: search the board, and the filter carries over to the list', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB/board');
+  const search = page.getByRole('search').getByRole('searchbox', { name: 'Search titles' });
+  await search.focus();
+  await page.keyboard.type('domain');
+  await expect(search).toBeFocused();
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Register the domain']);
+  await expect(page.getByRole('status')).toHaveText('1 item matches.');
+  await page.getByRole('link', { name: 'List' }).click();
+  await expect(page).toHaveURL(/\/projects\/WEB\?q=domain$/);
+  await expect(page.getByRole('rowheader')).toHaveText(['Register the domain']);
+  await page.getByRole('link', { name: 'Board' }).click();
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Register the domain']);
+  await expectNoAxeViolations(page);
+});
