@@ -1,0 +1,101 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { RouterLink } from 'vue-router';
+import { useI18n } from '../i18n/index.ts';
+import { compareRank, useRecords, type Item, type Project } from '../workspace/index.ts';
+
+const props = defineProps<{ project: Project; item: Item }>();
+const { t } = useI18n();
+const items = useRecords<Item>('item');
+
+/** The items next to this one in the project's own order (rank), as on the list and board. */
+const neighbours = computed(() => {
+  const ordered = items.value
+    .filter((i) => i.project_id === props.project.id)
+    .toSorted(compareRank);
+  const index = ordered.findIndex((i) => i.id === props.item.id);
+  return index < 0
+    ? { previous: undefined, next: undefined }
+    : { previous: ordered[index - 1], next: ordered[index + 1] };
+});
+
+const displayId = (item: Item) =>
+  item.number != null ? `${props.project.key}-${item.number}` : t('items.numberPending');
+const to = (item: Item) => ({
+  name: 'item',
+  params: { projectKey: props.project.key, itemId: item.id },
+});
+</script>
+
+<template>
+  <nav
+    v-if="neighbours.previous || neighbours.next"
+    class="pager"
+    :aria-label="t('item.pager.label')"
+  >
+    <RouterLink v-if="neighbours.previous" class="link previous" :to="to(neighbours.previous)">
+      <span class="direction">{{ t('item.pager.previous') }}</span>{{ ' ' }}
+      <span class="target"
+        ><span class="id" translate="no">{{ displayId(neighbours.previous) }}</span>{{ ' '
+        }}<span class="title">{{ neighbours.previous.title }}</span></span
+      >
+    </RouterLink>
+    <RouterLink v-if="neighbours.next" class="link next" :to="to(neighbours.next)">
+      <span class="direction">{{ t('item.pager.next') }}</span>{{ ' ' }}
+      <span class="target"
+        ><span class="id" translate="no">{{ displayId(neighbours.next) }}</span>{{ ' '
+        }}<span class="title">{{ neighbours.next.title }}</span></span
+      >
+    </RouterLink>
+  </nav>
+</template>
+
+<style scoped>
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2) var(--mb-space-4);
+  margin-inline-start: auto;
+}
+
+.link {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  min-block-size: var(--mb-target-size);
+  max-inline-size: 16rem;
+  color: var(--mb-color-link);
+}
+
+.next {
+  align-items: flex-end;
+  text-align: end;
+}
+
+.direction {
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.target {
+  display: flex;
+  gap: var(--mb-space-2);
+  max-inline-size: 100%;
+}
+
+.id {
+  flex: none;
+  font-family: ui-monospace, monospace;
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+</style>
