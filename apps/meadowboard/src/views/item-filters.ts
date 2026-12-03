@@ -3,15 +3,17 @@ import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import type { Item, Project } from '../workspace/index.ts';
 import { useProjectCycles } from './cycles.ts';
+import { useItemLabels } from './labels.ts';
 
 /** The cycle filter value for items in no cycle. */
 export const NO_CYCLE = 'none';
 
 /** The query parameters that the list and the board share when switching between them. */
-export const SHARED_FILTERS = ['q', 'cycle'] as const;
+export const SHARED_FILTERS = ['q', 'cycle', 'label'] as const;
 
 /**
- * The search and cycle filters of a project's items. They live in the URL (`q`, `cycle`),
+ * The search, cycle and label filters of a project's items. They live in the URL (`q`,
+ * `cycle`, `label`),
  * so a filtered view can be bookmarked and shared.
  */
 export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
@@ -33,11 +35,18 @@ export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
     set: (v) => setQuery('cycle', v),
   });
   const cycles = useProjectCycles(() => toValue(project)?.id);
+  const labelFilter = computed({
+    get: () => queryValue('label'),
+    set: (v) => setQuery('label', v),
+  });
+  const { byProject } = useItemLabels();
+  const labels = computed(() => byProject(toValue(project)?.id));
 
   /** Whether the item matches the search (title or exact id) and the cycle filter. */
   function matches(item: Item): boolean {
     const cycle = cycleFilter.value;
     if (cycle === NO_CYCLE ? item.cycle_id : cycle && item.cycle_id !== cycle) return false;
+    if (labelFilter.value && !(item.label_ids ?? []).includes(labelFilter.value)) return false;
     const locale = i18n.locale.value;
     const needle = search.value.trim().toLocaleLowerCase(locale);
     if (!needle) return true;
@@ -49,7 +58,19 @@ export function useItemFilters(project: MaybeRefOrGetter<Project | undefined>) {
     );
   }
 
-  const filtering = computed(() => search.value.trim() !== '' || cycleFilter.value !== '');
+  const filtering = computed(
+    () => search.value.trim() !== '' || cycleFilter.value !== '' || labelFilter.value !== '',
+  );
 
-  return { queryValue, setQuery, search, cycleFilter, cycles, matches, filtering };
+  return {
+    queryValue,
+    setQuery,
+    search,
+    cycleFilter,
+    cycles,
+    labelFilter,
+    labels,
+    matches,
+    filtering,
+  };
 }

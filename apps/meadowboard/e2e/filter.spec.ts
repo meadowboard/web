@@ -98,3 +98,17 @@ test('keyboard only: filter by cycle', async ({ page }) => {
   await expect(page.getByRole('rowheader', { name: 'Pick the hero illustration' })).toHaveCount(0);
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: filter by label on the list and the board', async ({ page }) => {
+  await openList(page);
+  const label = page.getByRole('search').getByRole('combobox', { name: 'Label' });
+  await label.focus();
+  await label.selectOption({ label: 'Design' });
+  await expect(label).toBeFocused();
+  await expect(page.getByRole('rowheader')).toHaveText(['Pick the hero illustration']);
+  await expect(page).toHaveURL(/label=l1/);
+  await page.getByRole('link', { name: 'Board' }).click();
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Pick the hero illustration']);
+  await expect(page.getByRole('search').getByRole('combobox', { name: 'Label' })).toHaveValue('l1');
+  await expectNoAxeViolations(page);
+});

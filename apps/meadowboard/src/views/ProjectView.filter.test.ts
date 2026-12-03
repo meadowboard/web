@@ -142,4 +142,42 @@ describe('list filters', () => {
     expect(titles(wrapper)).toEqual(expected);
     wrapper.unmount();
   });
+
+  it('filters by label, and offers no label filter without labels', async () => {
+    const withLabels = [
+      ...records.map((r) =>
+        r.kind === 'item' && r.record.id !== 'i2'
+          ? {
+              ...r,
+              record: { ...r.record, label_ids: r.record.id === 'i1' ? ['l1', 'l2'] : ['l2'] },
+            }
+          : r,
+      ),
+      { kind: 'label', record: { id: 'l1', project_id: 'p1', name: 'Bug', color: 'red' } },
+      {
+        kind: 'label',
+        record: { id: 'l2', project_id: 'p1', name: 'Accessibility', color: 'teal' },
+      },
+      { kind: 'label', record: { id: 'l3', project_id: 'p2', name: 'Elsewhere', color: 'gray' } },
+    ];
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: withLabels });
+    const select = wrapper.get('form[role="search"] select[id$="-label"]');
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'All labels',
+      'Accessibility',
+      'Bug',
+    ]);
+    await select.setValue('l1');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Write copy']);
+    expect(router.currentRoute.value.query).toEqual({ label: 'l1' });
+    await select.setValue('l2');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Write copy', 'Write tests']);
+    wrapper.unmount();
+
+    const plain = await mountApp({ path: '/projects/WEB', records });
+    expect(plain.wrapper.find('form[role="search"] select[id$="-label"]').exists()).toBe(false);
+    plain.wrapper.unmount();
+  });
 });
