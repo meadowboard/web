@@ -359,5 +359,18 @@
   "palette.kind.project": "Project {key}",
   "palette.kind.item": "{project} · {status}",
   "palette.itemLabel": "{ref} {title}",
-  "palette.searchAll": "Search all items for “{query}”"
+  "palette.searchAll": "Search all items for “{query}”",
+  "attachments.heading": "Attachments",
+  "attachments.empty": "No attachments.",
+  "attachments.field.url": "Link to the file",
+  "attachments.field.urlHelp": "An https address. Only the link is kept here, not the file.",
+  "attachments.field.name": "Name",
+  "attachments.field.nameHelp": "Optional. Without one, the file name from the link is used.",
+  "attachments.add": "Add attachment",
+  "attachments.remove": "Remove attachment",
+  "attachments.added": "Attached {name}.",
+  "attachments.removed": "Removed the attachment {name}.",
+  "attachments.error.urlRequired": "Enter the link to the file.",
+  "attachments.error.urlInvalid": "Enter a full address that starts with https://.",
+  "attachments.error.nameTooLong": "Use at most {max, number} characters."
 }

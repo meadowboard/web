@@ -1,6 +1,7 @@
 export {
   compareRank,
   type Actor,
+  type Attachment,
   type Comment,
   type Cycle,
   type Item,

@@ -237,4 +237,22 @@ export const itemEffects: Record<string, OptimisticEffect> = {
   deleteComment(view, args) {
     deleteRecord(view, 'comment', String(args.comment_id));
   },
+
+  addAttachment(view, args, { actorId }) {
+    if (!getRecord(view, 'item', String(args.item_id))) return;
+    putRecord(view, 'attachment', {
+      id: String(args.attachment_id),
+      item_id: args.item_id,
+      url: args.url,
+      name: args.name,
+      mime_type: args.mime_type ?? null,
+      preview_url: args.preview_url ?? null,
+      source_app_actor_id: null,
+      created_by_actor_id: actorId ?? null,
+    });
+  },
+
+  removeAttachment(view, args) {
+    deleteRecord(view, 'attachment', String(args.attachment_id));
+  },
 };

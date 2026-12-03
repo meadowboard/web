@@ -5,6 +5,7 @@ import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
+import ItemAttachments from './ItemAttachments.vue';
 import ItemComments from './ItemComments.vue';
 import ItemLinks from './ItemLinks.vue';
 import ItemPager from './ItemPager.vue';
@@ -245,6 +246,7 @@ async function setPriority(event: Event) {
         </form>
         <ItemLinks :item="item" :read-only="archived" />
         <ItemHierarchy :item="item" :project="project" :read-only="archived" />
+        <ItemAttachments :item-id="item.id" :read-only="archived" />
         <ItemComments :item-id="item.id" :read-only="archived" />
       </div>
 
