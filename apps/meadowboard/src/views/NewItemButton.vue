@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
-import { ref, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
-import { useEngine, type Project } from '../workspace/index.ts';
+import { useEngine, useRecords, type Project, type Status } from '../workspace/index.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
+import { statusName } from './status-name.ts';
 
 const props = defineProps<{ project: Project }>();
 const i18n = useI18n();
@@ -18,8 +19,23 @@ const MAX_TITLE = 500;
 const PRIORITIES = [0, 1, 2, 3, 4] as const;
 
 const cycles = useProjectCycles(() => props.project.id);
+const allStatuses = useRecords<Status>('status');
+const statuses = computed(() =>
+  allStatuses.value
+    .filter((s) => s.project_id === props.project.id)
+    .toSorted((a, b) => a.position - b.position),
+);
+/** What createItem picks without a status_id: the first backlog status, else the first to do. */
+const defaultStatusId = computed(
+  () =>
+    (
+      statuses.value.find((s) => s.category === 'backlog') ??
+      statuses.value.find((s) => s.category === 'todo')
+    )?.id ?? '',
+);
 const priority = ref('0');
 const cycleId = ref('');
+const statusId = ref('');
 
 const open = ref(false);
 const title = ref('');
@@ -31,6 +47,12 @@ function start() {
   title.value = '';
   error.value = undefined;
   priority.value = '0';
+  // Start in the status and cycle the list or board is filtered by, if any.
+  const status = route.query.status;
+  statusId.value =
+    typeof status === 'string' && statuses.value.some((s) => s.id === status)
+      ? status
+      : defaultStatusId.value;
   // Start in the cycle the list or board is filtered by, if any.
   const filtered = route.query.cycle;
   cycleId.value =
@@ -56,6 +78,9 @@ async function submit() {
     item_id: uuidv7(),
     project_id: props.project.id,
     title: value,
+    ...(statusId.value && statusId.value !== defaultStatusId.value
+      ? { status_id: statusId.value }
+      : {}),
     ...(priority.value !== '0' ? { priority: Number(priority.value) } : {}),
     ...(cycleId.value ? { cycle_id: cycleId.value } : {}),
   });
@@ -80,6 +105,14 @@ async function submit() {
         autocomplete="off"
       />
       <div class="selects">
+        <div v-if="statuses.length > 0" class="field">
+          <label :for="`${formId}-status`">{{ t('item.field.status') }}</label>
+          <select :id="`${formId}-status`" v-model="statusId">
+            <option v-for="status in statuses" :key="status.id" :value="status.id">
+              {{ statusName(i18n, status) }}
+            </option>
+          </select>
+        </div>
         <div class="field">
           <label :for="`${formId}-priority`">{{ t('item.field.priority') }}</label>
           <select :id="`${formId}-priority`" v-model="priority">

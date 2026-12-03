@@ -66,6 +66,22 @@ test('an item created on the board lands in the first backlog column and survive
   await expect(backlog.getByRole('heading', { level: 3, name: 'Plan the beta' })).toBeVisible();
 });
 
+test('keyboard only: create an item straight into To do on the board', async ({ page }) => {
+  await openProject(page, '/projects/WEB/board');
+  await page.getByRole('button', { name: 'New item' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New item in Website' });
+  await page.keyboard.type('Write release notes');
+  const status = dialog.getByRole('combobox', { name: 'Status' });
+  await expect(status.locator('option:checked')).toHaveText('Backlog');
+  await status.focus();
+  await status.selectOption({ label: 'To do' });
+  await dialog.getByRole('textbox', { name: 'Title' }).press('Enter');
+  await expect(dialog).toBeHidden();
+  const todo = page.getByRole('region', { name: /^To do / });
+  await expect(todo.getByRole('heading', { level: 3, name: 'Write release notes' })).toBeVisible();
+});
+
 for (const theme of THEMES) {
   test(`the new item dialog has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
@@ -83,6 +99,8 @@ test('keyboard only: create an urgent item', async ({ page }) => {
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'New item in Website' });
   await page.keyboard.type('Fix the broken signup');
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('combobox', { name: 'Status' })).toBeFocused();
   await page.keyboard.press('Tab');
   const priority = dialog.getByRole('combobox', { name: 'Priority' });
   await expect(priority).toBeFocused();
