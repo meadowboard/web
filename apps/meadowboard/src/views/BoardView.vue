@@ -13,6 +13,7 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import LabelChips from './LabelChips.vue';
+import { useOpenBlockers } from './blockers.ts';
 import { cycleDates } from './cycles.ts';
 import { NO_CYCLE, PRIORITY_OPTIONS, UNASSIGNED, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
@@ -154,6 +155,8 @@ async function move(item: Item, statusId: string) {
   await nextTick();
   focusMoveButton(item);
 }
+
+const blockersOf = useOpenBlockers();
 </script>
 
 <template>
@@ -244,6 +247,13 @@ async function move(item: Item, statusId: string) {
               >
             </h3>
             <LabelChips :labels="ofItem(item)" />
+            <p v-if="blockersOf(item).length > 0" class="blocked">
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <circle cx="8" cy="8" r="6.25" />
+                <path d="M3.6 12.4 12.4 3.6" />
+              </svg>
+              <span>{{ t('board.card.blockedBy', { items: i18n.list(blockersOf(item)) }) }}</span>
+            </p>
             <p class="card-meta">
               <span v-if="item.number != null" class="id" translate="no">
                 {{ project.key }}-{{ item.number }}
@@ -371,6 +381,25 @@ async function move(item: Item, statusId: string) {
 
 .card-title a {
   color: var(--mb-color-link);
+}
+
+.blocked {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  margin: 0;
+  color: var(--mb-color-danger);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 600;
+}
+
+.blocked svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
 }
 
 .card-meta {

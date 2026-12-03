@@ -73,6 +73,7 @@
   "labels.listLabel": "Labels",
   "items.column.labels": "Labels",
   "items.column.assignee": "Assignee",
+  "board.card.blockedBy": "Blocked by {items}",
   "board.card.assignee": "Assigned to {name}",
   "item.field.labels": "Labels",
   "item.labelAdded": "Added label {label}.",
