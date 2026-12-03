@@ -14,7 +14,7 @@ import {
 } from '../workspace/index.ts';
 import LabelChips from './LabelChips.vue';
 import { cycleDates } from './cycles.ts';
-import { NO_CYCLE, useItemFilters } from './item-filters.ts';
+import { NO_CYCLE, UNASSIGNED, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
@@ -37,8 +37,17 @@ const statuses = computed(() =>
     .filter((s) => s.project_id === project.value?.id)
     .toSorted((a, b) => a.position - b.position),
 );
-const { search, cycleFilter, cycles, labelFilter, labels, matches, filtering } =
-  useItemFilters(project);
+const {
+  search,
+  cycleFilter,
+  cycles,
+  labelFilter,
+  labels,
+  assigneeFilter,
+  assigneeGroups,
+  matches,
+  filtering,
+} = useItemFilters(project);
 const filterId = useId();
 const projectItems = computed(() =>
   allItems.value.filter((item) => item.project_id === project.value?.id),
@@ -164,6 +173,23 @@ async function move(item: Item, statusId: string) {
           <option v-for="label in labels" :key="label.id" :value="label.id">
             {{ label.name }}
           </option>
+        </select>
+      </div>
+      <div
+        v-if="assigneeGroups.some((group) => group.actors.length > 0) || assigneeFilter"
+        class="field"
+      >
+        <label :for="`${filterId}-assignee`">{{ t('items.filter.assignee') }}</label>
+        <select :id="`${filterId}-assignee`" v-model="assigneeFilter">
+          <option value="">{{ t('items.filter.allAssignees') }}</option>
+          <option :value="UNASSIGNED">{{ t('item.unassigned') }}</option>
+          <template v-for="group in assigneeGroups" :key="group.kind">
+            <optgroup v-if="group.actors.length > 0" :label="t(`item.assigneeGroup.${group.kind}`)">
+              <option v-for="actor in group.actors" :key="actor.id" :value="actor.id">
+                {{ actor.display_name }}
+              </option>
+            </optgroup>
+          </template>
         </select>
       </div>
     </form>

@@ -4,19 +4,12 @@ import { computed, ref, useId, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import { formattingLocale } from '../i18n/locales.ts';
-import {
-  useEngine,
-  useRecords,
-  type Actor,
-  type Item,
-  type Project,
-  type Status,
-} from '../workspace/index.ts';
+import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
 import ItemComments from './ItemComments.vue';
 import ItemLinks from './ItemLinks.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
+import { useActorGroups } from './actors.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
@@ -149,7 +142,7 @@ async function toggleLabel(labelId: string, event: Event) {
   announce(t(checked ? 'item.labelAdded' : 'item.labelRemoved', { label: label.name }));
 }
 
-const actors = useRecords<Actor>('actor');
+const { actors, groups: assigneeGroups } = useActorGroups();
 
 /** When and by whom the item was created and last changed, once the server confirmed it. */
 const history = computed(() => {
@@ -162,15 +155,6 @@ const history = computed(() => {
 });
 const formatTime = (iso: string) =>
   i18n.d(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
-const assigneeGroups = computed(() => {
-  const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
-  return (['human', 'agent', 'app'] as const).map((kind) => ({
-    kind,
-    actors: actors.value
-      .filter((actor) => actor.kind === kind)
-      .toSorted((a, b) => collator.compare(a.display_name, b.display_name)),
-  }));
-});
 
 async function setAssignee(event: Event) {
   const value = (event.target as HTMLSelectElement).value;

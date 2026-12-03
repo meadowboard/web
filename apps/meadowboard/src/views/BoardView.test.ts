@@ -255,4 +255,21 @@ describe('BoardView filters', () => {
     expect(tab.attributes('href')).toBe('/projects/WEB?label=l1');
     wrapper.unmount();
   });
+  it('filters cards by assignee and keeps it when switching to the list', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/board?assignee=a1',
+      records: [
+        ...records.map((r) =>
+          r.kind === 'item' && r.record.id === 'i3'
+            ? { ...r, record: { ...r.record, assignee_actor_id: 'a1' } }
+            : r,
+        ),
+        { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Alex' } },
+      ],
+    });
+    expect(columnsOf(wrapper).map((c) => c.cards)).toEqual([[], [], ['Buy domain']]);
+    const tab = wrapper.findAll('a').find((a) => a.text() === 'List')!;
+    expect(tab.attributes('href')).toBe('/projects/WEB?assignee=a1');
+    wrapper.unmount();
+  });
 });
