@@ -248,6 +248,12 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
       update('item', id, withVersion);
       break;
     }
+    case 'comment.edited':
+      update(kind, id, (r) => ({
+        ...applyChanges(r, payload.changes as Record<string, FieldChange>),
+        edited_at: payload.edited_at,
+      }));
+      break;
     default: {
       const changes = payload.changes as Record<string, FieldChange | SetChange> | undefined;
       if (changes) update(kind, id, (r) => withVersion(applyChanges(r, changes)));

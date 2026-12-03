@@ -158,6 +158,48 @@ describe('itemEffects', () => {
   );
 });
 
+describe('comment effects', () => {
+  const issued = {
+    actorId: 'me',
+    mutation: { issued_at: '2026-12-02T21:00:00.000Z' },
+  } as EffectContext;
+
+  function comments(): Tables {
+    const tables: Tables = new Map();
+    putRecord(tables, 'comment', {
+      id: 'c1',
+      item_id: 'i1',
+      author_actor_id: 'me',
+      body_md: 'Hi',
+      edited_at: null,
+      created_at: '2026-12-02T20:00:00Z',
+    });
+    return tables;
+  }
+
+  it('editComment replaces the body and sets edited_at to the local time', () => {
+    const tables = comments();
+    itemEffects.editComment!(tables, { comment_id: 'c1', body_md: 'Hello' }, issued);
+    expect(getRecord(tables, 'comment', 'c1')).toMatchObject({
+      body_md: 'Hello',
+      edited_at: '2026-12-02T21:00:00.000Z',
+      created_at: '2026-12-02T20:00:00Z',
+    });
+  });
+
+  it('deleteComment removes the comment', () => {
+    const tables = comments();
+    itemEffects.deleteComment!(tables, { comment_id: 'c1' }, issued);
+    expect(getRecord(tables, 'comment', 'c1')).toBeUndefined();
+  });
+
+  it.each(['editComment', 'deleteComment'])('%s does nothing for a missing comment', (name) => {
+    const tables = comments();
+    itemEffects[name]!(tables, { comment_id: 'gone', body_md: 'x' }, issued);
+    expect(tables).toEqual(comments());
+  });
+});
+
 describe('item link effects', () => {
   const context = { actorId: 'me', mutation: {} } as EffectContext;
   const linkArgs = { from_item_id: 'i1', to_item_id: 'i2', kind: 'blocks' };

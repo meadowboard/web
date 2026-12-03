@@ -103,6 +103,11 @@ export class SyncEngine {
     return this.cursor;
   }
 
+  /** The signed-in actor, if any (see `SyncEngineOptions.actorId`). */
+  get actorId(): string | undefined {
+    return this.options.actorId;
+  }
+
   /** Mutations in the queue, oldest first. */
   get pendingMutations(): readonly Mutation[] {
     return this.pending;

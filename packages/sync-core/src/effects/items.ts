@@ -222,4 +222,19 @@ export const itemEffects: Record<string, OptimisticEffect> = {
       edited_at: null,
     });
   },
+
+  editComment(view, args, { mutation }) {
+    const comment = getRecord(view, 'comment', String(args.comment_id));
+    if (!comment) return;
+    // The spec's "local time" is the time the mutation was issued, so replays agree.
+    putRecord(view, 'comment', {
+      ...comment,
+      body_md: args.body_md,
+      edited_at: mutation.issued_at,
+    });
+  },
+
+  deleteComment(view, args) {
+    deleteRecord(view, 'comment', String(args.comment_id));
+  },
 };

@@ -56,6 +56,28 @@ describe('applyEvent', () => {
     expect(getRecord(tables, 'item', 'i1')).toMatchObject({ title: 'Uno', project_id: 'p1' });
   });
 
+  it('replaces the body and records edited_at on comment.edited', () => {
+    const tables = seeded();
+    applyEvent(
+      tables,
+      event({
+        seq: 1,
+        type: 'comment.edited',
+        subject: { kind: 'comment', id: 'c1' },
+        payload: {
+          changes: { body_md: { from: 'Hi', to: 'Hello' } },
+          edited_at: '2026-12-02T21:00:00Z',
+        },
+      }),
+    );
+    expect(getRecord(tables, 'comment', 'c1')).toEqual({
+      id: 'c1',
+      item_id: 'i1',
+      body_md: 'Hello',
+      edited_at: '2026-12-02T21:00:00Z',
+    });
+  });
+
   it('applies custom field changes nested by app and key', () => {
     const tables = seeded();
     putRecord(tables, 'item', {

@@ -55,6 +55,12 @@ describe('SyncEngine', () => {
     await engine.applySnapshot(itemSnapshot([{ id: 'i1', project_id: 'p1', title: 'Draft' }], 10));
   });
 
+  it('exposes the signed-in actor, if any', async () => {
+    expect(engine.actorId).toBeUndefined();
+    const signedIn = new SyncEngine({ storage: new MemoryStorage(), actorId: 'a1' });
+    expect(signedIn.actorId).toBe('a1');
+  });
+
   it('starts from a snapshot and its cursor', () => {
     expect(engine.lastSeq).toBe(10);
     expect(engine.list('item')).toEqual([{ id: 'i1', project_id: 'p1', title: 'Draft' }]);
