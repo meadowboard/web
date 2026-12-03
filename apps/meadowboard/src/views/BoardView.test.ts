@@ -237,4 +237,22 @@ describe('BoardView filters', () => {
     expect(tab.attributes('href')).toBe('/projects/WEB?q=copy&cycle=c1');
     wrapper.unmount();
   });
+
+  it('filters cards by label and keeps it when switching to the list', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/board?label=l1',
+      records: [
+        ...records.map((r) =>
+          r.kind === 'item' && r.record.id === 'i3'
+            ? { ...r, record: { ...r.record, label_ids: ['l1'] } }
+            : r,
+        ),
+        { kind: 'label', record: { id: 'l1', project_id: 'p1', name: 'Bug', color: 'red' } },
+      ],
+    });
+    expect(columnsOf(wrapper).map((c) => c.cards)).toEqual([[], [], ['Buy domain']]);
+    const tab = wrapper.findAll('a').find((a) => a.text() === 'List')!;
+    expect(tab.attributes('href')).toBe('/projects/WEB?label=l1');
+    wrapper.unmount();
+  });
 });

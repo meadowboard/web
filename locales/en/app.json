@@ -290,5 +290,7 @@
   "projects.progressEmpty": "No items yet",
   "item.history.created": "Created",
   "item.history.updated": "Last changed",
-  "item.history.createdBy": "{date} by {name}"
+  "item.history.createdBy": "{date} by {name}",
+  "items.filter.labelSelect": "Label",
+  "items.filter.allLabels": "All labels"
 }

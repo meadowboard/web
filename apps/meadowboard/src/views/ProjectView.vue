@@ -48,6 +48,8 @@ const {
   search,
   cycleFilter,
   cycles,
+  labelFilter,
+  labels,
   matches,
   filtering: filteringShared,
 } = useItemFilters(project);
@@ -168,6 +170,15 @@ usePageTitle(() => project.value?.name ?? t('notFound.heading'));
           <option :value="NO_CYCLE">{{ t('items.filter.noCycle') }}</option>
           <option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
             {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
+          </option>
+        </select>
+      </div>
+      <div v-if="labels.length > 0 || labelFilter" class="field">
+        <label :for="`${filterId}-label`">{{ t('items.filter.labelSelect') }}</label>
+        <select :id="`${filterId}-label`" v-model="labelFilter">
+          <option value="">{{ t('items.filter.allLabels') }}</option>
+          <option v-for="label in labels" :key="label.id" :value="label.id">
+            {{ label.name }}
           </option>
         </select>
       </div>
