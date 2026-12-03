@@ -6,7 +6,7 @@ const records = [
   { kind: 'project', record: { id: 'p2', key: 'API', name: 'API', archived_at: null } },
   ...(
     [
-      ['s1', 'status.default.todo', null, 'todo', 0],
+      ['s1', 'status.todo', null, 'todo', 0],
       ['s2', null, 'Doing', 'in_progress', 1],
     ] as const
   ).map(([id, name_key, name, category, position]) => ({

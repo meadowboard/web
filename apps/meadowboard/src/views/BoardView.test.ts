@@ -5,9 +5,9 @@ const records = [
   { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
   ...(
     [
-      ['s1', 'status.default.todo', null, 'todo', 0],
+      ['s1', 'status.todo', null, 'todo', 0],
       ['s2', null, 'Doing', 'in_progress', 1],
-      ['s3', 'status.default.done', null, 'done', 2],
+      ['s3', 'status.done', null, 'done', 2],
     ] as const
   ).map(([id, name_key, name, category, position]) => ({
     kind: 'status',
