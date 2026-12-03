@@ -49,3 +49,37 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: sort the list by a column and back to the manual order', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const priority = page.getByRole('columnheader', { name: 'Priority' });
+  const button = priority.getByRole('button', { name: 'Priority' });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(priority).toHaveAttribute('aria-sort', 'ascending');
+  await expect(page.getByRole('status')).toHaveText('Sorted by Priority, ascending.');
+  await expect(button).toBeFocused();
+  await expect(page).toHaveURL(/sort=priority/);
+  const first = page.getByRole('rowheader').first();
+  const ascendingFirst = await first.textContent();
+
+  await page.keyboard.press('Enter');
+  await expect(priority).toHaveAttribute('aria-sort', 'descending');
+  await expect(first).not.toHaveText(ascendingFirst ?? '');
+  await page.reload();
+  await expect(page.getByRole('columnheader', { name: 'Priority' })).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  );
+  await page.getByRole('button', { name: 'Priority' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('columnheader', { name: 'Priority' })).not.toHaveAttribute(
+    'aria-sort',
+  );
+  await expect(page.getByRole('status')).toHaveText(
+    'Sorting removed. Items are in their manual order.',
+  );
+  await expectNoAxeViolations(page);
+});
