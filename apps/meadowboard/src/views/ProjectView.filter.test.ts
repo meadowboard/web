@@ -24,6 +24,23 @@ const records = [
   })),
 ];
 
+const withCycles = [
+  ...records.map((r) =>
+    r.kind === 'item' && r.record.id !== 'i2'
+      ? { ...r, record: { ...r.record, cycle_id: r.record.id === 'i1' ? 'c1' : 'c2' } }
+      : r,
+  ),
+  ...(
+    [
+      ['c1', 'Sprint 1', '2026-12-01'],
+      ['c2', 'Sprint 2', '2026-12-15'],
+    ] as const
+  ).map(([id, name, starts_on]) => ({
+    kind: 'cycle',
+    record: { id, project_id: 'p1', name, starts_on, ends_on: starts_on, version: 1 },
+  })),
+];
+
 const titles = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
   wrapper.findAll('tbody th').map((th) => th.text());
 
@@ -53,5 +70,30 @@ describe('list filters', () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB?q=zzz', records });
     expect(wrapper.find('table').exists()).toBe(false);
     expect(wrapper.text()).toContain('No items match these filters.');
+  });
+
+  it('filters by cycle or by no cycle, and keeps the filter in the URL', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: withCycles });
+    const select = wrapper.get('select[id$="-cycle"]');
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'All cycles',
+      'No cycle',
+      'Sprint 1 (Dec 1, 2026)',
+      'Sprint 2 (Dec 15, 2026)',
+    ]);
+    await select.setValue('c2');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Write tests']);
+    expect(router.currentRoute.value.query).toEqual({ cycle: 'c2' });
+    await select.setValue('none');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Pick font']);
+    wrapper.unmount();
+  });
+
+  it('offers no cycle filter when the project has no cycles', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    expect(wrapper.find('select[id$="-cycle"]').exists()).toBe(false);
+    wrapper.unmount();
   });
 });

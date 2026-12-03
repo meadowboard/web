@@ -265,5 +265,8 @@
   "item.move.project": "Project",
   "item.move.cancel": "Cancel",
   "item.move.confirm": "Move item",
-  "item.move.moved": "Moved {title} to {project}."
+  "item.move.moved": "Moved {title} to {project}.",
+  "items.filter.cycle": "Cycle",
+  "items.filter.allCycles": "All cycles",
+  "items.filter.noCycle": "No cycle"
 }
