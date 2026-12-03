@@ -15,6 +15,7 @@ import {
 } from '../workspace/index.ts';
 import ItemComments from './ItemComments.vue';
 import ItemLinks from './ItemLinks.vue';
+import MoveItemDialog from './MoveItemDialog.vue';
 import { cycleDates, useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
@@ -81,6 +82,11 @@ function base(): { base?: Record<string, unknown> } {
 
 const router = useRouter();
 const confirmingDelete = ref(false);
+const moving = ref(false);
+// Items can move to any other project that isn't archived.
+const moveTargets = computed(() =>
+  projects.value.filter((p) => p.id !== project.value?.id && !p.archived_at),
+);
 
 async function deleteItem() {
   const current = item.value;
@@ -324,6 +330,9 @@ async function setPriority(event: Event) {
           </div>
         </fieldset>
         <div v-if="!archived" class="danger">
+          <MbButton v-if="moveTargets.length > 0" variant="secondary" @click="moving = true">{{
+            t('item.move.button')
+          }}</MbButton>
           <MbButton variant="secondary" @click="confirmingDelete = true">{{
             t('item.delete.button')
           }}</MbButton>
@@ -343,6 +352,7 @@ async function setPriority(event: Event) {
         <MbButton @click="deleteItem">{{ t('item.delete.confirm') }}</MbButton>
       </template>
     </MbDialog>
+    <MoveItemDialog v-if="!archived" v-model:open="moving" :item="item" :targets="moveTargets" />
   </template>
   <NotFoundView v-else />
 </template>
@@ -391,6 +401,9 @@ h1 {
 }
 
 .danger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
   padding-block-start: var(--mb-space-4);
   border-block-start: 1px solid var(--mb-color-border);
 }
