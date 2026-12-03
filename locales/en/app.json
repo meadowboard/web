@@ -264,7 +264,7 @@
   "links.relation.duplicated_by": "Duplicated by",
   "links.field.relation": "Relation",
   "links.field.item": "Item",
-  "links.field.itemHelp": "Its reference, such as WEB-12.",
+  "links.field.itemHelp": "Its reference, such as WEB-12, or words from its title.",
   "links.add": "Add link",
   "links.remove": "Remove link",
   "links.added": "Linked: {relation} {title}.",

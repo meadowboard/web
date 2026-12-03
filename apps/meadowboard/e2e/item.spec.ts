@@ -224,7 +224,7 @@ test('keyboard only: link items, follow the link, and remove it', async ({ page 
   await relation.focus();
   await relation.selectOption('blocked_by');
   await page.keyboard.press('Tab');
-  await expect(links.getByRole('textbox', { name: 'Item' })).toBeFocused();
+  await expect(links.getByRole('combobox', { name: 'Item' })).toBeFocused();
   await page.keyboard.type('web-4');
   await page.keyboard.press('Enter');
 
@@ -241,8 +241,26 @@ test('keyboard only: link items, follow the link, and remove it', async ({ page 
   await remove.focus();
   await page.keyboard.press('Enter');
   await expect(otherLinks.getByText('No linked items.')).toBeVisible();
-  await expect(otherLinks.getByRole('textbox', { name: 'Item' })).toBeFocused();
+  await expect(otherLinks.getByRole('combobox', { name: 'Item' })).toBeFocused();
   await expectNoAxeViolations(page);
+});
+
+test('keyboard only: find the item to link by its title', async ({ page }) => {
+  await openItem(page);
+  const links = page.getByRole('region', { name: 'Links' });
+  const field = links.getByRole('combobox', { name: 'Item' });
+  await field.focus();
+  await page.keyboard.type('domain');
+  await expect(links.getByRole('listbox').getByRole('option')).toHaveText([
+    'WEB-4 Register the domain',
+  ]);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveValue('WEB-4');
+  await expect(field).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Enter');
+  await expect(links.getByRole('link', { name: 'Register the domain' })).toBeVisible();
+  await expect(field).toHaveValue('');
 });
 
 test('keyboard only: move an item to another project', async ({ page }) => {
