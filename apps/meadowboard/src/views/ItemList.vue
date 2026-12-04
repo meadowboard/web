@@ -3,7 +3,8 @@ import { announce, MbIcon, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
-import type { Actor, Item, Label, Project, Status } from '../workspace/index.ts';
+import type { Actor, Cycle, Item, Label, Project, Status } from '../workspace/index.ts';
+import { cycleDates } from './cycles.ts';
 import { isApple } from '../undo.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { stepMove, type ItemMove, type MoveStep } from './list-moves.ts';
@@ -44,6 +45,12 @@ const props = defineProps<{
   /** The name of the field the list is sorted by, if any: rows can then only be moved after
    * switching back to the manual order. */
   sortedBy?: string;
+  /**
+   * Groups by cycle instead of status: one section per cycle given, in that order and shown even
+   * when empty, then "No cycle" for the rest. Moving a row past a section's edge moves it into
+   * the neighbouring section.
+   */
+  cycles?: Cycle[];
 }>();
 const emit = defineEmits<{ toggle: [item: Item, checked: boolean] }>();
 
@@ -55,20 +62,53 @@ const id = useId();
 const FOLDED = new Set(['done', 'cancelled']);
 const toggled = ref(new Set<string>());
 
-const groups = computed(() => {
+interface Group {
+  key: string;
+  status?: Status;
+  /** In a list grouped by cycle: the cycle, or null for "No cycle". */
+  cycle?: Cycle | null;
+  items: Item[];
+}
+
+/** The key of the "No cycle" section. */
+const NO_CYCLE = 'no-cycle';
+
+const groups = computed<Group[]>(() => {
+  if (props.cycles) {
+    const byCycle = new Map<string, Item[]>();
+    const known = new Set(props.cycles.map((cycle) => cycle.id));
+    for (const item of props.items) {
+      const key = item.cycle_id && known.has(item.cycle_id) ? item.cycle_id : NO_CYCLE;
+      byCycle.set(key, [...(byCycle.get(key) ?? []), item]);
+    }
+    return [
+      ...props.cycles.map((cycle) => ({
+        key: cycle.id,
+        cycle,
+        items: byCycle.get(cycle.id) ?? [],
+      })),
+      { key: NO_CYCLE, cycle: null, items: byCycle.get(NO_CYCLE) ?? [] },
+    ];
+  }
   const known = new Set(props.statuses.map((status) => status.id));
   const byStatus = new Map<string, Item[]>();
   for (const item of props.items) {
     const key = known.has(item.status_id) ? item.status_id : '';
     byStatus.set(key, [...(byStatus.get(key) ?? []), item]);
   }
-  const list: { key: string; status?: Status; items: Item[] }[] = props.statuses
+  const list: Group[] = props.statuses
     .map((status) => ({ key: status.id, status, items: byStatus.get(status.id) ?? [] }))
     .filter((group) => group.items.length > 0);
   const unknown = byStatus.get('');
   if (unknown) list.push({ key: '', items: unknown });
   return list;
 });
+
+/** A group's name, as its heading says it and announcements use it. */
+function groupName(group: Group | undefined): string {
+  if (group?.cycle !== undefined) return group.cycle ? group.cycle.name : t('items.group.noCycle');
+  return statusName(i18n, group?.status);
+}
 
 function isOpen(key: string, status?: Status): boolean {
   const folded = !props.expandAll && FOLDED.has(status?.category ?? '');
@@ -115,12 +155,14 @@ const groupOf = (item: Item) => groups.value.find((g) => g.items.some((i) => i.i
 
 /** The row's menu: moves that can't go further are unavailable, and all are while sorted. */
 function menuItems(item: Item) {
-  const group = groupOf(item)?.items ?? [];
+  const group = groupOf(item);
   return STEPS.map((step) => ({
     id: step,
     label: t(`items.move.${step}`),
     ...STEP_KEYS[step],
-    disabled: Boolean(props.sortedBy) || !stepMove(group, item, step),
+    disabled:
+      Boolean(props.sortedBy) ||
+      !(stepMove(group?.items ?? [], item, step) ?? crossMove(group, item, step)),
   }));
 }
 
@@ -132,11 +174,11 @@ async function moveBy(item: Item, step: MoveStep) {
     return;
   }
   const group = groupOf(item);
-  const move = group && stepMove(group.items, item, step);
+  const move = (group && stepMove(group.items, item, step)) ?? crossMove(group, item, step);
   if (!move) {
     announce(
       t(step === 'up' || step === 'top' ? 'items.move.atTop' : 'items.move.atBottom', {
-        group: statusName(i18n, group?.status),
+        group: groupName(group),
       }),
     );
     return;
@@ -145,6 +187,21 @@ async function moveBy(item: Item, step: MoveStep) {
   await props.move(move);
   await nextTick();
   if (hadFocus) titleOf(item.id)?.focus();
+}
+
+/**
+ * In a list grouped by cycle, a step past the edge of a section moves the item into the
+ * neighbouring one: up from the top lands at the end of the section above, down from the
+ * bottom at the start of the section below. Undefined at the list's ends, or by status.
+ */
+function crossMove(group: Group | undefined, item: Item, step: MoveStep): ItemMove | undefined {
+  if (!group || group.cycle === undefined || (step !== 'up' && step !== 'down')) return undefined;
+  const index = groups.value.indexOf(group);
+  const next = groups.value[index + (step === 'up' ? -1 : 1)];
+  if (!next) return undefined;
+  // Ranks are the project's one order, so "first" in the project is first in any section.
+  const after = step === 'up' ? (next.items.at(-1) ?? null) : null;
+  return { item, statusId: item.status_id, cycleId: next.cycle?.id ?? null, after };
 }
 
 function titleOf(id: string) {
@@ -159,16 +216,21 @@ function onMenu(item: Item, step: string) {
 function onDrop(id: string, drop: DropTarget) {
   const item = props.items.find((i) => i.id === id);
   const group = groups.value.find((g) => g.key === drop.groupKey);
-  if (!item || !group?.status || !props.move) return;
+  if (!item || !group || !props.move) return;
+  if (group.cycle === undefined && !group.status) return;
   const others = group.items.filter((i) => i.id !== id);
   const index = drop.beforeId ? others.findIndex((i) => i.id === drop.beforeId) : others.length;
   const after = others[index - 1] ?? null;
-  const sameGroup = group.status.id === item.status_id;
+  const sameGroup = group.items.some((i) => i.id === id);
   if (sameGroup) {
     const current = group.items.findIndex((i) => i.id === id);
     if ((group.items[current - 1]?.id ?? null) === (after?.id ?? null)) return;
   }
-  void props.move({ item, statusId: group.status.id, after });
+  void props.move(
+    group.cycle === undefined
+      ? { item, statusId: group.status!.id, after }
+      : { item, statusId: item.status_id, cycleId: group.cycle?.id ?? null, after },
+  );
 }
 
 const drag = useRowDrag({
@@ -260,7 +322,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
       :key="group.key"
       class="group"
       :class="{
-        'drop-into': drag.target.value?.groupKey === group.key && !isOpen(group.key, group.status),
+        'drop-into':
+          drag.target.value?.groupKey === group.key &&
+          (!isOpen(group.key, group.status) || group.items.length === 0),
       }"
       :data-group-key="group.key"
       :aria-labelledby="`${id}-${group.key}-heading`"
@@ -274,14 +338,33 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           @click="toggleGroup(group.key)"
         >
           <MbIcon name="chevron-end" class="group-chevron" />
-          <StatusGlyph :category="group.status?.category ?? ''" />
-          <span class="group-name">{{ statusName(i18n, group.status) }}</span>
+          <MbIcon v-if="group.cycle" name="cycle" class="group-icon" />
+          <span
+            v-else-if="group.cycle === null"
+            class="group-icon no-cycle"
+            aria-hidden="true"
+          ></span>
+          <StatusGlyph v-else :category="group.status?.category ?? ''" />
+          <span class="group-name">{{ groupName(group) }}</span>
+          <span v-if="group.cycle" class="group-dates">{{ cycleDates(i18n, group.cycle) }}</span>
           <span class="group-count">{{
             t('items.group.count', { count: group.items.length })
           }}</span>
         </button>
       </h2>
-      <ul :id="`${id}-${group.key}-rows`" class="rows" :hidden="!isOpen(group.key, group.status)">
+      <p
+        v-if="group.items.length === 0 && isOpen(group.key, group.status)"
+        :id="`${id}-${group.key}-rows`"
+        class="group-empty"
+      >
+        {{ t('items.group.empty') }}
+      </p>
+      <ul
+        v-else
+        :id="`${id}-${group.key}-rows`"
+        class="rows"
+        :hidden="!isOpen(group.key, group.status)"
+      >
         <li
           v-for="item in group.items"
           :key="item.id"
@@ -438,6 +521,32 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 [dir='rtl'] .group-toggle[aria-expanded='true'] .group-chevron {
   transform: scaleX(-1) rotate(90deg);
+}
+
+.group-icon,
+.group-dates {
+  color: var(--mb-color-text-subtle);
+}
+
+.group-icon.no-cycle {
+  box-sizing: border-box;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 1.5px dashed currentColor;
+  border-radius: 50%;
+}
+
+.group-dates {
+  font-size: var(--mb-font-size-xs);
+  font-weight: 400;
+}
+
+.group-empty {
+  margin: 0;
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-page-gutter, var(--mb-space-3));
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-sm);
 }
 
 .group-count {

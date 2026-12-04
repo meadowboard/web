@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
-import { useRecent, type RecentTarget } from '../recent.ts';
+import { routeOfView, useRecent, type RecentTarget } from '../recent.ts';
 import {
   compareRank,
   useEngine,
@@ -82,13 +82,15 @@ const recent = computed(() => {
     .slice(0, RECENT_LIMIT);
 });
 
+const VIEW_ICONS = { list: 'layout-list', board: 'layout-board', backlog: 'inbox' } as const;
+
 /** What the person opened lately on this device, for a quick way back. */
 const opened = useRecent(6);
 const openedLink = (visit: RecentTarget) =>
   visit.kind === 'item'
     ? itemLink(visit.item)
     : {
-        name: visit.kind === 'list' ? 'project' : 'board',
+        name: routeOfView(visit.kind),
         params: { projectKey: visit.project.key },
       };
 
@@ -143,7 +145,7 @@ function ago(iso: string): string {
             <span class="where">{{ visit.project.name }}</span>
           </template>
           <template v-else>
-            <MbIcon :name="visit.kind === 'list' ? 'layout-list' : 'layout-board'" />
+            <MbIcon :name="VIEW_ICONS[visit.kind]" />
             <span class="reference" translate="no">{{ visit.project.key }}</span>
             <RouterLink class="title" :to="openedLink(visit)">{{
               t('home.openedView', {

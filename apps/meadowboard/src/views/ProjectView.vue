@@ -12,6 +12,7 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import { useProjectCycles } from './cycles.ts';
 import ItemList from './ItemList.vue';
 import type { ItemMove } from './list-moves.ts';
 import { useOpenBlockers } from './blockers.ts';
@@ -22,7 +23,15 @@ import ProjectHeader from './ProjectHeader.vue';
 import { statusName } from './status-name.ts';
 import ViewBar from './ViewBar.vue';
 
-const props = defineProps<{ projectKey: string }>();
+const props = defineProps<{
+  projectKey: string;
+  /**
+   * The project's Backlog, a built-in view: work not started yet (backlog and to do) that is in
+   * no cycle or in an open one, in manual order, in one section per open cycle and a last "No
+   * cycle" section when the project uses cycles.
+   */
+  backlog?: boolean;
+}>();
 const i18n = useI18n();
 const { t } = i18n;
 
@@ -31,9 +40,32 @@ const allItems = useRecords<Item>('item');
 const statuses = useRecords<Status>('status');
 
 const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
-const items = computed(() =>
+const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
+const projectItems = computed(() =>
   allItems.value.filter((item) => item.project_id === project.value?.id).toSorted(compareRank),
 );
+const projectCycles = useProjectCycles(() => project.value?.id);
+/** A cycle is open until the end of its last day: today's date, read on the device. */
+const today = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+/** In the Backlog of a project that uses cycles: its open cycles, in date order. */
+const openCycles = computed(() =>
+  props.backlog && projectCycles.value.length > 0
+    ? projectCycles.value.filter((cycle) => cycle.ends_on >= today())
+    : undefined,
+);
+const BACKLOG_CATEGORIES = new Set(['backlog', 'todo']);
+const items = computed(() => {
+  if (!props.backlog) return projectItems.value;
+  const open = openCycles.value && new Set(openCycles.value.map((cycle) => cycle.id));
+  return projectItems.value.filter(
+    (item) =>
+      BACKLOG_CATEGORIES.has(statusById.value.get(item.status_id)?.category ?? '') &&
+      (!open || !item.cycle_id || open.has(item.cycle_id)),
+  );
+});
 const { ofItem } = useItemLabels();
 const projectStatuses = computed(() =>
   statuses.value
@@ -41,7 +73,6 @@ const projectStatuses = computed(() =>
     .toSorted((a, b) => a.position - b.position),
 );
 
-const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
 const engine = useEngine();
 const bulkId = useId();
 
@@ -58,6 +89,8 @@ const blockersOf = useOpenBlockers();
 const SORT_COLUMNS = ['id', 'title', 'assignee', 'priority'] as const;
 type SortColumn = (typeof SORT_COLUMNS)[number];
 const sort = computed(() => {
+  // The Backlog is the plan, so it is always in the manual order.
+  if (props.backlog) return undefined;
   const value = queryValue('sort');
   const descending = value.startsWith('-');
   const column = (descending ? value.slice(1) : value) as SortColumn;
@@ -180,9 +213,11 @@ function toggle(item: Item, checked: boolean) {
 
 const listLabel = computed(() =>
   project.value
-    ? filtering.value
-      ? t('items.captionFiltered', { project: project.value.name, count: filtered.value.length })
-      : t('items.caption', { project: project.value.name, count: items.value.length })
+    ? props.backlog
+      ? t('items.backlogCaption', { project: project.value.name, count: filtered.value.length })
+      : filtering.value
+        ? t('items.captionFiltered', { project: project.value.name, count: filtered.value.length })
+        : t('items.caption', { project: project.value.name, count: items.value.length })
     : '',
 );
 
@@ -195,7 +230,9 @@ const sortedBy = computed(() => (sort.value ? t(`items.column.${sort.value.colum
  * `setStatus` when it was dropped there. Announces where it went and offers Undo, which puts it
  * back in its old status after the item that was before it.
  */
-async function moveItem({ item, statusId, after }: ItemMove) {
+async function moveItem(move: ItemMove) {
+  if (move.cycleId !== undefined) return moveInBacklog(move);
+  const { item, statusId, after } = move;
   const sameStatus = items.value.filter((other) => other.status_id === item.status_id);
   const index = sameStatus.findIndex((other) => other.id === item.id);
   const before = sameStatus[index - 1]?.id ?? null;
@@ -211,16 +248,55 @@ async function moveItem({ item, statusId, after }: ItemMove) {
   }
   await engine.mutate('moveItem', { item_id: item.id, after_item_id: after?.id ?? null });
   const group = statusName(i18n, statusById.value.get(statusId));
+  announceMove(item, after, group, async () => {
+    if (changesStatus) await engine.mutate('setStatus', { item_id: item.id, status_id: oldStatus });
+    await engine.mutate('moveItem', { item_id: item.id, after_item_id: before });
+  });
+}
+
+/** The cycle section an item is in on the Backlog: its open cycle, or none. */
+function sectionOf(item: Item): string | null {
+  return item.cycle_id && openCycles.value?.some((c) => c.id === item.cycle_id)
+    ? item.cycle_id
+    : null;
+}
+
+/**
+ * Moves an item on the Backlog: into another cycle section first with `updateItemFields`
+ * (`cycle_id`), then to its slot with `moveItem`. Undo puts back both.
+ */
+async function moveInBacklog({ item, cycleId = null, after }: ItemMove) {
+  const section = sectionOf(item);
+  const sameSection = items.value.filter((other) => sectionOf(other) === section);
+  const index = sameSection.findIndex((other) => other.id === item.id);
+  const before = sameSection[index - 1]?.id ?? null;
+  const oldCycle = item.cycle_id ?? null;
+  const changesCycle = cycleId !== section;
+  if (changesCycle) {
+    const confirmed = engine.getConfirmed('item', item.id);
+    await engine.mutate(
+      'updateItemFields',
+      { item_id: item.id, fields: { cycle_id: cycleId } },
+      typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
+    );
+  }
+  await engine.mutate('moveItem', { item_id: item.id, after_item_id: after?.id ?? null });
+  const group = cycleId
+    ? (openCycles.value?.find((c) => c.id === cycleId)?.name ?? '')
+    : t('items.group.noCycle');
+  announceMove(item, after, group, async () => {
+    if (changesCycle)
+      await engine.mutate('updateItemFields', { item_id: item.id, fields: { cycle_id: oldCycle } });
+    await engine.mutate('moveItem', { item_id: item.id, after_item_id: before });
+  });
+}
+
+/** Says where a moved item went and offers Undo. */
+function announceMove(item: Item, after: Item | null, group: string, undo: () => Promise<void>) {
   const message = after
     ? t('items.move.after', { item: referenceOf(item), other: referenceOf(after), group })
     : t('items.move.first', { item: referenceOf(item), group });
-  offerUndo(t, message, {
-    undo: async () => {
-      if (changesStatus)
-        await engine.mutate('setStatus', { item_id: item.id, status_id: oldStatus });
-      await engine.mutate('moveItem', { item_id: item.id, after_item_id: before });
-    },
-  });
+  offerUndo(t, message, { undo });
 }
 
 const selectedItems = computed(() => filtered.value.filter((i) => selected.value.has(i.id)));
@@ -330,13 +406,13 @@ async function applyAssignee() {
 <template>
   <template v-if="project">
     <ProjectHeader :project="project" />
-    <p v-if="items.length === 0" class="empty">{{ t('items.empty') }}</p>
+    <p v-if="projectItems.length === 0" class="empty">{{ t('items.empty') }}</p>
     <ViewBar
       v-else
       :project="project"
       :statuses="projectStatuses"
       with-status
-      :display="displayItems"
+      :display="backlog ? undefined : displayItems"
       @cleared="onCleared"
       @display="onDisplay"
     />
@@ -407,11 +483,17 @@ async function applyAssignee() {
         <MbButton variant="secondary" @click="clearSelection">{{ t('items.bulk.clear') }}</MbButton>
       </template>
     </div>
-    <p v-if="items.length > 0 && filtered.length === 0" class="empty">
+    <p v-if="items.length > 0 && filtered.length === 0 && !openCycles" class="empty">
       {{ t('items.filter.none') }}
     </p>
+    <p
+      v-else-if="backlog && projectItems.length > 0 && items.length === 0 && !openCycles"
+      class="empty"
+    >
+      {{ t('items.backlogEmpty') }}
+    </p>
     <ItemList
-      v-else-if="filtered.length > 0"
+      v-else-if="filtered.length > 0 || (openCycles && projectItems.length > 0)"
       :project="project"
       :items="filtered"
       :statuses="projectStatuses"
@@ -424,6 +506,7 @@ async function applyAssignee() {
       :expand-all="filtering"
       :move="archived ? undefined : moveItem"
       :sorted-by="sortedBy"
+      :cycles="openCycles"
       @toggle="toggle"
     />
   </template>

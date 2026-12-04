@@ -8,6 +8,11 @@ export interface ItemMove {
   item: Item;
   /** The status of the group it goes to (its own, unless dropped in another group). */
   statusId: string;
+  /**
+   * In a list grouped by cycle, the cycle of the group it goes to (null for "No cycle").
+   * Undefined in a list grouped by status.
+   */
+  cycleId?: string | null;
   /** The item it goes after, or null for the top of the group. */
   after: Item | null;
 }

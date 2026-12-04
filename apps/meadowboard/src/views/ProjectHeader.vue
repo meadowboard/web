@@ -133,6 +133,15 @@ async function onMore(id: string) {
       </li>
       <li>
         <RouterLink
+          :to="{ name: 'backlog', params: { projectKey: project.key }, query: sharedQuery }"
+          exact-active-class="current"
+        >
+          <MbIcon name="inbox" />
+          {{ t('views.backlog') }}
+        </RouterLink>
+      </li>
+      <li>
+        <RouterLink
           :to="{ name: 'board', params: { projectKey: project.key }, query: sharedQuery }"
           exact-active-class="current"
         >
