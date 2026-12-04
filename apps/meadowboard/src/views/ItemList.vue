@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/index.ts';
 import type { Actor, Item, Label, Project, Status } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { stepMove, type ItemMove, type MoveStep } from './list-moves.ts';
+import { useRowDrag, type DropTarget } from './row-drag.ts';
 import BlockedNote from './BlockedNote.vue';
 import LabelChips from './LabelChips.vue';
 import PriorityMark from './PriorityMark.vue';
@@ -143,6 +144,44 @@ function onMenu(item: Item, step: string) {
   void moveBy(item, step as MoveStep);
 }
 
+/** A pointer drop: the item goes before `beforeId` in the group, or to its end. */
+function onDrop(id: string, drop: DropTarget) {
+  const item = props.items.find((i) => i.id === id);
+  const group = groups.value.find((g) => g.key === drop.groupKey);
+  if (!item || !group?.status || !props.move) return;
+  const others = group.items.filter((i) => i.id !== id);
+  const index = drop.beforeId ? others.findIndex((i) => i.id === drop.beforeId) : others.length;
+  const after = others[index - 1] ?? null;
+  const sameGroup = group.status.id === item.status_id;
+  if (sameGroup) {
+    const current = group.items.findIndex((i) => i.id === id);
+    if ((group.items[current - 1]?.id ?? null) === (after?.id ?? null)) return;
+  }
+  void props.move({ item, statusId: group.status.id, after });
+}
+
+const drag = useRowDrag({
+  root,
+  enabled: () => Boolean(props.move),
+  blockedMessage: () =>
+    props.sortedBy ? t('items.move.sorted', { column: props.sortedBy }) : undefined,
+  onDrop,
+});
+const draggedItem = computed(() =>
+  drag.dragging.value ? props.items.find((i) => i.id === drag.dragging.value!.id) : undefined,
+);
+
+/** Where the drop line goes: above a row, or below the last row of a group. */
+function dropBefore(item: Item) {
+  return drag.target.value?.beforeId === item.id;
+}
+function dropAtEnd(group: { key: string; items: Item[] }, item: Item) {
+  const target = drag.target.value;
+  if (!target || target.groupKey !== group.key || target.beforeId !== null) return false;
+  const others = group.items.filter((i) => i.id !== drag.dragging.value?.id);
+  return others.at(-1)?.id === item.id;
+}
+
 function titleLinks(): HTMLAnchorElement[] {
   return [...(root.value?.querySelectorAll<HTMLAnchorElement>('a.title') ?? [])].filter(
     (link) => !link.closest('[hidden]'),
@@ -202,11 +241,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
     :aria-label="label"
     :style="{ '--ref-width': referenceWidth }"
     @keydown="onKeydown"
+    @pointerdown="drag.onPointerdown"
+    @dragstart.prevent
   >
     <section
       v-for="group in groups"
       :key="group.key"
       class="group"
+      :class="{
+        'drop-into': drag.target.value?.groupKey === group.key && !isOpen(group.key, group.status),
+      }"
+      :data-group-key="group.key"
       :aria-labelledby="`${id}-${group.key}-heading`"
     >
       <h2 :id="`${id}-${group.key}-heading`" class="group-header">
@@ -230,7 +275,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           v-for="item in group.items"
           :key="item.id"
           class="row"
-          :class="{ selected: selected.has(item.id), closed: closed(item) }"
+          :class="{
+            selected: selected.has(item.id),
+            closed: closed(item),
+            lifted: drag.dragging.value?.id === item.id,
+            'drop-before': dropBefore(item),
+            'drop-after': dropAtEnd(group, item),
+          }"
           :data-item-id="item.id"
         >
           <span class="slot select-slot">
@@ -262,6 +313,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           </span>
           <RouterLink
             class="title"
+            draggable="false"
             :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
             >{{ item.title }}</RouterLink
           >
@@ -297,6 +349,21 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
         </li>
       </ul>
     </section>
+    <div
+      v-if="drag.dragging.value && draggedItem"
+      class="drag-ghost"
+      aria-hidden="true"
+      :style="{
+        transform: `translate(${drag.dragging.value.x}px, ${drag.dragging.value.y}px)`,
+      }"
+    >
+      <span class="ghost-card">
+        <span v-if="reference(draggedItem)" class="reference" translate="no">{{
+          reference(draggedItem)
+        }}</span>
+        <span class="ghost-title">{{ draggedItem.title }}</span>
+      </span>
+    </div>
   </div>
 </template>
 
@@ -388,6 +455,96 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .row:hover {
   background-color: var(--mb-color-hover);
+}
+
+/* Rows are drag handles: no text selection or touch callout while pressing them. */
+.row {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+:global(.mb-dragging),
+:global(.mb-dragging *) {
+  cursor: grabbing !important;
+}
+
+/* The lifted row keeps its space as a sunken placeholder. */
+.row.lifted {
+  background-color: var(--mb-color-sunken, var(--mb-color-hover));
+}
+
+.row.lifted {
+  outline: 1px dashed var(--mb-color-text-subtle);
+  outline-offset: -1px;
+}
+
+.row.lifted .title {
+  color: var(--mb-color-text-muted);
+}
+
+/* The drop position: a line between rows. */
+.row.drop-before::before,
+.row.drop-after::before {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  block-size: 0.125rem;
+  background-color: var(--mb-color-accent);
+  content: '';
+  pointer-events: none;
+}
+
+.row.drop-before::before {
+  inset-block-start: -0.0625rem;
+}
+
+.row.drop-after::before {
+  inset-block-end: -0.0625rem;
+}
+
+/* Dropping on a folded group puts the item at its end. */
+.group.drop-into .group-toggle {
+  box-shadow: inset 0 0 0 0.125rem var(--mb-color-accent);
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  pointer-events: none;
+}
+
+.ghost-card {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  max-inline-size: 22rem;
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-3);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-3, var(--mb-shadow-2));
+  font-size: var(--mb-font-size-sm);
+  font-weight: 500;
+  transform: translate(0.75rem, -50%) rotate(1deg);
+}
+
+.ghost-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-card {
+    transform: translate(0.75rem, -50%);
+  }
+}
+
+:root[data-motion='reduced'] .ghost-card,
+:root[data-motion='off'] .ghost-card {
+  transform: translate(0.75rem, -50%);
 }
 
 /* A row with focus, such as an open menu, sits above the rows after it. */

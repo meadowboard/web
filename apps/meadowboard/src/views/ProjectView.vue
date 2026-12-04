@@ -181,20 +181,35 @@ const referenceOf = (item: Item) =>
 const sortedBy = computed(() => (sort.value ? t(`items.column.${sort.value.column}`) : undefined));
 
 /**
- * Moves an item in the manual order with `moveItem`, announces where it went and offers Undo,
- * which puts it back after the item that was before it in its status.
+ * Moves an item in the manual order with `moveItem`, and into another status group first with
+ * `setStatus` when it was dropped there. Announces where it went and offers Undo, which puts it
+ * back in its old status after the item that was before it.
  */
-async function moveItem({ item, after }: ItemMove) {
+async function moveItem({ item, statusId, after }: ItemMove) {
   const sameStatus = items.value.filter((other) => other.status_id === item.status_id);
   const index = sameStatus.findIndex((other) => other.id === item.id);
   const before = sameStatus[index - 1]?.id ?? null;
+  const oldStatus = item.status_id;
+  const changesStatus = statusId !== oldStatus;
+  if (changesStatus) {
+    const confirmed = engine.getConfirmed('item', item.id);
+    await engine.mutate(
+      'setStatus',
+      { item_id: item.id, status_id: statusId },
+      typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
+    );
+  }
   await engine.mutate('moveItem', { item_id: item.id, after_item_id: after?.id ?? null });
-  const group = statusName(i18n, statusById.value.get(item.status_id));
+  const group = statusName(i18n, statusById.value.get(statusId));
   const message = after
     ? t('items.move.after', { item: referenceOf(item), other: referenceOf(after), group })
     : t('items.move.first', { item: referenceOf(item), group });
   offerUndo(t, message, {
-    undo: () => engine.mutate('moveItem', { item_id: item.id, after_item_id: before }),
+    undo: async () => {
+      if (changesStatus)
+        await engine.mutate('setStatus', { item_id: item.id, status_id: oldStatus });
+      await engine.mutate('moveItem', { item_id: item.id, after_item_id: before });
+    },
   });
 }
 

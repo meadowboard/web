@@ -6,7 +6,7 @@ export type MoveStep = 'up' | 'down' | 'top' | 'bottom';
 /** Where a move puts an item: directly after `after` (an item of the same group), or first. */
 export interface ItemMove {
   item: Item;
-  /** The group's status. */
+  /** The status of the group it goes to (its own, unless dropped in another group). */
   statusId: string;
   /** The item it goes after, or null for the top of the group. */
   after: Item | null;
