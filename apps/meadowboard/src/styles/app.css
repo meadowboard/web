@@ -6,7 +6,7 @@
 
 select {
   box-sizing: border-box;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);
   border: 1px solid var(--mb-color-border);
@@ -42,7 +42,7 @@ input[type='radio'] {
   align-items: center;
   gap: var(--mb-space-2);
   box-sizing: border-box;
-  min-block-size: var(--mb-target-size-compact);
+  min-block-size: var(--mb-control-sm);
   max-inline-size: 100%;
   padding-inline: var(--mb-space-4) var(--mb-space-1);
   border: 1px solid var(--mb-color-border);
@@ -69,7 +69,7 @@ input[type='radio'] {
 
 .filters .field select,
 .filters .mb-text-field__input {
-  min-block-size: calc(var(--mb-target-size-compact) - 2px);
+  min-block-size: calc(var(--mb-control-sm) - 2px);
   min-inline-size: 0;
   padding-block: 0;
   padding-inline: var(--mb-space-1);

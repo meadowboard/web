@@ -65,8 +65,6 @@ h2 {
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-xs);
   font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .actor-list {
@@ -83,7 +81,7 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mb-space-1) var(--mb-space-3);
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-block: var(--mb-space-3);
   padding-inline: var(--mb-space-4);
   border: 1px solid var(--mb-color-hairline);

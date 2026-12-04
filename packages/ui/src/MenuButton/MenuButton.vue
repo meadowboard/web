@@ -187,7 +187,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   align-items: center;
   gap: var(--mb-space-2);
   box-sizing: border-box;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-5) var(--mb-space-4);
   border: 1px solid var(--mb-color-hairline);
@@ -225,8 +225,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 
 .mb-menu-button__trigger--quiet {
   justify-content: center;
-  min-block-size: var(--mb-target-size-compact);
-  min-inline-size: var(--mb-target-size-compact);
+  min-block-size: var(--mb-control-sm);
+  min-inline-size: var(--mb-control-sm);
   padding: 0;
   border-color: transparent;
   border-radius: var(--mb-radius-sm);
@@ -281,7 +281,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   font: inherit;
   font-size: var(--mb-font-size-sm);
   text-align: start;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-inline: var(--mb-space-3);
   border-inline-start: 3px solid transparent;
   border-radius: var(--mb-radius-sm);

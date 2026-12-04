@@ -78,7 +78,7 @@ function progressText(project: Project): string {
 .archived summary {
   display: flex;
   align-items: center;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   margin-block-end: var(--mb-space-2);
   font-weight: 600;
   cursor: pointer;
@@ -127,7 +127,7 @@ function progressText(project: Project): string {
   gap: var(--mb-space-4);
   box-sizing: border-box;
   block-size: 100%;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding: var(--mb-space-5);
   border: 1px solid var(--mb-color-hairline);
   border-radius: var(--mb-radius-lg);

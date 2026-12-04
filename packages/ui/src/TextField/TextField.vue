@@ -75,7 +75,7 @@ const describedBy = computed(
 
 .mb-text-field__input {
   box-sizing: border-box;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   inline-size: 100%;
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);

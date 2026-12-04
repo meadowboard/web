@@ -48,8 +48,8 @@ function onClick(event: MouseEvent) {
   justify-content: center;
   gap: var(--mb-space-2);
   box-sizing: border-box;
-  min-block-size: var(--mb-target-size);
-  min-inline-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
+  min-inline-size: var(--mb-control-md);
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-5);
   border: 1px solid transparent;
@@ -67,8 +67,8 @@ function onClick(event: MouseEvent) {
 }
 
 .mb-button--compact {
-  min-block-size: var(--mb-target-size-compact);
-  min-inline-size: var(--mb-target-size-compact);
+  min-block-size: var(--mb-control-sm);
+  min-inline-size: var(--mb-control-sm);
   padding-block: var(--mb-space-1);
   padding-inline: var(--mb-space-4);
 }

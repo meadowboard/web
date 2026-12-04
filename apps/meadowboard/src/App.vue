@@ -122,7 +122,7 @@ useRouter().afterEach(async (to, from) => {
   z-index: 20;
   display: inline-flex;
   align-items: center;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-inline: var(--mb-space-4);
   border-radius: var(--mb-radius-pill);
   background-color: var(--mb-color-highlight);
@@ -163,7 +163,7 @@ useRouter().afterEach(async (to, from) => {
   align-items: center;
   gap: var(--mb-space-2);
   align-self: flex-start;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-inline: var(--mb-space-2);
   border-radius: var(--mb-radius-sm);
   color: var(--mb-color-text);
@@ -202,7 +202,7 @@ useRouter().afterEach(async (to, from) => {
   display: flex;
   align-items: center;
   gap: var(--mb-space-3);
-  min-block-size: var(--mb-target-size-compact);
+  min-block-size: var(--mb-control-sm);
   padding-inline: var(--mb-space-3);
   border-radius: var(--mb-radius-sm);
   color: var(--mb-color-text);
@@ -327,7 +327,7 @@ useRouter().afterEach(async (to, from) => {
   }
 
   .app-nav a {
-    min-block-size: var(--mb-target-size);
+    min-block-size: var(--mb-control-md);
   }
 
   .project-nav {

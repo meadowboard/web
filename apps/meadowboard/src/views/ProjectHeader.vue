@@ -135,7 +135,7 @@ const sharedQuery = computed(() =>
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  min-block-size: var(--mb-target-size-compact);
+  min-block-size: var(--mb-control-sm);
   padding-inline: var(--mb-space-4);
   border: 1px solid transparent;
   border-radius: var(--mb-radius-pill);

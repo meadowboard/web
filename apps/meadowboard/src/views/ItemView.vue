@@ -508,8 +508,6 @@ h1 {
   margin: 0;
   font-size: var(--mb-font-size-xs);
   font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--mb-color-text-muted);
 }
 
@@ -531,14 +529,14 @@ h1 {
 }
 
 .description {
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
 }
 
 .field select,
 .field textarea {
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);
   border: 1px solid var(--mb-color-border);
@@ -572,7 +570,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
 }
 
 .choice input {
@@ -587,7 +585,7 @@ h1 {
   flex: 1;
   align-items: center;
   gap: var(--mb-space-2);
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
 }
 
 .swatch {

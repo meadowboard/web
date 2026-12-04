@@ -252,7 +252,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 
 .mb-combobox__input {
   box-sizing: border-box;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   inline-size: 100%;
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);
@@ -312,7 +312,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   align-items: baseline;
   gap: 0 var(--mb-space-2);
   box-sizing: border-box;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);
   border-inline-start: 3px solid transparent;

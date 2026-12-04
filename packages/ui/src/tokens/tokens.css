@@ -492,94 +492,179 @@
 }
 
 /*
- * Type: Geist for text, Bricolage Grotesque for page titles and large numbers, Geist Mono for
- * references such as APP-12. The app loads the font files; the fallbacks keep the same roles.
+ * Type: Geist for interface and body text, Bricolage Grotesque for the titles of top-level pages,
+ * empty states and large numbers only, Geist Mono for references such as APP-12, keyboard hints
+ * and counts. The app loads the font files; the fallbacks keep the same roles.
+ *
+ * Density: compact is the default, for dense lists and boards with a mouse and keyboard.
+ * Comfortable has larger text, 44px controls and 48px rows; it is the default on touch screens
+ * (`pointer: coarse`), and `data-density` on <html> overrides both. Density changes type and
+ * component sizes only: the spacing scale and radii stay the same, so the layout keeps its
+ * shape. Every control is at least 24px (WCAG 2.5.8).
  */
 :root {
   --mb-font-family: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mb-font-display: 'Bricolage Grotesque Variable', 'Geist Variable', system-ui, sans-serif;
   --mb-font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --mb-line-height: 1.45;
 
-  /*
-   * Density. Compact is the default: dense lists and boards for mouse and keyboard work.
-   * Comfortable restores larger type and 44px targets; it is the default on touch screens
-   * (`pointer: coarse`), and `data-density` on <html> overrides both.
-   * Every target stays at least 24px (WCAG 2.5.8).
-   */
-  --mb-font-size-xs: 0.75rem;
-  --mb-font-size-sm: 0.8125rem;
+  /* Type scale: sm is the interface default (rows, controls, menus); md is for prose. */
+  --mb-font-size-display-lg: 1.75rem;
+  --mb-line-height-display-lg: 1.1;
+  --mb-font-size-display: 1.375rem;
+  --mb-line-height-display: 1.15;
+  --mb-font-size-xl: 1.25rem;
+  --mb-line-height-xl: 1.25;
+  --mb-font-size-lg: 1rem;
+  --mb-line-height-lg: 1.3;
   --mb-font-size-md: 0.875rem;
-  --mb-font-size-lg: 1.0625rem;
-  --mb-font-size-xl: 1.375rem;
-  --mb-font-size-display: clamp(1.5rem, 1.25rem + 0.8vw, 1.875rem);
+  --mb-line-height-md: 1.55;
+  --mb-font-size-sm: 0.8125rem;
+  --mb-line-height-sm: 1.3;
+  --mb-font-size-xs: 0.75rem;
+  --mb-line-height-xs: 1.3;
+  --mb-font-size-2xs: 0.6875rem;
+  --mb-line-height-2xs: 1.2;
+  --mb-line-height: var(--mb-line-height-sm);
+  --mb-prose-width: 44rem;
 
+  /* One spacing scale on a 0.25rem grid, the same in every density. */
+  --mb-space-0-5: 0.125rem;
   --mb-space-1: 0.25rem;
+  --mb-space-1-5: 0.375rem;
   --mb-space-2: 0.5rem;
   --mb-space-3: 0.75rem;
-  --mb-space-4: 0.875rem;
-  --mb-space-5: 1rem;
-  --mb-space-6: 1.25rem;
-  --mb-space-8: 1.5rem;
-
-  --mb-radius-sm: 0.375rem;
-  --mb-radius-md: 0.5rem;
-  --mb-radius-lg: 0.75rem;
-  --mb-radius-pill: 999px;
-
-  /* Interactive targets: 32px, and 28px for controls in dense rows (filters, card menus). */
-  --mb-target-size: 2rem;
-  --mb-target-size-compact: 1.75rem;
-
-  --mb-focus-ring-width: 0.1875rem;
-  --mb-focus-ring-offset: 0.125rem;
-
-  --mb-duration-fast: 120ms;
-}
-
-/* Comfortable density: larger type and spacing, 44px targets (36px in dense rows). */
-@media (pointer: coarse) {
-  :root:not([data-density]) {
-    --mb-line-height: 1.5;
-    --mb-font-size-xs: 0.75rem;
-    --mb-font-size-sm: 0.875rem;
-    --mb-font-size-md: 1rem;
-    --mb-font-size-lg: 1.25rem;
-    --mb-font-size-xl: 1.75rem;
-    --mb-font-size-display: clamp(2rem, 1.4rem + 2vw, 2.75rem);
-    --mb-space-4: 1rem;
-    --mb-space-5: 1.25rem;
-    --mb-space-6: 1.5rem;
-    --mb-space-8: 2rem;
-    --mb-radius-sm: 0.5rem;
-    --mb-radius-md: 0.75rem;
-    --mb-radius-lg: 1.25rem;
-    --mb-target-size: 2.75rem;
-    --mb-target-size-compact: 2.25rem;
-  }
-}
-
-:root[data-density='comfortable'] {
-  --mb-line-height: 1.5;
-  --mb-font-size-xs: 0.75rem;
-  --mb-font-size-sm: 0.875rem;
-  --mb-font-size-md: 1rem;
-  --mb-font-size-lg: 1.25rem;
-  --mb-font-size-xl: 1.75rem;
-  --mb-font-size-display: clamp(2rem, 1.4rem + 2vw, 2.75rem);
   --mb-space-4: 1rem;
   --mb-space-5: 1.25rem;
   --mb-space-6: 1.5rem;
   --mb-space-8: 2rem;
+  --mb-space-10: 2.5rem;
+  --mb-space-12: 3rem;
+  --mb-space-16: 4rem;
+
+  /* Pills for things you press, rounded rectangles for things that contain. */
+  --mb-radius-xs: 0.25rem;
   --mb-radius-sm: 0.5rem;
   --mb-radius-md: 0.75rem;
-  --mb-radius-lg: 1.25rem;
-  --mb-target-size: 2.75rem;
-  --mb-target-size-compact: 2.25rem;
+  --mb-radius-lg: 1rem;
+  --mb-radius-xl: 1.25rem;
+  --mb-radius-pill: 999px;
+
+  /* Component sizes per density. */
+  --mb-control-sm: 1.5rem;
+  --mb-control-md: 1.75rem;
+  --mb-control-lg: 2rem;
+  --mb-row-height: 2.25rem;
+  --mb-card-padding: 0.625rem 0.75rem;
+  --mb-icon-size: 1rem;
+  --mb-avatar-xs: 1rem;
+  --mb-avatar-sm: 1.25rem;
+  --mb-avatar-md: 1.5rem;
+  --mb-avatar-lg: 2rem;
+  --mb-top-bar-height: 2.75rem;
+  --mb-view-bar-height: 2.5rem;
+  --mb-board-column-width: 17rem;
+  --mb-sidebar-width: 15rem;
+
+  /* Deprecated aliases, kept for one release. */
+  --mb-target-size: var(--mb-control-md);
+  --mb-target-size-compact: var(--mb-control-sm);
+
+  --mb-focus-ring-width: 0.125rem;
+  --mb-focus-ring-offset: 0.125rem;
+
+  /* Motion: things enter with ease-out and leave faster with ease-in. */
+  --mb-duration-instant: 80ms;
+  --mb-duration-fast: 140ms;
+  --mb-duration-medium: 220ms;
+  --mb-duration-slow: 320ms;
+  --mb-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --mb-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --mb-ease-standard: cubic-bezier(0.3, 0, 0.2, 1);
 }
 
+/* High contrast: a heavier focus ring. */
+@media (prefers-contrast: more) {
+  :root:not([data-theme]) {
+    --mb-focus-ring-width: 0.1875rem;
+  }
+}
+
+:root[data-theme^='high-contrast'] {
+  --mb-focus-ring-width: 0.1875rem;
+}
+
+/* Comfortable density. */
+@media (pointer: coarse) {
+  :root:not([data-density]) {
+    --mb-font-size-display-lg: 2rem;
+    --mb-line-height-display-lg: 1.1;
+    --mb-font-size-display: 1.625rem;
+    --mb-line-height-display: 1.15;
+    --mb-font-size-xl: 1.5rem;
+    --mb-line-height-xl: 1.25;
+    --mb-font-size-lg: 1.125rem;
+    --mb-line-height-lg: 1.3;
+    --mb-font-size-md: 1rem;
+    --mb-line-height-md: 1.55;
+    --mb-font-size-sm: 0.9375rem;
+    --mb-line-height-sm: 1.35;
+    --mb-font-size-xs: 0.8125rem;
+    --mb-line-height-xs: 1.35;
+    --mb-font-size-2xs: 0.75rem;
+    --mb-line-height-2xs: 1.2;
+    --mb-control-sm: 2.25rem;
+    --mb-control-md: 2.75rem;
+    --mb-control-lg: 3rem;
+    --mb-row-height: 3rem;
+    --mb-card-padding: 0.875rem 1rem;
+    --mb-icon-size: 1.25rem;
+    --mb-avatar-xs: 1.25rem;
+    --mb-avatar-sm: 1.5rem;
+    --mb-avatar-md: 1.75rem;
+    --mb-avatar-lg: 2.5rem;
+    --mb-top-bar-height: 3.25rem;
+    --mb-view-bar-height: 3.25rem;
+    --mb-board-column-width: 18.5rem;
+  }
+}
+
+:root[data-density='comfortable'] {
+  --mb-font-size-display-lg: 2rem;
+  --mb-line-height-display-lg: 1.1;
+  --mb-font-size-display: 1.625rem;
+  --mb-line-height-display: 1.15;
+  --mb-font-size-xl: 1.5rem;
+  --mb-line-height-xl: 1.25;
+  --mb-font-size-lg: 1.125rem;
+  --mb-line-height-lg: 1.3;
+  --mb-font-size-md: 1rem;
+  --mb-line-height-md: 1.55;
+  --mb-font-size-sm: 0.9375rem;
+  --mb-line-height-sm: 1.35;
+  --mb-font-size-xs: 0.8125rem;
+  --mb-line-height-xs: 1.35;
+  --mb-font-size-2xs: 0.75rem;
+  --mb-line-height-2xs: 1.2;
+  --mb-control-sm: 2.25rem;
+  --mb-control-md: 2.75rem;
+  --mb-control-lg: 3rem;
+  --mb-row-height: 3rem;
+  --mb-card-padding: 0.875rem 1rem;
+  --mb-icon-size: 1.25rem;
+  --mb-avatar-xs: 1.25rem;
+  --mb-avatar-sm: 1.5rem;
+  --mb-avatar-md: 1.75rem;
+  --mb-avatar-lg: 2.5rem;
+  --mb-top-bar-height: 3.25rem;
+  --mb-view-bar-height: 3.25rem;
+  --mb-board-column-width: 18.5rem;
+}
+
+/* Reduced motion: no movement; fades only, kept short. */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --mb-duration-fast: 0ms;
+    --mb-duration-fast: 80ms;
+    --mb-duration-medium: 80ms;
+    --mb-duration-slow: 80ms;
   }
 }

@@ -145,8 +145,6 @@ h2 {
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-xs);
   font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .setting {
@@ -323,7 +321,7 @@ input[type='radio'] {
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-block-size: calc(var(--mb-target-size) - 0.375rem);
+  min-block-size: calc(var(--mb-control-md) - 0.375rem);
   padding-inline: var(--mb-space-4);
   border: 1px solid transparent;
   border-radius: var(--mb-radius-pill);

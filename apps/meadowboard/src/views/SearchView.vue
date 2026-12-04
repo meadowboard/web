@@ -131,7 +131,7 @@ h1 {
 .results a {
   display: inline-flex;
   gap: var(--mb-space-2);
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   align-items: center;
   color: var(--mb-color-link);
 }

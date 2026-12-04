@@ -10,11 +10,12 @@ export const THEMES = [
 ] as const;
 
 /**
- * Minimum target sizes in CSS pixels for each density: regular controls, and controls in dense
- * rows. Both stay above the 24px minimum of WCAG 2.5.8; comfortable keeps the preferred 44px.
+ * Minimum target sizes in CSS pixels for each density: default controls (`--mb-control-md`) and
+ * controls in dense rows (`--mb-control-sm`). All stay at or above the 24px minimum of WCAG 2.5.8;
+ * comfortable keeps the preferred 44px.
  */
 export const DENSITIES = [
-  { density: 'compact', target: 32, dense: 28 },
+  { density: 'compact', target: 28, dense: 24 },
   { density: 'comfortable', target: 44, dense: 36 },
 ] as const;
 
