@@ -1,3 +1,4 @@
+import { clearRecent } from './recent.ts';
 import {
   cycleEffects,
   itemEffects,
@@ -30,6 +31,7 @@ export async function mountApp(
     actorId?: string;
   } = {},
 ) {
+  clearRecent();
   const engine = new SyncEngine({
     storage: new MemoryStorage(),
     effects: {

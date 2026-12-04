@@ -41,6 +41,42 @@ test('keyboard only: open a recently updated item', async ({ page }) => {
   await expect(page).toHaveURL(/\/projects\/WEB\/items\/i3$/);
 });
 
+test('keyboard only: what was opened shows on For you and first in the palette', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/projects/WEB/board');
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+  await page.goto('/projects/WEB/items/i2');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
+  ).toBeVisible();
+  await page.goto('/');
+  const opened = page.getByRole('region', { name: 'Recently opened' });
+  await expect(opened.getByRole('link')).toHaveText([
+    'Pick the hero illustration',
+    'Website · Board',
+  ]);
+  await page.reload();
+  await expect(opened.getByRole('link')).toHaveText([
+    'Pick the hero illustration',
+    'Website · Board',
+  ]);
+
+  await page.keyboard.press('ControlOrMeta+k');
+  const dialog = page.getByRole('dialog', { name: 'Go to' });
+  const recent = dialog.getByRole('group', { name: 'Recent' });
+  await expect(recent.getByRole('option')).toHaveText([
+    /^WEB-2 Pick the hero illustration Website · /,
+    'Website Board · Project WEB',
+  ]);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\/board$/);
+  await expectNoAxeViolations(page);
+});
+
 test('the sidebar links to teams and to people and agents', async ({ page }) => {
   await openApp(page);
   const nav = page.getByRole('navigation', { name: 'Main' });

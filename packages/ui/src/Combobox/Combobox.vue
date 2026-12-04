@@ -7,6 +7,8 @@ export interface ComboboxOption {
   label: string;
   /** Secondary text shown after the label, already translated. */
   description?: string;
+  /** Visible heading of the group this option belongs to. Consecutive options share a group. */
+  group?: string;
 }
 
 defineOptions({ inheritAttrs: false });
@@ -54,6 +56,26 @@ const describedBy = computed(
       .join(' ') || undefined,
 );
 const optionId = (index: number) => `${id}-option-${index}`;
+
+/** Runs of options with the same `group`, so each group renders under its heading. */
+const sections = computed(() => {
+  const result: {
+    label?: string;
+    labelId: string;
+    rows: { option: ComboboxOption; index: number }[];
+  }[] = [];
+  props.options.forEach((option, index) => {
+    const last = result.at(-1);
+    if (last && last.label === option.group) last.rows.push({ option, index });
+    else
+      result.push({
+        label: option.group,
+        labelId: `${id}-group-${result.length}`,
+        rows: [{ option, index }],
+      });
+  });
+  return result;
+});
 
 const open = ref(false);
 const active = ref(-1);
@@ -202,21 +224,38 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       @pointerdown.prevent
     >
       <li
-        v-for="(option, index) in options"
-        :id="optionId(index)"
-        :key="option.id"
-        role="option"
-        class="mb-combobox__option"
-        :aria-selected="index === active ? 'true' : undefined"
-        @click="choose(index)"
-        @pointermove="active = index"
+        v-for="section in sections"
+        :key="section.labelId"
+        :role="section.label ? 'group' : 'none'"
+        :aria-labelledby="section.label ? section.labelId : undefined"
+        class="mb-combobox__section"
       >
-        <span class="mb-combobox__option-label">{{ option.label }}</span>
-        <!-- A real space, so the accessible name doesn't run the two texts together. -->
-        <template v-if="option.description">{{ ' ' }}</template>
-        <span v-if="option.description" class="mb-combobox__option-description">
-          {{ option.description }}
-        </span>
+        <span
+          v-if="section.label"
+          :id="section.labelId"
+          class="mb-combobox__group-label"
+          aria-hidden="true"
+          >{{ section.label }}</span
+        >
+        <ul role="none" class="mb-combobox__options">
+          <li
+            v-for="{ option, index } in section.rows"
+            :id="optionId(index)"
+            :key="option.id"
+            role="option"
+            class="mb-combobox__option"
+            :aria-selected="index === active ? 'true' : undefined"
+            @click="choose(index)"
+            @pointermove="active = index"
+          >
+            <span class="mb-combobox__option-label">{{ option.label }}</span>
+            <!-- A real space, so the accessible name doesn't run the two texts together. -->
+            <template v-if="option.description">{{ ' ' }}</template>
+            <span v-if="option.description" class="mb-combobox__option-description">
+              {{ option.description }}
+            </span>
+          </li>
+        </ul>
       </li>
     </ul>
     <p
@@ -304,6 +343,21 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   /* The listbox is a flex item, where z-index applies even unpositioned. */
   z-index: auto;
   box-shadow: none;
+}
+
+.mb-combobox__options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-combobox__group-label {
+  display: block;
+  padding-block: var(--mb-space-2) var(--mb-space-1);
+  padding-inline: var(--mb-space-3);
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 600;
 }
 
 .mb-combobox__option {

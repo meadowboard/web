@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { MbIcon } from '@meadowboard/ui';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
+import { useRecent, type RecentTarget } from '../recent.ts';
 import {
   compareRank,
   useEngine,
@@ -80,6 +82,16 @@ const recent = computed(() => {
     .slice(0, RECENT_LIMIT);
 });
 
+/** What the person opened lately on this device, for a quick way back. */
+const opened = useRecent(6);
+const openedLink = (visit: RecentTarget) =>
+  visit.kind === 'item'
+    ? itemLink(visit.item)
+    : {
+        name: visit.kind === 'list' ? 'project' : 'board',
+        params: { projectKey: visit.project.key },
+      };
+
 const reference = (item: Item) => {
   const key = projectById.value.get(item.project_id)?.key;
   return item.number != null && key ? `${key}-${item.number}` : '';
@@ -113,6 +125,39 @@ function ago(iso: string): string {
     <p class="summary">
       {{ meActor ? t('home.summary', { count: openCount }) : t('home.signedOut') }}
     </p>
+
+    <section v-if="opened.length > 0" class="block" aria-labelledby="home-opened">
+      <h2 id="home-opened">{{ t('home.opened') }}</h2>
+      <ul class="rows">
+        <li v-for="visit in opened" :key="visit.key" class="row">
+          <template v-if="visit.kind === 'item'">
+            <StatusGlyph
+              v-if="statusById.get(visit.item.status_id)"
+              :category="statusById.get(visit.item.status_id)!.category"
+            />
+            <span v-if="statusById.get(visit.item.status_id)" class="mb-visually-hidden">{{
+              statusName(i18n, statusById.get(visit.item.status_id)!)
+            }}</span>
+            <span class="reference" translate="no">{{ reference(visit.item) }}</span>
+            <RouterLink class="title" :to="openedLink(visit)">{{ visit.item.title }}</RouterLink>
+            <span class="where">{{ visit.project.name }}</span>
+          </template>
+          <template v-else>
+            <MbIcon :name="visit.kind === 'list' ? 'layout-list' : 'layout-board'" />
+            <span class="reference" translate="no">{{ visit.project.key }}</span>
+            <RouterLink class="title" :to="openedLink(visit)">{{
+              t('home.openedView', {
+                project: visit.project.name,
+                view: t(`home.openedKind.${visit.kind}`),
+              })
+            }}</RouterLink>
+          </template>
+          <time class="when" :datetime="new Date(visit.at).toISOString()">{{
+            ago(new Date(visit.at).toISOString())
+          }}</time>
+        </li>
+      </ul>
+    </section>
 
     <section class="block" aria-labelledby="home-mine">
       <h2 id="home-mine">{{ t('home.mine') }}</h2>
