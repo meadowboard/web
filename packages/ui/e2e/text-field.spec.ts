@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoAxeViolations, openPlayground, THEMES } from './fixtures.ts';
+import { DENSITIES, expectNoAxeViolations, openPlayground, THEMES } from './fixtures.ts';
 
 test('typing updates the value and clicking the label focuses the input', async ({ page }) => {
   await openPlayground(page);
@@ -33,12 +33,14 @@ test('Tab moves through the fields and skips the disabled one', async ({ page })
   await expect(page.getByRole('textbox', { name: 'Project key' })).not.toBeFocused();
 });
 
-test('inputs are at least 44 CSS pixels tall', async ({ page }) => {
-  await openPlayground(page);
-  for (const input of await page.locator('#text-field .mb-text-field__input').all()) {
-    expect((await input.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  }
-});
+for (const { density, target } of DENSITIES) {
+  test(`inputs are at least ${target} CSS pixels tall (${density})`, async ({ page }) => {
+    await openPlayground(page, `?density=${density}`);
+    for (const input of await page.locator('#text-field .mb-text-field__input').all()) {
+      expect((await input.boundingBox())?.height).toBeGreaterThanOrEqual(target);
+    }
+  });
+}
 
 for (const theme of THEMES) {
   test(`text fields have no axe violations (${theme.name})`, async ({ page }) => {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoAxeViolations, openPlayground, THEMES } from './fixtures.ts';
+import { DENSITIES, expectNoAxeViolations, openPlayground, THEMES } from './fixtures.ts';
 
 test('keyboard only: open, move, typeahead and activate', async ({ page }) => {
   await openPlayground(page);
@@ -60,13 +60,17 @@ test('pointer: click opens, an item selects, clicking outside closes', async ({ 
   await expect(page.getByRole('menu')).toBeHidden();
 });
 
-test('the trigger and items are at least 44 CSS pixels tall', async ({ page }) => {
-  await openPlayground(page);
-  await page.getByRole('button', { name: 'Actions' }).click();
-  for (const target of await page.locator('#menu-button button').all()) {
-    expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  }
-});
+for (const { density, target } of DENSITIES) {
+  test(`the trigger and items are at least ${target} CSS pixels tall (${density})`, async ({
+    page,
+  }) => {
+    await openPlayground(page, `?density=${density}`);
+    await page.getByRole('button', { name: 'Actions' }).click();
+    for (const control of await page.locator('#menu-button button').all()) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(target);
+    }
+  });
+}
 
 for (const theme of THEMES) {
   test(`open menu has no axe violations (${theme.name})`, async ({ page }) => {

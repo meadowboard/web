@@ -204,8 +204,17 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
     border-color var(--mb-duration-fast);
 }
 
-.mb-menu-button__trigger--secondary:hover {
-  border-color: var(--mb-color-border);
+@media (hover: hover) {
+  .mb-menu-button__trigger--quiet:hover {
+    background-color: var(--mb-color-surface);
+    color: var(--mb-color-text);
+  }
+}
+
+@media (hover: hover) {
+  .mb-menu-button__trigger--secondary:hover {
+    border-color: var(--mb-color-border);
+  }
 }
 
 .mb-menu-button__trigger--primary {
@@ -226,7 +235,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   color: var(--mb-color-text-muted);
 }
 
-.mb-menu-button__trigger--quiet:hover,
 .mb-menu-button__trigger--quiet[aria-expanded='true'] {
   background-color: var(--mb-color-surface);
   color: var(--mb-color-text);
@@ -281,8 +289,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   cursor: pointer;
 }
 
-.mb-menu-button__item:hover {
-  background-color: var(--mb-color-surface);
+@media (hover: hover) {
+  .mb-menu-button__item:hover {
+    background-color: var(--mb-color-surface);
+  }
 }
 
 .mb-menu-button__item:focus {

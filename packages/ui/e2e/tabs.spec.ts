@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoAxeViolations, openPlayground, THEMES } from './fixtures.ts';
+import { DENSITIES, expectNoAxeViolations, openPlayground, THEMES } from './fixtures.ts';
 
 test('arrow keys, Home and End select tabs and show their panels', async ({ page }) => {
   await openPlayground(page);
@@ -50,12 +50,14 @@ test('in right-to-left text, ArrowLeft moves forward', async ({ page }) => {
   await expect(list.getByRole('tab', { name: 'Overview' })).toBeFocused();
 });
 
-test('tabs are at least 44 CSS pixels tall', async ({ page }) => {
-  await openPlayground(page);
-  for (const tab of await page.locator('#tabs [role="tab"]').all()) {
-    expect((await tab.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  }
-});
+for (const { density, target } of DENSITIES) {
+  test(`tabs are at least ${target} CSS pixels tall (${density})`, async ({ page }) => {
+    await openPlayground(page, `?density=${density}`);
+    for (const tab of await page.locator('#tabs [role="tab"]').all()) {
+      expect((await tab.boundingBox())?.height).toBeGreaterThanOrEqual(target);
+    }
+  });
+}
 
 for (const theme of THEMES) {
   test(`tabs have no axe violations (${theme.name})`, async ({ page }) => {

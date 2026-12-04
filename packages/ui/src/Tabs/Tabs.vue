@@ -112,8 +112,10 @@ function onKeydown(event: KeyboardEvent) {
   cursor: pointer;
 }
 
-.mb-tabs__tab:hover {
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  .mb-tabs__tab:hover {
+    color: var(--mb-color-text);
+  }
 }
 
 /* The selected tab is marked by a raised surface, a hairline and weight, not colour alone. */

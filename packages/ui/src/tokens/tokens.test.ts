@@ -82,3 +82,38 @@ describe.each(THEMES)('$theme theme', ({ theme, text }) => {
     }
   });
 });
+
+/** Custom properties declared in the first block that matches `selector`. */
+function blockTokens(selector: RegExp): Record<string, string> {
+  const block = css.match(selector)?.[1] ?? '';
+  return Object.fromEntries(
+    [...block.matchAll(/(--mb-[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]?.trim()]),
+  );
+}
+
+const rem = (value = '') => parseFloat(value) * 16;
+
+describe('density', () => {
+  const compact = blockTokens(/Type: Geist[\s\S]*?:root \{([^}]*)\}/);
+  const comfortable = blockTokens(/:root\[data-density='comfortable'\] \{([^}]*)\}/);
+  const coarse = blockTokens(/:root:not\(\[data-density\]\) \{([^}]*)\}/);
+
+  it('uses the same comfortable values on touch screens and when chosen', () => {
+    expect(coarse).toEqual(comfortable);
+  });
+
+  it('overrides only tokens that compact defines', () => {
+    for (const name of Object.keys(comfortable)) expect(compact).toHaveProperty(name);
+  });
+
+  it('keeps every target at least 24px, and 44px when comfortable', () => {
+    for (const tokens of [compact, comfortable]) {
+      expect(rem(tokens['--mb-target-size-compact'])).toBeGreaterThanOrEqual(24);
+    }
+    expect(rem(comfortable['--mb-target-size'])).toBeGreaterThanOrEqual(44);
+  });
+
+  it('keeps body text at least 14px', () => {
+    expect(rem(compact['--mb-font-size-md'])).toBeGreaterThanOrEqual(14);
+  });
+});

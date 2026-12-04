@@ -9,6 +9,15 @@ export const THEMES = [
   { name: 'forced colours', media: { forcedColors: 'active' } },
 ] as const;
 
+/**
+ * Minimum target sizes in CSS pixels for each density: regular controls, and controls in dense
+ * rows. Both stay above the 24px minimum of WCAG 2.5.8; comfortable keeps the preferred 44px.
+ */
+export const DENSITIES = [
+  { density: 'compact', target: 32, dense: 28 },
+  { density: 'comfortable', target: 44, dense: 36 },
+] as const;
+
 export async function openPlayground(page: Page, query = ''): Promise<void> {
   await page.goto(`/${query}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
