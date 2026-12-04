@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MbLiveRegion } from '@meadowboard/ui';
+import { MbIcon, MbLiveRegion } from '@meadowboard/ui';
 import { computed, nextTick, ref } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useI18n } from './i18n/index.ts';
@@ -54,39 +54,25 @@ useRouter().afterEach(async (to, from) => {
         <ul>
           <li>
             <RouterLink :to="{ name: 'projects' }" :class="{ 'is-current': inProjects }">
-              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18">
-                <rect x="3.5" y="4" width="7" height="16" rx="2" />
-                <rect x="13.5" y="4" width="7" height="10" rx="2" />
-              </svg>
+              <MbIcon name="project" />
               {{ t('projects.heading') }}
             </RouterLink>
           </li>
           <li>
             <RouterLink :to="{ name: 'team' }">
-              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18">
-                <circle cx="9" cy="8.5" r="3.5" />
-                <path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5" />
-                <rect x="15" y="5" width="6" height="6" rx="1.5" />
-              </svg>
+              <MbIcon name="people" />
               {{ t('team.heading') }}
             </RouterLink>
           </li>
           <li>
             <RouterLink :to="{ name: 'search' }">
-              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18">
-                <circle cx="11" cy="11" r="6.5" />
-                <path d="m20 20-4.2-4.2" />
-              </svg>
+              <MbIcon name="search" />
               {{ t('search.heading') }}
             </RouterLink>
           </li>
           <li>
             <RouterLink :to="{ name: 'preferences' }">
-              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18">
-                <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
-                <circle cx="15" cy="7" r="2" />
-                <circle cx="9" cy="17" r="2" />
-              </svg>
+              <MbIcon name="display" />
               {{ t('preferences.heading') }}
             </RouterLink>
           </li>
@@ -209,15 +195,6 @@ useRouter().afterEach(async (to, from) => {
   font-size: var(--mb-font-size-sm);
   font-weight: 500;
   text-decoration: none;
-}
-
-.app-nav svg {
-  flex: none;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .app-nav a:hover,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbMenuButton, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbIcon, MbMenuButton, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -262,17 +262,7 @@ const blockersOf = useOpenBlockers();
                 :items="moveTargets(item)"
                 @select="move(item, $event)"
               >
-                <svg
-                  aria-hidden="true"
-                  focusable="false"
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                >
-                  <circle cx="5" cy="12" r="1.8" />
-                  <circle cx="12" cy="12" r="1.8" />
-                  <circle cx="19" cy="12" r="1.8" />
-                </svg>
+                <MbIcon name="more" />
                 <span class="mb-visually-hidden">{{
                   t('board.move.label', { title: item.title })
                 }}</span>

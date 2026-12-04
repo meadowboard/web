@@ -1,6 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { MbButton, MbCombobox, MbDialog, MbMenuButton, MbTabs, MbTextField } from '../src/index.ts';
+import {
+  ICONS,
+  MbButton,
+  MbCombobox,
+  MbDialog,
+  MbIcon,
+  MbMenuButton,
+  MbTabs,
+  MbTextField,
+  type IconName,
+} from '../src/index.ts';
+
+const iconNames = Object.keys(ICONS) as IconName[];
 
 const clicks = ref(0);
 const bold = ref(false);
@@ -55,6 +67,16 @@ function saveRename() {
 <template>
   <main class="playground">
     <h1>Components</h1>
+
+    <section id="icons" aria-labelledby="icons-heading">
+      <h2 id="icons-heading">Icons</h2>
+      <ul class="icon-gallery">
+        <li v-for="name in iconNames" :key="name" :data-icon="name">
+          <MbIcon :name="name" />
+          <span>{{ name }}</span>
+        </li>
+      </ul>
+    </section>
 
     <section aria-labelledby="button-heading">
       <h2 id="button-heading">Button</h2>
@@ -190,5 +212,20 @@ function saveRename() {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-3);
+}
+
+.icon-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--mb-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.icon-gallery li {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-1-5);
+  font-size: var(--mb-font-size-xs);
 }
 </style>

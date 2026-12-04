@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MbCombobox, MbDialog, type ComboboxOption } from '@meadowboard/ui';
+import { MbCombobox, MbDialog, MbIcon, type ComboboxOption } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter, type RouteLocationRaw } from 'vue-router';
 import { useI18n } from './i18n/index.ts';
@@ -149,10 +149,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     :aria-keyshortcuts="isApple ? 'Meta+K' : 'Control+K'"
     @click="open = true"
   >
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16">
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="m20 20-4.2-4.2" />
-    </svg>
+    <MbIcon name="search" />
     <span>{{ t('palette.open') }}</span>
     <kbd translate="no" aria-hidden="true">{{ shortcut }}</kbd>
   </button>
@@ -196,14 +193,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 .palette-button:hover {
   border-color: var(--mb-color-border);
   color: var(--mb-color-text);
-}
-
-.palette-button svg {
-  flex: none;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
 }
 
 .palette-button kbd {
