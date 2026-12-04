@@ -159,6 +159,18 @@ describe('SyncStream', () => {
     expect(title()).toBe('Mine');
   });
 
+  it('flush() sends a mutation queued on the engine directly, once', async () => {
+    await connect();
+    const mutation = await engine.mutate('updateItemFields', {
+      item_id: 'i1',
+      fields: { title: 'Direct' },
+    });
+    expect(socket().sent).toEqual([]);
+    stream.flush();
+    stream.flush();
+    expect(socket().sent).toEqual([{ type: 'mutation', mutation }]);
+  });
+
   it('rolls back a rejected mutation from its result', async () => {
     await connect();
     await stream.mutate('updateItemFields', { item_id: 'i1', fields: { title: 'Nope' } });

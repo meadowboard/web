@@ -277,9 +277,10 @@ export class SyncStream {
 
   /**
    * Sends unanswered mutations in order, keeping at most MAX_IN_FLIGHT without a result.
-   * While deferred, it waits and resends everything still unanswered afterwards.
+   * While deferred, it waits and resends everything still unanswered afterwards. Call it after
+   * queueing a mutation on the engine directly instead of through {@link mutate}.
    */
-  private flush(): void {
+  flush(): void {
     const socket = this.socket;
     if (!socket || socket.readyState !== OPEN) return;
     const wait = this.deferredUntil - this.now();

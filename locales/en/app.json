@@ -579,5 +579,20 @@
   "shipRelease.cancel": "Cancel",
   "shipRelease.confirm": "Mark as released",
   "shipRelease.shipped": "Marked {name} as released.",
-  "project.releases": "Releases"
+  "project.releases": "Releases",
+  "signIn.title": "Sign in",
+  "signIn.heading": "Sign in to Meadowboard",
+  "signIn.email": "Email",
+  "signIn.sendCode": "Email me a sign-in code",
+  "signIn.codeLead": "If {email} belongs to this workspace, a sign-in code is on its way. It works for 10 minutes.",
+  "signIn.codeSent": "Sent a sign-in code to {email} if it belongs to this workspace.",
+  "signIn.code": "Sign-in code",
+  "signIn.codeHelp": "8 characters, such as K7QM 2XPA.",
+  "signIn.signIn": "Sign in",
+  "signIn.resend": "Send a new code",
+  "signIn.changeEmail": "Use a different email",
+  "signIn.error.emailInvalid": "Enter an email address, such as jana@example.com.",
+  "signIn.error.codeInvalid": "That code doesn't work. Check it, or send a new one.",
+  "signIn.error.rateLimited": "Too many attempts. Wait a few minutes, then try again.",
+  "signIn.error.unreachable": "Meadowboard can't be reached. Check your connection and try again."
 }

@@ -34,6 +34,8 @@ export default defineConfig({
         // Precache the whole app shell, including every message catalogue, so it starts offline.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: 'index.html',
+        // Server routes, such as the OIDC callback, must reach the server, not the app shell.
+        navigateFallbackDenylist: [/^\/v1\//, /^\/oauth\//, /^\/mcp(\/|$)/, /^\/\.well-known\//],
         cleanupOutdatedCaches: true,
       },
     }),
