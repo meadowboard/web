@@ -104,6 +104,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         name: 'preferences',
         component: () => import('./views/PreferencesView.vue'),
       },
+      // The consent page of the OAuth authorization code flow; the server sends people here.
+      {
+        path: '/authorize',
+        name: 'authorize',
+        component: () => import('./views/AuthorizeView.vue'),
+      },
       {
         path: '/:path(.*)*',
         name: 'not-found',
