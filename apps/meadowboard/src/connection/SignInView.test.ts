@@ -32,8 +32,9 @@ const liveText = () => document.querySelector('[data-mb-live="polite"]')?.textCo
 describe('SignInView', () => {
   it('emails a code, then signs in with it', async () => {
     const calls: [string, unknown][] = [];
-    const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      calls.push([String(url), JSON.parse(String(init?.body))]);
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (!init?.body) return respond(200, { providers: [] });
+      calls.push([url, JSON.parse(init.body as string)]);
       return String(url).endsWith('/verify') ? respond(200, ME) : respond(202);
     }) as unknown as typeof fetch;
     const wrapper = await open(fetchFn);
@@ -57,18 +58,18 @@ describe('SignInView', () => {
   });
 
   it('checks the address before asking the server', async () => {
-    const fetchFn = vi.fn() as unknown as typeof fetch;
-    const wrapper = await open(fetchFn);
+    const fetchFn = vi.fn(async (_url: string) => respond(200, { providers: [] }));
+    const wrapper = await open(fetchFn as unknown as typeof fetch);
     await wrapper.get('input').setValue('not an address');
     await submit(wrapper);
-    expect(fetchFn).not.toHaveBeenCalled();
+    expect(fetchFn.mock.calls.map(([url]) => url)).toEqual(['/v1/auth/oidc/providers']);
     expect(wrapper.text()).toContain('Enter an email address');
     expect(wrapper.get('input').attributes('aria-invalid')).toBe('true');
     wrapper.unmount();
   });
 
   it('says when a code does not work, without saying why', async () => {
-    const fetchFn = (async (url: string | URL | Request) =>
+    const fetchFn = (async (url: string) =>
       String(url).endsWith('/verify')
         ? respond(400, { reason_key: 'auth.code_invalid' })
         : respond(202)) as typeof fetch;
@@ -111,6 +112,65 @@ describe('SignInView', () => {
     await flush();
     expect((wrapper.get('input').element as HTMLInputElement).value).toBe('jana@example.com');
     expect(wrapper.get('input').attributes('type')).toBe('email');
+    wrapper.unmount();
+  });
+
+  it('offers a passkey and each OIDC provider, and signs in with a passkey', async () => {
+    const fetchFn = (async (url: string) =>
+      url.endsWith('/providers')
+        ? respond(200, { providers: [{ id: 'p1', name: 'Keycloak' }] })
+        : url.endsWith('/options')
+          ? respond(200, { challenge_id: 'c1', options: { challenge: 'AQID' } })
+          : respond(200, ME)) as unknown as typeof fetch;
+    const credential = {
+      id: 'cred',
+      rawId: new Uint8Array([1]).buffer,
+      type: 'public-key',
+      getClientExtensionResults: () => ({}),
+      response: {
+        clientDataJSON: new Uint8Array([2]).buffer,
+        authenticatorData: new Uint8Array([3]).buffer,
+        signature: new Uint8Array([4]).buffer,
+        userHandle: null,
+      },
+    };
+    const messages = await loadMessages('en');
+    const wrapper = mount(SignInView, {
+      props: {
+        fetch: fetchFn,
+        credentials: { get: async () => credential as unknown as Credential },
+        location: { pathname: '/projects/WEB', search: '' },
+      },
+      global: { plugins: [createI18n({ locale: 'en', messages })] },
+      attachTo: document.body,
+    });
+    await flush();
+    const provider = wrapper.get('a.provider');
+    expect(provider.text()).toBe('Sign in with Keycloak');
+    expect(provider.attributes('href')).toBe('/v1/auth/oidc/p1/start?return_to=%2Fprojects%2FWEB');
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Sign in with a passkey')!
+      .trigger('click');
+    await flush();
+    expect(wrapper.emitted('signedIn')).toEqual([[ME]]);
+    wrapper.unmount();
+  });
+
+  it('shows why an OIDC sign-in came back with an error', async () => {
+    const messages = await loadMessages('en');
+    const wrapper = mount(SignInView, {
+      props: {
+        fetch: (async () => respond(200, { providers: [] })) as unknown as typeof fetch,
+        location: { pathname: '/sign-in', search: '?error=auth.oidc_not_invited' },
+      },
+      global: { plugins: [createI18n({ locale: 'en', messages })] },
+      attachTo: document.body,
+    });
+    await flush();
+    expect(wrapper.get('.other-error').text()).toBe(
+      "This account isn't a member of this workspace. Ask someone in it to invite you.",
+    );
     wrapper.unmount();
   });
 });

@@ -93,7 +93,7 @@ it('builds the stream URL on the page origin', () => {
 
 it('lists every visible project, archived ones too, across pages', async () => {
   const urls: string[] = [];
-  const fetchFn = async (url: string | URL | Request) => {
+  const fetchFn = async (url: string) => {
     urls.push(String(url));
     return String(url).includes('cursor=c2')
       ? json(200, { projects: [{ id: 'p3' }], next_cursor: null })
@@ -159,7 +159,7 @@ describe('connect', () => {
     attachments: [],
     actors: [],
   };
-  const server = (async (url: string | URL | Request) => {
+  const server = (async (url: string) => {
     const path = String(url);
     if (path.startsWith('/v1/projects'))
       return json(200, { projects: [{ id: 'p1' }], next_cursor: null });

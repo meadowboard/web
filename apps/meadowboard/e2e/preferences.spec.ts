@@ -112,6 +112,8 @@ test('keyboard only: move the sidebar to the right; Tab order stays navigation f
   // The skip link, then the sidebar's controls: the reading order is unchanged.
   await page.reload();
   await expect(html(page)).toHaveAttribute('data-sidebar', 'end');
+  // The attribute is set before the app mounts; wait for the app before pressing Tab.
+  await expect(page.getByRole('main')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
   await page.keyboard.press('Tab');

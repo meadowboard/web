@@ -18,6 +18,7 @@ import {
 import { mount } from '@vue/test-utils';
 import { createMemoryHistory } from 'vue-router';
 import App from './App.vue';
+import { ACCOUNT_KEY, type AccountContext } from './connection/account.ts';
 import { createI18n, loadMessages, type AppLocale } from './i18n/index.ts';
 import { createAppRouter } from './router.ts';
 import { createWorkspace } from './workspace/index.ts';
@@ -29,6 +30,8 @@ export async function mountApp(
     locale?: AppLocale;
     records?: StoredRecord[];
     actorId?: string;
+    /** The signed-in account; none for a local-only start. */
+    account?: AccountContext;
   } = {},
 ) {
   clearRecent();
@@ -56,7 +59,10 @@ export async function mountApp(
   await router.isReady();
   const wrapper = mount(App, {
     attachTo: document.body,
-    global: { plugins: [i18n, createWorkspace(engine), router] },
+    global: {
+      plugins: [i18n, createWorkspace(engine), router],
+      provide: options.account ? { [ACCOUNT_KEY as symbol]: options.account } : {},
+    },
   });
   await flush();
   return { wrapper, router, engine };

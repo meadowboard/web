@@ -11,6 +11,7 @@ import { createI18n, loadMessages, negotiateLocale } from './i18n/index.ts';
 import { preferredLocale, usePreferences } from './preferences.ts';
 import { registerServiceWorker } from './pwa.ts';
 import { createAppRouter } from './router.ts';
+import { provideAccount, purgeSignedOutData, signOut } from './connection/account.ts';
 import SignInView from './connection/SignInView.vue';
 import {
   accountDatabase,
@@ -36,7 +37,12 @@ const locale = requested
 const demo = import.meta.env.MODE === 'demo';
 const [messages, plan] = await Promise.all([
   loadMessages(locale),
-  demo ? undefined : probeServer().then((state) => planStart(state, location.host)),
+  demo
+    ? undefined
+    : // Data of accounts that signed out is deleted before anything opens it.
+      purgeSignedOutData()
+        .then(() => probeServer())
+        .then((state) => planStart(state, location.host)),
 ]);
 
 document.documentElement.lang = locale;
@@ -46,7 +52,9 @@ if (plan?.kind === 'sign-in') {
   createApp(SignInView, {
     onSignedIn: (me: Me) => {
       rememberAccount({ host: location.host, actorId: me.actor.id });
-      location.reload();
+      // Back to the page that needed sign-in; from /sign-in itself, to the start page.
+      if (location.pathname === '/sign-in') location.assign('/');
+      else location.reload();
     },
   })
     .use(i18n)
@@ -68,7 +76,12 @@ if (plan?.kind === 'sign-in') {
       },
     });
   }
-  createApp(App).use(i18n).use(createWorkspace(engine)).use(createAppRouter()).mount('#app');
+  const app = createApp(App).use(i18n).use(createWorkspace(engine)).use(createAppRouter());
+  if (plan?.kind === 'account') {
+    const { account } = plan;
+    provideAccount(app, { account, signOut: () => signOut(account) });
+  }
+  app.mount('#app');
 }
 
 registerServiceWorker();
