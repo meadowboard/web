@@ -15,6 +15,17 @@ Meadowboard is an open-source, agent-native project tracker: agents and apps wor
 | `packages/sync-core`  | Framework-free sync engine (`@meadowboard/sync-core`)             |
 | `packages/app-bridge` | Framework-free bridge for app iframes (`@meadowboard/app-bridge`) |
 
+## Try it locally
+
+To click through the client with sample data (three projects, a team of people and agents, cycles, labels, assignees and blocked items):
+
+```sh
+pnpm install
+pnpm demo
+```
+
+This builds the client in demo mode and opens it at http://localhost:4173. The client does not talk to a server yet, so there is nothing to sign in to: the sample data is loaded into the browser's local database the first time, and your changes stay on your device. To start over, clear the site data for `localhost:4173` in the browser. Demo data is only included in demo builds.
+
 ## Development
 
 The workspace uses [Vite+](https://viteplus.dev) (`vp`) and pnpm. You need Node.js 22.18 or newer.

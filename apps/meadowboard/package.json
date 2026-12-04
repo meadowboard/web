@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
+    "demo": "vp build --mode demo --outDir dist-demo && vp preview --outDir dist-demo --open",
     "build": "vp build",
     "preview": "vp preview",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
