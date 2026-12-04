@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import type { Actor, Item, Label, Project, Status } from '../workspace/index.ts';
+import { isApple } from '../undo.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { stepMove, type ItemMove, type MoveStep } from './list-moves.ts';
 import { useRowDrag, type DropTarget } from './row-drag.ts';
@@ -101,6 +102,15 @@ const assignee = (item: Item) =>
 const root = ref<HTMLElement>();
 
 const STEPS: readonly MoveStep[] = ['top', 'up', 'down', 'bottom'];
+const ALT = isApple ? '⌥' : 'Alt';
+const SHIFT = isApple ? '⇧' : 'Shift';
+/** The keys that make each move from a focused row, shown in its menu. */
+const STEP_KEYS: Record<MoveStep, { keys: string[][]; ariaKeys: string }> = {
+  top: { keys: [[ALT, SHIFT, '↑']], ariaKeys: 'Alt+Shift+ArrowUp' },
+  up: { keys: [[ALT, '↑']], ariaKeys: 'Alt+ArrowUp' },
+  down: { keys: [[ALT, '↓']], ariaKeys: 'Alt+ArrowDown' },
+  bottom: { keys: [[ALT, SHIFT, '↓']], ariaKeys: 'Alt+Shift+ArrowDown' },
+};
 const groupOf = (item: Item) => groups.value.find((g) => g.items.some((i) => i.id === item.id));
 
 /** The row's menu: moves that can't go further are unavailable, and all are while sorted. */
@@ -109,6 +119,7 @@ function menuItems(item: Item) {
   return STEPS.map((step) => ({
     id: step,
     label: t(`items.move.${step}`),
+    ...STEP_KEYS[step],
     disabled: Boolean(props.sortedBy) || !stepMove(group, item, step),
   }));
 }

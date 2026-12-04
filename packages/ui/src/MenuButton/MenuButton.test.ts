@@ -1,5 +1,5 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { nextTick } from 'vue';
 import MbMenuButton from './MenuButton.vue';
 
@@ -141,5 +141,94 @@ describe('MbMenuButton', () => {
     await trigger().trigger('click');
     await tick();
     expect(wrapper.get('[role="menu"]').classes()).toContain('mb-menu-button__menu--end');
+  });
+
+  it('groups items under headings, with separators and danger items last', async () => {
+    wrapper = mount(MbMenuButton, {
+      props: {
+        items: [
+          { id: 'title', label: 'Title', group: 'Order by', type: 'radio', checked: true },
+          { id: 'priority', label: 'Priority', group: 'Order by', type: 'radio' },
+          { id: 'done', label: 'Show done', type: 'checkbox', checked: false },
+          { id: 'delete', label: 'Delete', icon: 'trash', danger: true },
+        ],
+      },
+      slots: { default: 'View' },
+      attachTo: document.body,
+    });
+    await trigger().trigger('click');
+    await tick();
+    const group = wrapper.get('[role="group"]');
+    expect(wrapper.get(`#${group.attributes('aria-labelledby')}`).text()).toBe('Order by');
+    expect(
+      group.findAll('[role="menuitemradio"]').map((item) => item.attributes('aria-checked')),
+    ).toEqual(['true', 'false']);
+    expect(wrapper.get('[role="menuitemcheckbox"]').attributes('aria-checked')).toBe('false');
+    expect(wrapper.findAll('[role="separator"]')).toHaveLength(2);
+    const danger = wrapper.get('.mb-menu-button__item--danger');
+    expect(danger.text()).toBe('Delete');
+    expect(danger.find('.mb-icon').exists()).toBe(true);
+    // Arrow keys run across groups in order.
+    await press('End');
+    expect(focusedLabel()).toBe('Delete');
+    await press('ArrowUp');
+    expect(focusedLabel()).toBe('Show done');
+    await press('Enter');
+    expect(wrapper.emitted('select')).toEqual([['done']]);
+  });
+
+  it('shows a shortcut hint and exposes it with aria-keyshortcuts', async () => {
+    wrapper = mount(MbMenuButton, {
+      props: {
+        items: [{ id: 'up', label: 'Move up', keys: [['Alt', '↑']], ariaKeys: 'Alt+ArrowUp' }],
+      },
+      slots: { default: 'More' },
+      attachTo: document.body,
+    });
+    await trigger().trigger('click');
+    await tick();
+    const item = wrapper.get('[role="menuitem"]');
+    expect(item.attributes('aria-keyshortcuts')).toBe('Alt+ArrowUp');
+    expect(item.get('.mb-kbd').attributes('aria-hidden')).toBe('true');
+  });
+
+  it('moves the highlight with the mouse, so pointer and keys share one', async () => {
+    mountMenu();
+    await trigger().trigger('click');
+    await tick();
+    const third = wrapper.findAll('[role="menuitem"]')[2]!;
+    third.element.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }),
+    );
+    await tick();
+    expect(focusedLabel()).toBe('Duplicate');
+    await press('ArrowDown');
+    expect(focusedLabel()).toBe('Delete');
+  });
+
+  it('opens above the trigger when there is no room below', async () => {
+    mountMenu();
+    const triggerBox = { top: 700, bottom: 728, left: 0, right: 80, width: 80, height: 28 };
+    const menuBox = { top: 732, bottom: 900, left: 0, right: 200, width: 200, height: 168 };
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return (this.getAttribute('role') === 'menu' ? menuBox : triggerBox) as DOMRect;
+    });
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(768);
+    await trigger().trigger('click');
+    await tick();
+    expect(wrapper.get('[role="menu"]').classes()).toContain('mb-menu-button__menu--above');
+    vi.restoreAllMocks();
+  });
+
+  it('Escape does not reach a surrounding dialog', async () => {
+    mountMenu();
+    const outer = vi.fn();
+    await openWith('ArrowDown');
+    document.body.addEventListener('keydown', outer);
+    await press('Escape');
+    expect(outer).not.toHaveBeenCalled();
+    document.body.removeEventListener('keydown', outer);
   });
 });
