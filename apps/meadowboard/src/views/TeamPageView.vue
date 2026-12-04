@@ -1,0 +1,307 @@
+<script setup lang="ts">
+import { announce, MbButton, MbDialog, MbIcon, MbMenuButton } from '@meadowboard/ui';
+import { computed, nextTick, ref, useId } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
+import { useI18n } from '../i18n/index.ts';
+import { usePageTitle } from '../page-title.ts';
+import { useEngine, type Actor } from '../workspace/index.ts';
+import ActorAvatar from './ActorAvatar.vue';
+import { useActorGroups } from './actors.ts';
+import NotFoundView from './NotFoundView.vue';
+import TeamDialog from './TeamDialog.vue';
+import { useTeams } from './teams.ts';
+
+const props = defineProps<{ teamKey: string }>();
+const { t } = useI18n();
+const engine = useEngine();
+const router = useRouter();
+const id = useId();
+
+const teams = useTeams();
+const entry = computed(() => teams.value.find((e) => e.team.key === props.teamKey));
+const team = computed(() => entry.value?.team);
+const projects = computed(() => entry.value?.projects ?? []);
+usePageTitle(() => team.value?.name ?? t('notFound.heading'));
+
+const { groups, byId } = useActorGroups();
+const members = computed(() =>
+  groups.value.flatMap((group) =>
+    group.actors.filter((actor) => team.value?.member_actor_ids?.includes(actor.id)),
+  ),
+);
+/** Actors who could join, grouped by kind as the people page shows them. */
+const candidates = computed(() =>
+  groups.value
+    .map((group) => ({
+      kind: group.kind,
+      actors: group.actors.filter((actor) => !team.value?.member_actor_ids?.includes(actor.id)),
+    }))
+    .filter((group) => group.actors.length > 0),
+);
+/** Members the client does not know yet, such as ones still syncing. */
+const unknownMembers = computed(
+  () => (team.value?.member_actor_ids ?? []).filter((actorId) => !byId.value.has(actorId)).length,
+);
+
+const page = ref<HTMLElement>();
+const adding = ref('');
+
+async function addMember() {
+  const current = team.value;
+  const actor = byId.value.get(adding.value);
+  if (!current || !actor) return;
+  await engine.mutate('addTeamMember', { team_id: current.id, actor_id: actor.id });
+  adding.value = '';
+  announce(t('teamPage.memberAdded', { name: actor.display_name, team: current.name }));
+}
+
+async function removeMember(actor: Actor) {
+  const current = team.value;
+  if (!current) return;
+  const index = members.value.findIndex((m) => m.id === actor.id);
+  await engine.mutate('removeTeamMember', { team_id: current.id, actor_id: actor.id });
+  announce(t('teamPage.memberRemoved', { name: actor.display_name, team: current.name }));
+  // Focus the next member's Remove button, or the member picker when none is left.
+  await nextTick();
+  const buttons = page.value?.querySelectorAll<HTMLElement>('[data-member-remove]');
+  const target = buttons?.[Math.min(index, buttons.length - 1)];
+  (target ?? page.value?.querySelector<HTMLElement>('[data-member-add]'))?.focus();
+}
+
+const editing = ref(false);
+const deleting = ref(false);
+const menuItems = computed(() => [
+  { id: 'edit', label: t('teamPage.edit') },
+  { id: 'delete', label: t('teamPage.delete') },
+]);
+function onMenu(action: string) {
+  if (action === 'edit') editing.value = true;
+  else deleting.value = true;
+}
+
+async function deleteTeam() {
+  const current = team.value;
+  deleting.value = false;
+  if (!current || projects.value.length > 0) return;
+  await engine.mutate('deleteTeam', { team_id: current.id });
+  announce(t('teamPage.deleted', { name: current.name }));
+  await router.push({ name: 'teams' });
+}
+</script>
+
+<template>
+  <div v-if="team" ref="page">
+    <nav :aria-label="t('nav.breadcrumb')" class="crumbs">
+      <RouterLink :to="{ name: 'teams' }">{{ t('teams.heading') }}</RouterLink>
+    </nav>
+    <div class="head">
+      <span
+        class="swatch"
+        :style="{ backgroundColor: `var(--mb-label-${team.color_token ?? 'gray'})` }"
+        aria-hidden="true"
+      ></span>
+      <h1 tabindex="-1">{{ team.name }}</h1>
+      <span class="key">{{ team.key }}</span>
+      <MbMenuButton :items="menuItems" variant="quiet" align="end" class="more" @select="onMenu">
+        <MbIcon name="more" />
+        <span class="mb-visually-hidden">{{ t('teamPage.more', { name: team.name }) }}</span>
+      </MbMenuButton>
+    </div>
+
+    <section :aria-labelledby="`${id}-projects`">
+      <h2 :id="`${id}-projects`">{{ t('teamPage.projects') }}</h2>
+      <p v-if="projects.length === 0" class="muted">{{ t('teamPage.noProjects') }}</p>
+      <ul v-else class="list">
+        <li v-for="project in projects" :key="project.id" class="row">
+          <span class="key">{{ project.key }}</span>
+          <RouterLink :to="{ name: 'project', params: { projectKey: project.key } }">{{
+            project.name
+          }}</RouterLink>
+        </li>
+      </ul>
+      <p class="muted help">{{ t('teamPage.projectsHelp') }}</p>
+    </section>
+
+    <section :aria-labelledby="`${id}-members`">
+      <h2 :id="`${id}-members`">{{ t('teamPage.members') }}</h2>
+      <p class="muted help">{{ t('teamPage.membersHelp') }}</p>
+      <ul v-if="members.length > 0" class="list">
+        <li v-for="actor in members" :key="actor.id" class="row">
+          <ActorAvatar :actor="actor" size="md" />
+          <span class="member-name">{{ actor.display_name }}</span>
+          <MbButton variant="secondary" data-member-remove @click="removeMember(actor)">
+            {{ t('teamPage.remove') }}
+            <span class="mb-visually-hidden">{{ actor.display_name }}</span>
+          </MbButton>
+        </li>
+      </ul>
+      <p v-else-if="unknownMembers === 0" class="muted">{{ t('teamPage.noMembers') }}</p>
+      <p v-if="unknownMembers > 0" class="muted">
+        {{ t('teamPage.unknownMembers', { count: unknownMembers }) }}
+      </p>
+      <form v-if="candidates.length > 0" class="add" @submit.prevent="addMember">
+        <label :for="`${id}-add`">{{ t('teamPage.addLabel') }}</label>
+        <div class="add-row">
+          <select :id="`${id}-add`" v-model="adding" data-member-add>
+            <option value="" disabled>{{ t('teamPage.choose') }}</option>
+            <optgroup
+              v-for="group in candidates"
+              :key="group.kind"
+              :label="t(`team.group.${group.kind}`)"
+            >
+              <option v-for="actor in group.actors" :key="actor.id" :value="actor.id">
+                {{ actor.display_name }}
+              </option>
+            </optgroup>
+          </select>
+          <MbButton type="submit" variant="secondary" :disabled="!adding">{{
+            t('teamPage.add')
+          }}</MbButton>
+        </div>
+      </form>
+    </section>
+
+    <TeamDialog v-model:open="editing" :team="team" :teams="teams.map((e) => e.team)" />
+    <MbDialog
+      v-if="projects.length > 0"
+      v-model:open="deleting"
+      :title="t('teamPage.cannotDeleteTitle', { name: team.name })"
+      :description="t('teamPage.cannotDelete', { count: projects.length })"
+      :close-label="t('teamPage.deleteClose')"
+    >
+      <template #actions>
+        <MbButton autofocus @click="deleting = false">{{ t('teamPage.deleteOk') }}</MbButton>
+      </template>
+    </MbDialog>
+    <MbDialog
+      v-else
+      v-model:open="deleting"
+      :title="t('teamPage.deleteTitle', { name: team.name })"
+      :description="t('teamPage.deleteDescription')"
+      :close-label="t('teamPage.deleteClose')"
+    >
+      <template #actions>
+        <MbButton variant="secondary" autofocus @click="deleting = false">{{
+          t('teamPage.deleteCancel')
+        }}</MbButton>
+        <MbButton @click="deleteTeam">{{ t('teamPage.deleteConfirm') }}</MbButton>
+      </template>
+    </MbDialog>
+  </div>
+  <NotFoundView v-else />
+</template>
+
+<style scoped>
+.crumbs {
+  margin-block-end: var(--mb-space-2);
+  font-size: var(--mb-font-size-sm);
+}
+
+.crumbs a {
+  color: var(--mb-color-text-muted);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-3);
+  margin-block-end: var(--mb-space-5);
+}
+
+.head h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  margin-inline-start: auto;
+}
+
+.swatch {
+  flex: none;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 50%;
+}
+
+.key {
+  color: var(--mb-color-text-muted);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-sm);
+}
+
+section + section {
+  margin-block-start: var(--mb-space-6);
+}
+
+section h2 {
+  margin-block: 0 var(--mb-space-2);
+}
+
+.muted {
+  margin-block: 0 var(--mb-space-2);
+  color: var(--mb-color-text-muted);
+}
+
+.help {
+  max-inline-size: 40rem;
+  font-size: var(--mb-font-size-sm);
+}
+
+.list {
+  margin-block: 0 var(--mb-space-3);
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--mb-color-hairline);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-3);
+  min-block-size: var(--mb-control-lg);
+  padding-block: var(--mb-space-2);
+  border-block-end: 1px solid var(--mb-color-hairline);
+}
+
+.row .key {
+  min-inline-size: 4rem;
+}
+
+.member-name {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.add {
+  display: grid;
+  gap: var(--mb-space-1);
+  max-inline-size: 28rem;
+  margin-block-start: var(--mb-space-3);
+}
+
+.add label {
+  font-weight: 600;
+}
+
+.add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+
+.add select {
+  flex: 1 1 12rem;
+  min-block-size: var(--mb-control-md);
+}
+
+@media (forced-colors: active) {
+  .swatch {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}
+</style>
