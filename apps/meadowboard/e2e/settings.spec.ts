@@ -80,7 +80,8 @@ test('keyboard only: rename the project, and the new name shows everywhere', asy
   await expect(page.getByRole('status')).toHaveText('Saved the project name Marketing site.');
   await expect(page).toHaveTitle('Settings · Marketing site · Meadowboard');
   await page.getByRole('link', { name: 'Projects', exact: true }).first().click();
-  await expect(page.getByRole('link', { name: /Marketing site/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects');
+  await expect(page.getByRole('main').getByRole('link', { name: /Marketing site/ })).toBeVisible();
 });
 
 test('keyboard only: archive and restore the project', async ({ page }) => {
