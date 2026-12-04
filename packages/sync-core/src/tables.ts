@@ -91,7 +91,7 @@ export const FAVORITES = { kind: 'favorites', id: 'favorites' } as const;
 
 /**
  * The kind and id of the one record that holds the caller's synced display preferences, as
- * `values` (theme, contrast, density, language).
+ * `values` (theme, contrast, density, motion, sidebar, language).
  */
 export const PREFERENCES = { kind: 'preferences', id: 'preferences' } as const;
 
