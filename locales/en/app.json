@@ -432,5 +432,10 @@
   "items.sort.manual": "Manual order",
   "items.sort.option": "{column}, {direction, select, descending {descending} other {ascending}}",
   "items.group.count": "{count, number}",
-  "items.labels.more": "+{count, number}"
+  "items.labels.more": "+{count, number}",
+  "toast.region": "Notifications",
+  "toast.close": "Close",
+  "undo.action": "Undo",
+  "undo.done": "Undone.",
+  "undo.nothing": "Nothing to undo."
 }

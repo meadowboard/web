@@ -200,3 +200,33 @@ test('keyboard only: assign and prioritise several items at once', async ({ page
   await expect(page.getByRole('status')).toHaveText('Assigned 1 item to Triage bot.');
   await expect(itemRow(page, 'Register the domain')).toContainText('Triage bot');
 });
+
+test('keyboard only: undo a bulk change from its toast or with Ctrl+Z', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const bulk = page.getByRole('group', { name: 'Change several items' });
+  const toasts = page.getByRole('region', { name: 'Notifications' });
+  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await bulk.getByRole('combobox', { name: 'Priority' }).selectOption({ label: 'Low' });
+  await bulk.getByRole('button', { name: 'Set priority' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(toasts).toContainText('Set 1 item to priority Low.');
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Low');
+  await expectNoAxeViolations(page);
+
+  const undo = toasts.getByRole('button', { name: /^Undo/ });
+  await undo.focus();
+  await page.keyboard.press('Enter');
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Medium');
+  await expect(undo).toHaveCount(0);
+
+  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await bulk.getByRole('combobox', { name: 'Priority' }).selectOption({ label: 'Urgent' });
+  await bulk.getByRole('button', { name: 'Set priority' }).click();
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Urgent');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Medium');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText('Nothing to undo.');
+});
