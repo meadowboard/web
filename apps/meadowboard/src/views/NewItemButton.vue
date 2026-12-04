@@ -111,7 +111,7 @@ async function submit() {
 </script>
 
 <template>
-  <MbButton :variant="parent ? 'secondary' : 'primary'" @click="start">{{
+  <MbButton :variant="parent ? 'secondary' : 'highlight'" @click="start">{{
     parent ? t('newItem.subItemButton') : t('newItem.button')
   }}</MbButton>
   <MbDialog

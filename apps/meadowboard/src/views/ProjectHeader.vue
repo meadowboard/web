@@ -70,13 +70,13 @@ const sharedQuery = computed(() =>
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--mb-space-3);
-  margin-block-end: var(--mb-space-3);
+  gap: var(--mb-space-3) var(--mb-space-4);
+  margin-block-end: var(--mb-space-5);
 }
 
 .title-row h1 {
   margin: 0;
+  margin-inline-end: auto;
   overflow-wrap: anywhere;
 }
 
@@ -84,9 +84,10 @@ const sharedQuery = computed(() =>
   margin: 0;
   padding-block: var(--mb-space-1);
   padding-inline: var(--mb-space-3);
-  border: 1px solid var(--mb-color-border);
-  border-radius: 999px;
+  border: 1px dashed var(--mb-color-border);
+  border-radius: var(--mb-radius-pill);
   color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
   font-weight: 600;
 }
 
@@ -98,49 +99,68 @@ const sharedQuery = computed(() =>
   padding: 0;
   list-style: none;
   color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
 }
 
 .breadcrumb li + li::before {
   content: '/';
   margin-inline-end: var(--mb-space-2);
+  color: var(--mb-color-border);
 }
 
 .breadcrumb a {
-  color: var(--mb-color-link);
+  color: var(--mb-color-text-muted);
+}
+
+.breadcrumb a:hover {
+  color: var(--mb-color-text);
+}
+
+.views {
+  margin-block-end: var(--mb-space-5);
 }
 
 .views ul {
-  display: flex;
-  gap: var(--mb-space-2);
-  margin: 0 0 var(--mb-space-4);
-  padding: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1);
+  margin: 0;
+  padding: var(--mb-space-1);
   list-style: none;
-  border-block-end: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-surface);
 }
 
 .views a {
   display: inline-flex;
   align-items: center;
-  min-block-size: var(--mb-target-size);
-  padding-inline: var(--mb-space-3);
-  border-block-end: 3px solid transparent;
-  color: var(--mb-color-text);
+  box-sizing: border-box;
+  min-block-size: var(--mb-target-size-compact);
+  padding-inline: var(--mb-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--mb-radius-pill);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 500;
   text-decoration: none;
 }
 
 .views a:hover {
-  text-decoration: underline;
+  color: var(--mb-color-text);
 }
 
-/* The current view is marked by a bar and weight, not colour alone. */
+/* The current view is marked by a raised, outlined surface and weight, not colour alone. */
 .views a.current {
-  border-block-end-color: var(--mb-color-accent);
-  font-weight: 600;
+  border-color: var(--mb-color-hairline);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-raised);
+  color: var(--mb-color-text);
+  font-weight: 650;
 }
 
 @media (forced-colors: active) {
   .views a.current {
-    border-block-end-color: Highlight;
+    border: 2px solid Highlight;
   }
 }
 </style>

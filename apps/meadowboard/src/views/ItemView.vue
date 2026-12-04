@@ -499,15 +499,18 @@ h1 {
 }
 
 .properties {
-  padding: var(--mb-space-4);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
+  padding: var(--mb-space-5);
+  border-radius: var(--mb-radius-lg);
   background-color: var(--mb-color-surface);
 }
 
 .properties h2 {
   margin: 0;
-  font-size: var(--mb-font-size-md);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mb-color-text-muted);
 }
 
 .field {
@@ -517,6 +520,7 @@ h1 {
 }
 
 .field label {
+  font-size: var(--mb-font-size-sm);
   font-weight: 600;
 }
 
@@ -539,13 +543,14 @@ h1 {
   padding-inline: var(--mb-space-3);
   border: 1px solid var(--mb-color-border);
   border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
+  background-color: var(--mb-color-raised);
   color: var(--mb-color-text);
   font: inherit;
 }
 
 .field textarea {
   resize: vertical;
+  line-height: 1.6;
 }
 
 .label-choices {
@@ -559,6 +564,7 @@ h1 {
 .label-choices legend {
   margin-block-end: var(--mb-space-1);
   padding: 0;
+  font-size: var(--mb-font-size-sm);
   font-weight: 600;
 }
 
@@ -585,9 +591,9 @@ h1 {
 }
 
 .swatch {
-  inline-size: 0.625rem;
-  block-size: 0.625rem;
-  border-radius: 50%;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 0.125rem;
   flex: none;
 }
 

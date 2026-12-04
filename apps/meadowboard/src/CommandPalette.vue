@@ -149,6 +149,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     :aria-keyshortcuts="isApple ? 'Meta+K' : 'Control+K'"
     @click="open = true"
   >
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16">
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m20 20-4.2-4.2" />
+    </svg>
     <span>{{ t('palette.open') }}</span>
     <kbd translate="no" aria-hidden="true">{{ shortcut }}</kbd>
   </button>
@@ -176,27 +180,49 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-2);
+  box-sizing: border-box;
   min-block-size: var(--mb-target-size);
-  padding-inline: var(--mb-space-3);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
-  color: var(--mb-color-text);
+  padding-inline: var(--mb-space-4) var(--mb-space-2);
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-raised);
+  color: var(--mb-color-text-muted);
   font: inherit;
+  font-size: var(--mb-font-size-sm);
   cursor: pointer;
 }
 
-.palette-button:focus-visible {
-  outline: 2px solid var(--mb-color-focus);
-  outline-offset: 2px;
+.palette-button:hover {
+  border-color: var(--mb-color-border);
+  color: var(--mb-color-text);
+}
+
+.palette-button svg {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.palette-button kbd {
+  margin-inline-start: auto;
 }
 
 kbd {
-  padding-inline: var(--mb-space-1);
-  border: 1px solid var(--mb-color-border);
+  padding-block: 0.125rem;
+  padding-inline: var(--mb-space-2);
   border-radius: var(--mb-radius-sm);
+  background-color: var(--mb-color-surface);
   color: var(--mb-color-text-muted);
-  font-family: ui-monospace, monospace;
-  font-size: var(--mb-font-size-sm);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+}
+
+@media (forced-colors: active) {
+  .palette-button {
+    border-color: ButtonText;
+  }
 }
 </style>

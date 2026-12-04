@@ -32,23 +32,29 @@ const { t } = useI18n();
 .label {
   display: inline-flex;
   align-items: center;
-  gap: var(--mb-space-1);
+  gap: 0.375rem;
   padding-block: 0.125rem;
   padding-inline: var(--mb-space-2);
-  border: 1px solid var(--mb-color-border);
-  border-radius: 999px;
-  font-size: var(--mb-font-size-sm);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-surface);
+  color: var(--mb-color-text);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .swatch {
-  inline-size: 0.625rem;
-  block-size: 0.625rem;
-  border-radius: 50%;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 0.125rem;
   flex: none;
 }
 
 @media (forced-colors: active) {
+  .label {
+    border: 1px solid CanvasText;
+  }
+
   .swatch {
     forced-color-adjust: none;
     border: 1px solid CanvasText;

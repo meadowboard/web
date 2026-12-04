@@ -20,12 +20,17 @@ const { t } = i18n;
 
 <style scoped>
 .blocked {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   gap: var(--mb-space-1);
   margin: 0;
+  padding-block: 0.125rem;
+  padding-inline: var(--mb-space-2);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-danger-surface);
   color: var(--mb-color-danger);
-  font-size: var(--mb-font-size-sm);
+  font-size: var(--mb-font-size-xs);
   font-weight: 600;
 }
 
@@ -36,5 +41,11 @@ const { t } = i18n;
   fill: none;
   stroke: currentcolor;
   stroke-width: 1.5;
+}
+
+@media (forced-colors: active) {
+  .blocked {
+    border: 1px solid CanvasText;
+  }
 }
 </style>

@@ -12,6 +12,7 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import ActorAvatar from './ActorAvatar.vue';
 import BlockedNote from './BlockedNote.vue';
 import LabelChips from './LabelChips.vue';
 import { useOpenBlockers } from './blockers.ts';
@@ -19,7 +20,9 @@ import { cycleDates } from './cycles.ts';
 import { NO_CYCLE, PRIORITY_OPTIONS, UNASSIGNED, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
+import PriorityMark from './PriorityMark.vue';
 import ProjectHeader from './ProjectHeader.vue';
+import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
 
 const props = defineProps<{ projectKey: string }>();
@@ -292,7 +295,7 @@ async function applyAssignee() {
         :label="t('items.filter.search')"
         autocomplete="off"
       />
-      <div class="field">
+      <div class="field" :class="{ set: statusFilter }">
         <label :for="`${filterId}-status`">{{ t('items.filter.status') }}</label>
         <select :id="`${filterId}-status`" v-model="statusFilter">
           <option value="">{{ t('items.filter.allStatuses') }}</option>
@@ -301,7 +304,7 @@ async function applyAssignee() {
           </option>
         </select>
       </div>
-      <div v-if="cycles.length > 0 || cycleFilter" class="field">
+      <div v-if="cycles.length > 0 || cycleFilter" class="field" :class="{ set: cycleFilter }">
         <label :for="`${filterId}-cycle`">{{ t('items.filter.cycle') }}</label>
         <select :id="`${filterId}-cycle`" v-model="cycleFilter">
           <option value="">{{ t('items.filter.allCycles') }}</option>
@@ -311,7 +314,7 @@ async function applyAssignee() {
           </option>
         </select>
       </div>
-      <div v-if="labels.length > 0 || labelFilter" class="field">
+      <div v-if="labels.length > 0 || labelFilter" class="field" :class="{ set: labelFilter }">
         <label :for="`${filterId}-label`">{{ t('items.filter.labelSelect') }}</label>
         <select :id="`${filterId}-label`" v-model="labelFilter">
           <option value="">{{ t('items.filter.allLabels') }}</option>
@@ -320,7 +323,7 @@ async function applyAssignee() {
           </option>
         </select>
       </div>
-      <div class="field">
+      <div class="field" :class="{ set: priorityFilter }">
         <label :for="`${filterId}-priority`">{{ t('items.filter.priority') }}</label>
         <select :id="`${filterId}-priority`" v-model="priorityFilter">
           <option value="">{{ t('items.filter.allPriorities') }}</option>
@@ -332,6 +335,7 @@ async function applyAssignee() {
       <div
         v-if="assigneeGroups.some((group) => group.actors.length > 0) || assigneeFilter"
         class="field"
+        :class="{ set: assigneeFilter }"
       >
         <label :for="`${filterId}-assignee`">{{ t('items.filter.assignee') }}</label>
         <select :id="`${filterId}-assignee`" v-model="assigneeFilter">
@@ -346,7 +350,7 @@ async function applyAssignee() {
           </template>
         </select>
       </div>
-      <MbButton v-if="filtering" variant="secondary" @click="clear">{{
+      <MbButton v-if="filtering" variant="quiet" compact @click="clear">{{
         t('items.filter.clear')
       }}</MbButton>
     </form>
@@ -491,12 +495,28 @@ async function applyAssignee() {
               >
             </th>
             <td><LabelChips :labels="ofItem(item)" /></td>
-            <td>{{ assigneeName(item) }}</td>
             <td>
-              {{ statusName(i18n, statusById.get(item.status_id)) }}
+              <span
+                v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)"
+                class="who"
+              >
+                <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" />
+                {{ assigneeName(item) }}
+              </span>
+            </td>
+            <td>
+              <span class="status">
+                <StatusGlyph :category="statusById.get(item.status_id)?.category ?? ''" />
+                {{ statusName(i18n, statusById.get(item.status_id)) }}
+              </span>
               <BlockedNote :blockers="blockersOf(item)" />
             </td>
-            <td>{{ t('items.priority', { priority: String(item.priority ?? 0) }) }}</td>
+            <td>
+              <span class="priority">
+                <PriorityMark :priority="item.priority ?? 0" />
+                {{ t('items.priority', { priority: String(item.priority ?? 0) }) }}
+              </span>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -541,63 +561,13 @@ async function applyAssignee() {
 }
 
 .bulk-action label {
+  font-size: var(--mb-font-size-sm);
   font-weight: 600;
-}
-
-.bulk-action select {
-  min-block-size: var(--mb-target-size);
-  padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-3);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
-  color: var(--mb-color-text);
-  font: inherit;
 }
 
 .bulk-action select:focus-visible,
 .bulk input[type='checkbox']:focus-visible,
 .items .select:focus-visible {
-  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
-  outline-offset: var(--mb-focus-ring-offset);
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--mb-space-3);
-  margin-block-end: var(--mb-space-4);
-}
-
-.filters > * {
-  flex: 1 1 14rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mb-space-1);
-}
-
-.field label {
-  font-weight: 600;
-}
-
-.field select {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: var(--mb-target-size);
-  padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-3);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
-  color: var(--mb-color-text);
-  font: inherit;
-}
-
-.field select:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
 }
@@ -608,6 +578,10 @@ async function applyAssignee() {
 
 .table-scroll {
   overflow-x: auto;
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-lg);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-raised);
 }
 
 .items {
@@ -617,16 +591,44 @@ async function applyAssignee() {
 
 .items th,
 .items td {
-  padding-block: var(--mb-space-2);
+  padding-block: var(--mb-space-3);
   padding-inline: var(--mb-space-3);
-  border-block-end: 1px solid var(--mb-color-border);
+  border-block-end: 1px solid var(--mb-color-hairline);
+  font-size: var(--mb-font-size-sm);
   text-align: start;
   vertical-align: top;
 }
 
+.items tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+.items tbody tr:hover > * {
+  background-color: var(--mb-color-bg);
+}
+
 .items thead th {
+  padding-block: var(--mb-space-2);
+  background-color: var(--mb-color-surface);
   color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.who,
+.status,
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.status {
+  margin-inline-end: var(--mb-space-2);
+}
+
+.who {
   white-space: nowrap;
 }
 
@@ -672,11 +674,19 @@ async function applyAssignee() {
 }
 
 .items .title a {
-  color: var(--mb-color-link);
+  color: var(--mb-color-text);
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.items .title a:hover {
+  text-decoration: underline;
 }
 
 .items .id {
-  font-family: ui-monospace, monospace;
+  color: var(--mb-color-text-muted);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
   white-space: nowrap;
 }
 
