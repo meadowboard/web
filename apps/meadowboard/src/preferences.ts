@@ -1,11 +1,12 @@
+import { PREFERENCES, type SyncEngine } from '@meadowboard/sync-core';
 import { reactive, watch } from 'vue';
 import { negotiateLocale, SUPPORTED_LOCALES, type AppLocale } from './i18n/index.ts';
 
 /**
- * Display preferences for this device: theme, contrast, density, motion, sidebar side and
- * language. They live in
- * local storage, not on the server, because they describe the screen and the person in front
- * of it rather than the workspace. `system` follows the operating system or browser.
+ * Display preferences: theme, contrast, density, motion, sidebar side and language. The server
+ * stores them per person and syncs them to every client (`specs/preferences.md`). This device
+ * keeps a copy in local storage so they apply before the first paint, before the local
+ * workspace has opened. `system` follows the operating system or browser.
  */
 export const THEME_CHOICES = ['system', 'light', 'dark'] as const;
 export const CONTRAST_CHOICES = ['system', 'standard', 'more'] as const;
@@ -49,6 +50,15 @@ export function readPreferences(storage: Pick<Storage, 'getItem'> | undefined): 
   } catch {
     // Storage can be blocked or hold something else; the defaults still work.
   }
+  return toPreferences(saved);
+}
+
+/**
+ * Preferences from stored or synced values. A missing key has its default, and a value this
+ * client doesn't know (a language it doesn't ship, a theme from a newer client) falls back to
+ * the default too.
+ */
+export function toPreferences(saved: Record<string, unknown>): Preferences {
   return {
     theme: pick(THEME_CHOICES, saved.theme, 'system'),
     contrast: pick(CONTRAST_CHOICES, saved.contrast, 'system'),
@@ -138,6 +148,88 @@ export function usePreferences(): Preferences {
   }
   shared = preferences;
   return preferences;
+}
+
+const SYNCED_KEY = 'meadowboard.preferences.synced';
+
+/** True only the first time it is asked on this device; remembers the answer. */
+function firstSync(device: Pick<Storage, 'getItem' | 'setItem'> | undefined): boolean {
+  try {
+    if (!device || device.getItem(SYNCED_KEY)) return false;
+    device.setItem(SYNCED_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const KEYS = Object.keys(DEFAULT_PREFERENCES) as (keyof Preferences)[];
+
+/**
+ * Keeps `preferences` and the person's synced preferences in step. Changes that arrive from the
+ * server (another device, another client) update `preferences`; changes made here are sent as
+ * one `setPreferences` mutation with only the keys that changed. Until the first sync brings a
+ * preferences record, the values already on this device stay.
+ *
+ * The first time a device syncs, choices it made before preferences were synced are kept and
+ * sent to the server if the server still holds only defaults, so nobody loses them. Returns a
+ * function that stops syncing.
+ */
+export function syncPreferences(
+  preferences: Preferences,
+  engine: SyncEngine,
+  device: Pick<Storage, 'getItem' | 'setItem'> | undefined = storage(),
+): () => void {
+  let synced: Preferences | undefined;
+  let applying = false;
+
+  const pull = () => {
+    const record = engine.get(PREFERENCES.kind, PREFERENCES.id);
+    if (!record) return;
+    const values = record.values;
+    synced = toPreferences(
+      values && typeof values === 'object' ? (values as Record<string, unknown>) : {},
+    );
+    const next = synced;
+    if (firstSync(device)) {
+      const onlyDefaults = KEYS.every((key) => next[key] === DEFAULT_PREFERENCES[key]);
+      if (onlyDefaults && KEYS.some((key) => preferences[key] !== next[key])) {
+        push({ ...preferences });
+        return;
+      }
+    }
+    const changed = KEYS.filter((key) => preferences[key] !== next[key]);
+    if (changed.length === 0) return;
+    applying = true;
+    try {
+      for (const key of changed) Object.assign(preferences, { [key]: next[key] });
+    } finally {
+      applying = false;
+    }
+  };
+
+  function push(now: Preferences) {
+    const base = synced ?? DEFAULT_PREFERENCES;
+    const changes: Partial<Preferences> = {};
+    for (const key of KEYS) if (now[key] !== base[key]) Object.assign(changes, { [key]: now[key] });
+    if (Object.keys(changes).length === 0) return;
+    synced = { ...base, ...changes };
+    void engine.mutate('setPreferences', { preferences: changes });
+  }
+
+  pull();
+  const unsubscribe = engine.subscribe(pull);
+  const stopWatch = watch(
+    () => ({ ...preferences }),
+    (now) => {
+      if (!applying) push(now);
+    },
+    { flush: 'sync' },
+  );
+  return () => {
+    unsubscribe();
+    stopWatch();
+  };
 }
 
 /** Forgets the shared preferences, for tests. */

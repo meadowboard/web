@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { announce } from '@meadowboard/ui';
 import { computed, useId, watch } from 'vue';
-import { loadMessages, negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
+import { negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
   CONTRAST_CHOICES,
   DENSITY_CHOICES,
   MOTION_CHOICES,
-  preferredLocale,
   SIDEBAR_CHOICES,
   THEME_CHOICES,
   usePreferences,
@@ -37,16 +36,10 @@ function sideName(side: (typeof SIDEBAR_CHOICES)[number]): string {
 
 const browserLocale = computed(() => negotiateLocale(navigator.languages));
 
-watch(
-  () => preferences.language,
-  async () => {
-    const locale = preferredLocale(preferences, navigator.languages);
-    if (locale === i18n.locale.value) return;
-    i18n.setLocale(locale, await loadMessages(locale));
-    document.documentElement.lang = locale;
-    announce(t('preferences.language.changed', { language: endonym(locale) }));
-  },
-);
+// The app shell switches the language; announce it here, where the person chose it.
+watch(i18n.locale, (locale) => {
+  announce(t('preferences.language.changed', { language: endonym(locale) }));
+});
 </script>
 
 <template>
