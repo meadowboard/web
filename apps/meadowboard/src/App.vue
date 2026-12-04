@@ -6,6 +6,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { loadMessages, useI18n } from './i18n/index.ts';
 import { preferredLocale, syncPreferences, usePreferences } from './preferences.ts';
 import { trackRecent } from './recent.ts';
+import { useInbox } from './views/inbox.ts';
 import { onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
 import SyncState from './SyncState.vue';
@@ -40,6 +41,7 @@ const navId = useId();
 
 const route = useRoute();
 trackRecent(route);
+const { unread } = useInbox();
 // The sidebar marks the section and project the current page belongs to, even on nested pages
 // such as an item or the board.
 const currentProject = computed(() => route.params.projectKey);
@@ -121,6 +123,16 @@ useRouter().afterEach(async (to, from) => {
             <RouterLink :to="{ name: 'home' }">
               <MbIcon name="my-work" />
               {{ t('home.heading') }}
+            </RouterLink>
+          </li>
+          <li>
+            <RouterLink :to="{ name: 'inbox' }">
+              <MbIcon name="inbox" />
+              {{ t('inbox.heading') }}
+              <template v-if="unread > 0">
+                <span class="nav-count" aria-hidden="true">{{ unread }}</span>
+                <span class="mb-visually-hidden">{{ t('nav.unread', { count: unread }) }}</span>
+              </template>
             </RouterLink>
           </li>
           <li>
@@ -410,6 +422,24 @@ useRouter().afterEach(async (to, from) => {
   .team-toggle:hover {
     background-color: var(--mb-color-hover);
     color: var(--mb-color-text);
+  }
+}
+
+.nav-count {
+  margin-inline-start: auto;
+  padding-inline: 0.375rem;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-accent);
+  color: var(--mb-color-on-accent);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+@media (forced-colors: active) {
+  .nav-count {
+    border: 1px solid CanvasText;
   }
 }
 

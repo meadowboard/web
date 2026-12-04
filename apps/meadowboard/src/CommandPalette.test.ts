@@ -64,6 +64,7 @@ describe('CommandPalette', () => {
     expect(wrapper.find('[role="combobox"]').exists()).toBe(true);
     expect(options(wrapper)).toEqual([
       'For you Page',
+      'Inbox Page',
       'Projects Page',
       'Teams Page',
       'People and agents Page',

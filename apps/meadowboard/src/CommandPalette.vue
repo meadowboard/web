@@ -57,6 +57,7 @@ const targets = computed<Target[]>(() => {
   const collator = new Intl.Collator(formattingLocale(locale));
   const pages: Target[] = [
     { id: 'page:home', label: t('home.heading'), to: { name: 'home' } },
+    { id: 'page:inbox', label: t('inbox.heading'), to: { name: 'inbox' } },
     { id: 'page:projects', label: t('projects.heading'), to: { name: 'projects' } },
     { id: 'page:teams', label: t('teams.heading'), to: { name: 'teams' } },
     { id: 'page:team', label: t('team.heading'), to: { name: 'team' } },
