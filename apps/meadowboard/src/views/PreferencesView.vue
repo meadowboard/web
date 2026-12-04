@@ -6,7 +6,9 @@ import { usePageTitle } from '../page-title.ts';
 import {
   CONTRAST_CHOICES,
   DENSITY_CHOICES,
+  MOTION_CHOICES,
   preferredLocale,
+  SIDEBAR_CHOICES,
   THEME_CHOICES,
   usePreferences,
 } from '../preferences.ts';
@@ -20,6 +22,17 @@ usePageTitle(() => t('preferences.heading'));
 /** Each language by its own name, so people can find theirs whatever is showing now. */
 function endonym(locale: string): string {
   return new Intl.DisplayNames([locale], { type: 'language' }).of(locale) ?? locale;
+}
+
+/**
+ * The sidebar side is stored as start or end so it follows the writing direction, but people
+ * think of it as left or right, so name it by where it actually goes now.
+ */
+function sideName(side: (typeof SIDEBAR_CHOICES)[number]): string {
+  void i18n.locale.value; // Re-evaluate when the language (and so maybe the direction) changes.
+  const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
+  const left = (side === 'start') !== rtl;
+  return t(left ? 'preferences.sidebar.left' : 'preferences.sidebar.right');
 }
 
 const browserLocale = computed(() => negotiateLocale(navigator.languages));
@@ -90,6 +103,32 @@ watch(
             :value="choice"
           />
           <span>{{ t(`preferences.density.${choice}`) }}</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset class="setting" :aria-describedby="`${id}-motion-hint`">
+      <legend>{{ t('preferences.motion') }}</legend>
+      <p :id="`${id}-motion-hint`" class="hint">{{ t('preferences.motion.hint') }}</p>
+      <div class="segments">
+        <label v-for="choice in MOTION_CHOICES" :key="choice" class="segment">
+          <input v-model="preferences.motion" type="radio" :name="`${id}-motion`" :value="choice" />
+          <span>{{ t(`preferences.motion.${choice}`) }}</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset class="setting">
+      <legend>{{ t('preferences.sidebar') }}</legend>
+      <div class="segments">
+        <label v-for="choice in SIDEBAR_CHOICES" :key="choice" class="segment">
+          <input
+            v-model="preferences.sidebar"
+            type="radio"
+            :name="`${id}-sidebar`"
+            :value="choice"
+          />
+          <span>{{ sideName(choice) }}</span>
         </label>
       </div>
     </fieldset>

@@ -115,6 +115,25 @@ samp {
   }
 }
 
+/* The same safety rule when reduced motion is chosen in Preferences rather than the system. */
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Motion off: nothing animates or transitions, including fades. */
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation: none !important;
+  scroll-behavior: auto !important;
+  transition: none !important;
+}
+
 /* Hidden visually but kept in the accessibility tree. */
 .mb-visually-hidden {
   position: absolute;

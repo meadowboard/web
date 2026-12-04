@@ -247,6 +247,11 @@ function onClick(event: MouseEvent) {
   }
 }
 
+:root[data-motion] .mb-button__spinner::before {
+  animation: none;
+  border-style: dotted;
+}
+
 @media (forced-colors: active) {
   .mb-button {
     border-color: ButtonText;

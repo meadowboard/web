@@ -668,3 +668,17 @@
     --mb-duration-slow: 80ms;
   }
 }
+
+/* The Motion preference: "reduced" matches the system setting above; "off" removes motion. */
+:root[data-motion='reduced'] {
+  --mb-duration-fast: 80ms;
+  --mb-duration-medium: 80ms;
+  --mb-duration-slow: 80ms;
+}
+
+:root[data-motion='off'] {
+  --mb-duration-instant: 0ms;
+  --mb-duration-fast: 0ms;
+  --mb-duration-medium: 0ms;
+  --mb-duration-slow: 0ms;
+}

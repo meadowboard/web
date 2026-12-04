@@ -2,19 +2,26 @@ import { reactive, watch } from 'vue';
 import { negotiateLocale, SUPPORTED_LOCALES, type AppLocale } from './i18n/index.ts';
 
 /**
- * Display preferences for this device: theme, contrast, density and language. They live in
+ * Display preferences for this device: theme, contrast, density, motion, sidebar side and
+ * language. They live in
  * local storage, not on the server, because they describe the screen and the person in front
  * of it rather than the workspace. `system` follows the operating system or browser.
  */
 export const THEME_CHOICES = ['system', 'light', 'dark'] as const;
 export const CONTRAST_CHOICES = ['system', 'standard', 'more'] as const;
 export const DENSITY_CHOICES = ['system', 'compact', 'comfortable'] as const;
+/** `reduced` keeps short fades only, like the system setting; `off` removes all motion. */
+export const MOTION_CHOICES = ['system', 'reduced', 'off'] as const;
+/** A logical side, so it follows the writing direction: start is left in English. */
+export const SIDEBAR_CHOICES = ['start', 'end'] as const;
 export const LANGUAGE_CHOICES = ['system', ...SUPPORTED_LOCALES] as const;
 
 export interface Preferences {
   theme: (typeof THEME_CHOICES)[number];
   contrast: (typeof CONTRAST_CHOICES)[number];
   density: (typeof DENSITY_CHOICES)[number];
+  motion: (typeof MOTION_CHOICES)[number];
+  sidebar: (typeof SIDEBAR_CHOICES)[number];
   language: (typeof LANGUAGE_CHOICES)[number];
 }
 
@@ -22,6 +29,8 @@ export const DEFAULT_PREFERENCES: Readonly<Preferences> = {
   theme: 'system',
   contrast: 'system',
   density: 'system',
+  motion: 'system',
+  sidebar: 'start',
   language: 'system',
 };
 
@@ -44,6 +53,8 @@ export function readPreferences(storage: Pick<Storage, 'getItem'> | undefined): 
     theme: pick(THEME_CHOICES, saved.theme, 'system'),
     contrast: pick(CONTRAST_CHOICES, saved.contrast, 'system'),
     density: pick(DENSITY_CHOICES, saved.density, 'system'),
+    motion: pick(MOTION_CHOICES, saved.motion, 'system'),
+    sidebar: pick(SIDEBAR_CHOICES, saved.sidebar, 'start'),
     language: pick(LANGUAGE_CHOICES, saved.language, 'system'),
   };
 }
@@ -91,7 +102,7 @@ function storage(): Storage | undefined {
   }
 }
 
-/** Sets `data-theme` and `data-density` on the root element. */
+/** Sets `data-theme`, `data-density`, `data-motion` and `data-sidebar` on the root element. */
 export function applyAppearance(preferences: Preferences, root = document.documentElement): void {
   const matches = (query: string) => globalThis.matchMedia?.(query).matches ?? false;
   const theme = themeAttribute(preferences, matches);
@@ -99,6 +110,10 @@ export function applyAppearance(preferences: Preferences, root = document.docume
   else delete root.dataset.theme;
   if (preferences.density === 'system') delete root.dataset.density;
   else root.dataset.density = preferences.density;
+  if (preferences.motion === 'system') delete root.dataset.motion;
+  else root.dataset.motion = preferences.motion;
+  if (preferences.sidebar === 'start') delete root.dataset.sidebar;
+  else root.dataset.sidebar = preferences.sidebar;
 }
 
 let shared: Preferences | undefined;
