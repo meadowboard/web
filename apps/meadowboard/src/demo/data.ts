@@ -505,6 +505,11 @@ export function demoSnapshot(today: Date): Snapshot {
       const id = uid(`f${p.n}`, number);
       itemIds.set(`${p.n}-${number}`, id);
       const created = hoursAgo((spec.age ?? 7) * 24);
+      // Items in a cycle are planned inside it, so the timeline has something to show.
+      const cycleStart =
+        spec.cycle === undefined ? undefined : addDays(monday, spec.cycle * 14 - 7);
+      const startOn = cycleStart ? addDays(cycleStart, (index * 3) % 9) : undefined;
+      const dueOn = startOn ? addDays(startOn, 1 + (index % 4)) : undefined;
       items.push({
         id,
         project_id: projectId,
@@ -517,6 +522,9 @@ export function demoSnapshot(today: Date): Snapshot {
         label_ids: (spec.labels ?? []).map((name) => labelIds.get(name)),
         cycle_id: spec.cycle === undefined ? null : cycleIds.get(spec.cycle),
         parent_item_id: null,
+        start_on: startOn ? isoDate(startOn) : null,
+        due_on: dueOn ? isoDate(dueOn) : null,
+        estimate: startOn ? 1 + ((index * 2) % 8) : null,
         rank: `a${String(index).padStart(3, '0')}`,
         created_at: created,
         updated_at: hoursAgo(Math.min((spec.age ?? 7) * 24, index * 5 + 2)),

@@ -44,6 +44,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/projects/:projectKey/timeline',
+        name: 'timeline',
+        component: () => import('./views/TimelineView.vue'),
+        props: true,
+      },
+      {
         path: '/projects/:projectKey/settings',
         name: 'settings',
         component: () => import('./views/ProjectSettingsView.vue'),

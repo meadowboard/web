@@ -22,6 +22,18 @@ describe('demoSnapshot', () => {
     for (const id of all) expect(id).toMatch(UUID_V7);
   });
 
+  it('plans items in a cycle inside that cycle, the due day never before the start day', () => {
+    const cycles = new Map(snapshot.cycles.map((c) => [c.id, c]));
+    const planned = snapshot.items.filter((item) => item.start_on);
+    expect(planned.length).toBeGreaterThan(0);
+    for (const item of planned) {
+      const cycle = cycles.get(item.cycle_id as string)!;
+      expect((item.start_on as string) >= (cycle.starts_on as string)).toBe(true);
+      expect((item.due_on as string) <= (cycle.ends_on as string)).toBe(true);
+      expect((item.due_on as string) > (item.start_on as string)).toBe(true);
+    }
+  });
+
   it('only refers to records it contains', () => {
     const projects = ids(snapshot.projects);
     const statuses = ids(snapshot.statuses);
