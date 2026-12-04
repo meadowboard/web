@@ -139,6 +139,7 @@ describe('BoardView', () => {
     const views = wrapper.get('nav[aria-label="Views"]');
     expect(views.findAll('a').map((a) => [a.text(), a.attributes('aria-current')])).toEqual([
       ['List', undefined],
+      ['Backlog', undefined],
       ['Board', 'page'],
     ]);
     const more = wrapper.get('.top-bar [aria-haspopup="menu"]');

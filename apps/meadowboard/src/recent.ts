@@ -8,15 +8,23 @@ import { useRecords, type Item, type Project } from './workspace/index.ts';
  * audited write; it serves quick access, as the browser history does.
  */
 export interface RecentVisit {
-  /** `item:<id>`, `list:<projectId>` or `board:<projectId>`. */
+  /** `item:<id>`, or `list:`, `board:` or `backlog:` and a project id. */
   key: string;
   /** When it was opened, in milliseconds since the epoch. */
   at: number;
 }
 
+/** The project views that are remembered, by their route names' meaning. */
+export type ProjectViewKind = 'list' | 'board' | 'backlog';
+const VIEW_OF_ROUTE: Record<string, ProjectViewKind> = {
+  project: 'list',
+  board: 'board',
+  backlog: 'backlog',
+};
+
 export type RecentTarget =
   | { key: string; at: number; kind: 'item'; item: Item; project: Project }
-  | { key: string; at: number; kind: 'list' | 'board'; project: Project };
+  | { key: string; at: number; kind: ProjectViewKind; project: Project };
 
 const STORAGE_KEY = 'meadowboard.recent';
 /** How many visits are kept. Older ones drop off. */
@@ -68,9 +76,9 @@ export function trackRecent(route: RouteLocationNormalizedLoaded): void {
     () => [route.name, route.params.projectKey, route.params.itemId, projects.value] as const,
     ([name, projectKey, itemId]) => {
       if (name === 'item' && typeof itemId === 'string') recordVisit(`item:${itemId}`);
-      else if ((name === 'project' || name === 'board') && typeof projectKey === 'string') {
+      else if (typeof name === 'string' && VIEW_OF_ROUTE[name] && typeof projectKey === 'string') {
         const project = projects.value.find((candidate) => candidate.key === projectKey);
-        if (project) recordVisit(`${name === 'project' ? 'list' : 'board'}:${project.id}`);
+        if (project) recordVisit(`${VIEW_OF_ROUTE[name]}:${project.id}`);
       }
     },
     { immediate: true },
@@ -97,11 +105,16 @@ export function useRecent(limit: number): ComputedRef<RecentTarget[]> {
         const item = itemById.get(id);
         const project = item && projectById.get(item.project_id);
         if (item && project) result.push({ key, at, kind, item, project });
-      } else if (kind === 'list' || kind === 'board') {
+      } else if (kind === 'list' || kind === 'board' || kind === 'backlog') {
         const project = projectById.get(id);
         if (project) result.push({ key, at, kind, project });
       }
     }
     return result;
   });
+}
+
+/** The route that opens a remembered project view. */
+export function routeOfView(kind: ProjectViewKind): string {
+  return kind === 'list' ? 'project' : kind;
 }

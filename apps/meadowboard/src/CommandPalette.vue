@@ -12,7 +12,7 @@ import {
   type Project,
   type Status,
 } from './workspace/index.ts';
-import { useRecent } from './recent.ts';
+import { routeOfView, useRecent } from './recent.ts';
 import { statusName } from './views/status-name.ts';
 
 /** At most this many items are listed, so the list stays short enough to scan. */
@@ -101,7 +101,7 @@ const targets = computed<Target[]>(() => {
             label: visit.project.name,
             description: t(`palette.kind.${visit.kind}`, { key: visit.project.key }),
             to: {
-              name: visit.kind === 'list' ? 'project' : 'board',
+              name: routeOfView(visit.kind),
               params: { projectKey: visit.project.key },
             },
           },
