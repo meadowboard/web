@@ -156,14 +156,14 @@ const finishedCount = computed(() =>
 .breadcrumb a {
   display: inline-flex;
   align-items: center;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   color: var(--mb-color-link);
 }
 
 .breadcrumb li[aria-current='page'] {
   display: inline-flex;
   align-items: center;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
 }
 
 .summary {
@@ -217,7 +217,7 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-2);
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   color: var(--mb-color-link);
   overflow-wrap: anywhere;
 }
@@ -238,7 +238,7 @@ h2 {
 .finished summary {
   display: flex;
   align-items: center;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   font-weight: 600;
   cursor: pointer;
 }

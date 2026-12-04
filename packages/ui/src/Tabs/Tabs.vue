@@ -99,7 +99,7 @@ function onKeydown(event: KeyboardEvent) {
 
 .mb-tabs__tab {
   flex: none;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-5);
   border: 1px solid transparent;

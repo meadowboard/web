@@ -281,7 +281,7 @@ async function remove(row: Row) {
 
 .field select {
   box-sizing: border-box;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);
   border: 1px solid var(--mb-color-border);

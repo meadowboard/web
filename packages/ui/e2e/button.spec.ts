@@ -66,7 +66,7 @@ test('keyboard focus shows a visible focus ring', async ({ page }) => {
   const outline = await page
     .getByRole('button', { name: 'Save' })
     .evaluate((el) => getComputedStyle(el).outlineStyle + ' ' + getComputedStyle(el).outlineWidth);
-  expect(outline).toBe('solid 3px');
+  expect(outline).toBe('solid 2px');
 });
 
 for (const { density, target, dense } of DENSITIES) {

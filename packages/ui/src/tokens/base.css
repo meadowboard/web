@@ -16,7 +16,7 @@ html {
 body {
   margin: 0;
   background-color: var(--mb-color-bg);
-  font-size: var(--mb-font-size-md);
+  font-size: var(--mb-font-size-sm);
 }
 
 /* Touch: buttons don't flash grey on tap, select their label on a long press, or wait for a
@@ -53,6 +53,22 @@ h2,
 h3 {
   letter-spacing: -0.01em;
   text-wrap: balance;
+}
+
+/* Running text opts in to the prose size and line length. */
+.mb-prose {
+  max-inline-size: var(--mb-prose-width);
+  font-size: var(--mb-font-size-md);
+  line-height: var(--mb-line-height-md);
+  text-wrap: pretty;
+}
+
+/* References, counts and times line up in columns. */
+code,
+kbd,
+time,
+.mb-tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 h1 {

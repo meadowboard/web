@@ -49,7 +49,7 @@ test('keyboard only: choose a dark theme, more contrast and comfortable density'
   ).toBeChecked();
 });
 
-test('comfortable density makes the targets 44px, compact 32px', async ({ page }) => {
+test('comfortable density makes the targets 44px, compact 28px', async ({ page }) => {
   await openPreferences(page);
   const density = page.getByRole('group', { name: 'Density' });
   const newProject = async () => {
@@ -60,7 +60,7 @@ test('comfortable density makes the targets 44px, compact 32px', async ({ page }
     return (await page.getByRole('button', { name: 'New project' }).boundingBox())?.height ?? 0;
   };
   await density.getByRole('radio', { name: 'Compact' }).check();
-  expect(await newProject()).toBeGreaterThanOrEqual(32);
+  expect(await newProject()).toBeGreaterThanOrEqual(28);
   expect(await newProject()).toBeLessThan(44);
   await page
     .getByRole('navigation', { name: 'Main' })

@@ -181,7 +181,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
   align-items: center;
   gap: var(--mb-space-2);
   box-sizing: border-box;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-inline: var(--mb-space-4) var(--mb-space-2);
   border: 1px solid var(--mb-color-hairline);
   border-radius: var(--mb-radius-pill);

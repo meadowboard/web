@@ -62,7 +62,7 @@ const to = (item: Item) => ({
   display: inline-flex;
   flex-direction: column;
   justify-content: center;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   max-inline-size: 16rem;
   color: var(--mb-color-link);
 }

@@ -145,7 +145,7 @@ async function submit() {
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-2);
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   cursor: pointer;
 }
 

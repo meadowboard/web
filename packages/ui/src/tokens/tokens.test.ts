@@ -140,14 +140,26 @@ describe('density', () => {
     for (const name of Object.keys(comfortable)) expect(compact).toHaveProperty(name);
   });
 
-  it('keeps every target at least 24px, and 44px when comfortable', () => {
+  it('keeps every control at least 24px, and 44px for default controls when comfortable', () => {
     for (const tokens of [compact, comfortable]) {
-      expect(rem(tokens['--mb-target-size-compact'])).toBeGreaterThanOrEqual(24);
+      for (const size of ['sm', 'md', 'lg']) {
+        expect(rem(tokens[`--mb-control-${size}`])).toBeGreaterThanOrEqual(24);
+      }
     }
-    expect(rem(comfortable['--mb-target-size'])).toBeGreaterThanOrEqual(44);
+    expect(rem(comfortable['--mb-control-md'])).toBeGreaterThanOrEqual(44);
   });
 
-  it('keeps body text at least 14px', () => {
-    expect(rem(compact['--mb-font-size-md'])).toBeGreaterThanOrEqual(14);
+  it('keeps interface text at least 13px, prose at least 14px and nothing below 11px', () => {
+    for (const tokens of [compact, comfortable]) {
+      expect(rem(tokens['--mb-font-size-sm'])).toBeGreaterThanOrEqual(13);
+      expect(rem(tokens['--mb-font-size-md'])).toBeGreaterThanOrEqual(14);
+      expect(rem(tokens['--mb-font-size-2xs'])).toBeGreaterThanOrEqual(11);
+    }
+  });
+
+  it('keeps spacing and radii the same in every density', () => {
+    expect(Object.keys(comfortable).filter((name) => /--mb-(space|radius)-/.test(name))).toEqual(
+      [],
+    );
   });
 });

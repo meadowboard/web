@@ -228,7 +228,7 @@ async function submit() {
 .field select {
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);
   border: 1px solid var(--mb-color-border);
@@ -257,7 +257,7 @@ async function submit() {
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
 }
 
 .choice input {
@@ -271,7 +271,7 @@ async function submit() {
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-2);
-  min-block-size: var(--mb-target-size);
+  min-block-size: var(--mb-control-md);
 }
 
 .swatch {
