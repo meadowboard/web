@@ -133,6 +133,39 @@ test('keyboard only: edit and delete your own comment', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Comments' }).getByRole('article')).toHaveCount(2);
 });
 
+test('keyboard only: plan start and due days and an estimate', async ({ page }) => {
+  await openItem(page);
+  const start = page.getByLabel('Start', { exact: true });
+  const due = page.getByLabel('Due', { exact: true });
+  await start.focus();
+  await page.keyboard.type('12072026');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Starts Dec 7, 2026.');
+  await due.focus();
+  await page.keyboard.type('12012026');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText("The due date can't be before the start date.")).toBeVisible();
+  await expect(due).toHaveAttribute('aria-invalid', 'true');
+  // Back from the year to the month part of the date, then type it again.
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('12182026');
+  // Without Enter, the day is saved once typing pauses.
+  await expect(page.getByRole('status')).toHaveText('Due Dec 18, 2026.');
+  await expect(due).not.toHaveAttribute('aria-invalid');
+  const estimate = page.getByRole('spinbutton', { name: 'Estimate' });
+  await estimate.focus();
+  await page.keyboard.type('5');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('status')).toHaveText('Estimate set to 5.');
+
+  await page.reload();
+  await expect(page.getByRole('main')).toBeVisible();
+  await expect(start).toHaveValue('2026-12-07');
+  await expect(due).toHaveValue('2026-12-18');
+  await expect(estimate).toHaveValue('5');
+});
+
 test('keyboard only: assign an agent, then unassign', async ({ page }) => {
   await openItem(page);
   const assignee = page.getByRole('combobox', { name: 'Assignee' });

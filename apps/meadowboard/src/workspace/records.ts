@@ -86,6 +86,11 @@ export interface Item extends LocalRecord {
   cycle_id?: string | null;
   release_id?: string | null;
   parent_item_id?: string | null;
+  /** Planned start and due days (YYYY-MM-DD); the due day is never before the start day. */
+  start_on?: string | null;
+  due_on?: string | null;
+  /** Estimated size in the project's own units (0–1000). */
+  estimate?: number | null;
   created_at?: string;
   updated_at?: string;
   created_by_actor_id?: string | null;
