@@ -44,7 +44,7 @@ describe('Team', () => {
   it('lists people and agents by name with their open and done work', async () => {
     const { wrapper } = await mountApp({ path: '/team', records });
     await flush();
-    expect(wrapper.get('h1').text()).toBe('Team');
+    expect(wrapper.get('h1').text()).toBe('People and agents');
     expect(wrapper.findAll('main h2').map((h) => h.text())).toEqual(['People', 'Agents']);
     const links = wrapper.findAll('main li a');
     expect(links.map((a) => a.text().replace(/\s+/g, ' '))).toEqual([

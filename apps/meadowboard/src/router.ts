@@ -4,8 +4,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
   return createRouter({
     history,
     routes: [
-      // Keep the query (such as `?locale=`) when redirecting.
-      { path: '/', redirect: (to) => ({ name: 'projects', query: to.query }) },
+      {
+        path: '/',
+        name: 'home',
+        component: () => import('./views/ForYouView.vue'),
+      },
       {
         path: '/projects',
         name: 'projects',

@@ -23,7 +23,12 @@ import { createWorkspace } from './workspace/index.ts';
 
 /** Mounts the whole app at `path` with an in-memory engine holding `records`. */
 export async function mountApp(
-  options: { path?: string; locale?: AppLocale; records?: StoredRecord[] } = {},
+  options: {
+    path?: string;
+    locale?: AppLocale;
+    records?: StoredRecord[];
+    actorId?: string;
+  } = {},
 ) {
   const engine = new SyncEngine({
     storage: new MemoryStorage(),
@@ -38,13 +43,14 @@ export async function mountApp(
       ...viewEffects,
       ...statusEffects,
     },
+    actorId: options.actorId,
   });
   await engine.load();
   if (options.records) await engine.applySnapshot(snapshotOf(options.records, 1));
   const locale = options.locale ?? 'en';
   const i18n = createI18n({ locale, messages: await loadMessages(locale) });
   const router = createAppRouter(createMemoryHistory());
-  await router.push(options.path ?? '/');
+  await router.push(options.path ?? '/projects');
   await router.isReady();
   const wrapper = mount(App, {
     attachTo: document.body,

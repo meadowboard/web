@@ -18,8 +18,10 @@ test('keyboard only: open with the shortcut, find an item by ID and go to it', a
   const field = dialog.getByRole('combobox', { name: 'Project, item or page' });
   await expect(field).toBeFocused();
   await expect(dialog.getByRole('option')).toHaveText([
+    'For you Page',
     'Projects Page',
-    'Team Page',
+    'Teams Page',
+    'People and agents Page',
     'Search Page',
     'API gateway Project API',
     'Website Project WEB',
