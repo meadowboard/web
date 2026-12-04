@@ -55,6 +55,19 @@ export interface Cycle extends LocalRecord {
   ends_on: string;
 }
 
+/**
+ * A named delivery of one project, such as a version. Dates are calendar dates (YYYY-MM-DD);
+ * `released_at` is set once it ships.
+ */
+export interface Release extends LocalRecord {
+  project_id: string;
+  name: string;
+  description_md?: string;
+  starts_on: string | null;
+  target_on: string | null;
+  released_at: string | null;
+}
+
 /** An item (task, bug, …) as the client sees it. */
 export interface Item extends LocalRecord {
   project_id: string;
@@ -67,6 +80,7 @@ export interface Item extends LocalRecord {
   assignee_actor_id?: string | null;
   label_ids?: string[];
   cycle_id?: string | null;
+  release_id?: string | null;
   parent_item_id?: string | null;
   created_at?: string;
   updated_at?: string;

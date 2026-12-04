@@ -1,0 +1,118 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  expectNoAxeViolations,
+  openApp,
+  SAMPLE_WORKSPACE,
+  seedLocalData,
+  THEMES,
+  type SeedRecord,
+} from './fixtures.ts';
+
+const release = (id: string, name: string, extra: Record<string, unknown> = {}): SeedRecord => ({
+  kind: 'release',
+  record: {
+    id,
+    project_id: 'p1',
+    name,
+    description_md: '',
+    starts_on: null,
+    target_on: null,
+    released_at: null,
+    version: 1,
+    ...extra,
+  },
+});
+
+/** Two releases; items i1 (in progress) and i4 (done) are in 1.0. */
+const WORKSPACE: SeedRecord[] = [
+  ...SAMPLE_WORKSPACE.map((r) =>
+    r.kind === 'item' && (r.record.id === 'i1' || r.record.id === 'i4')
+      ? { ...r, record: { ...r.record, release_id: 'r1' } }
+      : r,
+  ),
+  release('r1', '1.0', { target_on: '2099-01-15' }),
+  release('r2', '1.1', { target_on: '2099-03-01' }),
+];
+
+async function openReleases(page: Page) {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/projects/WEB');
+  await page.getByRole('button', { name: 'More project actions' }).click();
+  await page.getByRole('menuitem', { name: 'Releases' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Releases' })).toBeVisible();
+}
+
+const unreleased = (page: Page) =>
+  page.getByRole('region', { name: /Unreleased/ }).getByRole('heading', { level: 3 });
+const released = (page: Page) =>
+  page.getByRole('region', { name: /^Released/ }).getByRole('heading', { level: 3 });
+
+test('keyboard only: create a release, then release 1.0 and move its unfinished item', async ({
+  page,
+}) => {
+  await openReleases(page);
+  await expect(unreleased(page)).toHaveText(['1.0', '1.1']);
+  await expect(page.getByRole('progressbar', { name: 'Progress of 1.0' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'New release' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New release' });
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
+  await page.keyboard.type('2.0');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(unreleased(page)).toHaveText(['1.0', '1.1', '2.0']);
+  await expect(page.getByRole('status')).toHaveText('Created release 2.0.');
+
+  await page.getByRole('button', { name: 'Release 1.0' }).focus();
+  await page.keyboard.press('Enter');
+  const ship = page.getByRole('dialog', { name: 'Release “1.0”?' });
+  await expect(ship).toContainText("1 item in it isn't finished yet.");
+  await expect(ship.getByRole('radio', { name: 'Move to 1.1' })).toBeChecked();
+  await page.getByRole('button', { name: 'Mark as released' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(ship).toBeHidden();
+  await expect(released(page)).toHaveText(['1.0']);
+  await expect(unreleased(page)).toHaveText(['1.1', '2.0']);
+  await expect(page.getByRole('heading', { level: 3, name: '1.0' })).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Marked 1.0 as released.');
+
+  // The unfinished item moved to 1.1; the done one stayed with 1.0.
+  await expect(
+    page.locator('[data-release]').filter({ hasText: '1.1' }).locator('.progress-text'),
+  ).toHaveText('1 open item, none done');
+
+  await page.reload();
+  await expect(released(page)).toHaveText(['1.0']);
+});
+
+test('mark a release as unreleased again and delete one, from its menu', async ({ page }) => {
+  await openReleases(page);
+  await page.getByRole('button', { name: 'Release 1.1' }).click();
+  await page.getByRole('button', { name: 'Mark as released' }).click();
+  await expect(released(page)).toHaveText(['1.1']);
+
+  await page.getByRole('button', { name: 'More actions for 1.1' }).click();
+  await page.getByRole('menuitem', { name: 'Mark as unreleased' }).click();
+  await expect(unreleased(page)).toHaveText(['1.0', '1.1']);
+
+  await page.getByRole('button', { name: 'More actions for 1.0' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete release “1.0”?' });
+  await expect(confirm.getByRole('button', { name: 'Keep release' })).toBeFocused();
+  await confirm.getByRole('button', { name: 'Delete release' }).click();
+  await expect(unreleased(page)).toHaveText(['1.1']);
+  await expect(page.getByRole('button', { name: 'New release' })).toBeFocused();
+});
+
+for (const theme of THEMES) {
+  test(`releases have no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openReleases(page);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Release 1.0' }).click();
+    await expect(page.getByRole('dialog', { name: 'Release “1.0”?' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}

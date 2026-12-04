@@ -66,13 +66,14 @@ async function setStarred(on: boolean) {
 }
 
 const moreItems = computed(() => [
+  { id: 'releases', label: t('project.releases') },
   { id: 'settings', label: t('views.settings') },
   { id: 'copy-link', label: t('project.copyLink') },
 ]);
 
 async function onMore(id: string) {
-  if (id === 'settings') {
-    await router.push({ name: 'settings', params: { projectKey: props.project.key } });
+  if (id === 'settings' || id === 'releases') {
+    await router.push({ name: id, params: { projectKey: props.project.key } });
     return;
   }
   const url = new URL(router.resolve(projectLink.value).href, location.href).href;
