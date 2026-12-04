@@ -16,6 +16,22 @@ export {
 } from './client/stream.ts';
 export { SyncClient, type SyncClientOptions, type SyncStatus } from './client/client.ts';
 export { CursorTooOldError, type EventPage, type SyncTransport } from './client/transport.ts';
+export {
+  compareItemsBy,
+  FILTER_MAX_CONDITIONS,
+  FILTER_MAX_DEPTH,
+  FILTER_MAX_VALUES,
+  FilterError,
+  isFilterOrder,
+  matchesFilter,
+  parseFilter,
+  type FilterableItem,
+  type FilterCondition,
+  type FilterContext,
+  type FilterMoment,
+  type FilterNode,
+  type FilterOrder,
+} from './filter/filter.ts';
 export { itemEffects } from './effects/items.ts';
 export { cycleEffects } from './effects/cycles.ts';
 export { labelEffects } from './effects/labels.ts';
