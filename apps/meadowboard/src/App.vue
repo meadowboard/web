@@ -271,16 +271,20 @@ useRouter().afterEach(async (to, from) => {
 }
 
 .app-main {
-  box-sizing: border-box;
-  min-inline-size: 0;
-  inline-size: 100%;
-  max-inline-size: 110rem;
-  padding-block: var(--mb-space-6) calc(var(--mb-space-8) + env(safe-area-inset-bottom));
-  padding-inline: max(
+  /* Pages with a top bar pull it out to the edges with these. */
+  --mb-page-gutter: max(
     clamp(var(--mb-space-4), 3vw, var(--mb-space-8)),
     env(safe-area-inset-left),
     env(safe-area-inset-right)
   );
+  --mb-page-gutter-block: var(--mb-space-6);
+
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: 110rem;
+  padding-block: var(--mb-page-gutter-block) calc(var(--mb-space-8) + env(safe-area-inset-bottom));
+  padding-inline: var(--mb-page-gutter);
 }
 
 .app-main:focus {

@@ -14,6 +14,18 @@ async function openSettings(page: Page) {
   await expect(page.getByRole('heading', { level: 2, name: 'Labels' })).toBeVisible();
 }
 
+/** Back to the project's list, through the breadcrumb. */
+async function backToProject(page: Page, name = 'Website') {
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name }).click();
+}
+
+/** Settings live in the top bar's More menu. */
+async function openSettingsFromMenu(page: Page) {
+  await page.getByRole('button', { name: 'More project actions' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+}
+
 const labelList = (page: Page) =>
   page.getByRole('region', { name: 'Labels' }).getByRole('listitem');
 
@@ -64,7 +76,7 @@ test('delete a label after confirming, and items lose it', async ({ page }) => {
   await expect(labelList(page)).toHaveText([/Copy/, /Launch blocker/]);
   await expect(page.getByRole('button', { name: 'Edit Launch blocker' })).toBeFocused();
 
-  await page.getByRole('link', { name: 'List' }).click();
+  await backToProject(page);
   await expect(page.getByRole('row', { name: /Pick the hero illustration/ })).not.toContainText(
     'Design',
   );
@@ -76,7 +88,11 @@ test('keyboard only: rename the project, and the new name shows everywhere', asy
   await name.focus();
   await name.fill('Marketing site');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Marketing site');
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Marketing site' }),
+  ).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Saved the project name Marketing site.');
   await expect(page).toHaveTitle('Settings · Marketing site · Meadowboard');
   await page.getByRole('link', { name: 'Projects', exact: true }).first().click();
@@ -102,10 +118,12 @@ test('keyboard only: archive and restore the project', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Website/ })).toBeHidden();
   await page.getByText('Archived projects (1)').click();
   await page.getByRole('link', { name: /Website/ }).click();
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await openSettingsFromMenu(page);
   await page.getByRole('button', { name: 'Restore project' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Archive project' })).toBeFocused();
+  await expect(page.getByText('Archived', { exact: true })).toBeHidden();
+  await backToProject(page);
   await expect(page.getByRole('button', { name: 'New item' })).toBeVisible();
 });
 
@@ -138,6 +156,7 @@ test('an archived project offers no changes on the board or item page', async ({
     .click();
   await expect(page.getByRole('button', { name: 'Restore project' })).toBeVisible();
 
+  await backToProject(page);
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page.getByRole('heading', { level: 3, name: 'Register the domain' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Move / })).toHaveCount(0);
@@ -162,6 +181,7 @@ test('keyboard only: reorder and delete statuses, and the board follows', async 
   await expect(actions).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('Moved In review to position 3 of 5.');
 
+  await backToProject(page);
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     /^Backlog/,
@@ -171,7 +191,7 @@ test('keyboard only: reorder and delete statuses, and the board follows', async 
     /^Done/,
   ]);
 
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await openSettingsFromMenu(page);
   await page.getByRole('button', { name: 'Actions for In progress' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   const confirm = page.getByRole('dialog', { name: 'Delete the status In progress?' });
@@ -181,6 +201,7 @@ test('keyboard only: reorder and delete statuses, and the board follows', async 
   await replacement.selectOption({ label: 'Done' });
   await confirm.getByRole('button', { name: 'Delete status' }).click();
 
+  await backToProject(page);
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     /^Backlog/,
