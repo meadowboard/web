@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp -C apps/meadowboard dev",
+    "demo": "pnpm -C apps/meadowboard demo",
     "build": "vp run -r build",
     "typecheck": "vp run -r typecheck",
     "test": "vp run -r test"
