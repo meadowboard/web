@@ -47,8 +47,10 @@ describe('CommandPalette', () => {
     const { wrapper } = await openPalette();
     expect(wrapper.find('[role="combobox"]').exists()).toBe(true);
     expect(options(wrapper)).toEqual([
+      'For you Page',
       'Projects Page',
-      'Team Page',
+      'Teams Page',
+      'People and agents Page',
       'Search Page',
       'Website Project WEB',
     ]);

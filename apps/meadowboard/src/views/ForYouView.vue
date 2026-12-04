@@ -1,0 +1,305 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref } from 'vue';
+import { RouterLink } from 'vue-router';
+import { useI18n } from '../i18n/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
+import { usePageTitle } from '../page-title.ts';
+import {
+  compareRank,
+  useEngine,
+  useRecords,
+  type Actor,
+  type Item,
+  type Project,
+  type Status,
+} from '../workspace/index.ts';
+import ActorAvatar from './ActorAvatar.vue';
+import PriorityMark from './PriorityMark.vue';
+import StatusGlyph from './StatusGlyph.vue';
+import { statusName } from './status-name.ts';
+
+/**
+ * The home page: what concerns the signed-in person across every project. Their open work,
+ * in progress first, then up next, and what changed lately in the projects they work in.
+ * Everything comes from synced local data, so it works offline.
+ */
+const i18n = useI18n();
+const { t } = i18n;
+usePageTitle(() => t('home.heading'));
+
+const me = useEngine().actorId;
+const items = useRecords<Item>('item');
+const projects = useRecords<Project>('project');
+const statuses = useRecords<Status>('status');
+const actors = useRecords<Actor>('actor');
+
+const projectById = computed(() => new Map(projects.value.map((p) => [p.id, p])));
+const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
+const actorById = computed(() => new Map(actors.value.map((a) => [a.id, a])));
+const meActor = computed(() => (me ? actorById.value.get(me) : undefined));
+
+/** Items in projects that are not archived. */
+const live = computed(() =>
+  items.value.filter((item) => {
+    const project = projectById.value.get(item.project_id);
+    return project && !project.archived_at;
+  }),
+);
+const categoryOf = (item: Item) => statusById.value.get(item.status_id)?.category;
+
+/** Most urgent first ("no priority" last), then the project's manual order. */
+const byUrgency = (a: Item, b: Item) => (a.priority || 5) - (b.priority || 5) || compareRank(a, b);
+
+const mine = computed(() => (me ? live.value.filter((item) => item.assignee_actor_id === me) : []));
+const SECTIONS = ['in_progress', 'todo', 'backlog'] as const;
+const sections = computed(() =>
+  SECTIONS.map((category) => ({
+    category,
+    items: mine.value.filter((item) => categoryOf(item) === category).toSorted(byUrgency),
+  })).filter((section) => section.items.length > 0),
+);
+const openCount = computed(() => sections.value.reduce((sum, s) => sum + s.items.length, 0));
+
+/** Projects the person has work in: their recent changes are worth a look. */
+const myProjects = computed(() => new Set(mine.value.map((item) => item.project_id)));
+const RECENT_DAYS = 7;
+const RECENT_LIMIT = 8;
+const now = ref(Date.now());
+const tick = setInterval(() => (now.value = Date.now()), 60_000);
+onBeforeUnmount(() => clearInterval(tick));
+const recent = computed(() => {
+  const since = now.value - RECENT_DAYS * 86_400_000;
+  return live.value
+    .filter(
+      (item) =>
+        (myProjects.value.size === 0 || myProjects.value.has(item.project_id)) &&
+        item.updated_at &&
+        Date.parse(item.updated_at) >= since,
+    )
+    .toSorted((a, b) => Date.parse(b.updated_at!) - Date.parse(a.updated_at!))
+    .slice(0, RECENT_LIMIT);
+});
+
+const reference = (item: Item) => {
+  const key = projectById.value.get(item.project_id)?.key;
+  return item.number != null && key ? `${key}-${item.number}` : '';
+};
+const itemLink = (item: Item) => ({
+  name: 'item',
+  params: { projectKey: projectById.value.get(item.project_id)?.key ?? '', itemId: item.id },
+});
+
+/** "5 minutes ago", "yesterday", in the interface language. */
+function ago(iso: string): string {
+  const seconds = Math.round((Date.parse(iso) - now.value) / 1000);
+  const format = new Intl.RelativeTimeFormat(formattingLocale(i18n.locale.value), {
+    numeric: 'auto',
+  });
+  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['day', 86_400],
+    ['hour', 3_600],
+    ['minute', 60],
+  ];
+  for (const [unit, size] of steps) {
+    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
+  }
+  return format.format(0, 'minute');
+}
+</script>
+
+<template>
+  <div class="for-you">
+    <h1 tabindex="-1">{{ t('home.heading') }}</h1>
+    <p class="summary">
+      {{ meActor ? t('home.summary', { count: openCount }) : t('home.signedOut') }}
+    </p>
+
+    <section class="block" aria-labelledby="home-mine">
+      <h2 id="home-mine">{{ t('home.mine') }}</h2>
+      <div v-if="sections.length === 0" class="empty">
+        <p class="empty-title">{{ t('home.mineEmpty') }}</p>
+        <p>{{ t('home.mineEmptyHint') }}</p>
+      </div>
+      <template v-for="section in sections" :key="section.category">
+        <h3 class="group">
+          <StatusGlyph :category="section.category" />
+          {{ t(`home.category.${section.category}`) }}
+          <span class="count">{{ section.items.length }}</span>
+        </h3>
+        <ul class="rows">
+          <li v-for="item in section.items" :key="item.id" class="row">
+            <PriorityMark :priority="item.priority ?? 0" />
+            <span class="mb-visually-hidden">{{
+              t('items.priority', { priority: String(item.priority ?? 0) })
+            }}</span>
+            <span class="reference" translate="no">{{ reference(item) }}</span>
+            <RouterLink class="title" :to="itemLink(item)">{{ item.title }}</RouterLink>
+            <span class="where">{{ projectById.get(item.project_id)?.name }}</span>
+          </li>
+        </ul>
+      </template>
+    </section>
+
+    <section v-if="recent.length > 0" class="block" aria-labelledby="home-recent">
+      <h2 id="home-recent">{{ t('home.recent') }}</h2>
+      <ul class="rows">
+        <li v-for="item in recent" :key="item.id" class="row">
+          <StatusGlyph
+            v-if="statusById.get(item.status_id)"
+            :category="statusById.get(item.status_id)!.category"
+          />
+          <span v-if="statusById.get(item.status_id)" class="mb-visually-hidden">{{
+            statusName(i18n, statusById.get(item.status_id)!)
+          }}</span>
+          <span class="reference" translate="no">{{ reference(item) }}</span>
+          <RouterLink class="title" :to="itemLink(item)">{{ item.title }}</RouterLink>
+          <ActorAvatar
+            v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)"
+            :actor="actorById.get(item.assignee_actor_id)!"
+            size="xs"
+            class="who"
+          />
+          <time class="when" :datetime="item.updated_at">{{ ago(item.updated_at!) }}</time>
+        </li>
+      </ul>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.for-you {
+  max-inline-size: 56rem;
+}
+
+h1 {
+  margin-block: 0 var(--mb-space-1);
+  font-family: var(--mb-font-display);
+  font-size: var(--mb-font-size-display);
+  line-height: var(--mb-line-height-display);
+}
+
+.summary {
+  margin-block: 0 var(--mb-space-8);
+  color: var(--mb-color-text-muted);
+}
+
+.block + .block {
+  margin-block-start: var(--mb-space-10);
+}
+
+h2 {
+  margin-block: 0 var(--mb-space-2);
+  font-size: var(--mb-font-size-md);
+  font-weight: 600;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-control-md);
+  margin: var(--mb-space-3) 0 0;
+  border-block-end: 1px solid var(--mb-color-hairline);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 600;
+}
+
+.count {
+  color: var(--mb-color-text-subtle);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 400;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-row-height);
+  padding-inline: var(--mb-space-1);
+  border-radius: var(--mb-radius-sm);
+  font-size: var(--mb-font-size-sm);
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background-color: var(--mb-color-hover);
+  }
+}
+
+.row:focus-within {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: calc(-1 * var(--mb-focus-ring-width));
+}
+
+.reference {
+  flex: none;
+  min-inline-size: 4.25rem;
+  color: var(--mb-color-text-subtle);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--mb-color-text);
+  font-weight: 500;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The whole row is the link's target. */
+.title::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.title:focus-visible {
+  outline: none;
+}
+
+.where,
+.when {
+  flex: none;
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-xs);
+  white-space: nowrap;
+}
+
+.empty {
+  padding-block: var(--mb-space-4);
+  color: var(--mb-color-text-muted);
+}
+
+.empty p {
+  margin: 0;
+}
+
+.empty-title {
+  color: var(--mb-color-text);
+  font-weight: 600;
+}
+
+@container (max-width: 30rem) {
+  .where {
+    display: none;
+  }
+}
+
+@media (max-width: 30rem) {
+  .where {
+    display: none;
+  }
+}
+</style>

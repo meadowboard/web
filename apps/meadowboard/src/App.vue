@@ -42,6 +42,8 @@ const route = useRoute();
 // such as an item or the board.
 const currentProject = computed(() => route.params.projectKey);
 const inProjects = computed(() => route.path.startsWith('/projects'));
+const inTeams = computed(() => route.path.startsWith('/teams'));
+const inPeople = computed(() => /^\/team(\/|$)/.test(route.path));
 
 // Active projects, for quick switching from the sidebar.
 const allProjects = useRecords<Project>('project');
@@ -113,6 +115,12 @@ useRouter().afterEach(async (to, from) => {
       <CommandPalette />
       <nav :aria-label="t('nav.main')" class="app-nav">
         <ul class="nav-list">
+          <li>
+            <RouterLink :to="{ name: 'home' }">
+              <MbIcon name="my-work" />
+              {{ t('home.heading') }}
+            </RouterLink>
+          </li>
           <li>
             <RouterLink :to="{ name: 'projects' }" :class="{ 'is-current': inProjects }">
               <MbIcon name="project" />
@@ -214,7 +222,13 @@ useRouter().afterEach(async (to, from) => {
           <h2 :id="`${navId}-workspace`" class="section-label">{{ t('nav.workspace') }}</h2>
           <ul class="nav-list">
             <li>
-              <RouterLink :to="{ name: 'team' }">
+              <RouterLink :to="{ name: 'teams' }" :class="{ 'is-current': inTeams }">
+                <MbIcon name="team" />
+                {{ t('teams.heading') }}
+              </RouterLink>
+            </li>
+            <li>
+              <RouterLink :to="{ name: 'team' }" :class="{ 'is-current': inPeople }">
                 <MbIcon name="people" />
                 {{ t('team.heading') }}
               </RouterLink>

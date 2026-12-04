@@ -13,8 +13,13 @@ export const THEMES = [
 ] as const;
 export const LOCALES = ['en', 'en-XA'] as const;
 
-export async function openApp(page: Page, locale: string = 'en'): Promise<void> {
-  await page.goto(`/?locale=${locale}`);
+/** Opens the app on the projects page (`path` changes where). */
+export async function openApp(
+  page: Page,
+  locale: string = 'en',
+  path = '/projects',
+): Promise<void> {
+  await page.goto(`${path}?locale=${locale}`);
   await expect(page.getByRole('main')).toBeVisible();
 }
 

@@ -78,7 +78,10 @@ test("a team with projects can't be deleted; an empty one can", async ({ page })
   await blocked.getByRole('button', { name: 'OK' }).click();
   await expect(blocked).toBeHidden();
 
-  await page.getByRole('link', { name: 'Teams', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Teams', exact: true })
+    .click();
   await page.getByRole('button', { name: 'New team' }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill('Temp');
   await page.getByRole('button', { name: 'Create team' }).click();

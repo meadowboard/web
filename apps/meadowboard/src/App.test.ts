@@ -19,14 +19,19 @@ const project = (id: string, key: string, name: string, archived_at: string | nu
 });
 
 describe('App shell', () => {
-  it('renders the skip link, landmarks and navigation, and starts at the projects', async () => {
-    const { wrapper, router } = await mountApp();
+  it('renders the skip link, landmarks and navigation, and starts at For you', async () => {
+    const { wrapper, router } = await mountApp({ path: '/' });
 
     expect(wrapper.find('a.skip-link').attributes('href')).toBe('#main');
     expect(wrapper.find('header nav').attributes('aria-label')).toBe('Main');
-    expect(router.currentRoute.value.name).toBe('projects');
-    expect(wrapper.find('main#main h1').text()).toBe('Projects');
-    expect(document.title).toBe('Projects · Meadowboard');
+    expect(router.currentRoute.value.name).toBe('home');
+    expect(wrapper.find('main#main h1').text()).toBe('For you');
+    expect(document.title).toBe('For you · Meadowboard');
+    expect(wrapper.findAll('header nav > ul a').map((link) => link.text())).toEqual([
+      'For you',
+      'Projects',
+      'Search',
+    ]);
 
     wrapper.unmount();
   });

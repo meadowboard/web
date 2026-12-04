@@ -7,7 +7,7 @@ import {
   THEMES,
 } from './fixtures.ts';
 
-test('starts on the projects page with an empty state', async ({ page }) => {
+test('the projects page has an empty state', async ({ page }) => {
   await openApp(page);
   await expect(page).toHaveURL(/\/projects\?locale=en$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects');
