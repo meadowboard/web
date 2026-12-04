@@ -9,7 +9,9 @@ import {
   MbIconButton,
   MbKbd,
   MbMenuButton,
+  MbPicker,
   type MenuItem,
+  type PickerOption,
   MbTabs,
   MbLiveRegion,
   MbTextField,
@@ -51,6 +53,36 @@ const menuItems = [
   { id: 'delete', label: 'Delete' },
 ];
 const lastAction = ref('');
+const pickStatuses: PickerOption[] = [
+  { id: 'backlog', label: 'Backlog' },
+  { id: 'todo', label: 'To do' },
+  { id: 'doing', label: 'In progress' },
+  { id: 'done', label: 'Done' },
+];
+const pickedStatus = ref<string | null>('todo');
+const statusName = computed(() => pickStatuses.find((s) => s.id === pickedStatus.value)?.label);
+const pickPeople: PickerOption[] = [
+  { id: 'ana', label: 'Ana Novák', group: 'People' },
+  { id: 'jiri', label: 'Jiří Dvořák', group: 'People' },
+  { id: 'triage', label: 'Triage bot', description: 'Agent', group: 'Agents' },
+  { id: 'forge', label: 'Forge sync', description: 'App', group: 'Apps' },
+];
+const pickedPerson = ref<string | null>(null);
+const personName = computed(() => pickPeople.find((p) => p.id === pickedPerson.value)?.label);
+const pickLabels = ref<PickerOption[]>([
+  { id: 'bug', label: 'Bug' },
+  { id: 'design', label: 'Design' },
+  { id: 'docs', label: 'Docs' },
+]);
+const pickedLabels = ref<string[] | null | string>(['bug']);
+const labelCount = computed(() =>
+  Array.isArray(pickedLabels.value) ? pickedLabels.value.length : 0,
+);
+function createLabel(text: string) {
+  const id = text.toLowerCase();
+  pickLabels.value = [...pickLabels.value, { id, label: text }];
+  pickedLabels.value = [...(pickedLabels.value as string[]), id];
+}
 const orderBy = ref('manual');
 const showDone = ref(false);
 const viewItems = computed<MenuItem[]>(() => [
@@ -269,6 +301,52 @@ function saveRename() {
       </div>
     </section>
 
+    <section id="picker" aria-labelledby="picker-heading">
+      <h2 id="picker-heading">Picker</h2>
+      <div class="row">
+        <MbPicker
+          v-model="pickedStatus"
+          label="Status"
+          :options="pickStatuses"
+          filter-placeholder="Change status…"
+          empty-text="No matches"
+        >
+          <span class="dot" aria-hidden="true"></span>{{ statusName }}
+          <template #option="{ option }">
+            <span class="dot" :data-status="option.id" aria-hidden="true"></span>
+          </template>
+        </MbPicker>
+        <MbPicker
+          v-model="pickedPerson"
+          label="Assignee"
+          :options="pickPeople"
+          filter-placeholder="Assign to…"
+          empty-text="No matches"
+        >
+          {{ personName ?? 'No assignee' }}
+          <template #option="{ option }">
+            <span class="avatar" aria-hidden="true">{{ option.label[0] }}</span>
+          </template>
+        </MbPicker>
+        <MbPicker
+          v-model="pickedLabels"
+          label="Labels"
+          multiple
+          :options="pickLabels"
+          filter-placeholder="Add labels…"
+          empty-text="No matches"
+          :create-label="(text: string) => `Create label “${text}”`"
+          :selected-text="(n: number) => `${n} selected`"
+          clear-label="Clear"
+          @create="createLabel"
+        >
+          {{ labelCount }} labels
+        </MbPicker>
+      </div>
+      <p>Status: <output data-testid="picked-status">{{ pickedStatus }}</output></p>
+      <p>Labels: <output data-testid="picked-labels">{{ pickedLabels }}</output></p>
+    </section>
+
     <section id="combobox" aria-labelledby="combobox-heading">
       <h2 id="combobox-heading">Combobox</h2>
       <div class="stack">
@@ -299,6 +377,26 @@ function saveRename() {
 </template>
 
 <style scoped>
+.dot {
+  display: inline-block;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: 50%;
+  background-color: var(--mb-color-person-soft);
+  color: var(--mb-color-person-text);
+  font-size: var(--mb-font-size-2xs);
+  font-weight: 600;
+}
+
 .playground {
   padding: var(--mb-space-4);
 }
