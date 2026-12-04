@@ -10,12 +10,29 @@ import {
   MbKbd,
   MbMenuButton,
   MbTabs,
+  MbLiveRegion,
   MbTextField,
+  MbToastRegion,
   MbTooltip,
+  toast,
   type IconName,
 } from '../src/index.ts';
 
 const iconNames = Object.keys(ICONS) as IconName[];
+
+const restored = ref(0);
+function showUndoToast() {
+  toast('Moved 2 items to Done.', {
+    action: {
+      label: 'Undo',
+      run: () => {
+        restored.value += 1;
+      },
+      keys: [['Ctrl', 'Z']],
+      ariaKeys: 'Control+Z',
+    },
+  });
+}
 
 const clicks = ref(0);
 const bold = ref(false);
@@ -197,6 +214,20 @@ function saveRename() {
       <p>Go to inbox <MbKbd :keys="[['G'], ['I']]" then="then" /></p>
     </section>
 
+    <section id="toast" aria-labelledby="toast-heading">
+      <h2 id="toast-heading">Toast</h2>
+      <div class="row">
+        <MbButton variant="secondary" @click="showUndoToast">Show undo toast</MbButton>
+        <MbButton variant="secondary" @click="toast('Saved the view.')">Show plain toast</MbButton>
+        <MbButton
+          variant="secondary"
+          @click="toast('Could not move WEB-2. It was deleted.', { kind: 'error' })"
+          >Show error toast</MbButton
+        >
+      </div>
+      <p>Restored {{ restored }} times.</p>
+    </section>
+
     <section id="compact" aria-labelledby="compact-heading">
       <h2 id="compact-heading">Compact controls</h2>
       <div class="row">
@@ -239,7 +270,9 @@ function saveRename() {
         <p>Ran: <output data-testid="chosen-command">{{ chosenCommand }}</output></p>
       </div>
     </section>
+    <MbToastRegion label="Notifications" close-label="Close" />
   </main>
+  <MbLiveRegion />
 </template>
 
 <style scoped>

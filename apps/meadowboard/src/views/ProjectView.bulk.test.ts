@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { resetToastsForTests } from '@meadowboard/ui';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { resetUndoForTests } from '../undo.ts';
 import { flush, listRows, mountApp } from '../test-utils.ts';
 
 const records = [
@@ -30,6 +32,57 @@ const box = (wrapper: Wrapper, name: string) =>
 const selectAll = (wrapper: Wrapper) => wrapper.get('.bulk input[type="checkbox"]');
 
 describe('bulk status change', () => {
+  afterEach(() => {
+    resetUndoForTests();
+    resetToastsForTests();
+  });
+
+  it('offers Undo in a toast and on Ctrl+Z, which puts each item back as it was', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    await box(wrapper, 'WEB-3 Write tests').setValue(true);
+    await wrapper.get('.bulk select').setValue('s2');
+    await wrapper
+      .findAll('.bulk button')
+      .find((b) => b.text() === 'Set status')!
+      .trigger('click');
+    await flush();
+    const toastRegion = wrapper.get('section[aria-label="Notifications"]');
+    expect(toastRegion.text()).toContain('Moved 1 item to Done.');
+
+    await toastRegion.get('.mb-toast-action').trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['setStatus', { item_id: 'i1', status_id: 's2' }],
+      ['setStatus', { item_id: 'i1', status_id: 's1' }],
+    ]);
+    expect(wrapper.find('.mb-toast').exists()).toBe(false);
+
+    // Priority, then Ctrl+Z.
+    await box(wrapper, 'WEB-2 Pick font').setValue(true);
+    await wrapper.get('.bulk select[id$="-priority"]').setValue('1');
+    await wrapper
+      .findAll('.bulk button')
+      .find((b) => b.text() === 'Set priority')!
+      .trigger('click');
+    await flush();
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }),
+    );
+    await flush();
+    expect(engine.pendingMutations.slice(2).map((m) => [m.name, m.args])).toEqual([
+      ['updateItemFields', { item_id: 'i2', fields: { priority: 1 } }],
+      ['updateItemFields', { item_id: 'i2', fields: { priority: 0 } }],
+    ]);
+    // Nothing left to undo.
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }),
+    );
+    await flush();
+    expect(engine.pendingMutations).toHaveLength(4);
+    wrapper.unmount();
+  });
+
   it('selects items by row and changes their status together', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     expect(wrapper.get('.bulk').text()).toContain('No items selected');

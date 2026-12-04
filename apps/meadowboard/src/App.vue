@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { FAVORITES } from '@meadowboard/sync-core';
-import { MbIcon, MbLiveRegion } from '@meadowboard/ui';
-import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue';
+import { MbIcon, MbLiveRegion, MbToastRegion } from '@meadowboard/ui';
+import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { loadMessages, useI18n } from './i18n/index.ts';
 import { preferredLocale, syncPreferences, usePreferences } from './preferences.ts';
+import { onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
 import SyncState from './SyncState.vue';
 import UpdatePrompt from './UpdatePrompt.vue';
@@ -17,6 +18,11 @@ const { t, locale } = i18n;
 // changes made here are sent.
 const preferences = usePreferences();
 onUnmounted(syncPreferences(preferences, useEngine()));
+// Ctrl+Z (⌘Z) undoes the newest change made on this device, anywhere outside a field.
+const undoKey = (event: KeyboardEvent) => void onUndoKey(event, t);
+onMounted(() => document.addEventListener('keydown', undoKey));
+onUnmounted(() => document.removeEventListener('keydown', undoKey));
+
 // A new language choice, made here or on another device, switches the whole interface.
 watch(
   () => preferences.language,
@@ -226,6 +232,7 @@ useRouter().afterEach(async (to, from) => {
     </header>
     <main id="main" ref="main" class="app-main" tabindex="-1">
       <RouterView />
+      <MbToastRegion :label="t('toast.region')" :close-label="t('toast.close')" />
     </main>
   </div>
   <MbLiveRegion />

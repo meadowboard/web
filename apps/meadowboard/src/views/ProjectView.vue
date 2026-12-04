@@ -3,6 +3,7 @@ import { announce, MbButton, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
+import { offerUndo } from '../undo.ts';
 import {
   compareRank,
   useEngine,
@@ -202,13 +203,18 @@ async function clearSelection() {
   bulkBar.value?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
 }
 
-/** Sends one mutation per selected item that `needsChange`, then announces and resets. */
+/**
+ * Sends one mutation per selected item that `needsChange`, then confirms with an Undo that puts
+ * each changed item back as it was (`restore` is built before the change, from the old item).
+ */
 async function applyToSelected(
   needsChange: (item: Item) => boolean,
   mutate: (item: Item, base: { base?: Record<string, unknown> }) => Promise<unknown>,
+  restore: (item: Item) => () => Promise<unknown>,
   message: (count: number) => string,
 ) {
   const changing = selectedItems.value.filter(needsChange);
+  const undoers = changing.map(restore);
   for (const item of changing) {
     const confirmed = engine.getConfirmed('item', item.id);
     await mutate(
@@ -216,7 +222,13 @@ async function applyToSelected(
       typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
     );
   }
-  announce(message(changing.length));
+  if (changing.length === 0) announce(message(0));
+  else
+    offerUndo(t, message(changing.length), {
+      undo: async () => {
+        for (const undoOne of undoers) await undoOne();
+      },
+    });
   await clearSelection();
 }
 
@@ -226,6 +238,9 @@ async function applyStatus() {
   await applyToSelected(
     (item) => item.status_id !== status.id,
     (item, base) => engine.mutate('setStatus', { item_id: item.id, status_id: status.id }, base),
+    ({ id, status_id }) =>
+      () =>
+        engine.mutate('setStatus', { item_id: id, status_id }),
     (count) => t('items.bulk.statusSet', { count, status: statusName(i18n, status) }),
   );
 }
@@ -238,6 +253,9 @@ async function applyPriority() {
     (item) => (item.priority ?? 0) !== priority,
     (item, base) =>
       engine.mutate('updateItemFields', { item_id: item.id, fields: { priority } }, base),
+    ({ id, priority: before }) =>
+      () =>
+        engine.mutate('updateItemFields', { item_id: id, fields: { priority: before ?? 0 } }),
     (count) => t('items.bulk.prioritySet', { count, priority: label }),
   );
 }
@@ -250,6 +268,9 @@ async function applyAssignee() {
   await applyToSelected(
     (item) => (item.assignee_actor_id ?? null) !== id,
     (item, base) => engine.mutate('assign', { item_id: item.id, assignee_actor_id: id }, base),
+    ({ id: itemId, assignee_actor_id: before }) =>
+      () =>
+        engine.mutate('assign', { item_id: itemId, assignee_actor_id: before ?? null }),
     (count) =>
       actor
         ? t('items.bulk.assigned', { count, name: actor.display_name })
