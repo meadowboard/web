@@ -7,6 +7,8 @@ export {
   type Item,
   type ItemLink,
   type Label,
+  type Notification,
+  type Proposal,
   type LabelColor,
   type Project,
   type Release,

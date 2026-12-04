@@ -1,0 +1,51 @@
+import type { OptimisticEffect } from '../engine.ts';
+import { getRecord, listRecords, putRecord } from '../tables.ts';
+
+/**
+ * Optimistic effects of the inbox and review mutations, each exactly as its mutation spec
+ * describes under "Optimistic client effect". `approveProposal` also applies the proposed
+ * mutation's own effect, so it takes the other effects to find it.
+ */
+export function inboxEffects(
+  effects: Record<string, OptimisticEffect> = {},
+): Record<string, OptimisticEffect> {
+  return {
+    // Sets `read_at` on the matching local notifications: by id, or all up to a time.
+    markNotificationsRead(view, args, { mutation }) {
+      const ids = Array.isArray(args.notification_ids) ? new Set(args.notification_ids) : null;
+      const upTo = typeof args.up_to === 'string' ? Date.parse(args.up_to) : NaN;
+      for (const notification of listRecords(view, 'notification')) {
+        if (notification.read_at) continue;
+        const matches = ids
+          ? ids.has(notification.id)
+          : !Number.isNaN(upTo) && Date.parse(String(notification.created_at)) <= upTo;
+        if (matches)
+          putRecord(view, 'notification', { ...notification, read_at: mutation.issued_at });
+      }
+    },
+
+    approveProposal(view, args, context) {
+      const proposal = getRecord(view, 'proposal', String(args.proposal_id));
+      if (!proposal || proposal.status !== 'open') return;
+      putRecord(view, 'proposal', {
+        ...proposal,
+        status: 'approved',
+        reviewed_by_actor_id: context.actorId ?? null,
+        reviewed_at: context.mutation.issued_at,
+      });
+      const proposed = proposal.mutation as { name?: string; args?: Record<string, unknown> };
+      if (proposed?.name && proposed.args) effects[proposed.name]?.(view, proposed.args, context);
+    },
+
+    rejectProposal(view, args, { actorId, mutation }) {
+      const proposal = getRecord(view, 'proposal', String(args.proposal_id));
+      if (!proposal || proposal.status !== 'open') return;
+      putRecord(view, 'proposal', {
+        ...proposal,
+        status: 'rejected',
+        reviewed_by_actor_id: actorId ?? null,
+        reviewed_at: mutation.issued_at,
+      });
+    },
+  };
+}

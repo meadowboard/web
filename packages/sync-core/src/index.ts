@@ -41,6 +41,7 @@ export { settingsEffects } from './effects/settings.ts';
 export { releaseEffects } from './effects/releases.ts';
 export { teamEffects } from './effects/teams.ts';
 export { viewEffects } from './effects/views.ts';
+export { inboxEffects } from './effects/inbox.ts';
 export {
   snapshotRecords,
   SyncEngine,

@@ -8,6 +8,7 @@ import {
   releaseEffects,
   teamEffects,
   viewEffects,
+  inboxEffects,
   statusEffects,
   MemoryStorage,
   SNAPSHOT_TABLES,
@@ -47,11 +48,19 @@ export async function mountApp(
       ...teamEffects,
       ...viewEffects,
       ...statusEffects,
+      ...inboxEffects({ ...itemEffects, ...statusEffects }),
     },
     actorId: options.actorId,
   });
   await engine.load();
-  if (options.records) await engine.applySnapshot(snapshotOf(options.records, 1));
+  if (options.records) {
+    await engine.applySnapshot(snapshotOf(options.records, 1));
+    // Notifications and proposals come from their own lists, not the snapshot.
+    for (const kind of ['notification', 'proposal'] as const) {
+      const listed = options.records.filter((r) => r.kind === kind).map((r) => r.record);
+      if (listed.length > 0) await engine.seed(kind, listed);
+    }
+  }
   const locale = options.locale ?? 'en';
   const i18n = createI18n({ locale, messages: await loadMessages(locale) });
   const router = createAppRouter(createMemoryHistory());

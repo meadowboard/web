@@ -1,5 +1,6 @@
 import {
   HttpTransport,
+  type LocalRecord,
   type SyncEngine,
   SyncStream,
   type StreamStatus,
@@ -172,6 +173,7 @@ export async function connect(
     queued = now;
   });
   void stream.start();
+  void loadInbox(engine, fetchFn);
   return {
     stream,
     stop() {
@@ -210,4 +212,28 @@ export function planStart(state: ServerState, host: string): StartPlan {
     case 'no-server':
       return { kind: 'local' };
   }
+}
+
+/**
+ * Loads the newest notifications and the open proposals, which snapshots leave out; events keep
+ * them current afterwards. Failures are ignored: the next start tries again.
+ */
+export async function loadInbox(engine: SyncEngine, fetchFn: typeof fetch = fetch): Promise<void> {
+  const get = async <T>(path: string): Promise<T | undefined> => {
+    try {
+      const response = await fetchFn(`${API_BASE}${path}`, {
+        credentials: 'same-origin',
+        headers: { accept: 'application/json' },
+      });
+      return response.ok ? ((await response.json()) as T) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const [notifications, proposals] = await Promise.all([
+    get<{ notifications: LocalRecord[] }>('/notifications?limit=200'),
+    get<{ proposals: LocalRecord[] }>('/proposals?status=open&limit=200'),
+  ]);
+  if (notifications) await engine.seed('notification', notifications.notifications);
+  if (proposals) await engine.seed('proposal', proposals.proposals);
 }

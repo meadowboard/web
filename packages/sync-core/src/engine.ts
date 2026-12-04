@@ -6,6 +6,8 @@ import {
   applyEvent,
   cloneTables,
   FAVORITES,
+  LISTED_KINDS,
+  listRecords,
   getRecord,
   PREFERENCES,
   itemLinkId,
@@ -160,6 +162,10 @@ export class SyncEngine {
     const before = this.confirmed;
     this.confirmed = new Map();
     for (const { kind, record } of records) putRecord(this.confirmed, kind, record);
+    // Notifications and proposals are not in snapshots; keep the ones already here.
+    for (const kind of LISTED_KINDS) {
+      for (const record of listRecords(before, kind)) putRecord(this.confirmed, kind, record);
+    }
     const removed: RecordKey[] = [];
     for (const [kind, map] of before) {
       for (const id of map.keys())
@@ -232,6 +238,20 @@ export class SyncEngine {
     for (const mutation of discarded) {
       this.emit({ type: 'outcome', outcome: { mutation, status: 'discarded' } });
     }
+  }
+
+  /**
+   * Adds records of a kind that snapshots leave out (`LISTED_KINDS`), as read from their own
+   * list endpoint. A record already known locally is kept: it came from an event, which is at
+   * least as new as the list. Records the list no longer has are left for events to remove.
+   */
+  async seed(kind: (typeof LISTED_KINDS)[number], records: LocalRecord[]): Promise<void> {
+    const added = records.filter((record) => !getRecord(this.confirmed, kind, record.id));
+    if (added.length === 0) return;
+    for (const record of added) putRecord(this.confirmed, kind, record);
+    await this.options.storage.write({ put: added.map((record) => ({ kind, record })) });
+    this.rebuildView();
+    this.emit({ type: 'view' });
   }
 
   /** Builds a mutation, queues it and applies its optimistic effect. Returns it for sending. */
