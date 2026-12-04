@@ -3,6 +3,7 @@ import {
   itemEffects,
   labelEffects,
   projectEffects,
+  settingsEffects,
   statusEffects,
   MemoryStorage,
   SNAPSHOT_TABLES,
@@ -28,6 +29,7 @@ export async function mountApp(
       ...itemEffects,
       ...labelEffects,
       ...projectEffects,
+      ...settingsEffects,
       ...statusEffects,
     },
   });
