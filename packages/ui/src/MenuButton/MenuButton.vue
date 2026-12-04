@@ -1,11 +1,30 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import MbIcon from '../Icon/Icon.vue';
+import type { IconName } from '../Icon/icons.ts';
+import MbKbd from '../Kbd/Kbd.vue';
 
 export interface MenuItem {
   id: string;
   /** Visible text, already translated. */
   label: string;
   disabled?: boolean;
+  /** Icon before the label. The slot is reserved in every item, so labels line up. */
+  icon?: IconName;
+  /** Shortcut shown at the end of the item, as for `MbKbd`. */
+  keys?: readonly (readonly string[])[];
+  /** The same shortcut for `aria-keyshortcuts`, such as "Alt+ArrowUp". */
+  ariaKeys?: string;
+  /**
+   * Makes the item a `menuitemcheckbox` (an on/off setting) or a `menuitemradio` (one choice of
+   * its group). `checked` then says whether it is on, shown as a tick at the end.
+   */
+  type?: 'checkbox' | 'radio';
+  checked?: boolean;
+  /** Visible heading of the group this item belongs to. Consecutive items share a group. */
+  group?: string;
+  /** Destroys or removes something. Put these last; a separator is drawn before the first. */
+  danger?: boolean;
 }
 
 const props = withDefaults(
@@ -28,21 +47,78 @@ const open = ref(false);
 const active = ref(-1);
 const trigger = ref<HTMLButtonElement>();
 const menu = ref<HTMLElement>();
+/** Set when the menu would leave the window: opens above the trigger, or from its other edge. */
+const flip = ref({ block: false, inline: false });
 const id = useId();
 const triggerId = `${id}-trigger`;
 const menuId = `${id}-menu`;
 
+interface Section {
+  key: string;
+  label?: string;
+  labelId: string;
+  /** A separator is drawn before every section but the first. */
+  items: { item: MenuItem; index: number }[];
+}
+
+/** Runs of items with the same group, and the danger items as a section of their own. */
+const sections = computed(() => {
+  const result: Section[] = [];
+  props.items.forEach((item, index) => {
+    const key = item.danger ? '\u0000danger' : (item.group ?? '');
+    const last = result.at(-1);
+    if (last && last.key === key) last.items.push({ item, index });
+    else {
+      result.push({
+        key,
+        label: item.danger ? undefined : item.group,
+        labelId: `${id}-group-${result.length}`,
+        items: [{ item, index }],
+      });
+    }
+  });
+  return result;
+});
+
+const roleOf = (item: MenuItem) =>
+  item.type === 'checkbox'
+    ? 'menuitemcheckbox'
+    : item.type === 'radio'
+      ? 'menuitemradio'
+      : 'menuitem';
+
 const enabled = () => props.items.flatMap((item, index) => (item.disabled ? [] : [index]));
+
+function itemElements() {
+  return [...(menu.value?.querySelectorAll<HTMLElement>('[data-menu-index]') ?? [])];
+}
 
 function focusItem(index: number) {
   active.value = index;
   void nextTick(() =>
-    menu.value?.querySelectorAll<HTMLElement>('[role="menuitem"]')[index]?.focus(),
+    itemElements()
+      .find((element) => element.dataset.menuIndex === String(index))
+      ?.focus(),
   );
+}
+
+/** Keeps the open menu inside the window: above the trigger or from its other edge if needed. */
+function place() {
+  flip.value = { block: false, inline: false };
+  void nextTick(() => {
+    const box = menu.value?.getBoundingClientRect();
+    const anchor = trigger.value?.getBoundingClientRect();
+    if (!box || !anchor) return;
+    flip.value = {
+      block: box.bottom > window.innerHeight && anchor.top > window.innerHeight - anchor.bottom,
+      inline: box.right > window.innerWidth || box.left < 0,
+    };
+  });
 }
 
 function show(at: 'first' | 'last') {
   open.value = true;
+  place();
   const candidates = enabled();
   const index = (at === 'first' ? candidates[0] : candidates.at(-1)) ?? 0;
   focusItem(index);
@@ -84,8 +160,11 @@ function onMenuKeydown(event: KeyboardEvent) {
   else if (key === 'ArrowUp') move(-1);
   else if (key === 'Home') focusItem(0);
   else if (key === 'End') focusItem(props.items.length - 1);
-  else if (key === 'Escape') hide(true);
-  else if (key === 'Enter' || key === ' ') activate(active.value);
+  else if (key === 'Escape') {
+    // A surrounding dialog or panel must not close too.
+    event.stopPropagation();
+    hide(true);
+  } else if (key === 'Enter' || key === ' ') activate(active.value);
   else if (key === 'Tab') {
     hide(false);
     return;
@@ -105,6 +184,11 @@ function typeahead(char: string) {
       return;
     }
   }
+}
+
+/** Pointer and keyboard share one highlight: the item under a moving mouse takes focus. */
+function onItemPointermove(event: PointerEvent, index: number) {
+  if (event.pointerType === 'mouse' && active.value !== index) focusItem(index);
 }
 
 function onDocumentPointerDown(event: PointerEvent) {
@@ -135,19 +219,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       <slot />
       <svg
         v-if="variant !== 'quiet'"
+        class="mb-menu-button__chevron"
         aria-hidden="true"
         focusable="false"
         viewBox="0 0 16 16"
-        width="16"
-        height="16"
       >
-        <path
-          d="M4 6l4 4 4-4"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-        />
+        <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
       </svg>
     </button>
     <ul
@@ -155,23 +232,56 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       :id="menuId"
       ref="menu"
       role="menu"
-      :class="['mb-menu-button__menu', `mb-menu-button__menu--${align}`]"
+      :class="[
+        'mb-menu-button__menu',
+        `mb-menu-button__menu--${(align === 'end') !== flip.inline ? 'end' : 'start'}`,
+        { 'mb-menu-button__menu--above': flip.block },
+      ]"
       :aria-labelledby="triggerId"
       @keydown="onMenuKeydown"
     >
-      <li v-for="(item, index) in items" :key="item.id" role="none">
-        <button
-          type="button"
-          role="menuitem"
-          tabindex="-1"
-          class="mb-menu-button__item"
-          :aria-disabled="item.disabled || undefined"
-          @click="activate(index)"
-          @focus="active = index"
+      <template v-for="(section, number) in sections" :key="number">
+        <li v-if="number > 0" role="separator" class="mb-menu-button__separator"></li>
+        <li
+          :role="section.label ? 'group' : 'none'"
+          :aria-labelledby="section.label ? section.labelId : undefined"
+          class="mb-menu-button__section"
         >
-          {{ item.label }}
-        </button>
-      </li>
+          <span
+            v-if="section.label"
+            :id="section.labelId"
+            class="mb-menu-button__group-label"
+            aria-hidden="true"
+            >{{ section.label }}</span
+          >
+          <ul role="none" class="mb-menu-button__items">
+            <li v-for="{ item, index } in section.items" :key="item.id" role="none">
+              <button
+                type="button"
+                :role="roleOf(item)"
+                tabindex="-1"
+                :class="['mb-menu-button__item', { 'mb-menu-button__item--danger': item.danger }]"
+                :data-menu-index="index"
+                :aria-checked="item.type ? Boolean(item.checked) : undefined"
+                :aria-disabled="item.disabled || undefined"
+                :aria-keyshortcuts="item.ariaKeys"
+                @click="activate(index)"
+                @focus="active = index"
+                @pointermove="onItemPointermove($event, index)"
+              >
+                <span class="mb-menu-button__icon">
+                  <MbIcon v-if="item.icon" :name="item.icon" />
+                </span>
+                <span class="mb-menu-button__label">{{ item.label }}</span>
+                <MbKbd v-if="item.keys" class="mb-menu-button__keys" :keys="item.keys" />
+                <span v-if="item.type" class="mb-menu-button__tick">
+                  <MbIcon v-if="item.checked" name="check" />
+                </span>
+              </button>
+            </li>
+          </ul>
+        </li>
+      </template>
     </ul>
   </div>
 </template>
@@ -185,42 +295,70 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 .mb-menu-button__trigger {
   display: inline-flex;
   align-items: center;
-  gap: var(--mb-space-2);
+  gap: var(--mb-space-1-5);
   box-sizing: border-box;
   min-block-size: var(--mb-control-md);
-  padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-5) var(--mb-space-4);
-  border: 1px solid var(--mb-color-hairline);
-  border-radius: var(--mb-radius-pill);
+  padding-block: 0;
+  padding-inline: var(--mb-space-3) var(--mb-space-2);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
   background-color: var(--mb-color-raised);
-  box-shadow: var(--mb-shadow-raised);
   color: var(--mb-color-text);
   font: inherit;
   font-size: var(--mb-font-size-sm);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background-color var(--mb-duration-fast),
     border-color var(--mb-duration-fast);
 }
 
-@media (hover: hover) {
-  .mb-menu-button__trigger--quiet:hover {
-    background-color: var(--mb-color-surface);
-    color: var(--mb-color-text);
-  }
+.mb-menu-button__chevron {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--mb-color-text-subtle);
 }
 
 @media (hover: hover) {
   .mb-menu-button__trigger--secondary:hover {
-    border-color: var(--mb-color-border);
+    background-color: var(--mb-color-hover);
   }
+
+  .mb-menu-button__trigger--primary:hover {
+    background-color: var(--mb-color-accent-hover);
+  }
+
+  .mb-menu-button__trigger--quiet:hover {
+    background-color: var(--mb-color-hover);
+    color: var(--mb-color-text);
+  }
+}
+
+.mb-menu-button__trigger:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+.mb-menu-button__trigger--secondary[aria-expanded='true'] {
+  background-color: var(--mb-color-pressed);
 }
 
 .mb-menu-button__trigger--primary {
   border-color: transparent;
   background-color: var(--mb-color-accent);
   color: var(--mb-color-on-accent);
+}
+
+.mb-menu-button__trigger--primary .mb-menu-button__chevron {
+  color: inherit;
 }
 
 .mb-menu-button__trigger--quiet {
@@ -231,36 +369,35 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   border-color: transparent;
   border-radius: var(--mb-radius-sm);
   background-color: transparent;
-  box-shadow: none;
   color: var(--mb-color-text-muted);
 }
 
 .mb-menu-button__trigger--quiet[aria-expanded='true'] {
-  background-color: var(--mb-color-surface);
+  background-color: var(--mb-color-pressed);
   color: var(--mb-color-text);
-}
-
-.mb-menu-button__trigger[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
-
-.mb-menu-button__trigger--quiet[aria-expanded='true'] svg {
-  transform: none;
 }
 
 .mb-menu-button__menu {
   position: absolute;
   z-index: 10;
-  inset-block-start: calc(100% + var(--mb-space-1));
-  min-inline-size: 13rem;
-  max-inline-size: calc(100vw - 2 * var(--mb-space-4));
+  inset-block-start: calc(100% + 0.25rem);
+  box-sizing: border-box;
+  min-inline-size: 12rem;
+  max-inline-size: min(20rem, calc(100vw - 2 * var(--mb-space-4)));
+  max-block-size: min(28rem, 70vh);
   margin: 0;
-  padding: var(--mb-space-1);
+  padding: 0.25rem;
+  overflow-y: auto;
   list-style: none;
   border: 1px solid var(--mb-color-hairline);
   border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-raised);
-  box-shadow: var(--mb-shadow-overlay);
+  background-color: var(--mb-color-overlay);
+  box-shadow: var(--mb-shadow-2);
+  overscroll-behavior: contain;
+}
+
+.mb-menu-button__menu--above {
+  inset-block: auto calc(100% + 0.25rem);
 }
 
 .mb-menu-button__menu--start {
@@ -271,44 +408,99 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   inset-inline-end: 0;
 }
 
+.mb-menu-button__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-menu-button__group-label {
+  display: block;
+  padding-block: 0.375rem;
+  padding-inline: 0.5rem;
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 600;
+}
+
+.mb-menu-button__separator {
+  block-size: 0;
+  margin-block: 0.25rem;
+  margin-inline: -0.25rem;
+  border-block-start: 1px solid var(--mb-color-hairline);
+}
+
 .mb-menu-button__item {
   display: flex;
   align-items: center;
+  gap: 0.5rem;
   box-sizing: border-box;
   inline-size: 100%;
+  min-block-size: var(--mb-control-md);
+  padding-block: 0;
+  padding-inline: 0.5rem;
   border: 0;
+  border-radius: var(--mb-radius-sm);
   background: none;
+  color: var(--mb-color-text);
   font: inherit;
   font-size: var(--mb-font-size-sm);
   text-align: start;
-  min-block-size: var(--mb-control-md);
-  padding-inline: var(--mb-space-3);
-  border-inline-start: 3px solid transparent;
-  border-radius: var(--mb-radius-sm);
-  color: var(--mb-color-text);
   cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-@media (hover: hover) {
-  .mb-menu-button__item:hover {
-    background-color: var(--mb-color-surface);
-  }
+.mb-menu-button__icon,
+.mb-menu-button__tick {
+  display: inline-flex;
+  flex: none;
+  inline-size: 1rem;
+  color: var(--mb-color-text-muted);
 }
 
+.mb-menu-button__label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.mb-menu-button__keys {
+  margin-inline-start: 1rem;
+}
+
+.mb-menu-button__tick {
+  color: var(--mb-color-accent);
+}
+
+.mb-menu-button__item--danger,
+.mb-menu-button__item--danger .mb-menu-button__icon {
+  color: var(--mb-color-danger);
+}
+
+/* One highlight for pointer and keyboard: the focused item, which hover also moves. */
 .mb-menu-button__item:focus {
   outline: none;
-  border-inline-start-color: var(--mb-color-accent);
-  background-color: var(--mb-color-surface);
+  background-color: var(--mb-color-hover);
+  box-shadow: inset 2px 0 0 var(--mb-color-accent);
+}
+
+.mb-menu-button__item:dir(rtl):focus {
+  box-shadow: inset -2px 0 0 var(--mb-color-accent);
 }
 
 .mb-menu-button__item:focus-visible {
-  outline: 2px solid var(--mb-color-focus);
-  outline-offset: -2px;
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: calc(-1 * var(--mb-focus-ring-width));
 }
 
 .mb-menu-button__item[aria-disabled='true'] {
-  color: var(--mb-color-text-muted);
+  color: var(--mb-color-text-disabled);
   cursor: not-allowed;
+}
+
+.mb-menu-button__item[aria-disabled='true'] .mb-menu-button__icon {
+  color: inherit;
 }
 
 @media (forced-colors: active) {
@@ -320,8 +512,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
     border-color: CanvasText;
   }
 
+  .mb-menu-button__separator {
+    border-color: CanvasText;
+  }
+
   .mb-menu-button__item:focus {
-    border-inline-start-color: Highlight;
     outline: 2px solid Highlight;
   }
 

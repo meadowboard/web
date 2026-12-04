@@ -82,3 +82,62 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page, '#menu-button');
   });
 }
+
+test('grouped menu: radio and checkbox items show their state, danger comes last', async ({
+  page,
+}) => {
+  await openPlayground(page);
+  const trigger = page.getByRole('button', { name: 'View options' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'View options' });
+  const group = menu.getByRole('group', { name: 'Order by' });
+  await expect(group.getByRole('menuitemradio', { name: 'Manual' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.keyboard.press('ArrowDown');
+  await expect(group.getByRole('menuitemradio', { name: 'Priority' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await trigger.click();
+  await expect(group.getByRole('menuitemradio', { name: 'Priority' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(menu.getByRole('menuitem').last()).toHaveAccessibleName('Delete view');
+  await expect(menu.getByRole('menuitem', { name: 'Copy link' })).toHaveAttribute(
+    'aria-keyshortcuts',
+    'Control+L',
+  );
+  await page.keyboard.press('Escape');
+});
+
+test('the mouse moves the same highlight the arrow keys use', async ({ page }) => {
+  await openPlayground(page);
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Duplicate' }).hover();
+  await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeFocused();
+});
+
+test('opens above its trigger near the bottom of the window', async ({ page }) => {
+  await openPlayground(page);
+  const trigger = page.getByRole('button', { name: 'View options' });
+  await page.setViewportSize({ width: 800, height: 400 });
+  await trigger.evaluate((element) => element.scrollIntoView({ block: 'end' }));
+  await trigger.click();
+  const menuBox = await page.getByRole('menu').boundingBox();
+  const triggerBox = await trigger.boundingBox();
+  expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(triggerBox!.y);
+});
+
+for (const theme of THEMES) {
+  test(`grouped menu has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openPlayground(page);
+    await page.getByRole('button', { name: 'View options' }).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await expectNoAxeViolations(page, '#menu-button');
+  });
+}

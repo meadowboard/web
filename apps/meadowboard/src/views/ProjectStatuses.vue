@@ -48,7 +48,14 @@ function actions(status: Status) {
       : []),
     ...(lastInCategory(status)
       ? []
-      : [{ id: 'delete', label: t('settings.statuses.action.delete') }]),
+      : [
+          {
+            id: 'delete',
+            label: t('settings.statuses.action.delete'),
+            icon: 'trash' as const,
+            danger: true,
+          },
+        ]),
   ];
 }
 

@@ -86,7 +86,9 @@ describe('item list', () => {
     expect(row.get('.row-menu button').text()).toBe('More for WEB-1');
     await row.get('.row-menu button').trigger('click');
     const items = row.findAll('[role="menuitem"]');
-    expect(items.map((i) => [i.text(), i.attributes('aria-disabled')])).toEqual([
+    expect(
+      items.map((i) => [i.get('.mb-menu-button__label').text(), i.attributes('aria-disabled')]),
+    ).toEqual([
       ['Move to top', 'true'],
       ['Move up', 'true'],
       ['Move down', undefined],

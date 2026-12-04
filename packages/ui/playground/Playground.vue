@@ -9,6 +9,7 @@ import {
   MbIconButton,
   MbKbd,
   MbMenuButton,
+  type MenuItem,
   MbTabs,
   MbLiveRegion,
   MbTextField,
@@ -50,6 +51,25 @@ const menuItems = [
   { id: 'delete', label: 'Delete' },
 ];
 const lastAction = ref('');
+const orderBy = ref('manual');
+const showDone = ref(false);
+const viewItems = computed<MenuItem[]>(() => [
+  ...['manual', 'priority', 'title'].map((id) => ({
+    id,
+    label: { manual: 'Manual', priority: 'Priority', title: 'Title' }[id]!,
+    group: 'Order by',
+    type: 'radio' as const,
+    checked: orderBy.value === id,
+  })),
+  { id: 'done', label: 'Show done items', type: 'checkbox', checked: showDone.value },
+  { id: 'copy', label: 'Copy link', icon: 'copy', keys: [['Ctrl', 'L']], ariaKeys: 'Control+L' },
+  { id: 'delete-view', label: 'Delete view', icon: 'trash', danger: true },
+]);
+function onView(id: string) {
+  if (id === 'done') showDone.value = !showDone.value;
+  else if (['manual', 'priority', 'title'].includes(id)) orderBy.value = id;
+  else lastAction.value = id;
+}
 const fruits = [
   { id: 'apple', label: 'Apple' },
   { id: 'apricot', label: 'Apricot', description: 'Stone fruit' },
@@ -170,7 +190,10 @@ function saveRename() {
 
     <section id="menu-button" aria-labelledby="menu-button-heading">
       <h2 id="menu-button-heading">Menu button</h2>
-      <MbMenuButton :items="menuItems" @select="lastAction = $event">Actions</MbMenuButton>
+      <div class="row">
+        <MbMenuButton :items="menuItems" @select="lastAction = $event">Actions</MbMenuButton>
+        <MbMenuButton :items="viewItems" @select="onView">View options</MbMenuButton>
+      </div>
       <p>Last action: <output data-testid="last-action">{{ lastAction }}</output></p>
     </section>
 

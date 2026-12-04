@@ -66,9 +66,9 @@ async function setStarred(on: boolean) {
 }
 
 const moreItems = computed(() => [
-  { id: 'releases', label: t('project.releases') },
-  { id: 'settings', label: t('views.settings') },
-  { id: 'copy-link', label: t('project.copyLink') },
+  { id: 'releases', label: t('project.releases'), icon: 'release' as const },
+  { id: 'settings', label: t('views.settings'), icon: 'settings' as const },
+  { id: 'copy-link', label: t('project.copyLink'), icon: 'link' as const },
 ]);
 
 async function onMore(id: string) {
