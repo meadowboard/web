@@ -3,80 +3,152 @@ import { computed } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import type { Actor } from '../workspace/index.ts';
 
-const props = withDefaults(defineProps<{ actor: Actor; size?: 'sm' | 'md' }>(), { size: 'sm' });
+const props = withDefaults(
+  defineProps<{
+    actor: Pick<Actor, 'kind' | 'display_name'>;
+    size?: 'xs' | 'sm' | 'md' | 'lg';
+    /** The person an agent or app acted for, shown as a small circle on its corner. */
+    principal?: Pick<Actor, 'kind' | 'display_name'>;
+  }>(),
+  { size: 'sm', principal: undefined },
+);
 const { locale } = useI18n();
 
 /**
- * Up to two initials from the actor's name, which is user data, not interface text. The shape
- * tells the kind of actor apart (person: circle, agent: rounded square, app: square), so the
- * colour is never the only cue.
+ * Up to two initials from a name, which is user data, not interface text. The shape tells the
+ * kind of actor apart (person: circle, agent: rounded square, app: hexagon), so colour is never
+ * the only cue, and it survives forced colours as an outline. The initials are drawn from an
+ * attribute, so they never join the text of a link or row that contains the avatar; callers
+ * name the actor (and any principal) in text.
  */
-const initials = computed(() =>
-  props.actor.display_name
+function initialsOf(name: string): string {
+  return name
     .trim()
     .split(/\s+/u)
     .slice(0, 2)
     .map((word) => Array.from(word)[0] ?? '')
     .join('')
-    .toLocaleUpperCase(locale.value),
-);
+    .toLocaleUpperCase(locale.value);
+}
+
+const initials = computed(() => (props.size === 'xs' ? '' : initialsOf(props.actor.display_name)));
+const title = computed(() => props.actor.display_name);
 </script>
 
 <template>
-  <!-- The initials are drawn from an attribute, so they never join the text of a link or row
-       that contains the avatar; callers name the actor in text. -->
   <span
     :class="['avatar', `avatar--${actor.kind}`, `avatar--${size}`]"
     :data-initials="initials"
-    :title="actor.display_name"
+    :title="title"
     aria-hidden="true"
-  ></span>
+  >
+    <svg class="shape" viewBox="0 0 16 16" focusable="false">
+      <circle v-if="actor.kind === 'human'" cx="8" cy="8" r="7.5" />
+      <rect v-else-if="actor.kind === 'agent'" x="0.5" y="0.5" width="15" height="15" rx="4.5" />
+      <path v-else d="M8 0.6 14.6 4.3V11.7L8 15.4 1.4 11.7V4.3Z" />
+    </svg>
+    <span v-if="principal" class="principal" :data-initials="initialsOf(principal.display_name)" />
+  </span>
 </template>
 
 <style scoped>
 .avatar {
+  position: relative;
   display: inline-grid;
   flex: none;
   place-items: center;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
-  font-size: 0.625rem;
+  inline-size: var(--mb-avatar-size);
+  block-size: var(--mb-avatar-size);
+  font-size: calc(var(--mb-avatar-size) * 0.42);
   font-weight: 650;
-  letter-spacing: 0.02em;
   line-height: 1;
+  --mb-avatar-size: var(--mb-avatar-sm);
 }
 
-.avatar::before {
-  content: attr(data-initials);
+.avatar--xs {
+  --mb-avatar-size: var(--mb-avatar-xs);
 }
 
 .avatar--md {
-  inline-size: 2rem;
-  block-size: 2rem;
-  font-size: 0.75rem;
+  --mb-avatar-size: var(--mb-avatar-md);
+}
+
+.avatar--lg {
+  --mb-avatar-size: var(--mb-avatar-lg);
+}
+
+.shape {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.avatar::before {
+  position: relative;
+  content: attr(data-initials);
 }
 
 .avatar--human {
-  border-radius: 50%;
-  background-color: var(--mb-color-person);
   color: var(--mb-color-on-person);
 }
 
+.avatar--human .shape > * {
+  fill: var(--mb-color-person);
+}
+
+/* The light agent fill is under 3:1 against the page, so it gets an inner line. */
 .avatar--agent {
-  border-radius: 30%;
-  background-color: var(--mb-color-agent);
   color: var(--mb-color-on-agent);
 }
 
+.avatar--agent .shape > * {
+  fill: var(--mb-color-agent);
+  stroke: var(--mb-color-agent-line);
+  stroke-width: 1;
+}
+
 .avatar--app {
-  border-radius: 0.125rem;
-  background-color: var(--mb-color-app);
   color: var(--mb-color-on-app);
+}
+
+.avatar--app .shape > * {
+  fill: var(--mb-color-app);
+  stroke: var(--mb-color-app);
+  stroke-linejoin: round;
+}
+
+/* The principal: a person's circle at half size on the bottom inline-end corner. */
+.principal {
+  position: absolute;
+  inset-block-end: -0.1875rem;
+  inset-inline-end: -0.1875rem;
+  display: grid;
+  place-items: center;
+  inline-size: 55%;
+  block-size: 55%;
+  border-radius: 50%;
+  background-color: var(--mb-color-person);
+  box-shadow: 0 0 0 1.5px var(--mb-color-bg);
+  color: var(--mb-color-on-person);
+  font-size: 0;
 }
 
 @media (forced-colors: active) {
   .avatar {
+    color: CanvasText;
+  }
+
+  .avatar .shape > * {
+    fill: Canvas;
+    stroke: CanvasText;
+    stroke-width: 1;
+  }
+
+  .principal {
     border: 1px solid CanvasText;
+    background-color: Canvas;
   }
 }
 </style>
