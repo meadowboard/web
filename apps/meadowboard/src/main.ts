@@ -79,7 +79,7 @@ if (plan?.kind === 'sign-in') {
   const app = createApp(App).use(i18n).use(createWorkspace(engine)).use(createAppRouter());
   if (plan?.kind === 'account') {
     const { account } = plan;
-    provideAccount(app, { account, signOut: () => signOut(account) });
+    provideAccount(app, { account, signOut: (everywhere) => signOut(account, fetch, everywhere) });
   }
   app.mount('#app');
 }

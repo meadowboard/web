@@ -120,6 +120,14 @@ describe('PreferencesView', () => {
 
   describe('account', () => {
     const account = { host: 'acme.test', actorId: 'a1' };
+    // Sign-ins and connections load from the server; these tests don't look at them.
+    beforeEach(() => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(null, { status: 503 })),
+      );
+    });
+    afterEach(() => vi.unstubAllGlobals());
     const sectionTitles = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
       wrapper.findAll('main h2').map((h) => h.text());
 

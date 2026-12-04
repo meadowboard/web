@@ -33,6 +33,19 @@ describe('signOut', () => {
     expect(deleted).toHaveLength(1);
   });
 
+  it('signs out everywhere with DELETE /v1/me/sessions', async () => {
+    rememberAccount(ACCOUNT);
+    const fetchFn = vi.fn(
+      async () => new Response(null, { status: 204 }),
+    ) as unknown as typeof fetch;
+    expect(await signOut(ACCOUNT, fetchFn, true)).toBe('signed-out');
+    expect(fetchFn).toHaveBeenCalledWith(
+      '/v1/me/sessions',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    expect(rememberedAccount('acme.test')).toBeUndefined();
+  });
+
   it('counts an already ended session as signed out', async () => {
     const fetchFn = (async () => new Response(null, { status: 401 })) as typeof fetch;
     expect(await signOut(ACCOUNT, fetchFn)).toBe('signed-out');
