@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoAxeViolations, THEMES } from './fixtures.ts';
 
+// These tests fake the server with page.route, which a service worker's own requests bypass,
+// and the worker's "ready to work offline" announcement would race the ones checked here.
+test.use({ serviceWorkers: 'block' });
+
 const ME = {
   actor: { id: '01938a00-0000-7000-8000-0000000000a1', kind: 'human', display_name: 'Jana' },
   scopes: [],
