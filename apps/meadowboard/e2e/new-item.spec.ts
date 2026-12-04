@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAxeViolations,
+  itemList,
+  itemRow,
   openApp,
   SAMPLE_WORKSPACE,
   seedLocalData,
@@ -32,13 +34,13 @@ test('keyboard only: create an item, see it listed, and get focus back', async (
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('Created Write the launch post.');
-  await expect(page.getByRole('rowheader', { name: 'Write the launch post' })).toBeVisible();
+  await expect(itemRow(page, 'Write the launch post')).toBeVisible();
 });
 
 test('Escape and Cancel close without creating anything', async ({ page }) => {
   await openProject(page);
   const trigger = page.getByRole('button', { name: 'New item' });
-  const rows = page.getByRole('row');
+  const rows = itemList(page).locator('li.row');
   const before = await rows.count();
 
   await trigger.click();
@@ -107,8 +109,7 @@ test('keyboard only: create an urgent item', async ({ page }) => {
   await priority.selectOption({ label: 'Urgent' });
   await dialog.getByRole('textbox', { name: 'Title' }).press('Enter');
   await expect(dialog).toBeHidden();
-  const row = page.getByRole('row', { name: /Fix the broken signup/ });
-  await expect(row.getByRole('cell').last()).toHaveText('Urgent');
+  await expect(itemRow(page, 'Fix the broken signup').locator('.priority')).toHaveText('Urgent');
 });
 
 test('keyboard only: an item created on a filtered list goes to that person', async ({ page }) => {
@@ -127,7 +128,7 @@ test('keyboard only: an item created on a filtered list goes to that person', as
   await page.keyboard.type('Review the pricing copy');
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('row', { name: /Review the pricing copy/ })).toContainText(person);
+  await expect(itemRow(page, 'Review the pricing copy')).toContainText(person);
 });
 
 test('keyboard only: add labels while creating an item', async ({ page }) => {
@@ -145,5 +146,5 @@ test('keyboard only: add labels while creating an item', async ({ page }) => {
   await expectNoAxeViolations(page);
   await dialog.getByRole('textbox', { name: 'Title' }).press('Enter');
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('row', { name: /Tidy the footer/ })).toContainText(name);
+  await expect(itemRow(page, 'Tidy the footer')).toContainText(name);
 });

@@ -232,8 +232,8 @@ describe('ItemView', () => {
 
   it('shows labels in the list', async () => {
     const { wrapper } = await open('/projects/WEB');
-    expect(wrapper.get('tbody ul').attributes('aria-label')).toBe('Labels');
-    expect(wrapper.findAll('tbody li').map((li) => li.text())).toEqual(['Zebra']);
+    expect(wrapper.get('.item-list .labels ul').attributes('aria-label')).toBe('Labels');
+    expect(wrapper.findAll('.item-list .labels li').map((li) => li.text())).toEqual(['Zebra']);
   });
 
   it.each([['/projects/WEB/items/missing'], ['/projects/API/items/i1']])(
@@ -246,7 +246,7 @@ describe('ItemView', () => {
 
   it('is linked from the list', async () => {
     const { wrapper, router } = await open('/projects/WEB');
-    await wrapper.get('tbody a').trigger('click');
+    await wrapper.get('.item-list a.title').trigger('click');
     await flush();
     expect(router.currentRoute.value.fullPath).toBe('/projects/WEB/items/i1');
   });

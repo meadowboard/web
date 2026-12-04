@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAxeViolations,
+  itemRow,
+  itemTitles,
   openApp,
   SAMPLE_WORKSPACE,
   seedLocalData,
@@ -77,9 +79,7 @@ test('delete a label after confirming, and items lose it', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Edit Launch blocker' })).toBeFocused();
 
   await backToProject(page);
-  await expect(page.getByRole('row', { name: /Pick the hero illustration/ })).not.toContainText(
-    'Design',
-  );
+  await expect(itemRow(page, 'Pick the hero illustration')).not.toContainText('Design');
 });
 
 test('keyboard only: rename the project, and the new name shows everywhere', async ({ page }) => {
@@ -256,7 +256,7 @@ test('keyboard only: create a cycle, put an item in it, then delete the cycle', 
   await cycleLink.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/projects\/WEB\?cycle=/);
-  await expect(page.getByRole('rowheader')).toHaveText(['Pick the hero illustration']);
+  await expect(itemTitles(page)).toHaveText(['Pick the hero illustration']);
 
   await page.goto('/projects/WEB/settings');
   const remove = cycles.getByRole('button', { name: 'Delete Launch sprint' });

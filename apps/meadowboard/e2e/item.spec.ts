@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAxeViolations,
+  itemList,
+  itemRow,
   openApp,
   SAMPLE_WORKSPACE,
   seedLocalData,
@@ -62,10 +64,9 @@ test('keyboard only: add and remove labels, shown in the list', async ({ page })
     .getByRole('navigation', { name: 'Breadcrumb' })
     .getByRole('link', { name: 'Website' })
     .click();
-  const row = page.getByRole('row', { name: /Pick the hero illustration/ });
-  await expect(row.getByRole('list', { name: 'Labels' }).getByRole('listitem')).toHaveText([
-    'Launch blocker',
-  ]);
+  const row = itemRow(page, 'Pick the hero illustration');
+  // Labels are left out of rows on narrow screens, but stay in the row's text.
+  await expect(row.locator('.labels li')).toHaveText(['Launch blocker']);
 });
 
 test('keyboard only: read and add comments', async ({ page }) => {
@@ -163,9 +164,9 @@ test('keyboard only: delete an item after confirming', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('Deleted Pick the hero illustration.');
-  await expect(page.getByRole('rowheader', { name: 'Pick the hero illustration' })).toHaveCount(0);
+  await expect(itemRow(page, 'Pick the hero illustration')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('rowheader', { name: 'Pick the hero illustration' })).toHaveCount(0);
+  await expect(itemRow(page, 'Pick the hero illustration')).toHaveCount(0);
 });
 
 test('the delete confirmation has no axe violations', async ({ page }) => {
@@ -195,7 +196,7 @@ test('the board links to items, and the breadcrumb leads back', async ({ page })
     .getByRole('navigation', { name: 'Breadcrumb' })
     .getByRole('link', { name: 'Website' })
     .click();
-  await expect(page.getByRole('table')).toBeVisible();
+  await expect(itemList(page)).toBeVisible();
 });
 
 test('no horizontal page scroll on a phone', async ({ page }) => {
@@ -357,7 +358,7 @@ test('keyboard only: move an item to another project', async ({ page }) => {
     page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'API gateway' }),
   ).toBeVisible();
   await page.goto('/projects/WEB');
-  await expect(page.getByRole('rowheader', { name: 'Pick the hero illustration' })).toHaveCount(0);
+  await expect(itemRow(page, 'Pick the hero illustration')).toHaveCount(0);
 });
 
 test('keyboard only: set a parent, see the sub-item there, and remove the parent', async ({
