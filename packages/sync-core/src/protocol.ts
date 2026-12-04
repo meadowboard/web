@@ -86,11 +86,25 @@ export interface Snapshot {
   statuses: LocalRecord[];
   labels: LocalRecord[];
   cycles: LocalRecord[];
+  /** Releases of the requested projects. Older servers may leave this out. */
+  releases?: LocalRecord[];
+  /** Every team the caller can see (workspace-wide). */
+  teams?: LocalRecord[];
+  /** The saved views the caller can see, except views of projects outside the snapshot. */
+  views?: LocalRecord[];
+  /** The caller's favourites, in order. */
+  favorites?: Favorite[];
   items: LocalRecord[];
   item_links: { from_item_id: string; to_item_id: string; kind: string }[];
   comments: LocalRecord[];
   attachments: LocalRecord[];
   actors: LocalRecord[];
+}
+
+/** A favourite in a person's sidebar (`specs/favorites.md`). */
+export interface Favorite {
+  kind: 'project' | 'team' | 'view' | 'cycle' | 'release';
+  id: string;
 }
 
 /** A record in the local store. Every record has an `id`; other fields depend on its kind. */

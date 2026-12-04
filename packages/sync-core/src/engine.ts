@@ -5,6 +5,7 @@ import type { StorageBatch, StoredRecord, SyncStorage } from './storage/storage.
 import {
   applyEvent,
   cloneTables,
+  FAVORITES,
   getRecord,
   itemLinkId,
   putRecord,
@@ -63,6 +64,8 @@ export function snapshotRecords(snapshot: Snapshot): StoredRecord[] {
       records.push({ kind, record });
     }
   }
+  if (snapshot.favorites)
+    records.push({ kind: FAVORITES.kind, record: { id: FAVORITES.id, list: snapshot.favorites } });
   return records;
 }
 
