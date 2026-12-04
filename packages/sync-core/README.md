@@ -19,6 +19,8 @@ Storage is pluggable (`SyncStorage`). `IndexedDbStorage` keeps data on the devic
 
 ## Conformance
 
+`src/filter/` parses and evaluates item filters (`specs/filters.md`) on local data, so saved views work offline; `src/filter/conformance.test.ts` runs the filter conformance vectors (copied into `conformance/filters/`, with their revision in its `SPECS_REF`).
+
 `src/conformance/conformance.test.ts` runs the sync conformance vectors from the specs (copied into `conformance/`, see its README) against the engine and the effects.
 
 ## Sync client
