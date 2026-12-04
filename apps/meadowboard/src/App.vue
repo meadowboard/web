@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { FAVORITES } from '@meadowboard/sync-core';
 import { MbIcon, MbLiveRegion } from '@meadowboard/ui';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useI18n } from './i18n/index.ts';
 import CommandPalette from './CommandPalette.vue';
 import SyncState from './SyncState.vue';
 import UpdatePrompt from './UpdatePrompt.vue';
-import { useRecords, type Project } from './workspace/index.ts';
+import { useRecords, type Project, type Team } from './workspace/index.ts';
 
 const { t, locale } = useI18n();
 const main = ref<HTMLElement>();
+const navId = useId();
 
 const route = useRoute();
 // The sidebar marks the section and project the current page belongs to, even on nested pages
@@ -25,6 +27,41 @@ const projects = computed(() => {
     .filter((project) => !project.archived_at)
     .toSorted((a, b) => collator.compare(a.name, b.name));
 });
+
+// Starred projects, in the person's own order.
+const favoriteRecords = useRecords<{ id: string; list?: { kind: string; id: string }[] }>(
+  FAVORITES.kind,
+);
+const favoriteProjects = computed(() => {
+  const list = favoriteRecords.value.find((record) => record.id === FAVORITES.id)?.list ?? [];
+  return list.flatMap((favorite) => {
+    if (favorite.kind !== 'project') return [];
+    const project = projects.value.find((p) => p.id === favorite.id);
+    return project ? [project] : [];
+  });
+});
+
+// Projects grouped by team, teams by name; projects without a team come last.
+const allTeams = useRecords<Team>('team');
+const teams = computed(() => {
+  const collator = new Intl.Collator(locale.value);
+  return allTeams.value
+    .map((team) => ({ team, projects: projects.value.filter((p) => p.team_id === team.id) }))
+    .filter((group) => group.projects.length > 0)
+    .toSorted((a, b) => collator.compare(a.team.name, b.team.name));
+});
+const unteamed = computed(() =>
+  projects.value.filter((p) => !p.team_id || !allTeams.value.some((team) => team.id === p.team_id)),
+);
+
+// Teams start open; closing one is remembered for this visit.
+const closedTeams = ref(new Set<string>());
+function toggleTeam(id: string) {
+  const next = new Set(closedTeams.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  closedTeams.value = next;
+}
 
 // After client-side navigation, move focus to the new page's heading so screen readers
 // announce it and keyboard users start from the top of the new content.
@@ -51,17 +88,11 @@ useRouter().afterEach(async (to, from) => {
       </span>
       <CommandPalette />
       <nav :aria-label="t('nav.main')" class="app-nav">
-        <ul>
+        <ul class="nav-list">
           <li>
             <RouterLink :to="{ name: 'projects' }" :class="{ 'is-current': inProjects }">
               <MbIcon name="project" />
               {{ t('projects.heading') }}
-            </RouterLink>
-          </li>
-          <li>
-            <RouterLink :to="{ name: 'team' }">
-              <MbIcon name="people" />
-              {{ t('team.heading') }}
             </RouterLink>
           </li>
           <li>
@@ -70,26 +101,108 @@ useRouter().afterEach(async (to, from) => {
               {{ t('search.heading') }}
             </RouterLink>
           </li>
-          <li>
-            <RouterLink :to="{ name: 'preferences' }">
-              <MbIcon name="display" />
-              {{ t('preferences.heading') }}
-            </RouterLink>
-          </li>
         </ul>
-      </nav>
-      <nav v-if="projects.length > 0" :aria-label="t('nav.projects')" class="project-nav">
-        <ul>
-          <li v-for="project in projects" :key="project.id">
-            <RouterLink
-              :to="{ name: 'project', params: { projectKey: project.key } }"
-              :class="{ 'is-current': currentProject === project.key }"
-            >
-              <span class="project-key" translate="no">{{ project.key }}</span>
-              <span class="project-name">{{ project.name }}</span>
-            </RouterLink>
-          </li>
-        </ul>
+
+        <section
+          v-if="favoriteProjects.length > 0"
+          class="project-section"
+          :aria-labelledby="`${navId}-favorites`"
+        >
+          <h2 :id="`${navId}-favorites`" class="section-label">{{ t('nav.favorites') }}</h2>
+          <ul class="nav-list">
+            <li v-for="project in favoriteProjects" :key="project.id">
+              <RouterLink
+                :to="{ name: 'project', params: { projectKey: project.key } }"
+                class="project-link"
+                :class="{ 'is-current': currentProject === project.key }"
+              >
+                <span class="project-key" translate="no">{{ project.key }}</span>
+                {{ ' ' }}
+                <span class="project-name">{{ project.name }}</span>
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
+
+        <section
+          v-if="teams.length > 0"
+          class="project-section"
+          :aria-labelledby="`${navId}-teams`"
+        >
+          <h2 :id="`${navId}-teams`" class="section-label">{{ t('nav.teams') }}</h2>
+          <ul class="nav-list">
+            <li v-for="{ team, projects: teamProjects } in teams" :key="team.id">
+              <button
+                type="button"
+                class="team-toggle"
+                :aria-expanded="!closedTeams.has(team.id)"
+                :aria-controls="`${navId}-team-${team.id}`"
+                @click="toggleTeam(team.id)"
+              >
+                <MbIcon name="chevron-end" class="team-chevron" />
+                <span class="project-name">{{ team.name }}</span>
+              </button>
+              <ul
+                v-show="!closedTeams.has(team.id)"
+                :id="`${navId}-team-${team.id}`"
+                class="nav-list nested"
+              >
+                <li v-for="project in teamProjects" :key="project.id">
+                  <RouterLink
+                    :to="{ name: 'project', params: { projectKey: project.key } }"
+                    class="project-link"
+                    :class="{ 'is-current': currentProject === project.key }"
+                  >
+                    <span class="project-key" translate="no">{{ project.key }}</span>
+                    {{ ' ' }}
+                    <span class="project-name">{{ project.name }}</span>
+                  </RouterLink>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </section>
+
+        <section
+          v-if="unteamed.length > 0"
+          class="project-section"
+          :aria-labelledby="`${navId}-projects`"
+        >
+          <h2 :id="`${navId}-projects`" class="section-label">
+            {{ teams.length > 0 ? t('nav.otherProjects') : t('nav.projects') }}
+          </h2>
+          <ul class="nav-list">
+            <li v-for="project in unteamed" :key="project.id">
+              <RouterLink
+                :to="{ name: 'project', params: { projectKey: project.key } }"
+                class="project-link"
+                :class="{ 'is-current': currentProject === project.key }"
+              >
+                <span class="project-key" translate="no">{{ project.key }}</span>
+                {{ ' ' }}
+                <span class="project-name">{{ project.name }}</span>
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
+
+        <section class="workspace-section" :aria-labelledby="`${navId}-workspace`">
+          <h2 :id="`${navId}-workspace`" class="section-label">{{ t('nav.workspace') }}</h2>
+          <ul class="nav-list">
+            <li>
+              <RouterLink :to="{ name: 'team' }">
+                <MbIcon name="people" />
+                {{ t('team.heading') }}
+              </RouterLink>
+            </li>
+            <li>
+              <RouterLink :to="{ name: 'preferences' }">
+                <MbIcon name="display" />
+                {{ t('preferences.heading') }}
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
       </nav>
       <SyncState />
     </header>
@@ -196,72 +309,109 @@ useRouter().afterEach(async (to, from) => {
   inline-size: 100%;
 }
 
-.app-nav ul,
-.project-nav ul {
+.app-nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--mb-space-4);
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.app-nav a,
-.project-nav a {
+.nav-list.nested {
+  margin-block-start: 1px;
+}
+
+.section-label {
   display: flex;
   align-items: center;
-  gap: var(--mb-space-3);
-  min-block-size: var(--mb-control-sm);
-  padding-inline: var(--mb-space-3);
+  min-block-size: 1.5rem;
+  margin: 0;
+  padding-inline: var(--mb-space-2);
+  color: var(--mb-color-text-subtle);
+  font-family: inherit;
+  font-size: var(--mb-font-size-xs);
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+/* Navigation items: muted at rest, ink on hover, a selected fill and weight when current. */
+.nav-list a,
+.team-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--mb-row-height-nav, 1.75rem);
+  padding-block: 0.125rem;
+  padding-inline: var(--mb-space-2);
+  border: 0;
   border-radius: var(--mb-radius-sm);
-  color: var(--mb-color-text);
+  background: none;
+  color: var(--mb-color-text-muted);
+  font: inherit;
   font-size: var(--mb-font-size-sm);
   font-weight: 500;
+  text-align: start;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.app-nav a:hover,
-.project-nav a:hover {
-  background-color: var(--mb-color-hairline);
+@media (hover: hover) {
+  .nav-list a:hover,
+  .team-toggle:hover {
+    background-color: var(--mb-color-hover);
+    color: var(--mb-color-text);
+  }
 }
 
-/* The current place is marked by a surface and weight, not by colour alone: the section gets
-   a raised pill, the open project a filled one. */
-.app-nav a.router-link-active,
-.app-nav a.is-current {
-  background-color: var(--mb-color-raised);
-  box-shadow: var(--mb-shadow-raised);
-  font-weight: 650;
+.nav-list a:active,
+.team-toggle:active {
+  background-color: var(--mb-color-pressed);
 }
 
-.project-nav a.is-current {
-  background-color: var(--mb-color-accent);
-  color: var(--mb-color-on-accent);
-  font-weight: 650;
+.nav-list a.router-link-active,
+.nav-list a.is-current {
+  background-color: var(--mb-color-selected);
+  color: var(--mb-color-text);
+  font-weight: 600;
 }
 
-.project-nav {
-  padding-block-start: var(--mb-space-4);
-  border-block-start: 1px solid var(--mb-color-hairline);
+.nested a {
+  padding-inline-start: calc(var(--mb-space-2) + var(--mb-icon-size) + var(--mb-space-2));
+}
+
+.team-chevron {
+  transition: transform var(--mb-duration-fast) var(--mb-ease-standard, ease);
+}
+
+.team-toggle[aria-expanded='true'] .team-chevron {
+  transform: rotate(90deg);
+}
+
+[dir='rtl'] .team-toggle[aria-expanded='true'] .team-chevron {
+  transform: scaleX(-1) rotate(90deg);
 }
 
 .project-key {
   flex: none;
   min-inline-size: 2.5rem;
-  color: var(--mb-color-text-muted);
+  color: var(--mb-color-text-subtle);
   font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
   font-weight: 500;
 }
 
-.is-current .project-key {
-  color: inherit;
-}
-
 .project-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .app-header :deep(.sync-state) {
@@ -330,17 +480,30 @@ useRouter().afterEach(async (to, from) => {
     flex-basis: 100%;
   }
 
-  .app-nav ul {
+  /* The destinations stay in the bar as one row; projects have their own page. */
+  .app-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 1px;
+  }
+
+  .project-section {
+    display: none;
+  }
+
+  /* Still names the section through aria-labelledby, which reads hidden text. */
+  .workspace-section .section-label {
+    display: none;
+  }
+
+  .app-nav .nav-list {
     flex-direction: row;
     flex-wrap: wrap;
   }
 
-  .app-nav a {
+  .app-nav .nav-list a {
+    inline-size: auto;
     min-block-size: var(--mb-control-md);
-  }
-
-  .project-nav {
-    display: none;
   }
 
   .app-header :deep(.sync-state) {
@@ -350,15 +513,9 @@ useRouter().afterEach(async (to, from) => {
 }
 
 @media (forced-colors: active) {
-  .app-nav a.router-link-active,
-  .app-nav a.is-current,
-  .project-nav a.is-current {
+  .nav-list a.router-link-active,
+  .nav-list a.is-current {
     outline: 2px solid Highlight;
-  }
-
-  .project-nav a.is-current {
-    background-color: Highlight;
-    color: HighlightText;
   }
 
   .blade {

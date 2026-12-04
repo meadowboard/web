@@ -11,6 +11,7 @@ export {
   type Project,
   type Status,
   type StatusCategory,
+  type Team,
 } from './records.ts';
 export {
   createWorkspace,

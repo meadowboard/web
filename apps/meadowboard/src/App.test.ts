@@ -73,6 +73,44 @@ describe('App shell', () => {
     wrapper.unmount();
   });
 
+  it('groups sidebar projects by team, with favourites first and closable teams', async () => {
+    const { wrapper, engine } = await mountApp({
+      records: [
+        { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', team_id: 't1' } },
+        { kind: 'project', record: { id: 'p2', key: 'APP', name: 'Field app', team_id: 't1' } },
+        { kind: 'project', record: { id: 'p3', key: 'OPS', name: 'Operations' } },
+        { kind: 'team', record: { id: 't1', name: 'Mobile', version: 1 } },
+      ],
+    });
+    await engine.mutate('setFavorites', { favorites: [{ kind: 'project', id: 'p3' }] });
+    await flush();
+    const nav = wrapper.get('header nav[aria-label="Main"]');
+    expect(nav.findAll('h2').map((h) => h.text())).toEqual([
+      'Favourites',
+      'Teams',
+      'Other projects',
+      'Workspace',
+    ]);
+    const section = (name: string) =>
+      nav.findAll('section').find((s) => s.get('h2').text() === name)!;
+    const names = (name: string) =>
+      section(name)
+        .findAll('a')
+        .map((a) => a.text().replace(/\s+/g, ' '));
+    expect(names('Favourites')).toEqual(['OPS Operations']);
+    expect(names('Teams')).toEqual(['APP Field app', 'WEB Website']);
+    expect(names('Other projects')).toEqual(['OPS Operations']);
+
+    const toggle = section('Teams').get('button');
+    expect(toggle.text()).toBe('Mobile');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    const list = section('Teams').get(`#${toggle.attributes('aria-controls')}`);
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect((list.element as HTMLElement).style.display).toBe('none');
+    wrapper.unmount();
+  });
+
   it('shows the empty state without projects', async () => {
     const { wrapper } = await mountApp();
     expect(wrapper.find('main p.empty').text()).toBe(

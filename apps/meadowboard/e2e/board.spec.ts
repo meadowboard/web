@@ -19,7 +19,7 @@ const column = (page: Page, name: string) =>
 
 test('shows a column per status with its cards', async ({ page }) => {
   await openBoard(page);
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
     /^Backlog\s*1 item$/,
     /^To do\s*2 items$/,
     /^In progress\s*1 item$/,
