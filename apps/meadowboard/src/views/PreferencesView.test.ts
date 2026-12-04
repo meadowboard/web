@@ -48,6 +48,23 @@ describe('PreferencesView', () => {
     wrapper.unmount();
   });
 
+  it('sends each choice to the server, and applies one made on another device', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/preferences' });
+    await wrapper.get('main input[type="radio"][value="dark"]').setValue(true);
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['setPreferences', { preferences: { theme: 'dark' } }],
+    ]);
+
+    await engine.mutate('setPreferences', { preferences: { sidebar: 'end' } });
+    await flush();
+    expect(root.dataset.sidebar).toBe('end');
+    expect(
+      wrapper.get<HTMLInputElement>('main input[type="radio"][value="end"]').element.checked,
+    ).toBe(true);
+    wrapper.unmount();
+  });
+
   it('applies and saves theme, contrast and density at once', async () => {
     const { wrapper } = await mountApp({ path: '/preferences' });
     await wrapper.get('main input[type="radio"][value="dark"]').setValue(true);

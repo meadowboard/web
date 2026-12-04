@@ -1,15 +1,33 @@
 <script setup lang="ts">
 import { FAVORITES } from '@meadowboard/sync-core';
 import { MbIcon, MbLiveRegion } from '@meadowboard/ui';
-import { computed, nextTick, ref, useId } from 'vue';
+import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
-import { useI18n } from './i18n/index.ts';
+import { loadMessages, useI18n } from './i18n/index.ts';
+import { preferredLocale, syncPreferences, usePreferences } from './preferences.ts';
 import CommandPalette from './CommandPalette.vue';
 import SyncState from './SyncState.vue';
 import UpdatePrompt from './UpdatePrompt.vue';
-import { useRecords, type Project, type Team } from './workspace/index.ts';
+import { useEngine, useRecords, type Project, type Team } from './workspace/index.ts';
 
-const { t, locale } = useI18n();
+const i18n = useI18n();
+const { t, locale } = i18n;
+
+// Preferences follow the person across devices: changes from the server apply here, and
+// changes made here are sent.
+const preferences = usePreferences();
+onUnmounted(syncPreferences(preferences, useEngine()));
+// A new language choice, made here or on another device, switches the whole interface.
+watch(
+  () => preferences.language,
+  async () => {
+    const next = preferredLocale(preferences, navigator.languages);
+    if (next === locale.value) return;
+    const messages = await loadMessages(next);
+    i18n.setLocale(next, messages);
+    document.documentElement.lang = next;
+  },
+);
 const main = ref<HTMLElement>();
 const navId = useId();
 
