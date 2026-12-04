@@ -78,6 +78,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/inbox',
+        name: 'inbox',
+        component: () => import('./views/InboxView.vue'),
+      },
+      {
         path: '/search',
         name: 'search',
         component: () => import('./views/SearchView.vue'),

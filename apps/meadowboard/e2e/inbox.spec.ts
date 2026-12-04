@@ -1,0 +1,132 @@
+import { expect, test, type Page } from '@playwright/test';
+import { expectNoAxeViolations, THEMES } from './fixtures.ts';
+
+const ME = { actor: { id: 'me', kind: 'human', display_name: 'Jana' }, scopes: [], role: 'member' };
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const SNAPSHOT = {
+  seq: 3,
+  projects: [{ id: 'p1', key: 'WEB', name: 'Website', visibility: 'workspace', archived_at: null }],
+  statuses: [
+    {
+      id: 's1',
+      project_id: 'p1',
+      name_key: 'status.todo',
+      name: null,
+      category: 'todo',
+      position: 0,
+    },
+    {
+      id: 's2',
+      project_id: 'p1',
+      name_key: 'status.done',
+      name: null,
+      category: 'done',
+      position: 1,
+    },
+  ],
+  labels: [],
+  cycles: [],
+  releases: [],
+  teams: [],
+  views: [],
+  favorites: [],
+  preferences: {},
+  items: [
+    { id: 'i1', project_id: 'p1', number: 1, title: 'Fix login', status_id: 's1', version: 1 },
+  ],
+  item_links: [],
+  comments: [],
+  attachments: [],
+  actors: [ME.actor, { id: 'bot', kind: 'agent', display_name: 'Triage bot' }],
+};
+const PROPOSALS = [
+  {
+    id: 'pr1',
+    item_id: 'i1',
+    proposer_actor_id: 'bot',
+    on_behalf_of_actor_id: 'me',
+    mutation: { name: 'setStatus', version: 1, args: { item_id: 'i1', status_id: 's2' } },
+    rationale_md: 'The fix is merged.',
+    status: 'open',
+    created_at: ago(5),
+  },
+  {
+    id: 'pr2',
+    item_id: null,
+    proposer_actor_id: 'bot',
+    mutation: { name: 'createItem', version: 1, args: { project_id: 'p1', title: 'Add tests' } },
+    status: 'open',
+    created_at: ago(9),
+  },
+];
+const NOTIFICATIONS = [
+  {
+    id: 'n1',
+    reason: 'review_requested',
+    event: {
+      type: 'proposal.created',
+      actor: { id: 'bot', kind: 'agent' },
+      subject: { kind: 'proposal', id: 'pr1' },
+      occurred_at: ago(5),
+    },
+    item_id: 'i1',
+    created_at: ago(5),
+    read_at: null,
+  },
+];
+
+async function signedIn(page: Page) {
+  const json = (body: unknown) => ({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
+  await page.route('**/v1/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/v1/me') return route.fulfill(json(ME));
+    if (path === '/v1/projects')
+      return route.fulfill(json({ projects: SNAPSHOT.projects, next_cursor: null }));
+    if (path === '/v1/sync/snapshot') return route.fulfill(json(SNAPSHOT));
+    if (path === '/v1/notifications')
+      return route.fulfill(json({ notifications: NOTIFICATIONS, next_cursor: null }));
+    if (path === '/v1/proposals')
+      return route.fulfill(json({ proposals: PROPOSALS, next_cursor: null }));
+    return route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{}' });
+  });
+  const sent: unknown[] = [];
+  await page.routeWebSocket('**/v1/sync/stream**', (socket) => {
+    socket.send(JSON.stringify({ type: 'ready', head_seq: 3, heartbeat_seconds: 30 }));
+    socket.onMessage((message) => sent.push(JSON.parse(String(message))));
+  });
+  await page.goto('/inbox');
+  await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
+  await expect(page.getByText('The fix is merged.')).toBeVisible();
+  return sent;
+}
+
+test('keyboard only: approve a proposed change, then mark notifications read', async ({ page }) => {
+  const sent = await signedIn(page);
+  const approve = page.getByRole('button', { name: 'Approve Change the status of Fix login' });
+  await approve.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Approved: Change the status of Fix login.');
+  await expect(
+    page.getByRole('button', { name: 'Approve Create the item “Add tests”' }),
+  ).toBeFocused();
+  await expect
+    .poll(() => sent.map((m) => (m as { mutation?: { name: string } }).mutation?.name))
+    .toContain('approveProposal');
+
+  await page.getByRole('button', { name: 'Mark all as read' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Marked all notifications as read.');
+  await expect(page.getByRole('button', { name: 'Mark all as read' })).toBeHidden();
+});
+
+for (const theme of THEMES) {
+  test(`the inbox has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await signedIn(page);
+    await expectNoAxeViolations(page);
+  });
+}
