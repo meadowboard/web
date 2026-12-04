@@ -6,6 +6,9 @@ import {
   labelEffects,
   projectEffects,
   settingsEffects,
+  releaseEffects,
+  teamEffects,
+  viewEffects,
   statusEffects,
   SyncEngine,
 } from '@meadowboard/sync-core';
@@ -16,6 +19,9 @@ const effects = {
   ...labelEffects,
   ...projectEffects,
   ...settingsEffects,
+  ...releaseEffects,
+  ...teamEffects,
+  ...viewEffects,
   ...statusEffects,
 };
 
