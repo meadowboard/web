@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { flush, mountApp } from '../test-utils.ts';
+import { flush, listRows, mountApp } from '../test-utils.ts';
 
 const records = [
   { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
@@ -49,12 +49,10 @@ describe('New item', () => {
       args: { project_id: 'p1', title: 'Write the launch post' },
     });
     expect(String(mutation!.args.item_id)).toMatch(/^[0-9a-f-]{36}$/);
-    const rows = wrapper
-      .findAll('tbody tr')
-      .map((row) => row.findAll('th, td').map((cell) => cell.text()));
+    const rows = listRows(wrapper).map((row) => Object.values(row));
     expect(rows).toEqual([
-      ['WEB-1', 'Existing', '', '', 'Backlog', 'No priority'],
-      ['Not yet numbered', 'Write the launch post', '', '', 'Backlog', 'No priority'],
+      ['WEB-1', 'Existing', 'Backlog', 'No priority', 'Unassigned'],
+      ['Not yet numbered', 'Write the launch post', 'Backlog', 'No priority', 'Unassigned'],
     ]);
     expect(wrapper.find('dialog').attributes('open')).toBeUndefined();
   });

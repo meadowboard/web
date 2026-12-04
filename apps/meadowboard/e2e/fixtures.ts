@@ -137,3 +137,22 @@ export const SAMPLE_WORKSPACE: SeedRecord[] = [
   item('i4', 4, 'Register the domain', 's4', 'a3'),
   item('i5', null, 'Draft the privacy notice', 's1', 'a4', 4),
 ];
+
+/** A project's item list: a region named "Items in …" holding one section per status. */
+export const itemList = (page: Page) => page.getByRole('region', { name: /^Items in / });
+
+/** The titles of the rows that are shown, in order (rows in folded groups are left out). */
+export const itemTitles = (page: Page) => itemList(page).locator('a.title:visible');
+
+/** The row of the item with this title. */
+export const itemRow = (page: Page, title: string | RegExp) =>
+  itemList(page)
+    .locator('li.row')
+    .filter({ has: page.getByRole('link', { name: title, exact: typeof title === 'string' }) });
+
+/** Unfolds every folded status group, such as Done, so all rows show. */
+export async function openAllGroups(page: Page): Promise<void> {
+  await expect(itemList(page)).toBeVisible();
+  const folded = itemList(page).locator('h2 button[aria-expanded="false"]');
+  while ((await folded.count()) > 0) await folded.first().click();
+}

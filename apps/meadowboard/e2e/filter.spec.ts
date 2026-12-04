@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAxeViolations,
+  itemList,
+  itemRow,
+  itemTitles,
   openApp,
   SAMPLE_WORKSPACE,
   seedLocalData,
@@ -22,16 +25,17 @@ test('keyboard only: filter by title and status without losing focus', async ({ 
   await search.focus();
   await page.keyboard.type('the');
   await expect(search).toBeFocused();
-  await expect(page.getByRole('rowheader')).toHaveText([
-    'Write the landing page copy',
+  // While filtering, every group is open, so the done item shows too.
+  await expect(itemTitles(page)).toHaveText([
+    'Draft the privacy notice',
     'Pick the hero illustration',
     'Set up the contact form',
+    'Write the landing page copy',
     'Register the domain',
-    'Draft the privacy notice',
   ]);
   await page.keyboard.type(' contact');
   await expect(search).toBeFocused();
-  await expect(page.getByRole('rowheader')).toHaveText(['Set up the contact form']);
+  await expect(itemTitles(page)).toHaveText(['Set up the contact form']);
   await expect(page.getByRole('status')).toHaveText('1 item matches.');
 
   await page.keyboard.press('Control+A');
@@ -40,7 +44,7 @@ test('keyboard only: filter by title and status without losing focus', async ({ 
   const status = page.getByRole('combobox', { name: 'Status' });
   await expect(status).toBeFocused();
   await status.selectOption({ label: 'To do' });
-  await expect(page.getByRole('rowheader')).toHaveText([
+  await expect(itemTitles(page)).toHaveText([
     'Pick the hero illustration',
     'Set up the contact form',
   ]);
@@ -49,7 +53,7 @@ test('keyboard only: filter by title and status without losing focus', async ({ 
 
 test('filters come from the URL and say when nothing matches', async ({ page }) => {
   await openList(page, '?q=nothing-like-this');
-  await expect(page.getByRole('table')).toHaveCount(0);
+  await expect(itemList(page)).toHaveCount(0);
   await expect(page.getByText('No items match these filters.')).toBeVisible();
   await expect(page.getByRole('searchbox', { name: 'Search titles' })).toHaveValue(
     'nothing-like-this',
@@ -89,13 +93,13 @@ test('keyboard only: filter by cycle', async ({ page }) => {
   await cycle.focus();
   await cycle.selectOption({ label: 'Launch sprint (Dec 7 – 20, 2026)' });
   await expect(cycle).toBeFocused();
-  await expect(page.getByRole('rowheader')).toHaveText(['Pick the hero illustration']);
+  await expect(itemTitles(page)).toHaveText(['Pick the hero illustration']);
   await expect(page.getByRole('status')).toHaveText('1 item matches.');
   await expect(page).toHaveURL(/cycle=c1/);
   await page.reload();
-  await expect(page.getByRole('rowheader')).toHaveText(['Pick the hero illustration']);
+  await expect(itemTitles(page)).toHaveText(['Pick the hero illustration']);
   await page.getByRole('combobox', { name: 'Cycle' }).selectOption({ label: 'No cycle' });
-  await expect(page.getByRole('rowheader', { name: 'Pick the hero illustration' })).toHaveCount(0);
+  await expect(itemRow(page, 'Pick the hero illustration')).toHaveCount(0);
   await expectNoAxeViolations(page);
 });
 
@@ -105,7 +109,7 @@ test('keyboard only: filter by label on the list and the board', async ({ page }
   await label.focus();
   await label.selectOption({ label: 'Design' });
   await expect(label).toBeFocused();
-  await expect(page.getByRole('rowheader')).toHaveText(['Pick the hero illustration']);
+  await expect(itemTitles(page)).toHaveText(['Pick the hero illustration']);
   await expect(page).toHaveURL(/label=l1/);
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Pick the hero illustration']);
@@ -129,7 +133,7 @@ test('keyboard only: filter by assignee on the list and the board', async ({ pag
   await assignee.focus();
   await assignee.selectOption({ label: 'Triage bot' });
   await expect(assignee).toBeFocused();
-  await expect(page.getByRole('rowheader')).toHaveText(['Register the domain']);
+  await expect(itemTitles(page)).toHaveText(['Register the domain']);
   await expect(page).toHaveURL(/assignee=a2/);
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Register the domain']);
@@ -141,13 +145,14 @@ test('keyboard only: filter by assignee on the list and the board', async ({ pag
 
 test('keyboard only: clear all filters and land back in the search field', async ({ page }) => {
   await openList(page, '?q=contact&label=l1&sort=-title');
-  await expect(page.getByRole('rowheader')).toHaveCount(0);
+  await expect(itemTitles(page)).toHaveCount(0);
   const clear = page.getByRole('button', { name: 'Clear filters' });
   await clear.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('searchbox', { name: 'Search titles' })).toBeFocused();
   await expect(page).toHaveURL(/\/projects\/WEB\?sort=-title$/);
-  await expect(page.getByRole('rowheader')).toHaveCount(5);
+  // Done work is folded again once no filter is set.
+  await expect(itemTitles(page)).toHaveCount(4);
   await expect(clear).toHaveCount(0);
   await expect(page.getByRole('status')).toHaveText('Filters cleared. 5 items.');
   await expectNoAxeViolations(page);
@@ -160,7 +165,7 @@ test('keyboard only: filter by priority on the list and the board', async ({ pag
   await priority.selectOption({ label: 'High' });
   await expect(priority).toBeFocused();
   await expect(page).toHaveURL(/priority=2/);
-  await expect(page.getByRole('rowheader')).toHaveText(['Write the landing page copy']);
+  await expect(itemTitles(page)).toHaveText(['Write the landing page copy']);
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Write the landing page copy']);
   await expect(page.getByRole('search').getByRole('combobox', { name: 'Priority' })).toHaveValue(

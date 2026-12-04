@@ -47,10 +47,10 @@ describe('blocked items', () => {
     wrapper.unmount();
   });
 
-  it('says the same in the status column of the list', async () => {
+  it('says the same in the rows of the list', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
     const row = (title: string) =>
-      wrapper.findAll('tbody tr').find((tr) => tr.get('th').text() === title)!;
+      wrapper.findAll('.item-list li.row').find((li) => li.get('a.title').text() === title)!;
     expect(row('Launch').get('.blocked').text()).toBe('Blocked by API-1 and WEB-2');
     expect(row('Write copy').find('.blocked').exists()).toBe(false);
     wrapper.unmount();

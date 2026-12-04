@@ -61,3 +61,14 @@ export function snapshotOf(records: StoredRecord[], seq: number): Snapshot {
   }
   return snapshot as unknown as Snapshot;
 }
+
+/** The rows of a project's item list, in order, as the text of each part. */
+export function listRows(wrapper: { findAll: ReturnType<typeof mount>['findAll'] }) {
+  return wrapper.findAll('.item-list li.row').map((row) => ({
+    reference: row.get('.reference').text(),
+    title: row.get('a.title').text(),
+    status: row.get('.status').text(),
+    priority: row.get('.priority').text(),
+    assignee: row.get('.assignee').text(),
+  }));
+}

@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAxeViolations,
+  itemList,
+  itemRow,
+  itemTitles,
   openApp,
   SAMPLE_WORKSPACE,
   seedLocalData,
@@ -104,7 +107,7 @@ test('switch between list and board views', async ({ page }) => {
   const views = page.getByRole('navigation', { name: 'Views' });
   await expect(views.getByRole('link', { name: 'Board' })).toHaveAttribute('aria-current', 'page');
   await views.getByRole('link', { name: 'List' }).click();
-  await expect(page.getByRole('table')).toBeVisible();
+  await expect(itemList(page)).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
 
@@ -142,7 +145,7 @@ test('keyboard only: search the board, and the filter carries over to the list',
   await expect(page.getByRole('status')).toHaveText('1 item matches.');
   await page.getByRole('link', { name: 'List' }).click();
   await expect(page).toHaveURL(/\/projects\/WEB\?q=domain$/);
-  await expect(page.getByRole('rowheader')).toHaveText(['Register the domain']);
+  await expect(itemTitles(page)).toHaveText(['Register the domain']);
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Register the domain']);
   await expectNoAxeViolations(page);
@@ -170,9 +173,6 @@ test('a card and a list row say which open items block it', async ({ page }) => 
   await expect(card).toContainText('Blocked by WEB-3');
   await expectNoAxeViolations(page);
   await page.getByRole('link', { name: 'List' }).click();
-  const row = page.getByRole('row').filter({
-    has: page.getByRole('rowheader', { name: 'Pick the hero illustration' }),
-  });
-  await expect(row).toContainText('Blocked by WEB-3');
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Blocked by WEB-3');
   await expectNoAxeViolations(page);
 });

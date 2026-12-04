@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { PSEUDO_LOCALE } from './i18n/index.ts';
-import { flush, mountApp, snapshotOf } from './test-utils.ts';
+import { flush, listRows, mountApp, snapshotOf } from './test-utils.ts';
 
 /** Visible text nodes, except those marked `translate="no"` (such as the product name). */
 function translatableText(root: Element): string[] {
@@ -181,16 +181,15 @@ describe('App shell', () => {
         },
       ],
     });
-    const rows = wrapper
-      .findAll('tbody tr')
-      .map((row) => row.findAll('th, td').map((cell) => cell.text()));
+    const rows = listRows(wrapper).map((row) => Object.values(row));
     // 'B' sorts before 'a0' byte by byte.
     expect(rows).toEqual([
-      ['Not yet numbered', 'Item c', '', '', 'In review', 'Low'],
-      ['WEB-1', 'Item a', '', '', 'In review', 'No priority'],
-      ['WEB-2', 'Item b', '', '', 'In review', 'Urgent'],
+      ['Not yet numbered', 'Item c', 'In review', 'Low', 'Unassigned'],
+      ['WEB-1', 'Item a', 'In review', 'No priority', 'Unassigned'],
+      ['WEB-2', 'Item b', 'In review', 'Urgent', 'Unassigned'],
     ]);
-    expect(wrapper.find('caption').text()).toBe('Items in Website, 3 items');
+    expect(wrapper.get('.item-list').attributes('aria-label')).toBe('Items in Website, 3 items');
+    expect(wrapper.get('.item-list h2').text()).toBe('In review3');
     wrapper.unmount();
   });
 });

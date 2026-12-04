@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { flush, mountApp } from '../test-utils.ts';
+import { flush, listRows, mountApp } from '../test-utils.ts';
 
 const records = [
   { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
@@ -26,7 +26,7 @@ const records = [
 
 type Wrapper = Awaited<ReturnType<typeof mountApp>>['wrapper'];
 const box = (wrapper: Wrapper, name: string) =>
-  wrapper.get(`tbody input[type="checkbox"][aria-label="Select ${name}"]`);
+  wrapper.get(`.item-list input[type="checkbox"][aria-label="Select ${name}"]`);
 const selectAll = (wrapper: Wrapper) => wrapper.get('.bulk input[type="checkbox"]');
 
 describe('bulk status change', () => {
@@ -34,8 +34,7 @@ describe('bulk status change', () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     expect(wrapper.get('.bulk').text()).toContain('No items selected');
     expect(wrapper.find('.bulk select').exists()).toBe(false);
-    // The checkbox sits in the ID cell, so the cell still reads as the ID.
-    expect(wrapper.get('tbody td.id').text()).toBe('WEB-1');
+    expect(listRows(wrapper)[0]!.reference).toBe('WEB-1');
 
     await box(wrapper, 'WEB-1 Write copy').setValue(true);
     await box(wrapper, 'WEB-2 Pick font').setValue(true);
@@ -52,11 +51,7 @@ describe('bulk status change', () => {
       ['setStatus', { item_id: 'i1', status_id: 's2' }, { item_version: 1 }],
       ['setStatus', { item_id: 'i2', status_id: 's2' }, { item_version: 1 }],
     ]);
-    expect(wrapper.findAll('tbody tr').map((r) => r.findAll('td').at(-2)!.text())).toEqual([
-      'Done',
-      'Done',
-      'Done',
-    ]);
+    expect(listRows(wrapper).map((row) => row.status)).toEqual(['Done', 'Done', 'Done']);
     expect(wrapper.get('.bulk').text()).toContain('No items selected');
     expect(document.activeElement).toBe(selectAll(wrapper).element);
     wrapper.unmount();
@@ -101,7 +96,7 @@ describe('bulk status change', () => {
     );
     const { wrapper } = await mountApp({ path: '/projects/WEB', records: archived });
     expect(wrapper.find('.bulk').exists()).toBe(false);
-    expect(wrapper.find('tbody input[type="checkbox"]').exists()).toBe(false);
+    expect(wrapper.find('.item-list input[type="checkbox"]').exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -119,7 +114,7 @@ describe('bulk status change', () => {
       ['updateItemFields', { item_id: 'i1', fields: { priority: 1 } }, { item_version: 1 }],
       ['updateItemFields', { item_id: 'i3', fields: { priority: 1 } }, { item_version: 1 }],
     ]);
-    expect(wrapper.findAll('tbody tr').map((r) => r.findAll('td').at(-1)!.text())).toEqual([
+    expect(listRows(wrapper).map((row) => row.priority)).toEqual([
       'Urgent',
       'No priority',
       'Urgent',

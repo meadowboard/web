@@ -1,0 +1,477 @@
+<script setup lang="ts">
+import { MbIcon } from '@meadowboard/ui';
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { RouterLink } from 'vue-router';
+import { useI18n } from '../i18n/index.ts';
+import type { Actor, Item, Label, Project, Status } from '../workspace/index.ts';
+import ActorAvatar from './ActorAvatar.vue';
+import BlockedNote from './BlockedNote.vue';
+import LabelChips from './LabelChips.vue';
+import PriorityMark from './PriorityMark.vue';
+import StatusGlyph from './StatusGlyph.vue';
+import { statusName } from './status-name.ts';
+
+/**
+ * Items as a list grouped by status, in workflow order: a `<section>` with a heading and a
+ * `<ul>` per group, and one `<li>` per item holding its title link and controls. Not a grid:
+ * screen reader users get a plain list of links with headings, and `J`/`K` or the arrow keys
+ * move between titles across groups.
+ */
+const props = defineProps<{
+  project: Project;
+  /** The items to show, already filtered and in order. */
+  items: Item[];
+  /** The project's statuses in workflow order. */
+  statuses: Status[];
+  /** The accessible name of the whole list. */
+  label: string;
+  selected: ReadonlySet<string>;
+  /** False in an archived project, where nothing can change. */
+  selectable: boolean;
+  actorById: ReadonlyMap<string, Pick<Actor, 'kind' | 'display_name'>>;
+  labelsOf: (item: Item) => Label[];
+  blockersOf: (item: Item) => string[];
+  /** Open every group, such as while the list is filtered, so no match is folded away. */
+  expandAll?: boolean;
+}>();
+const emit = defineEmits<{ toggle: [item: Item, checked: boolean] }>();
+
+const i18n = useI18n();
+const { t } = i18n;
+const id = useId();
+
+/** Done and cancelled work starts folded away, so the list opens on what is still to do. */
+const FOLDED = new Set(['done', 'cancelled']);
+const toggled = ref(new Set<string>());
+
+const groups = computed(() => {
+  const known = new Set(props.statuses.map((status) => status.id));
+  const byStatus = new Map<string, Item[]>();
+  for (const item of props.items) {
+    const key = known.has(item.status_id) ? item.status_id : '';
+    byStatus.set(key, [...(byStatus.get(key) ?? []), item]);
+  }
+  const list: { key: string; status?: Status; items: Item[] }[] = props.statuses
+    .map((status) => ({ key: status.id, status, items: byStatus.get(status.id) ?? [] }))
+    .filter((group) => group.items.length > 0);
+  const unknown = byStatus.get('');
+  if (unknown) list.push({ key: '', items: unknown });
+  return list;
+});
+
+function isOpen(key: string, status?: Status): boolean {
+  const folded = !props.expandAll && FOLDED.has(status?.category ?? '');
+  return toggled.value.has(key) ? folded : !folded;
+}
+
+function toggleGroup(key: string) {
+  const next = new Set(toggled.value);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  toggled.value = next;
+}
+
+const reference = (item: Item) =>
+  item.number != null ? `${props.project.key}-${item.number}` : undefined;
+
+/** Every reference gets the width of the widest one shown, so titles line up. */
+const referenceWidth = computed(() => {
+  const widest = Math.max(4, ...props.items.map((item) => reference(item)?.length ?? 0));
+  return `${widest}ch`;
+});
+
+const closed = (item: Item) => {
+  const category = props.statuses.find((s) => s.id === item.status_id)?.category;
+  return category === 'done' || category === 'cancelled';
+};
+const statusOf = (item: Item) => props.statuses.find((s) => s.id === item.status_id);
+const assignee = (item: Item) =>
+  item.assignee_actor_id ? props.actorById.get(item.assignee_actor_id) : undefined;
+
+const root = ref<HTMLElement>();
+
+function titleLinks(): HTMLAnchorElement[] {
+  return [...(root.value?.querySelectorAll<HTMLAnchorElement>('a.title') ?? [])].filter(
+    (link) => !link.closest('[hidden]'),
+  );
+}
+
+/** Moves focus from one title to another: J/K or the arrow keys, and Home/End. */
+function onKeydown(event: KeyboardEvent) {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const target = event.target as HTMLElement;
+  if (!target.closest('li.row')) return;
+  const onTitle = target.matches('a.title');
+  const links = titleLinks();
+  const current = links.indexOf(target.closest('li.row')!.querySelector('a.title')!);
+  let next: number | undefined;
+  if (event.key === 'j' || (onTitle && event.key === 'ArrowDown')) next = current + 1;
+  else if (event.key === 'k' || (onTitle && event.key === 'ArrowUp')) next = current - 1;
+  else if (onTitle && event.key === 'Home') next = 0;
+  else if (onTitle && event.key === 'End') next = links.length - 1;
+  if (next === undefined) return;
+  event.preventDefault();
+  links[Math.max(0, Math.min(links.length - 1, next))]?.focus();
+}
+
+/** J or K with nothing focused puts focus on the first title, so the cursor is one key away. */
+function onDocumentKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key !== 'j' && event.key !== 'k') return;
+  const active = document.activeElement;
+  if (active && active !== document.body && active !== document.documentElement) return;
+  const first = titleLinks()[0];
+  if (!first) return;
+  event.preventDefault();
+  first.focus();
+}
+
+onMounted(() => document.addEventListener('keydown', onDocumentKeydown));
+onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown));
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="item-list"
+    :class="{ selecting: selected.size > 0 }"
+    role="region"
+    :aria-label="label"
+    :style="{ '--ref-width': referenceWidth }"
+    @keydown="onKeydown"
+  >
+    <section
+      v-for="group in groups"
+      :key="group.key"
+      class="group"
+      :aria-labelledby="`${id}-${group.key}-heading`"
+    >
+      <h2 :id="`${id}-${group.key}-heading`" class="group-header">
+        <button
+          type="button"
+          class="group-toggle"
+          :aria-expanded="isOpen(group.key, group.status)"
+          :aria-controls="`${id}-${group.key}-rows`"
+          @click="toggleGroup(group.key)"
+        >
+          <MbIcon name="chevron-end" class="group-chevron" />
+          <StatusGlyph :category="group.status?.category ?? ''" />
+          <span class="group-name">{{ statusName(i18n, group.status) }}</span>
+          <span class="group-count">{{
+            t('items.group.count', { count: group.items.length })
+          }}</span>
+        </button>
+      </h2>
+      <ul :id="`${id}-${group.key}-rows`" class="rows" :hidden="!isOpen(group.key, group.status)">
+        <li
+          v-for="item in group.items"
+          :key="item.id"
+          class="row"
+          :class="{ selected: selected.has(item.id), closed: closed(item) }"
+        >
+          <span class="slot select-slot">
+            <input
+              v-if="selectable"
+              type="checkbox"
+              class="select"
+              :checked="selected.has(item.id)"
+              :aria-label="
+                t('items.bulk.selectItem', {
+                  id: reference(item) ?? t('items.numberPending'),
+                  title: item.title,
+                })
+              "
+              @change="emit('toggle', item, ($event.target as HTMLInputElement).checked)"
+            />
+          </span>
+          <span class="slot priority">
+            <PriorityMark :priority="item.priority ?? 0" />
+            <span class="mb-visually-hidden">{{
+              t('items.priority', { priority: String(item.priority ?? 0) })
+            }}</span>
+          </span>
+          <span v-if="reference(item)" class="reference" translate="no">{{ reference(item) }}</span>
+          <span v-else class="reference pending">{{ t('items.numberPending') }}</span>
+          <span class="slot status">
+            <StatusGlyph :category="statusOf(item)?.category ?? ''" />
+            <span class="mb-visually-hidden">{{ statusName(i18n, statusOf(item)) }}</span>
+          </span>
+          <RouterLink
+            class="title"
+            :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
+            >{{ item.title }}</RouterLink
+          >
+          <span class="trailing">
+            <BlockedNote :blockers="blockersOf(item)" />
+            <span v-if="labelsOf(item).length > 0" class="labels">
+              <LabelChips :labels="labelsOf(item)" />
+              <span v-if="labelsOf(item).length > 2" class="more-labels" aria-hidden="true">{{
+                t('items.labels.more', { count: labelsOf(item).length - 2 })
+              }}</span>
+            </span>
+            <span class="slot assignee">
+              <ActorAvatar v-if="assignee(item)" :actor="assignee(item)!" size="sm" />
+              <span v-else class="unassigned" aria-hidden="true"></span>
+              <span class="mb-visually-hidden">{{
+                assignee(item)?.display_name ?? t('item.unassigned')
+              }}</span>
+            </span>
+          </span>
+        </li>
+      </ul>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.item-list {
+  container-type: inline-size;
+  margin-inline: calc(-1 * var(--mb-page-gutter, 0px));
+}
+
+.group + .group {
+  margin-block-start: var(--mb-space-2);
+}
+
+.group-header {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: var(--mb-top-bar-height, 0);
+  margin: 0;
+  border-block-end: 1px solid var(--mb-color-hairline);
+  background-color: var(--mb-color-bg);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 600;
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  inline-size: 100%;
+  min-block-size: var(--mb-control-lg);
+  margin: 0;
+  padding-block: 0;
+  padding-inline: var(--mb-page-gutter, var(--mb-space-3));
+  border: 0;
+  background: none;
+  color: var(--mb-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.group-toggle:hover {
+  background-color: var(--mb-color-hover);
+}
+
+.group-toggle:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: calc(-1 * var(--mb-focus-ring-width));
+}
+
+.group-chevron {
+  color: var(--mb-color-text-subtle);
+  transition: transform var(--mb-duration-fast, 120ms) var(--mb-ease-standard, ease);
+}
+
+.group-toggle[aria-expanded='true'] .group-chevron {
+  transform: rotate(90deg);
+}
+
+[dir='rtl'] .group-toggle[aria-expanded='true'] .group-chevron {
+  transform: scaleX(-1) rotate(90deg);
+}
+
+.group-count {
+  color: var(--mb-color-text-subtle);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 400;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-row-height);
+  padding-inline: var(--mb-page-gutter, var(--mb-space-3));
+  border-block-end: 1px solid var(--mb-color-hairline-subtle, transparent);
+  font-size: var(--mb-font-size-sm);
+}
+
+.row:hover {
+  background-color: var(--mb-color-hover);
+}
+
+.row.selected {
+  background-color: var(--mb-color-selected);
+}
+
+/* The whole row shows the focus ring while its title has focus. */
+.row:has(.title:focus-visible) {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: calc(-1 * var(--mb-focus-ring-width));
+}
+
+.slot {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--mb-control-sm);
+  block-size: var(--mb-control-sm);
+}
+
+.slot :deep(svg) {
+  inline-size: var(--mb-icon-size);
+  block-size: var(--mb-icon-size);
+}
+
+/* The checkbox stays in the DOM and tab order; pointer users see it on hover or focus. */
+.select {
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0;
+  accent-color: var(--mb-color-accent);
+}
+
+.select:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item-list:not(.selecting) .row:not(:hover, :focus-within) .select {
+    opacity: 0;
+  }
+}
+
+.reference {
+  flex: none;
+  min-inline-size: var(--ref-width, 4.25rem);
+  color: var(--mb-color-text-subtle);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+  white-space: nowrap;
+}
+
+.reference.pending {
+  font-family: var(--mb-font-family);
+}
+
+.title {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--mb-color-text);
+  font-weight: 500;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title:focus-visible {
+  outline: none;
+}
+
+.title:hover {
+  text-decoration: underline;
+}
+
+/* Comfortable rows may wrap a long title onto a second line. */
+:root[data-density='comfortable'] .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+@media (pointer: coarse) {
+  :root:not([data-density='compact']) .title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+
+.row.closed .title {
+  color: var(--mb-color-text-muted);
+}
+
+/* Stretch the title link over the row, so a click anywhere opens it; controls sit above. */
+.title::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.select-slot,
+.trailing,
+.slot {
+  position: relative;
+  z-index: 1;
+}
+
+.trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.labels {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+}
+
+.labels :deep(.labels) {
+  flex-wrap: nowrap;
+}
+
+/* Two labels show; the rest stay in the text for screen readers, summed up as "+n". */
+.labels :deep(.label:nth-child(n + 3)) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.more-labels {
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-xs);
+}
+
+.unassigned {
+  inline-size: var(--mb-avatar-sm);
+  block-size: var(--mb-avatar-sm);
+  border: 1px dashed var(--mb-color-text-subtle);
+  border-radius: 50%;
+}
+
+@container (max-width: 48rem) {
+  .labels {
+    display: none;
+  }
+}
+
+@container (max-width: 30rem) {
+  .reference {
+    display: none;
+  }
+}
+</style>

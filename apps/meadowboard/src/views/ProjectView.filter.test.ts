@@ -42,7 +42,7 @@ const withCycles = [
 ];
 
 const titles = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
-  wrapper.findAll('tbody th').map((th) => th.text());
+  wrapper.findAll('.item-list a.title').map((link) => link.text());
 
 describe('list filters', () => {
   it('announces no count when the items change while no filter is set', async () => {
@@ -68,7 +68,9 @@ describe('list filters', () => {
     await flush();
     expect(titles(wrapper)).toEqual(['Write copy', 'Write tests']);
     expect(router.currentRoute.value.query).toEqual({ q: 'WRITE' });
-    expect(wrapper.get('caption').text()).toBe('Items in Website matching the filters, 2 items');
+    expect(wrapper.get('.item-list').attributes('aria-label')).toBe(
+      'Items in Website matching the filters, 2 items',
+    );
   });
 
   it('matches an exact item id', async () => {
@@ -85,7 +87,7 @@ describe('list filters', () => {
 
   it('says when nothing matches', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB?q=zzz', records });
-    expect(wrapper.find('table').exists()).toBe(false);
+    expect(wrapper.find('.item-list').exists()).toBe(false);
     expect(wrapper.text()).toContain('No items match these filters.');
   });
 
@@ -114,45 +116,50 @@ describe('list filters', () => {
     wrapper.unmount();
   });
 
-  it('sorts by a column header: ascending, descending, then manual order', async () => {
+  it('sorts within each group from the Order field: ascending, descending, then manual', async () => {
     const sortable = records.map((r) =>
       r.kind === 'item'
         ? {
             ...r,
-            record: { ...r.record, priority: { i1: 3, i2: 0, i3: 1 }[r.record.id as 'i1'] },
+            record: { ...r.record, priority: { i1: 0, i2: 3, i3: 1 }[r.record.id as 'i1'] },
           }
         : r,
     );
     const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: sortable });
-    const header = (name: string) =>
-      wrapper.findAll('thead th').find((th) => th.text().startsWith(name))!;
-    expect(header('Labels').find('button').exists()).toBe(false);
-    expect(header('Priority').attributes('aria-sort')).toBeUndefined();
+    const order = wrapper.get('form[role="search"] select[id$="-sort"]');
+    expect(order.findAll('option').map((o) => o.text())).toEqual([
+      'Manual order',
+      'ID, ascending',
+      'ID, descending',
+      'Title, ascending',
+      'Title, descending',
+      'Assignee, ascending',
+      'Assignee, descending',
+      'Priority, ascending',
+      'Priority, descending',
+    ]);
 
-    await header('Priority').get('button').trigger('click');
+    await order.setValue('priority');
     await flush();
     expect(router.currentRoute.value.query).toEqual({ sort: 'priority' });
-    expect(header('Priority').attributes('aria-sort')).toBe('ascending');
-    // Urgent first, no priority last.
-    expect(titles(wrapper)).toEqual(['Write tests', 'Write copy', 'Pick font']);
-
-    await header('Priority').get('button').trigger('click');
-    await flush();
-    expect(header('Priority').attributes('aria-sort')).toBe('descending');
+    // Medium before no priority; the done group stays last.
     expect(titles(wrapper)).toEqual(['Pick font', 'Write copy', 'Write tests']);
 
-    await header('Priority').get('button').trigger('click');
+    await order.setValue('-priority');
+    await flush();
+    expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
+
+    await order.setValue('');
     await flush();
     expect(router.currentRoute.value.query).toEqual({});
-    expect(header('Priority').attributes('aria-sort')).toBeUndefined();
     expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
     wrapper.unmount();
   });
 
   it.each([
     ['title', ['Pick font', 'Write copy', 'Write tests']],
-    ['-id', ['Write tests', 'Pick font', 'Write copy']],
-    ['-status', ['Write tests', 'Write copy', 'Pick font']],
+    ['-id', ['Pick font', 'Write copy', 'Write tests']],
+    ['-status', ['Write copy', 'Pick font', 'Write tests']],
     ['unknown', ['Write copy', 'Pick font', 'Write tests']],
   ])('sorts by ?sort=%s from the URL', async (sort, expected) => {
     const { wrapper } = await mountApp({ path: `/projects/WEB?sort=${sort}`, records });
@@ -175,12 +182,12 @@ describe('list filters', () => {
     ];
     const { wrapper } = await mountApp({ path: '/projects/WEB?sort=assignee', records: assigned });
     const rows = wrapper
-      .findAll('tbody tr')
-      .map((row) => row.findAll('th, td').map((cell) => cell.text()));
-    expect(rows.map((row) => [row[1], row[3]])).toEqual([
-      ['Write tests', 'Ada bot'],
+      .findAll('.item-list li.row')
+      .map((row) => [row.get('a.title').text(), row.get('.assignee').text()]);
+    expect(rows).toEqual([
       ['Write copy', 'Zoe'],
-      ['Pick font', ''],
+      ['Pick font', 'Unassigned'],
+      ['Write tests', 'Ada bot'],
     ]);
     wrapper.unmount();
 
@@ -284,7 +291,7 @@ describe('list filters', () => {
     await clear.trigger('click');
     await flush();
     expect(router.currentRoute.value.query).toEqual({ sort: '-title' });
-    expect(titles(wrapper)).toEqual(['Write tests', 'Write copy', 'Pick font']);
+    expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
     expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element);
     expect(wrapper.findAll('form[role="search"] button').map((b) => b.text())).not.toContain(
       'Clear filters',

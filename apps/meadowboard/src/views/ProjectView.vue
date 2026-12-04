@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { announce, MbButton, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
-import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
@@ -12,21 +11,16 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
-import ActorAvatar from './ActorAvatar.vue';
-import BlockedNote from './BlockedNote.vue';
-import LabelChips from './LabelChips.vue';
+import ItemList from './ItemList.vue';
 import { useOpenBlockers } from './blockers.ts';
 import { cycleDates } from './cycles.ts';
 import { NO_CYCLE, PRIORITY_OPTIONS, UNASSIGNED, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
-import PriorityMark from './PriorityMark.vue';
 import ProjectHeader from './ProjectHeader.vue';
-import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
 
 const props = defineProps<{ projectKey: string }>();
-const captionId = useId();
 const i18n = useI18n();
 const { t } = i18n;
 
@@ -74,42 +68,23 @@ const filterId = useId();
 const blockersOf = useOpenBlockers();
 
 // Sorting also lives in the URL: `sort=priority` ascending, `sort=-priority` descending.
-// Without it, items keep their manual order (rank), as on the board.
-const SORT_COLUMNS = ['id', 'title', 'assignee', 'status', 'priority'] as const;
+// Without it, items keep their manual order (rank), as on the board. Sorting applies within
+// each status group.
+const SORT_COLUMNS = ['id', 'title', 'assignee', 'priority'] as const;
 type SortColumn = (typeof SORT_COLUMNS)[number];
-/** The table's columns in order; all but Labels can be sorted. */
-const COLUMNS = ['id', 'title', 'labels', 'assignee', 'status', 'priority'] as const;
 const sort = computed(() => {
   const value = queryValue('sort');
   const descending = value.startsWith('-');
   const column = (descending ? value.slice(1) : value) as SortColumn;
   return SORT_COLUMNS.includes(column) ? { column, descending } : undefined;
 });
-
-function ariaSort(column: SortColumn) {
-  if (sort.value?.column !== column) return undefined;
-  return sort.value.descending ? 'descending' : 'ascending';
-}
-
-/** Ascending, then descending, then back to the manual order. */
-function toggleSort(column: SortColumn) {
-  const current = sort.value;
-  const next = current?.column !== column ? column : current.descending ? '' : `-${column}`;
-  setQuery('sort', next);
-  const label = t(`items.column.${column}`);
-  announce(
-    next === ''
-      ? t('items.sort.cleared')
-      : t(next.startsWith('-') ? 'items.sort.descending' : 'items.sort.ascending', {
-          column: label,
-        }),
-  );
-}
+const sortValue = computed({
+  get: () => (sort.value ? `${sort.value.descending ? '-' : ''}${sort.value.column}` : ''),
+  set: (value) => setQuery('sort', value),
+});
 
 // Urgent (1) first and "no priority" (0) last when ascending.
 const priorityOrder = (item: Item) => (item.priority ? item.priority : 5);
-const statusPosition = (item: Item) =>
-  statusById.value.get(item.status_id)?.position ?? Number.MAX_SAFE_INTEGER;
 const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivity: 'base' }));
 const assigneeName = (item: Item) =>
   item.assignee_actor_id ? actorById.value.get(item.assignee_actor_id)?.display_name : undefined;
@@ -129,8 +104,6 @@ function compareBy(column: SortColumn, a: Item, b: Item): number {
       }
       return collator.value.compare(left, right);
     }
-    case 'status':
-      return statusPosition(a) - statusPosition(b);
     case 'priority':
       return priorityOrder(a) - priorityOrder(b);
   }
@@ -186,18 +159,26 @@ watch(filtered, (shown) => {
   const kept = [...selected.value].filter((id) => visible.has(id));
   if (kept.length !== selected.value.size) selected.value = new Set(kept);
 });
+function toggle(item: Item, checked: boolean) {
+  const next = new Set(selected.value);
+  if (checked) next.add(item.id);
+  else next.delete(item.id);
+  selected.value = next;
+}
+
+const listLabel = computed(() =>
+  project.value
+    ? filtering.value
+      ? t('items.captionFiltered', { project: project.value.name, count: filtered.value.length })
+      : t('items.caption', { project: project.value.name, count: items.value.length })
+    : '',
+);
+
 const selectedItems = computed(() => filtered.value.filter((i) => selected.value.has(i.id)));
 const allSelected = computed(
   () => filtered.value.length > 0 && selectedItems.value.length === filtered.value.length,
 );
 const someSelected = computed(() => selectedItems.value.length > 0 && !allSelected.value);
-
-function toggle(item: Item, event: Event) {
-  const next = new Set(selected.value);
-  if ((event.target as HTMLInputElement).checked) next.add(item.id);
-  else next.delete(item.id);
-  selected.value = next;
-}
 
 function toggleAll(event: Event) {
   selected.value = (event.target as HTMLInputElement).checked
@@ -350,6 +331,30 @@ async function applyAssignee() {
           </template>
         </select>
       </div>
+      <div class="field" :class="{ set: sortValue }">
+        <label :for="`${filterId}-sort`">{{ t('items.sort.label') }}</label>
+        <select :id="`${filterId}-sort`" v-model="sortValue">
+          <option value="">{{ t('items.sort.manual') }}</option>
+          <template v-for="column in SORT_COLUMNS" :key="column">
+            <option :value="column">
+              {{
+                t('items.sort.option', {
+                  column: t(`items.column.${column}`),
+                  direction: 'ascending',
+                })
+              }}
+            </option>
+            <option :value="`-${column}`">
+              {{
+                t('items.sort.option', {
+                  column: t(`items.column.${column}`),
+                  direction: 'descending',
+                })
+              }}
+            </option>
+          </template>
+        </select>
+      </div>
       <MbButton v-if="filtering" variant="quiet" size="sm" @click="clear">{{
         t('items.filter.clear')
       }}</MbButton>
@@ -424,103 +429,20 @@ async function applyAssignee() {
     <p v-if="items.length > 0 && filtered.length === 0" class="empty">
       {{ t('items.filter.none') }}
     </p>
-    <!-- Focusable so keyboard users can scroll the table sideways on narrow screens. -->
-    <div
+    <ItemList
       v-else-if="filtered.length > 0"
-      class="table-scroll"
-      role="region"
-      tabindex="0"
-      :aria-labelledby="captionId"
-    >
-      <table class="items">
-        <caption :id="captionId" class="mb-visually-hidden">
-          {{
-            filtering
-              ? t('items.captionFiltered', { project: project.name, count: filtered.length })
-              : t('items.caption', { project: project.name, count: items.length })
-          }}
-        </caption>
-        <thead>
-          <tr>
-            <template v-for="column in COLUMNS" :key="column">
-              <th v-if="column === 'labels'" scope="col">{{ t('items.column.labels') }}</th>
-              <th v-else scope="col" :aria-sort="ariaSort(column)">
-                <button type="button" class="sort" @click="toggleSort(column as SortColumn)">
-                  {{ t(`items.column.${column}`) }}
-                  <svg class="sort-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                    <path
-                      v-if="ariaSort(column as SortColumn) !== 'descending'"
-                      d="M8 3 12 8H4z"
-                      :class="{ active: ariaSort(column as SortColumn) === 'ascending' }"
-                    />
-                    <path
-                      v-if="ariaSort(column as SortColumn) !== 'ascending'"
-                      d="M8 13 4 8h8z"
-                      :class="{ active: ariaSort(column as SortColumn) === 'descending' }"
-                    />
-                  </svg>
-                </button>
-              </th>
-            </template>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="item in filtered" :key="item.id">
-            <td class="id">
-              <input
-                v-if="!archived"
-                type="checkbox"
-                class="select"
-                :checked="selected.has(item.id)"
-                :aria-label="
-                  t('items.bulk.selectItem', {
-                    id:
-                      item.number != null
-                        ? `${project.key}-${item.number}`
-                        : t('items.numberPending'),
-                    title: item.title,
-                  })
-                "
-                @change="toggle(item, $event)"
-              />
-              <span v-if="item.number != null" translate="no"
-                >{{ project.key }}-{{ item.number }}</span
-              >
-              <span v-else class="pending">{{ t('items.numberPending') }}</span>
-            </td>
-            <th scope="row" class="title">
-              <RouterLink
-                :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
-                >{{ item.title }}</RouterLink
-              >
-            </th>
-            <td><LabelChips :labels="ofItem(item)" /></td>
-            <td>
-              <span
-                v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)"
-                class="who"
-              >
-                <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" />
-                {{ assigneeName(item) }}
-              </span>
-            </td>
-            <td>
-              <span class="status">
-                <StatusGlyph :category="statusById.get(item.status_id)?.category ?? ''" />
-                {{ statusName(i18n, statusById.get(item.status_id)) }}
-              </span>
-              <BlockedNote :blockers="blockersOf(item)" />
-            </td>
-            <td>
-              <span class="priority">
-                <PriorityMark :priority="item.priority ?? 0" />
-                {{ t('items.priority', { priority: String(item.priority ?? 0) }) }}
-              </span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      :project="project"
+      :items="filtered"
+      :statuses="projectStatuses"
+      :label="listLabel"
+      :selected="selected"
+      :selectable="!archived"
+      :actor-by-id="actorById"
+      :labels-of="ofItem"
+      :blockers-of="blockersOf"
+      :expand-all="filtering"
+      @toggle="toggle"
+    />
   </template>
   <NotFoundView v-else />
 </template>
@@ -542,17 +464,11 @@ async function applyAssignee() {
   min-block-size: var(--mb-control-md);
 }
 
-.bulk input[type='checkbox'],
-.items .select {
+.bulk input[type='checkbox'] {
   inline-size: 1.25rem;
   block-size: 1.25rem;
   margin: 0;
   accent-color: var(--mb-color-accent);
-}
-
-.items .select {
-  margin-inline-end: var(--mb-space-2);
-  vertical-align: middle;
 }
 
 .bulk .count {
@@ -566,134 +482,12 @@ async function applyAssignee() {
 }
 
 .bulk-action select:focus-visible,
-.bulk input[type='checkbox']:focus-visible,
-.items .select:focus-visible {
+.bulk input[type='checkbox']:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
 }
 
 .empty {
   color: var(--mb-color-text-muted);
-}
-
-.table-scroll {
-  overflow-x: auto;
-  border: 1px solid var(--mb-color-hairline);
-  border-radius: var(--mb-radius-lg);
-  background-color: var(--mb-color-raised);
-  box-shadow: var(--mb-shadow-raised);
-}
-
-.items {
-  inline-size: 100%;
-  border-collapse: collapse;
-}
-
-.items th,
-.items td {
-  padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-3);
-  border-block-end: 1px solid var(--mb-color-hairline);
-  font-size: var(--mb-font-size-sm);
-  text-align: start;
-  vertical-align: middle;
-}
-
-.items tbody tr:last-child > * {
-  border-block-end: 0;
-}
-
-.items tbody tr:hover > * {
-  background-color: var(--mb-color-bg);
-}
-
-.items thead th {
-  padding-block: var(--mb-space-2);
-  background-color: var(--mb-color-surface);
-  color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.who,
-.status,
-.priority {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mb-space-2);
-  white-space: nowrap;
-}
-
-.status {
-  margin-inline-end: var(--mb-space-2);
-}
-
-.who {
-  white-space: nowrap;
-}
-
-.sort {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mb-space-1);
-  min-block-size: var(--mb-target-min, 24px);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.sort:focus-visible {
-  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
-  outline-offset: var(--mb-focus-ring-offset);
-}
-
-.sort-icon {
-  inline-size: 1em;
-  block-size: 1em;
-  fill: currentColor;
-  opacity: 0.45;
-}
-
-.sort-icon .active {
-  opacity: 1;
-}
-
-[aria-sort] .sort {
-  color: var(--mb-color-text);
-}
-
-.items .title {
-  /* Keep titles readable on narrow screens; the region scrolls sideways instead. */
-  min-inline-size: 12rem;
-  font-weight: 400;
-  overflow-wrap: break-word;
-}
-
-.items .title a {
-  color: var(--mb-color-text);
-  font-weight: 550;
-  text-decoration: none;
-}
-
-.items .title a:hover {
-  text-decoration: underline;
-}
-
-.items .id {
-  color: var(--mb-color-text-muted);
-  font-family: var(--mb-font-mono);
-  font-size: var(--mb-font-size-xs);
-  white-space: nowrap;
-}
-
-.pending {
-  color: var(--mb-color-text-muted);
-  font-family: var(--mb-font-family);
-  white-space: normal;
 }
 </style>

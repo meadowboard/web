@@ -1,39 +1,87 @@
 import { expect, test } from '@playwright/test';
 import {
   expectNoAxeViolations,
+  itemList,
+  itemRow,
+  itemTitles,
+  openAllGroups,
   openApp,
   SAMPLE_WORKSPACE,
   seedLocalData,
   THEMES,
 } from './fixtures.ts';
 
-test('a project lists its items in a table with headers', async ({ page }) => {
+test('a project lists its items grouped by status, with done work folded', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  const table = page.getByRole('table', { name: 'Items in Website, 5 items' });
-  await expect(table.getByRole('columnheader')).toHaveText([
-    'ID',
-    'Title',
-    'Labels',
-    'Assignee',
-    'Status',
-    'Priority',
+  const list = itemList(page);
+  await expect(list).toHaveAccessibleName('Items in Website, 5 items');
+  await expect(list.getByRole('heading', { level: 2 })).toHaveText([
+    /^Backlog\s*1$/,
+    /^To do\s*2$/,
+    /^In progress\s*1$/,
+    /^Done\s*1$/,
   ]);
-  await expect(table.getByRole('row')).toHaveCount(6);
-  await expect(table.getByRole('row').nth(1)).toHaveText(
-    /WEB-1\s*Write the landing page copy\s*Copy\s*Launch blocker\s*In progress\s*High/,
+  await expect(itemTitles(page)).toHaveText([
+    'Draft the privacy notice',
+    'Pick the hero illustration',
+    'Set up the contact form',
+    'Write the landing page copy',
+  ]);
+  await expect(itemRow(page, 'Write the landing page copy')).toHaveText(
+    /High\s*WEB-1\s*In progress\s*Write the landing page copy\s*Copy\s*Launch blocker\s*Unassigned/,
   );
-  await expect(table.getByRole('rowheader', { name: 'Draft the privacy notice' })).toBeVisible();
-  await expect(table.getByRole('row').last()).toContainText('Not yet numbered');
+  await expect(itemRow(page, 'Draft the privacy notice')).toContainText('Not yet numbered');
+
+  const done = list.getByRole('button', { name: /^Done/ });
+  await expect(done).toHaveAttribute('aria-expanded', 'false');
+  await done.focus();
+  await page.keyboard.press('Enter');
+  await expect(done).toHaveAttribute('aria-expanded', 'true');
+  await expect(itemRow(page, 'Register the domain')).toBeVisible();
 });
 
-test('the table scrolls inside itself on a narrow screen', async ({ page }) => {
+test('keyboard only: J, K and the arrow keys move between items across groups', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  await expect(itemTitles(page)).toHaveCount(4);
+  await page.locator('body').click({ position: { x: 1, y: 1 } });
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('j');
+  await expect(page.getByRole('link', { name: 'Draft the privacy notice' })).toBeFocused();
+  await page.keyboard.press('j');
+  await expect(page.getByRole('link', { name: 'Pick the hero illustration' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('link', { name: 'Write the landing page copy' })).toBeFocused();
+  await page.keyboard.press('k');
+  await expect(page.getByRole('link', { name: 'Set up the contact form' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('link', { name: 'Write the landing page copy' })).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('link', { name: 'Draft the privacy notice' })).toBeFocused();
+  // The checkbox of a row shows when the row has focus.
+  await page.keyboard.press('Shift+Tab');
+  await expect(
+    page.getByRole('checkbox', { name: 'Select Not yet numbered Draft the privacy notice' }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole('checkbox', { name: 'Select Not yet numbered Draft the privacy notice' }),
+  ).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Shift+Tab');
+  await expect(itemList(page).getByRole('button', { name: /^Backlog/ })).toBeFocused();
+});
+
+test('the list fits a narrow screen without sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  await expect(page.getByRole('table')).toBeVisible();
+  await expect(itemList(page)).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -46,51 +94,42 @@ for (const theme of THEMES) {
     await openApp(page);
     await seedLocalData(page, SAMPLE_WORKSPACE);
     await page.goto('/projects/WEB');
-    await expect(page.getByRole('table')).toBeVisible();
+    await expect(itemList(page)).toBeVisible();
+    await openAllGroups(page);
     await expectNoAxeViolations(page);
   });
 }
 
-test('keyboard only: sort the list by a column and back to the manual order', async ({ page }) => {
+test('keyboard only: order the list by priority and back to the manual order', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  const priority = page.getByRole('columnheader', { name: 'Priority' });
-  const button = priority.getByRole('button', { name: 'Priority' });
-  await button.focus();
-  await page.keyboard.press('Enter');
-  await expect(priority).toHaveAttribute('aria-sort', 'ascending');
-  await expect(page.getByRole('status')).toHaveText('Sorted by Priority, ascending.');
-  await expect(button).toBeFocused();
+  const order = page.getByRole('combobox', { name: 'Order' });
+  await order.focus();
+  await order.selectOption({ label: 'Priority, ascending' });
   await expect(page).toHaveURL(/sort=priority/);
-  const first = page.getByRole('rowheader').first();
-  const ascendingFirst = await first.textContent();
-
-  await page.keyboard.press('Enter');
-  await expect(priority).toHaveAttribute('aria-sort', 'descending');
-  await expect(first).not.toHaveText(ascendingFirst ?? '');
+  // Within To do, high (WEB-3) comes before medium (WEB-2).
+  await expect(itemTitles(page)).toHaveText([
+    'Draft the privacy notice',
+    'Set up the contact form',
+    'Pick the hero illustration',
+    'Write the landing page copy',
+  ]);
+  await order.selectOption({ label: 'Priority, descending' });
+  await expect(itemTitles(page).nth(1)).toHaveText('Pick the hero illustration');
   await page.reload();
-  await expect(page.getByRole('columnheader', { name: 'Priority' })).toHaveAttribute(
-    'aria-sort',
-    'descending',
-  );
-  await page.getByRole('button', { name: 'Priority' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('columnheader', { name: 'Priority' })).not.toHaveAttribute(
-    'aria-sort',
-  );
-  await expect(page.getByRole('status')).toHaveText(
-    'Sorting removed. Items are in their manual order.',
-  );
+  await expect(page.getByRole('combobox', { name: 'Order' })).toHaveValue('-priority');
+  await page.getByRole('combobox', { name: 'Order' }).selectOption({ label: 'Manual order' });
+  await expect(page).not.toHaveURL(/sort=/);
   await expectNoAxeViolations(page);
 });
 
-test('keyboard only: the list shows assignees and sorts by them', async ({ page }) => {
+test('keyboard only: the list shows assignees and orders by them', async ({ page }) => {
   await openApp(page);
   await seedLocalData(
     page,
     SAMPLE_WORKSPACE.map((row) =>
-      row.kind === 'item' && row.record.title === 'Register the domain'
+      row.kind === 'item' && row.record.title === 'Pick the hero illustration'
         ? { ...row, record: { ...row.record, assignee_actor_id: 'a2' } }
         : row.kind === 'item' && row.record.title === 'Set up the contact form'
           ? { ...row, record: { ...row.record, assignee_actor_id: 'a1' } }
@@ -98,15 +137,13 @@ test('keyboard only: the list shows assignees and sorts by them', async ({ page 
     ),
   );
   await page.goto('/projects/WEB');
-  const header = page.getByRole('columnheader', { name: 'Assignee' });
-  await header.getByRole('button', { name: 'Assignee' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(header).toHaveAttribute('aria-sort', 'ascending');
-  await expect(page.getByRole('rowheader').nth(0)).toHaveText('Set up the contact form');
-  await expect(page.getByRole('row', { name: /Set up the contact form/ })).toContainText(
-    'Alex Novak',
-  );
-  await expect(page.getByRole('rowheader').nth(1)).toHaveText('Register the domain');
+  await expect(itemRow(page, 'Set up the contact form')).toContainText('Alex Novak');
+  await expect(itemRow(page, 'Write the landing page copy')).toContainText('Unassigned');
+  await page
+    .getByRole('combobox', { name: 'Order' })
+    .selectOption({ label: 'Assignee, ascending' });
+  await expect(itemTitles(page).nth(1)).toHaveText('Set up the contact form');
+  await expect(itemTitles(page).nth(2)).toHaveText('Pick the hero illustration');
   await expectNoAxeViolations(page);
 });
 
@@ -131,11 +168,13 @@ test('keyboard only: move several items to another status at once', async ({ pag
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Moved 2 items to Done.');
   await expect(bulk.getByRole('checkbox', { name: 'Select all shown' })).toBeFocused();
+  await openAllGroups(page);
   for (const title of ['Pick the hero illustration', 'Set up the contact form']) {
-    await expect(page.getByRole('row', { name: new RegExp(title) })).toContainText('Done');
+    await expect(itemRow(page, title)).toContainText('Done');
   }
   await page.reload();
-  await expect(page.getByRole('row', { name: /Set up the contact form/ })).toContainText('Done');
+  await openAllGroups(page);
+  await expect(itemRow(page, 'Set up the contact form')).toContainText('Done');
 });
 
 test('keyboard only: assign and prioritise several items at once', async ({ page }) => {
@@ -149,7 +188,8 @@ test('keyboard only: assign and prioritise several items at once', async ({ page
   await bulk.getByRole('button', { name: 'Set priority' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText(/^Set \d+ items to priority Low\.$/);
-  await expect(page.getByRole('row', { name: /Register the domain/ })).toContainText('Low');
+  await openAllGroups(page);
+  await expect(itemRow(page, 'Register the domain')).toContainText('Low');
 
   await page.getByRole('checkbox', { name: /^Select WEB-4 / }).focus();
   await page.keyboard.press('Space');
@@ -158,5 +198,5 @@ test('keyboard only: assign and prioritise several items at once', async ({ page
   await bulk.getByRole('button', { name: 'Assign' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Assigned 1 item to Triage bot.');
-  await expect(page.getByRole('row', { name: /Register the domain/ })).toContainText('Triage bot');
+  await expect(itemRow(page, 'Register the domain')).toContainText('Triage bot');
 });
