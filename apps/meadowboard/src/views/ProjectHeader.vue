@@ -158,6 +158,15 @@ async function onMore(id: string) {
           <span class="view-label">{{ t('views.table') }}</span>
         </RouterLink>
       </li>
+      <li>
+        <RouterLink
+          :to="{ name: 'timeline', params: { projectKey: project.key }, query: sharedQuery }"
+          exact-active-class="current"
+        >
+          <MbIcon name="layout-timeline" />
+          <span class="view-label">{{ t('views.timeline') }}</span>
+        </RouterLink>
+      </li>
     </ul>
   </nav>
 </template>
@@ -283,6 +292,8 @@ async function onMore(id: string) {
 }
 
 .views a {
+  /* Keeps a hidden view name inside its own link, so it never overlaps the next one. */
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -315,6 +326,14 @@ async function onMore(id: string) {
  * link's accessible name, so it is still announced and found by voice control.
  */
 @media (max-width: 30rem) {
+  /*
+   * On a phone the bar scrolls away with the page. Kept on top, it would cover half of the
+   * row below it (the view tabs, then the work) and leave too little screen to read.
+   */
+  .top-bar {
+    position: static;
+  }
+
   .views a:not(.current) {
     padding-inline: 0.5rem;
   }
