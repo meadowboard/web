@@ -128,7 +128,7 @@ async function onMore(id: string) {
           exact-active-class="current"
         >
           <MbIcon name="layout-list" />
-          {{ t('views.list') }}
+          <span class="view-label">{{ t('views.list') }}</span>
         </RouterLink>
       </li>
       <li>
@@ -137,7 +137,7 @@ async function onMore(id: string) {
           exact-active-class="current"
         >
           <MbIcon name="inbox" />
-          {{ t('views.backlog') }}
+          <span class="view-label">{{ t('views.backlog') }}</span>
         </RouterLink>
       </li>
       <li>
@@ -146,7 +146,16 @@ async function onMore(id: string) {
           exact-active-class="current"
         >
           <MbIcon name="layout-board" />
-          {{ t('views.board') }}
+          <span class="view-label">{{ t('views.board') }}</span>
+        </RouterLink>
+      </li>
+      <li>
+        <RouterLink
+          :to="{ name: 'table', params: { projectKey: project.key }, query: sharedQuery }"
+          exact-active-class="current"
+        >
+          <MbIcon name="layout-table" />
+          <span class="view-label">{{ t('views.table') }}</span>
         </RouterLink>
       </li>
     </ul>
@@ -256,11 +265,15 @@ async function onMore(id: string) {
 
 .views {
   margin-block-end: var(--mb-space-3);
+  /* One row that never wraps; on a narrow screen it scrolls rather than pushing the work down. */
+  max-inline-size: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .views ul {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--mb-space-1);
   margin: 0;
   padding: var(--mb-space-1);
@@ -295,6 +308,26 @@ async function onMore(id: string) {
   box-shadow: var(--mb-shadow-raised);
   color: var(--mb-color-text);
   font-weight: 650;
+}
+
+/*
+ * On a phone, views other than the current one show only their icon; the name stays in the
+ * link's accessible name, so it is still announced and found by voice control.
+ */
+@media (max-width: 30rem) {
+  .views a:not(.current) {
+    padding-inline: 0.5rem;
+  }
+
+  .views a:not(.current) .view-label {
+    position: absolute;
+    margin: -1px;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 @media (forced-colors: active) {

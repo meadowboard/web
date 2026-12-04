@@ -38,6 +38,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/projects/:projectKey/table',
+        name: 'table',
+        component: () => import('./views/TableView.vue'),
+        props: true,
+      },
+      {
         path: '/projects/:projectKey/settings',
         name: 'settings',
         component: () => import('./views/ProjectSettingsView.vue'),

@@ -1,0 +1,395 @@
+<script setup lang="ts">
+import { announce, MbIcon } from '@meadowboard/ui';
+import { computed, onBeforeUnmount, useId, watch } from 'vue';
+import { RouterLink } from 'vue-router';
+import { useI18n } from '../i18n/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
+import { usePageTitle } from '../page-title.ts';
+import {
+  useRecords,
+  type Cycle,
+  type Item,
+  type Project,
+  type Release,
+  type Status,
+} from '../workspace/index.ts';
+import ActorAvatar from './ActorAvatar.vue';
+import { useProjectCycles } from './cycles.ts';
+import { useItemFilters } from './item-filters.ts';
+import { useItemLabels } from './labels.ts';
+import LabelChips from './LabelChips.vue';
+import NotFoundView from './NotFoundView.vue';
+import PriorityMark from './PriorityMark.vue';
+import ProjectHeader from './ProjectHeader.vue';
+import { formatDay } from './releases.ts';
+import StatusGlyph from './StatusGlyph.vue';
+import { statusName } from './status-name.ts';
+import {
+  formatTableSort,
+  nextTableSort,
+  parseTableSort,
+  sortItems,
+  type TableSortColumn,
+} from './table-sort.ts';
+import ViewBar from './ViewBar.vue';
+
+/**
+ * A project's items as a table: one row per item and one column per property, sortable by
+ * clicking a column's heading (WAI-ARIA APG sortable table). Filters and the order live in the
+ * URL, like the list's.
+ */
+const props = defineProps<{ projectKey: string }>();
+const i18n = useI18n();
+const { t } = i18n;
+const id = useId();
+
+const projects = useRecords<Project>('project');
+const allItems = useRecords<Item>('item');
+const allStatuses = useRecords<Status>('status');
+const allReleases = useRecords<Release>('release');
+const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
+const statuses = computed(() =>
+  allStatuses.value
+    .filter((s) => s.project_id === project.value?.id)
+    .toSorted((a, b) => a.position - b.position),
+);
+const cycles = useProjectCycles(() => project.value?.id);
+const { ofItem } = useItemLabels();
+const { queryValue, setQuery, actorById, matches, filtering } = useItemFilters(project, {
+  withStatus: true,
+});
+
+usePageTitle(() =>
+  project.value ? t('table.pageTitle', { project: project.value.name }) : t('notFound.heading'),
+);
+
+const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
+const cycleById = computed(() => new Map<string, Cycle>(cycles.value.map((c) => [c.id, c])));
+const releaseById = computed(
+  () =>
+    new Map(
+      allReleases.value.filter((r) => r.project_id === project.value?.id).map((r) => [r.id, r]),
+    ),
+);
+const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivity: 'base' }));
+
+const sort = computed(() => parseTableSort(queryValue('sort')));
+
+const projectItems = computed(() =>
+  allItems.value.filter((item) => item.project_id === project.value?.id),
+);
+const rows = computed(() =>
+  sortItems(
+    projectItems.value.filter((item) => matches(item)),
+    sort.value,
+    {
+      collator: collator.value,
+      statusById: statusById.value,
+      cycleById: cycleById.value,
+      releaseById: releaseById.value,
+      actorName: (actorId) => actorById.value.get(actorId)?.display_name,
+    },
+  ),
+);
+
+const COLUMNS: { key: TableSortColumn | 'labels'; label: string }[] = [
+  { key: 'id', label: 'items.column.id' },
+  { key: 'title', label: 'items.column.title' },
+  { key: 'status', label: 'item.field.status' },
+  { key: 'priority', label: 'items.column.priority' },
+  { key: 'assignee', label: 'items.column.assignee' },
+  { key: 'labels', label: 'items.column.labels' },
+  { key: 'cycle', label: 'item.field.cycle' },
+  { key: 'release', label: 'item.field.release' },
+  { key: 'start', label: 'item.field.start' },
+  { key: 'due', label: 'item.field.due' },
+  { key: 'estimate', label: 'item.field.estimate' },
+  { key: 'updated', label: 'table.column.updated' },
+];
+
+function ariaSort(column: string): 'ascending' | 'descending' | undefined {
+  if (sort.value?.column !== column) return undefined;
+  return sort.value.descending ? 'descending' : 'ascending';
+}
+
+async function sortBy(column: TableSortColumn, label: string) {
+  const next = nextTableSort(sort.value, column);
+  await setQuery('sort', formatTableSort(next));
+  announce(
+    next
+      ? t(next.descending ? 'table.sortedDescending' : 'table.sortedAscending', { column: label })
+      : t('table.sortedManually'),
+  );
+}
+
+const updatedFormat = computed(
+  () =>
+    new Intl.DateTimeFormat(formattingLocale(i18n.locale.value), {
+      dateStyle: 'medium',
+    }),
+);
+function formatUpdated(at: string | undefined): string {
+  const time = at ? Date.parse(at) : Number.NaN;
+  return Number.isNaN(time) ? '' : updatedFormat.value.format(time);
+}
+const numberFormat = computed(() => new Intl.NumberFormat(formattingLocale(i18n.locale.value)));
+
+// Tell screen reader users how many rows match, once typing pauses.
+let announceTimer: ReturnType<typeof setTimeout> | undefined;
+let cleared = false;
+const shownCount = computed(() => rows.value.length);
+watch([shownCount, filtering], ([count, active], [oldCount, wasActive]) => {
+  if (count === oldCount && active === wasActive) return;
+  if (!active && !wasActive) return;
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => {
+    announce(t(cleared ? 'items.filter.cleared' : 'items.filter.result', { count }));
+    cleared = false;
+  }, 500);
+});
+onBeforeUnmount(() => clearTimeout(announceTimer));
+</script>
+
+<template>
+  <template v-if="project">
+    <ProjectHeader :project="project" />
+    <p v-if="projectItems.length === 0" class="empty">{{ t('items.empty') }}</p>
+    <template v-else>
+      <ViewBar :project="project" :statuses="statuses" with-status @cleared="cleared = true" />
+      <p v-if="rows.length === 0" class="empty">{{ t('items.filter.none') }}</p>
+      <!-- A wide table scrolls inside its own region, which keyboard users can focus to scroll. -->
+      <div v-else class="scroller" role="region" :aria-labelledby="`${id}-caption`" tabindex="0">
+        <table>
+          <caption :id="`${id}-caption`" class="mb-visually-hidden">
+            {{ t('table.caption', { project: project.name, count: rows.length }) }}
+          </caption>
+          <thead>
+            <tr>
+              <th
+                v-for="column in COLUMNS"
+                :key="column.key"
+                scope="col"
+                :class="`col-${column.key}`"
+                :aria-sort="ariaSort(column.key)"
+              >
+                <span v-if="column.key === 'labels'">{{ t(column.label) }}</span>
+                <button
+                  v-else
+                  type="button"
+                  class="sort"
+                  @click="sortBy(column.key, t(column.label))"
+                >
+                  {{ t(column.label) }}
+                  <MbIcon
+                    v-if="ariaSort(column.key)"
+                    :name="ariaSort(column.key) === 'descending' ? 'arrow-down' : 'arrow-up'"
+                  />
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in rows" :key="item.id" :data-item-id="item.id">
+              <td class="col-id">
+                <span v-if="item.number != null" translate="no"
+                  >{{ project.key }}-{{ item.number }}</span
+                >
+                <span v-else class="muted">{{ t('items.numberPending') }}</span>
+              </td>
+              <th scope="row" class="col-title">
+                <RouterLink
+                  :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
+                  >{{ item.title }}</RouterLink
+                >
+              </th>
+              <td class="col-status">
+                <span v-if="statusById.get(item.status_id)" class="with-glyph">
+                  <StatusGlyph :category="statusById.get(item.status_id)!.category" />
+                  {{ statusName(i18n, statusById.get(item.status_id)!) }}
+                </span>
+              </td>
+              <td class="col-priority">
+                <span class="with-glyph">
+                  <PriorityMark :priority="item.priority ?? 0" />
+                  {{ t('items.priority', { priority: String(item.priority ?? 0) }) }}
+                </span>
+              </td>
+              <td class="col-assignee">
+                <span
+                  v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)"
+                  class="with-glyph"
+                >
+                  <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" />
+                  {{ actorById.get(item.assignee_actor_id)!.display_name }}
+                </span>
+              </td>
+              <td class="col-labels"><LabelChips :labels="ofItem(item)" /></td>
+              <td class="col-cycle">
+                {{ item.cycle_id ? cycleById.get(item.cycle_id)?.name : '' }}
+              </td>
+              <td class="col-release">
+                {{ item.release_id ? releaseById.get(item.release_id)?.name : '' }}
+              </td>
+              <td class="col-start">
+                <time v-if="item.start_on" :datetime="item.start_on">{{
+                  formatDay(i18n, item.start_on)
+                }}</time>
+              </td>
+              <td class="col-due">
+                <time v-if="item.due_on" :datetime="item.due_on">{{
+                  formatDay(i18n, item.due_on)
+                }}</time>
+              </td>
+              <td class="col-estimate">
+                {{ item.estimate != null ? numberFormat.format(item.estimate) : '' }}
+              </td>
+              <td class="col-updated">
+                <time v-if="item.updated_at" :datetime="item.updated_at">{{
+                  formatUpdated(item.updated_at)
+                }}</time>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+  </template>
+  <NotFoundView v-else />
+</template>
+
+<style scoped>
+.empty,
+.muted {
+  color: var(--mb-color-text-muted);
+}
+
+.scroller {
+  overflow-x: auto;
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-lg);
+}
+
+.scroller:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--mb-font-size-sm);
+}
+
+th,
+td {
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border-block-end: 1px solid var(--mb-color-hairline);
+  text-align: start;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+thead th {
+  position: sticky;
+  inset-block-start: 0;
+  padding: 0;
+  background-color: var(--mb-color-surface);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 650;
+}
+
+thead th > span {
+  display: block;
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  inline-size: 100%;
+  min-block-size: var(--mb-control-sm, 2rem);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sort:hover {
+  color: var(--mb-color-text);
+}
+
+.sort:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: calc(-1 * var(--mb-focus-ring-width));
+}
+
+[aria-sort] .sort {
+  color: var(--mb-color-text);
+}
+
+tbody th {
+  font-weight: 500;
+}
+
+.col-title {
+  min-inline-size: 16rem;
+  white-space: normal;
+}
+
+.col-title a {
+  color: var(--mb-color-text);
+  text-decoration: none;
+}
+
+.col-title a:hover {
+  text-decoration: underline;
+}
+
+.col-title a:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+.col-id {
+  color: var(--mb-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.col-estimate {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+tbody tr:hover > * {
+  background-color: var(--mb-color-hover, var(--mb-color-surface));
+}
+
+.col-labels :deep(.labels) {
+  flex-wrap: nowrap;
+}
+
+.with-glyph {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+@media (forced-colors: active) {
+  .scroller {
+    border-color: CanvasText;
+  }
+}
+</style>

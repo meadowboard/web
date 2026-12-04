@@ -141,6 +141,7 @@ describe('BoardView', () => {
       ['List', undefined],
       ['Backlog', undefined],
       ['Board', 'page'],
+      ['Table', undefined],
     ]);
     const more = wrapper.get('.top-bar [aria-haspopup="menu"]');
     expect(more.text()).toBe('More project actions');
