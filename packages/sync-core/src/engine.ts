@@ -7,6 +7,7 @@ import {
   cloneTables,
   FAVORITES,
   getRecord,
+  PREFERENCES,
   itemLinkId,
   putRecord,
   SNAPSHOT_TABLES,
@@ -66,6 +67,11 @@ export function snapshotRecords(snapshot: Snapshot): StoredRecord[] {
   }
   if (snapshot.favorites)
     records.push({ kind: FAVORITES.kind, record: { id: FAVORITES.id, list: snapshot.favorites } });
+  if (snapshot.preferences)
+    records.push({
+      kind: PREFERENCES.kind,
+      record: { id: PREFERENCES.id, values: snapshot.preferences },
+    });
   return records;
 }
 

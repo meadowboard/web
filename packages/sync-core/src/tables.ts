@@ -89,6 +89,12 @@ function fieldAt(record: LocalRecord, path: string): unknown {
 /** The kind and id of the one record that holds the caller's favourites, in order. */
 export const FAVORITES = { kind: 'favorites', id: 'favorites' } as const;
 
+/**
+ * The kind and id of the one record that holds the caller's synced display preferences, as
+ * `values` (theme, contrast, density, language).
+ */
+export const PREFERENCES = { kind: 'preferences', id: 'preferences' } as const;
+
 /** Deletes a record and, recursively, everything under it. Returns the keys removed. */
 export function purge(tables: Tables, kind: string, id: string): RecordKey[] {
   const removed: RecordKey[] = [];
@@ -301,6 +307,10 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
     }
     case 'favorites.changed':
       put(FAVORITES.kind, { id: FAVORITES.id, list: payload.favorites ?? [] });
+      break;
+    case 'preferences.changed':
+      if (payload.preferences && typeof payload.preferences === 'object')
+        put(PREFERENCES.kind, { id: PREFERENCES.id, values: payload.preferences });
       break;
     case 'comment.edited':
       update(kind, id, (r) => ({
