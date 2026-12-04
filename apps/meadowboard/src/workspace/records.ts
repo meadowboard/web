@@ -134,3 +134,34 @@ export interface Actor extends LocalRecord {
   kind: 'human' | 'agent' | 'app';
   display_name: string;
 }
+
+/** An inbox entry (the Notification schema). Its text is built from `reason` and `event`. */
+export interface Notification extends LocalRecord {
+  reason:
+    | 'mentioned'
+    | 'assigned'
+    | 'review_requested'
+    | 'proposal_decided'
+    | 'commented'
+    | 'status_changed';
+  event: {
+    type: string;
+    actor: { id: string; kind: string };
+    subject: { kind: string; id: string };
+    occurred_at: string;
+  };
+  item_id: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+
+/** A change an agent or app proposed, waiting for a person (the Proposal schema). */
+export interface Proposal extends LocalRecord {
+  item_id: string | null;
+  proposer_actor_id: string;
+  on_behalf_of_actor_id?: string | null;
+  mutation: { name: string; version: number; args: Record<string, unknown> };
+  rationale_md?: string | null;
+  status: 'open' | 'approved' | 'rejected' | 'conflict' | 'superseded';
+  created_at: string;
+}

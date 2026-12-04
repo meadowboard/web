@@ -48,6 +48,7 @@ export const CHILDREN: Record<string, { kind: string; field: string }[]> = {
     { kind: 'attachment', field: 'item_id' },
     { kind: 'item_link', field: 'from_item_id' },
     { kind: 'item_link', field: 'to_item_id' },
+    { kind: 'proposal', field: 'item_id' },
   ],
 };
 
@@ -192,6 +193,22 @@ const CREATED_RECORD: Record<string, string> = {
   'item.created': 'item',
   'comment.created': 'comment',
   'attachment.added': 'attachment',
+  'notification.created': 'notification',
+  'proposal.created': 'proposal',
+};
+
+/**
+ * Kinds that are not in a snapshot but come from their own lists (`GET /v1/notifications`,
+ * `GET /v1/proposals`) and from events. Loading a snapshot keeps them.
+ */
+export const LISTED_KINDS = ['notification', 'proposal'] as const;
+
+/** The status each proposal event moves a proposal to. */
+const PROPOSAL_STATUS: Record<string, string> = {
+  'proposal.approved': 'approved',
+  'proposal.rejected': 'rejected',
+  'proposal.conflict': 'conflict',
+  'proposal.superseded': 'superseded',
 };
 
 const DELETED = new Set([
@@ -311,6 +328,24 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
     case 'preferences.changed':
       if (payload.preferences && typeof payload.preferences === 'object')
         put(PREFERENCES.kind, { id: PREFERENCES.id, values: payload.preferences });
+      break;
+    case 'notification.read':
+      for (const notificationId of (payload.notification_ids as string[] | undefined) ?? []) {
+        update('notification', notificationId, (r) => ({ ...r, read_at: payload.read_at }));
+      }
+      break;
+    case 'proposal.approved':
+    case 'proposal.rejected':
+    case 'proposal.conflict':
+    case 'proposal.superseded':
+      update(kind, id, (r) => ({
+        ...r,
+        status: PROPOSAL_STATUS[event.type],
+        ...(payload.reviewed_by_actor_id
+          ? { reviewed_by_actor_id: payload.reviewed_by_actor_id }
+          : {}),
+        reviewed_at: event.occurred_at,
+      }));
       break;
     case 'comment.edited':
       update(kind, id, (r) => ({

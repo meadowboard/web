@@ -9,11 +9,12 @@ import {
   releaseEffects,
   teamEffects,
   viewEffects,
+  inboxEffects,
   statusEffects,
   SyncEngine,
 } from '@meadowboard/sync-core';
 
-const effects = {
+const baseEffects = {
   ...cycleEffects,
   ...itemEffects,
   ...labelEffects,
@@ -24,6 +25,8 @@ const effects = {
   ...viewEffects,
   ...statusEffects,
 };
+// Approving a proposal applies the proposed mutation's own effect, so it needs the others.
+const effects = { ...baseEffects, ...inboxEffects(baseEffects) };
 
 /**
  * The name of the local database. Until sign-in exists there is one; it will become one

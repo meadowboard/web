@@ -4,6 +4,7 @@ import {
   accountDatabase,
   connect,
   forgetAccount,
+  loadInbox,
   planStart,
   probeServer,
   rememberAccount,
@@ -196,4 +197,29 @@ describe('connect', () => {
     await vi.waitFor(() => expect(connection.stream.status).toBe('offline'));
     connection.stop();
   });
+});
+
+it('loads the newest notifications and open proposals into the engine', async () => {
+  const engine = new SyncEngine({ storage: new MemoryStorage(), effects: {} });
+  await engine.load();
+  const urls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    urls.push(url);
+    return url.startsWith('/v1/notifications')
+      ? json(200, { notifications: [{ id: 'n1', read_at: null }], next_cursor: null })
+      : json(200, { proposals: [{ id: 'pr1', status: 'open' }], next_cursor: null });
+  }) as unknown as typeof fetch;
+  await loadInbox(engine, fetchFn);
+  expect(urls.sort()).toEqual([
+    '/v1/notifications?limit=200',
+    '/v1/proposals?status=open&limit=200',
+  ]);
+  expect(engine.list('notification').map((n) => n.id)).toEqual(['n1']);
+  expect(engine.list('proposal').map((p) => p.id)).toEqual(['pr1']);
+
+  // Without a server it leaves things as they are.
+  await loadInbox(engine, (async () => {
+    throw new TypeError('Failed to fetch');
+  }) as typeof fetch);
+  expect(engine.list('notification')).toHaveLength(1);
 });

@@ -145,7 +145,10 @@ describe('SyncEngine', () => {
       expect(engine.lastSeq).toBe(11);
       expect(engine.pendingMutations).toEqual([mutation]);
       expect(engine.get('item', 'i1')?.title).toBe('Final');
-      expect(engine.list('proposal')).toEqual([]);
+      // The proposal itself is kept for review; the other events update a known one only.
+      expect(engine.list('proposal').map((p) => p.id)).toEqual(
+        type === 'proposal.created' ? ['pr1'] : [],
+      );
 
       await engine.settle(mutation.client_mutation_id, { status: 'proposed', seq: 11 });
       expect(engine.pendingMutations).toEqual([]);
