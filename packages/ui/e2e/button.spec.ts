@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { DENSITIES } from './fixtures.ts';
 
 const THEMES = [
   { name: 'light', media: { colorScheme: 'light' } },
@@ -68,26 +69,32 @@ test('keyboard focus shows a visible focus ring', async ({ page }) => {
   expect(outline).toBe('solid 3px');
 });
 
-test('every button is at least 44 by 44 CSS pixels', async ({ page }) => {
-  await open(page);
-  // Compact controls have their own, smaller minimum (below).
-  for (const button of await page.locator('section:not(#compact)').getByRole('button').all()) {
-    const box = await button.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-  }
-});
+for (const { density, target, dense } of DENSITIES) {
+  test(`every button is at least ${target} by ${target} CSS pixels (${density})`, async ({
+    page,
+  }) => {
+    await open(page, `?density=${density}`);
+    // Compact controls have their own, smaller minimum (below).
+    for (const button of await page.locator('section:not(#compact)').getByRole('button').all()) {
+      const box = await button.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(target);
+      expect(box?.width).toBeGreaterThanOrEqual(target);
+    }
+  });
 
-test('every compact control is at least 36 by 36 CSS pixels', async ({ page }) => {
-  await open(page);
-  const buttons = await page.locator('#compact').getByRole('button').all();
-  expect(buttons.length).toBeGreaterThan(0);
-  for (const button of buttons) {
-    const box = await button.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(36);
-    expect(box?.width).toBeGreaterThanOrEqual(36);
-  }
-});
+  test(`every compact control is at least ${dense} by ${dense} CSS pixels (${density})`, async ({
+    page,
+  }) => {
+    await open(page, `?density=${density}`);
+    const buttons = await page.locator('#compact').getByRole('button').all();
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      const box = await button.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(dense);
+      expect(box?.width).toBeGreaterThanOrEqual(dense);
+    }
+  });
+}
 
 for (const theme of THEMES) {
   test(`button states have no axe violations (${theme.name})`, async ({ page }) => {

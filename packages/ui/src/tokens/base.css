@@ -16,6 +16,36 @@ html {
 body {
   margin: 0;
   background-color: var(--mb-color-bg);
+  font-size: var(--mb-font-size-md);
+}
+
+/* Touch: buttons don't flash grey on tap, select their label on a long press, or wait for a
+   double-tap zoom. Their own :active styles show the press instead. */
+button,
+[role='button'],
+[role='tab'],
+[role='menuitem'],
+[role='option'],
+summary,
+label {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* iOS zooms into any field whose text is smaller than 16px, so on touch screens fields always
+   use at least 16px, whatever the density. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 1em) !important;
+  }
 }
 
 h1,

@@ -78,8 +78,10 @@ function onClick(event: MouseEvent) {
   color: var(--mb-color-on-highlight);
 }
 
-.mb-button--highlight:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 2px var(--mb-color-on-highlight);
+@media (hover: hover) {
+  .mb-button--highlight:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 2px var(--mb-color-on-highlight);
+  }
 }
 
 .mb-button--primary {
@@ -87,8 +89,10 @@ function onClick(event: MouseEvent) {
   color: var(--mb-color-on-accent);
 }
 
-.mb-button--primary:hover:not(:disabled) {
-  background-color: var(--mb-color-accent-hover);
+@media (hover: hover) {
+  .mb-button--primary:hover:not(:disabled) {
+    background-color: var(--mb-color-accent-hover);
+  }
 }
 
 .mb-button--secondary {
@@ -98,8 +102,10 @@ function onClick(event: MouseEvent) {
   color: var(--mb-color-text);
 }
 
-.mb-button--secondary:hover:not(:disabled) {
-  border-color: var(--mb-color-border);
+@media (hover: hover) {
+  .mb-button--secondary:hover:not(:disabled) {
+    border-color: var(--mb-color-border);
+  }
 }
 
 .mb-button--quiet {
@@ -107,8 +113,15 @@ function onClick(event: MouseEvent) {
   color: var(--mb-color-text);
 }
 
-.mb-button--quiet:hover:not(:disabled) {
-  background-color: var(--mb-color-surface);
+@media (hover: hover) {
+  .mb-button--quiet:hover:not(:disabled) {
+    background-color: var(--mb-color-surface);
+  }
+}
+
+/* Touch and click feedback that doesn't rely on hover. */
+.mb-button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 /* Pressed is shown by shape as well as colour: a ring and a check-like inset. */
