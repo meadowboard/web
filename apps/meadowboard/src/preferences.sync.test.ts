@@ -100,6 +100,39 @@ describe('syncPreferences', () => {
     expect(engine.pendingMutations).toHaveLength(0);
   });
 
+  it('keeps a change made just before a reload that the synced data had not stored yet', async () => {
+    // The theme change was stored with the synced data; the contrast change made right after
+    // it was not, because the page reloaded first. This device still has both.
+    const engine = await engineWith({ theme: 'dark' });
+    const device = memoryStorage({
+      ...synced,
+      'meadowboard.preferences.unsent': JSON.stringify({ contrast: 'more' }),
+    });
+    const preferences = reactive<Preferences>({
+      ...DEFAULT_PREFERENCES,
+      theme: 'dark',
+      contrast: 'more',
+    });
+    syncPreferences(preferences, engine, device);
+    expect(preferences).toMatchObject({ theme: 'dark', contrast: 'more' });
+    expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+      { preferences: { contrast: 'more' } },
+    ]);
+  });
+
+  it('forgets an unsent change once the synced data has it', async () => {
+    const engine = await engineWith({ sidebar: 'start' });
+    const device = memoryStorage(synced);
+    const preferences = reactive<Preferences>({ ...DEFAULT_PREFERENCES });
+    syncPreferences(preferences, engine, device);
+    preferences.density = 'compact';
+    expect(JSON.parse(device.getItem('meadowboard.preferences.unsent') ?? '{}')).toEqual({
+      density: 'compact',
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(JSON.parse(device.getItem('meadowboard.preferences.unsent') ?? '{}')).toEqual({});
+  });
+
   it('stops following changes once stopped', async () => {
     const engine = await engineWith({ sidebar: 'start' });
     const preferences = reactive<Preferences>({ ...DEFAULT_PREFERENCES });
