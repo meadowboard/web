@@ -94,7 +94,7 @@ export interface Snapshot {
   views?: LocalRecord[];
   /** The caller's favourites, in order. */
   favorites?: Favorite[];
-  /** The caller's display preferences (`specs/preferences.md`); every key is `system` when unset. */
+  /** The caller's display preferences (`specs/preferences.md`); a key never set has its default (`system`, or `start` for `sidebar`). */
   preferences?: Record<string, string>;
   items: LocalRecord[];
   item_links: { from_item_id: string; to_item_id: string; kind: string }[];
