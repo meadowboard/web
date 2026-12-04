@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog, MbTabs, MbTextField } from '@meadowboard/ui';
-import { computed, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
@@ -16,7 +16,7 @@ import { useActorGroups } from './actors.ts';
 import BlockedNote from './BlockedNote.vue';
 import { useOpenBlockers } from './blockers.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
-import { useProjectReleases } from './releases.ts';
+import { formatDay, useProjectReleases } from './releases.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import { statusName } from './status-name.ts';
@@ -214,6 +214,75 @@ async function setCycle(event: Event) {
   announce(cycle ? t('item.cycleSet', { name: cycle.name }) : t('item.cycleCleared'));
 }
 
+/** Why the last date or estimate change was refused, shown under that field. */
+const scheduleError = ref<{ field: 'start_on' | 'due_on' | 'estimate'; message: string }>();
+
+/**
+ * Typing a date fires `change` for every valid step on the way ("0002-12-07", "0020-12-07", …),
+ * so a typed day is saved once typing pauses, or when the field loses focus or Enter is pressed.
+ */
+const DAY_SETTLE_MS = 800;
+const pendingDay: Partial<Record<'start_on' | 'due_on', ReturnType<typeof setTimeout>>> = {};
+onBeforeUnmount(() => Object.values(pendingDay).forEach((timer) => clearTimeout(timer)));
+
+function dayChanged(field: 'start_on' | 'due_on', event: Event) {
+  const input = event.target as HTMLInputElement;
+  clearTimeout(pendingDay[field]);
+  pendingDay[field] = setTimeout(() => void setDay(field, input), DAY_SETTLE_MS);
+}
+
+function settleDay(field: 'start_on' | 'due_on', event: Event) {
+  if (pendingDay[field] === undefined) return;
+  clearTimeout(pendingDay[field]);
+  pendingDay[field] = undefined;
+  void setDay(field, event.target as HTMLInputElement);
+}
+
+async function setDay(field: 'start_on' | 'due_on', input: HTMLInputElement) {
+  pendingDay[field] = undefined;
+  const current = item.value;
+  if (!current) return;
+  // An incomplete date reads as '' with badInput set; wait until it is whole or cleared.
+  if (input.validity.badInput) return;
+  const day = input.value === '' ? null : input.value;
+  // A year before 1000 is a year still being typed.
+  if (day && Number(day.slice(0, 4)) < 1000) return;
+  if ((current[field] ?? null) === day) return;
+  const start = field === 'start_on' ? day : (current.start_on ?? null);
+  const due = field === 'due_on' ? day : (current.due_on ?? null);
+  if (start && due && due < start) {
+    scheduleError.value = { field, message: t('item.dueBeforeStart') };
+    return;
+  }
+  scheduleError.value = undefined;
+  await engine.mutate(
+    'updateItemFields',
+    { item_id: current.id, fields: { [field]: day } },
+    base(),
+  );
+  const key = field === 'start_on' ? 'item.start' : 'item.due';
+  announce(day ? t(`${key}Set`, { day: formatDay(i18n, day) }) : t(`${key}Cleared`));
+}
+
+async function setEstimate(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const current = item.value;
+  if (!current) return;
+  const raw = input.value.trim();
+  const estimate = raw === '' ? null : Number(raw);
+  if (
+    estimate !== null &&
+    (input.validity.badInput || !Number.isInteger(estimate) || estimate < 0 || estimate > 1000)
+  ) {
+    scheduleError.value = { field: 'estimate', message: t('item.estimateInvalid') };
+    return;
+  }
+  scheduleError.value = undefined;
+  if ((current.estimate ?? null) === estimate) return;
+  await engine.mutate('updateItemFields', { item_id: current.id, fields: { estimate } }, base());
+  announce(estimate === null ? t('item.estimateCleared') : t('item.estimateSet', { estimate }));
+}
+
 async function setPriority(event: Event) {
   const priority = Number((event.target as HTMLSelectElement).value);
   if (!item.value || priority === (item.value.priority ?? 0)) return;
@@ -353,6 +422,60 @@ async function setPriority(event: Event) {
               </option>
             </optgroup>
           </select>
+        </div>
+        <div class="dates">
+          <div v-for="field in ['start_on', 'due_on'] as const" :key="field" class="field">
+            <label :for="`${id}-${field}`">{{
+              t(field === 'start_on' ? 'item.field.start' : 'item.field.due')
+            }}</label>
+            <input
+              :id="`${id}-${field}`"
+              type="date"
+              :value="item[field] ?? ''"
+              :min="field === 'due_on' ? (item.start_on ?? undefined) : undefined"
+              :max="field === 'start_on' ? (item.due_on ?? undefined) : undefined"
+              :disabled="archived"
+              :aria-invalid="scheduleError?.field === field || undefined"
+              :aria-describedby="
+                scheduleError?.field === field ? `${id}-schedule-error` : undefined
+              "
+              @change="dayChanged(field, $event)"
+              @blur="settleDay(field, $event)"
+              @keydown.enter="settleDay(field, $event)"
+            />
+            <p
+              v-if="scheduleError?.field === field"
+              :id="`${id}-schedule-error`"
+              class="field-error"
+            >
+              {{ scheduleError.message }}
+            </p>
+          </div>
+        </div>
+        <div class="field">
+          <label :for="`${id}-estimate`">{{ t('item.field.estimate') }}</label>
+          <input
+            :id="`${id}-estimate`"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="1000"
+            step="1"
+            :value="item.estimate ?? ''"
+            :disabled="archived"
+            :aria-invalid="scheduleError?.field === 'estimate' || undefined"
+            :aria-describedby="
+              scheduleError?.field === 'estimate' ? `${id}-schedule-error` : undefined
+            "
+            @change="setEstimate"
+          />
+          <p
+            v-if="scheduleError?.field === 'estimate'"
+            :id="`${id}-schedule-error`"
+            class="field-error"
+          >
+            {{ scheduleError.message }}
+          </p>
         </div>
         <div class="field">
           <label :for="`${id}-assignee`">{{ t('item.field.assignee') }}</label>
@@ -570,6 +693,7 @@ h1 {
 }
 
 .field select,
+.field input,
 .field textarea {
   box-sizing: border-box;
   inline-size: 100%;
@@ -639,7 +763,20 @@ h1 {
   }
 }
 
+.dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--mb-space-3);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--mb-color-danger);
+  font-size: var(--mb-font-size-sm);
+}
+
 .field select:focus-visible,
+.field input:focus-visible,
 .field textarea:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);

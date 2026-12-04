@@ -342,6 +342,69 @@ describe('ItemView releases', () => {
   });
 });
 
+describe('ItemView dates and estimate', () => {
+  it('sets and clears the start and due days and the estimate', async () => {
+    const { wrapper, engine } = await open();
+    const start = wrapper.get('input[id$="-start_on"]');
+    const due = wrapper.get('input[id$="-due_on"]');
+    const estimate = wrapper.get('input[id$="-estimate"]');
+    expect(wrapper.get(`label[for="${start.attributes('id')}"]`).text()).toBe('Start');
+    expect(wrapper.get(`label[for="${due.attributes('id')}"]`).text()).toBe('Due');
+    await start.setValue('2026-12-07');
+    await start.trigger('blur');
+    await flush();
+    expect(due.attributes('min')).toBe('2026-12-07');
+    await due.setValue('2026-12-18');
+    await due.trigger('keydown', { key: 'Enter' });
+    await flush();
+    expect(start.attributes('max')).toBe('2026-12-18');
+    await estimate.setValue('5');
+    await flush();
+    await estimate.setValue('');
+    await flush();
+    vi.useFakeTimers();
+    await due.setValue('');
+    await vi.advanceTimersByTimeAsync(800);
+    vi.useRealTimers();
+    await flush();
+    expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+      { item_id: 'i1', fields: { start_on: '2026-12-07' } },
+      { item_id: 'i1', fields: { due_on: '2026-12-18' } },
+      { item_id: 'i1', fields: { estimate: 5 } },
+      { item_id: 'i1', fields: { estimate: null } },
+      { item_id: 'i1', fields: { due_on: null } },
+    ]);
+    wrapper.unmount();
+  });
+
+  it('refuses a due day before the start day and an estimate out of range', async () => {
+    const { wrapper, engine } = await open();
+    const start = wrapper.get('input[id$="-start_on"]');
+    await start.setValue('2026-12-10');
+    await start.trigger('blur');
+    await flush();
+    const due = wrapper.get('input[id$="-due_on"]');
+    // Steps on the way while typing a year are not saved.
+    await due.setValue('0002-12-01');
+    await due.trigger('blur');
+    await flush();
+    expect(due.attributes('aria-invalid')).toBeUndefined();
+    await due.setValue('2026-12-01');
+    await due.trigger('blur');
+    await flush();
+    expect(due.attributes('aria-invalid')).toBe('true');
+    const error = wrapper.get(`#${due.attributes('aria-describedby')}`);
+    expect(error.text()).toBe("The due date can't be before the start date.");
+    const estimate = wrapper.get('input[id$="-estimate"]');
+    await estimate.setValue('1001');
+    await flush();
+    expect(estimate.attributes('aria-invalid')).toBe('true');
+    expect(due.attributes('aria-invalid')).toBeUndefined();
+    expect(engine.pendingMutations).toHaveLength(1);
+    wrapper.unmount();
+  });
+});
+
 describe('ItemView move to project', () => {
   const withProjects = [
     ...records,
