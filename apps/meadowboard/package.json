@@ -14,6 +14,9 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "catalog:",
+    "@fontsource-variable/geist": "catalog:",
+    "@fontsource-variable/geist-mono": "catalog:",
     "@formatjs/icu-messageformat-parser": "catalog:",
     "@meadowboard/sync-core": "workspace:*",
     "@meadowboard/ui": "workspace:*",

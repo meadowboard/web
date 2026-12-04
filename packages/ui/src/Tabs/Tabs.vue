@@ -87,22 +87,28 @@ function onKeydown(event: KeyboardEvent) {
 
 <style scoped>
 .mb-tabs__list {
-  display: flex;
+  display: inline-flex;
   gap: var(--mb-space-1);
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  padding: var(--mb-space-1);
   overflow-x: auto;
-  border-block-end: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-surface);
 }
 
 .mb-tabs__tab {
   flex: none;
   min-block-size: var(--mb-target-size);
   padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-4);
-  border: 0;
-  border-block-end: 3px solid transparent;
+  padding-inline: var(--mb-space-5);
+  border: 1px solid transparent;
+  border-radius: var(--mb-radius-pill);
   background: none;
   color: var(--mb-color-text-muted);
   font: inherit;
+  font-size: var(--mb-font-size-sm);
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -110,10 +116,13 @@ function onKeydown(event: KeyboardEvent) {
   color: var(--mb-color-text);
 }
 
+/* The selected tab is marked by a raised surface, a hairline and weight, not colour alone. */
 .mb-tabs__tab[aria-selected='true'] {
-  border-block-end-color: var(--mb-color-accent);
+  border-color: var(--mb-color-hairline);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-raised);
   color: var(--mb-color-text);
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .mb-tabs__tab:focus-visible {
@@ -130,7 +139,7 @@ function onKeydown(event: KeyboardEvent) {
   }
 
   .mb-tabs__tab[aria-selected='true'] {
-    border-block-end-color: Highlight;
+    border: 2px solid Highlight;
   }
 }
 </style>

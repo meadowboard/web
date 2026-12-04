@@ -1,3 +1,7 @@
+// Self-hosted fonts, bundled with the app: nothing is loaded from a third party.
+import '@fontsource-variable/geist/wght.css';
+import '@fontsource-variable/geist-mono/wght.css';
+import '@fontsource-variable/bricolage-grotesque/wght.css';
 import '@meadowboard/ui/tokens.css';
 import '@meadowboard/ui/base.css';
 import { createApp } from 'vue';

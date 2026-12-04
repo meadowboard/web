@@ -121,4 +121,25 @@ describe('MbMenuButton', () => {
     await nextTick();
     expect(wrapper.find('[role="menu"]').exists()).toBe(false);
   });
+
+  it('a quiet trigger shows no chevron and keeps its name from the slot', () => {
+    wrapper = mount(MbMenuButton, {
+      props: { items, variant: 'quiet' },
+      slots: { default: '<span class="mb-visually-hidden">Move Draft notes</span>' },
+      attachTo: document.body,
+    });
+    expect(trigger().find('svg').exists()).toBe(false);
+    expect(trigger().text()).toBe('Move Draft notes');
+  });
+
+  it('lines the menu up with the requested edge', async () => {
+    wrapper = mount(MbMenuButton, {
+      props: { items, align: 'end' },
+      slots: { default: 'Actions' },
+      attachTo: document.body,
+    });
+    await trigger().trigger('click');
+    await tick();
+    expect(wrapper.get('[role="menu"]').classes()).toContain('mb-menu-button__menu--end');
+  });
 });

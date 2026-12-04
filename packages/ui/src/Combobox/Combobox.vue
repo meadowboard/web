@@ -241,6 +241,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 
 .mb-combobox__label {
   font-weight: 600;
+  font-size: var(--mb-font-size-sm);
 }
 
 .mb-combobox__description {
@@ -257,7 +258,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   padding-inline: var(--mb-space-3);
   border: 1px solid var(--mb-color-border);
   border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
+  background-color: var(--mb-color-raised);
   color: var(--mb-color-text);
   font: inherit;
 }
@@ -292,10 +293,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   padding: var(--mb-space-1);
   overflow-y: auto;
   list-style: none;
-  border: 1px solid var(--mb-color-border);
+  border: 1px solid var(--mb-color-hairline);
   border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-overlay);
 }
 
 .mb-combobox--inline .mb-combobox__listbox {

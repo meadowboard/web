@@ -64,6 +64,7 @@ const describedBy = computed(
 
 .mb-text-field__label {
   font-weight: 600;
+  font-size: var(--mb-font-size-sm);
 }
 
 .mb-text-field__description {
@@ -80,7 +81,7 @@ const describedBy = computed(
   padding-inline: var(--mb-space-3);
   border: 1px solid var(--mb-color-border);
   border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
+  background-color: var(--mb-color-raised);
   color: var(--mb-color-text);
   font: inherit;
 }

@@ -11,9 +11,15 @@ export interface MenuItem {
 const props = withDefaults(
   defineProps<{
     items: MenuItem[];
-    variant?: 'primary' | 'secondary';
+    /**
+     * `quiet` is a borderless, compact trigger for dense places such as board cards. Its slot
+     * is usually an icon plus a visually hidden name.
+     */
+    variant?: 'primary' | 'secondary' | 'quiet';
+    /** Which edge of the trigger the menu lines up with. `end` suits triggers near the end. */
+    align?: 'start' | 'end';
   }>(),
-  { variant: 'secondary' },
+  { variant: 'secondary', align: 'start' },
 );
 
 const emit = defineEmits<{ select: [id: string] }>();
@@ -127,7 +133,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       @keydown="onTriggerKeydown"
     >
       <slot />
-      <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="16" height="16">
+      <svg
+        v-if="variant !== 'quiet'"
+        aria-hidden="true"
+        focusable="false"
+        viewBox="0 0 16 16"
+        width="16"
+        height="16"
+      >
         <path
           d="M4 6l4 4 4-4"
           fill="none"
@@ -142,7 +155,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       :id="menuId"
       ref="menu"
       role="menu"
-      class="mb-menu-button__menu"
+      :class="['mb-menu-button__menu', `mb-menu-button__menu--${align}`]"
       :aria-labelledby="triggerId"
       @keydown="onMenuKeydown"
     >
@@ -173,16 +186,26 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-2);
+  box-sizing: border-box;
   min-block-size: var(--mb-target-size);
   padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-4) var(--mb-space-3);
-  border: 2px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
+  padding-inline: var(--mb-space-5) var(--mb-space-4);
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-raised);
   color: var(--mb-color-text);
   font: inherit;
+  font-size: var(--mb-font-size-sm);
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color var(--mb-duration-fast),
+    border-color var(--mb-duration-fast);
+}
+
+.mb-menu-button__trigger--secondary:hover {
+  border-color: var(--mb-color-border);
 }
 
 .mb-menu-button__trigger--primary {
@@ -191,33 +214,64 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   color: var(--mb-color-on-accent);
 }
 
+.mb-menu-button__trigger--quiet {
+  justify-content: center;
+  min-block-size: var(--mb-target-size-compact);
+  min-inline-size: var(--mb-target-size-compact);
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--mb-radius-sm);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--mb-color-text-muted);
+}
+
+.mb-menu-button__trigger--quiet:hover,
+.mb-menu-button__trigger--quiet[aria-expanded='true'] {
+  background-color: var(--mb-color-surface);
+  color: var(--mb-color-text);
+}
+
 .mb-menu-button__trigger[aria-expanded='true'] svg {
   transform: rotate(180deg);
+}
+
+.mb-menu-button__trigger--quiet[aria-expanded='true'] svg {
+  transform: none;
 }
 
 .mb-menu-button__menu {
   position: absolute;
   z-index: 10;
   inset-block-start: calc(100% + var(--mb-space-1));
-  inset-inline-start: 0;
-  min-inline-size: 12rem;
+  min-inline-size: 13rem;
   max-inline-size: calc(100vw - 2 * var(--mb-space-4));
   margin: 0;
   padding: var(--mb-space-1);
   list-style: none;
-  border: 1px solid var(--mb-color-border);
+  border: 1px solid var(--mb-color-hairline);
   border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-overlay);
+}
+
+.mb-menu-button__menu--start {
+  inset-inline-start: 0;
+}
+
+.mb-menu-button__menu--end {
+  inset-inline-end: 0;
 }
 
 .mb-menu-button__item {
   display: flex;
   align-items: center;
+  box-sizing: border-box;
   inline-size: 100%;
   border: 0;
   background: none;
   font: inherit;
+  font-size: var(--mb-font-size-sm);
   text-align: start;
   min-block-size: var(--mb-target-size);
   padding-inline: var(--mb-space-3);
@@ -225,6 +279,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   border-radius: var(--mb-radius-sm);
   color: var(--mb-color-text);
   cursor: pointer;
+}
+
+.mb-menu-button__item:hover {
+  background-color: var(--mb-color-surface);
 }
 
 .mb-menu-button__item:focus {
@@ -244,6 +302,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 }
 
 @media (forced-colors: active) {
+  .mb-menu-button__trigger {
+    border-color: ButtonText;
+  }
+
+  .mb-menu-button__menu {
+    border-color: CanvasText;
+  }
+
   .mb-menu-button__item:focus {
     border-inline-start-color: Highlight;
     outline: 2px solid Highlight;
