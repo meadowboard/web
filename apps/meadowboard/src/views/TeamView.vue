@@ -3,6 +3,7 @@ import { useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
+import ActorAvatar from './ActorAvatar.vue';
 import { useActorGroups } from './actors.ts';
 import { useProgress } from './progress.ts';
 
@@ -36,6 +37,7 @@ function workText(actorId: string): string {
             :to="{ name: 'actor', params: { actorId: actor.id } }"
             :aria-describedby="`${id}-${actor.id}`"
           >
+            <ActorAvatar :actor="actor" size="md" />
             <span class="actor-name">{{ actor.display_name }}</span>{{ ' ' }}
             <span :id="`${id}-${actor.id}`" class="actor-work" aria-hidden="true">{{
               workText(actor.id)
@@ -59,12 +61,17 @@ section + section {
 }
 
 h2 {
-  margin-block: 0 var(--mb-space-2);
-  font-size: var(--mb-font-size-lg);
+  margin-block: 0 var(--mb-space-3);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .actor-list {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
   gap: var(--mb-space-2);
   margin: 0;
   padding: 0;
@@ -75,19 +82,25 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--mb-space-1) var(--mb-space-3);
   min-block-size: var(--mb-target-size);
-  padding-block: var(--mb-space-2);
+  padding-block: var(--mb-space-3);
   padding-inline: var(--mb-space-4);
-  border: 1px solid var(--mb-color-border);
+  border: 1px solid var(--mb-color-hairline);
   border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-raised);
   color: var(--mb-color-text);
   text-decoration: none;
 }
 
 .actor-link:hover {
-  border-color: var(--mb-color-text);
+  border-color: var(--mb-color-border);
+}
+
+.actor-work {
+  flex-basis: 100%;
+  padding-inline-start: calc(2rem + var(--mb-space-3));
 }
 
 .actor-link:hover .actor-name {
@@ -100,6 +113,7 @@ h2 {
 }
 
 .actor-work {
+  margin-block-start: calc(-1 * var(--mb-space-2));
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
 }

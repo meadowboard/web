@@ -101,18 +101,19 @@ function progressText(project: Project): string {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--mb-space-3);
-  margin-block-end: var(--mb-space-4);
+  margin-block-end: var(--mb-space-6);
 }
 
 .title-row h1 {
   margin: 0;
+  margin-inline-end: auto;
 }
 
 .project-list {
   display: grid;
-  gap: var(--mb-space-2);
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--mb-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -120,25 +121,35 @@ function progressText(project: Project): string {
 
 .project-link {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mb-space-3);
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--mb-space-4);
+  box-sizing: border-box;
+  block-size: 100%;
   min-block-size: var(--mb-target-size);
-  padding-inline: var(--mb-space-4);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
+  padding: var(--mb-space-5);
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-lg);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-raised);
   color: var(--mb-color-text);
   text-decoration: none;
+  transition: border-color var(--mb-duration-fast);
 }
 
 .project-link:hover {
-  border-color: var(--mb-color-text);
+  border-color: var(--mb-color-border);
+}
+
+.project-link:hover .project-name {
+  text-decoration: underline;
 }
 
 .project-title {
   display: flex;
   flex-direction: column;
-  padding-block: var(--mb-space-2);
+  gap: var(--mb-space-1);
 }
 
 .project-progress {
@@ -147,13 +158,22 @@ function progressText(project: Project): string {
 }
 
 .project-name {
-  font-weight: 600;
+  font-family: var(--mb-font-display);
+  font-size: var(--mb-font-size-lg);
+  font-weight: 650;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
 .project-key {
+  padding-block: 0.125rem;
+  padding-inline: var(--mb-space-2);
+  border-radius: var(--mb-radius-sm);
+  background-color: var(--mb-color-surface);
   color: var(--mb-color-text-muted);
-  font-family: ui-monospace, monospace;
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 500;
 }
 
 .empty {

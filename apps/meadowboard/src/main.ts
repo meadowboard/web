@@ -4,6 +4,7 @@ import '@fontsource-variable/geist-mono/wght.css';
 import '@fontsource-variable/bricolage-grotesque/wght.css';
 import '@meadowboard/ui/tokens.css';
 import '@meadowboard/ui/base.css';
+import './styles/app.css';
 import { createApp } from 'vue';
 import App from './App.vue';
 import { createI18n, loadMessages, negotiateLocale } from './i18n/index.ts';

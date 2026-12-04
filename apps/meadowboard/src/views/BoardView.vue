@@ -12,6 +12,7 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import ActorAvatar from './ActorAvatar.vue';
 import BlockedNote from './BlockedNote.vue';
 import LabelChips from './LabelChips.vue';
 import { useOpenBlockers } from './blockers.ts';
@@ -19,6 +20,8 @@ import { cycleDates } from './cycles.ts';
 import { NO_CYCLE, PRIORITY_OPTIONS, UNASSIGNED, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
+import PriorityMark from './PriorityMark.vue';
+import StatusGlyph from './StatusGlyph.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { statusName } from './status-name.ts';
 
@@ -180,7 +183,7 @@ const blockersOf = useOpenBlockers();
         :label="t('items.filter.search')"
         autocomplete="off"
       />
-      <div v-if="cycles.length > 0 || cycleFilter" class="field">
+      <div v-if="cycles.length > 0 || cycleFilter" class="field" :class="{ set: cycleFilter }">
         <label :for="`${filterId}-cycle`">{{ t('items.filter.cycle') }}</label>
         <select :id="`${filterId}-cycle`" v-model="cycleFilter">
           <option value="">{{ t('items.filter.allCycles') }}</option>
@@ -190,7 +193,7 @@ const blockersOf = useOpenBlockers();
           </option>
         </select>
       </div>
-      <div v-if="labels.length > 0 || labelFilter" class="field">
+      <div v-if="labels.length > 0 || labelFilter" class="field" :class="{ set: labelFilter }">
         <label :for="`${filterId}-label`">{{ t('items.filter.labelSelect') }}</label>
         <select :id="`${filterId}-label`" v-model="labelFilter">
           <option value="">{{ t('items.filter.allLabels') }}</option>
@@ -199,7 +202,7 @@ const blockersOf = useOpenBlockers();
           </option>
         </select>
       </div>
-      <div class="field">
+      <div class="field" :class="{ set: priorityFilter }">
         <label :for="`${filterId}-priority`">{{ t('items.filter.priority') }}</label>
         <select :id="`${filterId}-priority`" v-model="priorityFilter">
           <option value="">{{ t('items.filter.allPriorities') }}</option>
@@ -211,6 +214,7 @@ const blockersOf = useOpenBlockers();
       <div
         v-if="assigneeGroups.some((group) => group.actors.length > 0) || assigneeFilter"
         class="field"
+        :class="{ set: assigneeFilter }"
       >
         <label :for="`${filterId}-assignee`">{{ t('items.filter.assignee') }}</label>
         <select :id="`${filterId}-assignee`" v-model="assigneeFilter">
@@ -225,7 +229,7 @@ const blockersOf = useOpenBlockers();
           </template>
         </select>
       </div>
-      <MbButton v-if="filtering" variant="secondary" @click="clear">{{
+      <MbButton v-if="filtering" variant="quiet" compact @click="clear">{{
         t('items.filter.clear')
       }}</MbButton>
     </form>
@@ -237,38 +241,66 @@ const blockersOf = useOpenBlockers();
         :aria-labelledby="`column-${column.status.id}`"
       >
         <h2 :id="`column-${column.status.id}`" class="column-heading">
-          {{ column.name }}
+          <StatusGlyph :category="column.status.category" />{{ column.name }}
           <span class="count">{{ t('board.column.count', { count: column.items.length }) }}</span>
         </h2>
         <p v-if="column.items.length === 0" class="empty">{{ t('board.column.empty') }}</p>
         <ul v-else class="cards">
           <li v-for="item in column.items" :key="item.id" class="card" :data-item-id="item.id">
-            <h3 class="card-title">
-              <RouterLink
-                :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
-                >{{ item.title }}</RouterLink
+            <div class="card-top">
+              <h3 class="card-title">
+                <RouterLink
+                  :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
+                  >{{ item.title }}</RouterLink
+                >
+              </h3>
+              <MbMenuButton
+                v-if="!archived"
+                class="card-menu"
+                variant="quiet"
+                align="end"
+                :items="moveTargets(item)"
+                @select="move(item, $event)"
               >
-            </h3>
-            <LabelChips :labels="ofItem(item)" />
+                <svg
+                  aria-hidden="true"
+                  focusable="false"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                >
+                  <circle cx="5" cy="12" r="1.8" />
+                  <circle cx="12" cy="12" r="1.8" />
+                  <circle cx="19" cy="12" r="1.8" />
+                </svg>
+                <span class="mb-visually-hidden">{{
+                  t('board.move.label', { title: item.title })
+                }}</span>
+              </MbMenuButton>
+            </div>
             <BlockedNote :blockers="blockersOf(item)" />
+            <LabelChips :labels="ofItem(item)" />
             <p class="card-meta">
               <span v-if="item.number != null" class="id" translate="no">
                 {{ project.key }}-{{ item.number }}
               </span>
               <span v-else>{{ t('items.numberPending') }}</span>
-              <span>{{ t('items.priority', { priority: String(item.priority ?? 0) }) }}</span>
-              <span v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)">{{
-                t('board.card.assignee', {
-                  name: actorById.get(item.assignee_actor_id)!.display_name,
-                })
-              }}</span>
+              <span class="priority">
+                <PriorityMark :priority="item.priority ?? 0" />
+                {{ t('items.priority', { priority: String(item.priority ?? 0) }) }}
+              </span>
+              <span
+                v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)"
+                class="assignee"
+              >
+                <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" />
+                <span class="mb-visually-hidden">{{
+                  t('board.card.assignee', {
+                    name: actorById.get(item.assignee_actor_id)!.display_name,
+                  })
+                }}</span>
+              </span>
             </p>
-            <MbMenuButton v-if="!archived" :items="moveTargets(item)" @select="move(item, $event)">
-              <span aria-hidden="true">{{ t('board.move.button') }}</span>
-              <span class="mb-visually-hidden">{{
-                t('board.move.label', { title: item.title })
-              }}</span>
-            </MbMenuButton>
           </li>
         </ul>
       </section>
@@ -278,123 +310,146 @@ const blockersOf = useOpenBlockers();
 </template>
 
 <style scoped>
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--mb-space-3);
-  margin-block-end: var(--mb-space-4);
-}
-
-.filters > * {
-  flex: 0 1 20rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mb-space-1);
-}
-
-.field label {
-  font-weight: 600;
-}
-
-.field select {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: var(--mb-target-size);
-  padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-3);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
-  color: var(--mb-color-text);
-  font: inherit;
-}
-
-.field select:focus-visible {
-  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
-  outline-offset: var(--mb-focus-ring-offset);
-}
-
 .board {
   /* Columns wrap instead of scrolling sideways, so nothing clips the move menus. */
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
   align-items: start;
-  gap: var(--mb-space-4);
+  gap: var(--mb-space-3);
 }
 
 .column {
   display: flex;
   flex-direction: column;
-  gap: var(--mb-space-3);
+  gap: var(--mb-space-2);
   padding: var(--mb-space-3);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
+  border-radius: var(--mb-radius-lg);
   background-color: var(--mb-color-surface);
 }
 
 .column-heading {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--mb-space-2);
   margin: 0;
-  font-size: var(--mb-font-size-md);
+  padding-block: var(--mb-space-1) var(--mb-space-2);
+  padding-inline: var(--mb-space-2);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 650;
 }
 
 .count {
+  margin-inline-start: auto;
   color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-sm);
-  font-weight: 400;
+  font-size: var(--mb-font-size-xs);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .cards {
   display: grid;
-  gap: var(--mb-space-3);
+  gap: var(--mb-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .card {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--mb-space-2);
-  padding: var(--mb-space-3);
-  border: 1px solid var(--mb-color-border);
+  padding-block: var(--mb-space-3);
+  padding-inline: var(--mb-space-4) var(--mb-space-2);
+  border: 1px solid var(--mb-color-hairline);
   border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-raised);
+  transition: border-color var(--mb-duration-fast);
+}
+
+.card:hover,
+.card:focus-within {
+  border-color: var(--mb-color-border);
+}
+
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mb-space-1);
 }
 
 .card-title {
+  flex: 1;
   margin: 0;
-  font-size: 1rem;
+  padding-block-start: var(--mb-space-1);
+  font-size: 0.9375rem;
   font-weight: 600;
+  line-height: 1.35;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .card-title a {
-  color: var(--mb-color-link);
+  color: var(--mb-color-text);
+  text-decoration: none;
+}
+
+.card-title a:hover {
+  text-decoration: underline;
+}
+
+.card-menu {
+  flex: none;
+  margin-block-start: calc(-1 * var(--mb-space-1));
+}
+
+.card :deep(.labels),
+.card :deep(.blocked) {
+  margin-inline-end: var(--mb-space-2);
 }
 
 .card-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mb-space-3);
+  align-items: center;
+  gap: var(--mb-space-1) var(--mb-space-3);
   margin: 0;
+  margin-inline-end: var(--mb-space-2);
   color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-sm);
+  font-size: var(--mb-font-size-xs);
+}
+
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+}
+
+.assignee {
+  display: inline-flex;
+  margin-inline-start: auto;
 }
 
 .id {
-  font-family: ui-monospace, monospace;
+  font-family: var(--mb-font-mono);
+  font-weight: 500;
 }
 
 .empty {
   margin: 0;
+  padding: var(--mb-space-3);
+  border: 1px dashed var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
   color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+  text-align: center;
+}
+
+@media (forced-colors: active) {
+  .card,
+  .column {
+    border: 1px solid CanvasText;
+  }
 }
 </style>

@@ -56,7 +56,7 @@ async function submit() {
 </script>
 
 <template>
-  <MbButton @click="start">{{ t('newProject.button') }}</MbButton>
+  <MbButton variant="highlight" @click="start">{{ t('newProject.button') }}</MbButton>
   <MbDialog v-model:open="open" :title="t('newProject.title')" :close-label="t('newProject.close')">
     <form :id="formId" ref="form" class="fields" novalidate @submit.prevent="submit">
       <MbTextField
