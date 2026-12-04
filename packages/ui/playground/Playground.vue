@@ -130,6 +130,23 @@ function saveRename() {
       <p>Last action: <output data-testid="last-action">{{ lastAction }}</output></p>
     </section>
 
+    <section id="compact" aria-labelledby="compact-heading">
+      <h2 id="compact-heading">Compact controls</h2>
+      <div class="row">
+        <MbButton variant="highlight" compact>New item</MbButton>
+        <MbButton variant="secondary" compact>Filter</MbButton>
+        <MbButton variant="quiet" compact>Clear</MbButton>
+        <MbMenuButton :items="menuItems" variant="quiet" align="end" @select="lastAction = $event">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <circle cx="5" cy="12" r="1.8" />
+            <circle cx="12" cy="12" r="1.8" />
+            <circle cx="19" cy="12" r="1.8" />
+          </svg>
+          <span class="mb-visually-hidden">Card options</span>
+        </MbMenuButton>
+      </div>
+    </section>
+
     <section id="combobox" aria-labelledby="combobox-heading">
       <h2 id="combobox-heading">Combobox</h2>
       <div class="stack">

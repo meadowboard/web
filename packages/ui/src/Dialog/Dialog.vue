@@ -119,16 +119,18 @@ function requestClose() {
   box-sizing: border-box;
   inline-size: min(36rem, calc(100vw - 2 * var(--mb-space-4)));
   max-block-size: calc(100dvh - 2 * var(--mb-space-4));
-  padding: var(--mb-space-4);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-bg);
+  padding: var(--mb-space-6);
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-lg);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-overlay);
   color: var(--mb-color-text);
   overflow: auto;
 }
 
 .mb-dialog::backdrop {
-  background-color: rgb(0 0 0 / 0.5);
+  background-color: rgb(10 17 13 / 0.55);
+  backdrop-filter: blur(2px);
 }
 
 .mb-dialog__header {
@@ -140,7 +142,10 @@ function requestClose() {
 
 .mb-dialog__title {
   margin: 0;
-  font-size: var(--mb-font-size-lg);
+  font-family: var(--mb-font-display);
+  font-size: var(--mb-font-size-xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
   align-self: center;
 }
 

@@ -4,6 +4,9 @@ packages:
 
 catalog:
   '@axe-core/playwright': ^4.14.1
+  '@fontsource-variable/bricolage-grotesque': ^5.3.0
+  '@fontsource-variable/geist': ^5.3.0
+  '@fontsource-variable/geist-mono': ^5.3.0
   '@formatjs/icu-messageformat-parser': ^3.5.23
   '@playwright/test': 1.65.2
   '@types/node': ^26.6.11

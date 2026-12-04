@@ -51,8 +51,17 @@ describe('MbButton', () => {
     expect(wrapper.emitted('update:pressed')).toEqual([[!pressed]]);
   });
 
-  it.each(['primary', 'secondary'] as const)('applies the %s variant', (variant) => {
-    const wrapper = mount(MbButton, { props: { variant } });
-    expect(wrapper.get('button').classes()).toContain(`mb-button--${variant}`);
+  it.each(['highlight', 'primary', 'secondary', 'quiet'] as const)(
+    'applies the %s variant',
+    (variant) => {
+      const wrapper = mount(MbButton, { props: { variant } });
+      expect(wrapper.get('button').classes()).toContain(`mb-button--${variant}`);
+    },
+  );
+
+  it('marks a compact button only when asked', () => {
+    expect(mount(MbButton).get('button').classes()).not.toContain('mb-button--compact');
+    const compact = mount(MbButton, { props: { compact: true } });
+    expect(compact.get('button').classes()).toContain('mb-button--compact');
   });
 });

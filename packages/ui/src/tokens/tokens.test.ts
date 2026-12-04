@@ -39,11 +39,19 @@ describe.each(THEMES)('$theme theme', ({ theme, text }) => {
     ['text', 'surface'],
     ['text-muted', 'bg'],
     ['text-muted', 'surface'],
+    ['text', 'raised'],
+    ['text-muted', 'raised'],
     ['link', 'bg'],
+    ['link', 'raised'],
     ['danger', 'bg'],
     ['danger', 'surface'],
     ['on-accent', 'accent'],
     ['on-accent', 'accent-hover'],
+    ['danger', 'danger-surface'],
+    ['on-highlight', 'highlight'],
+    ['on-person', 'person'],
+    ['on-agent', 'agent'],
+    ['on-app', 'app'],
   ])(`%s on %s reaches ${text}:1`, (fg, bg) => {
     expect(contrast(t[fg] ?? '', t[bg] ?? '')).toBeGreaterThanOrEqual(text);
   });
@@ -52,6 +60,9 @@ describe.each(THEMES)('$theme theme', ({ theme, text }) => {
     ['border', 'bg'],
     ['focus', 'bg'],
     ['accent', 'bg'],
+    ['border', 'raised'],
+    ['focus', 'raised'],
+    ['focus', 'surface'],
     // The focus ring is drawn with an offset, so it sits on the background, not on the control.
   ])('%s against %s reaches 3:1 for non-text contrast', (fg, bg) => {
     expect(contrast(t[fg] ?? '', t[bg] ?? '')).toBeGreaterThanOrEqual(3);

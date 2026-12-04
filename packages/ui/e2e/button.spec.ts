@@ -70,10 +70,22 @@ test('keyboard focus shows a visible focus ring', async ({ page }) => {
 
 test('every button is at least 44 by 44 CSS pixels', async ({ page }) => {
   await open(page);
-  for (const button of await page.getByRole('button').all()) {
+  // Compact controls have their own, smaller minimum (below).
+  for (const button of await page.locator('section:not(#compact)').getByRole('button').all()) {
     const box = await button.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('every compact control is at least 36 by 36 CSS pixels', async ({ page }) => {
+  await open(page);
+  const buttons = await page.locator('#compact').getByRole('button').all();
+  expect(buttons.length).toBeGreaterThan(0);
+  for (const button of buttons) {
+    const box = await button.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(36);
+    expect(box?.width).toBeGreaterThanOrEqual(36);
   }
 });
 

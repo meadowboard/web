@@ -8,14 +8,49 @@ html {
   color: var(--mb-color-text);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'ss01', 'cv11';
 }
 
 body {
   margin: 0;
+  background-color: var(--mb-color-bg);
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-family: var(--mb-font-display);
+  font-weight: 720;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
 }
 
 a {
   color: var(--mb-color-link);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+code,
+kbd,
+samp {
+  font-family: var(--mb-font-mono);
+}
+
+::selection {
+  background-color: var(--mb-color-highlight);
+  color: var(--mb-color-on-highlight);
 }
 
 :focus-visible {
