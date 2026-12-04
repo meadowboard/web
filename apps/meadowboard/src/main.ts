@@ -11,6 +11,15 @@ import { createI18n, loadMessages, negotiateLocale } from './i18n/index.ts';
 import { preferredLocale, usePreferences } from './preferences.ts';
 import { registerServiceWorker } from './pwa.ts';
 import { createAppRouter } from './router.ts';
+import SignInView from './connection/SignInView.vue';
+import {
+  accountDatabase,
+  connect,
+  planStart,
+  probeServer,
+  rememberAccount,
+  type Me,
+} from './connection/server.ts';
 import { openDemoEngine, openLocalEngine } from './workspace/local.ts';
 import { createWorkspace } from './workspace/index.ts';
 
@@ -21,16 +30,45 @@ const requested = new URLSearchParams(location.search).get('locale');
 const locale = requested
   ? negotiateLocale([requested])
   : preferredLocale(preferences, navigator.languages);
-// `vp build --mode demo` (`pnpm demo`) starts with sample data; other builds leave it out.
-const openEngine = import.meta.env.MODE === 'demo' ? openDemoEngine : openLocalEngine;
-const [messages, engine] = await Promise.all([loadMessages(locale), openEngine()]);
+// `vp build --mode demo` (`pnpm demo`) starts with sample data and no server. Otherwise the app
+// asks the server who is signed in: it then syncs that account, shows sign-in, or, without a
+// server, keeps data on this device only.
+const demo = import.meta.env.MODE === 'demo';
+const [messages, plan] = await Promise.all([
+  loadMessages(locale),
+  demo ? undefined : probeServer().then((state) => planStart(state, location.host)),
+]);
 
 document.documentElement.lang = locale;
+const i18n = createI18n({ locale, messages });
 
-createApp(App)
-  .use(createI18n({ locale, messages }))
-  .use(createWorkspace(engine))
-  .use(createAppRouter())
-  .mount('#app');
+if (plan?.kind === 'sign-in') {
+  createApp(SignInView, {
+    onSignedIn: (me: Me) => {
+      rememberAccount({ host: location.host, actorId: me.actor.id });
+      location.reload();
+    },
+  })
+    .use(i18n)
+    .mount('#app');
+} else {
+  const engine = demo
+    ? await openDemoEngine()
+    : plan?.kind === 'account'
+      ? await openLocalEngine({
+          database: accountDatabase(plan.account),
+          actorId: plan.account.actorId,
+        })
+      : await openLocalEngine();
+  if (plan?.kind === 'account') {
+    // A rejected session (signed out elsewhere, or expired) goes back to sign-in.
+    await connect(engine, {
+      onStatus: (status) => {
+        if (status === 'unauthorized') location.reload();
+      },
+    });
+  }
+  createApp(App).use(i18n).use(createWorkspace(engine)).use(createAppRouter()).mount('#app');
+}
 
 registerServiceWorker();
