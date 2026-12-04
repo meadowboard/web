@@ -34,38 +34,72 @@ describe.each(THEMES)('$theme theme', ({ theme, text }) => {
     expect(Object.keys(t).sort()).toEqual(Object.keys(themeTokens('light')).sort());
   });
 
-  it.each([
-    ['text', 'bg'],
-    ['text', 'surface'],
-    ['text-muted', 'bg'],
-    ['text-muted', 'surface'],
-    ['text', 'raised'],
-    ['text-muted', 'raised'],
+  const surfaces = ['ground', 'bg', 'raised', 'overlay', 'sunken', 'hover', 'pressed', 'selected'];
+  const textPairs: [string, string][] = [
+    ...['text', 'text-muted', 'text-subtle'].flatMap((fg) =>
+      surfaces.map((bg): [string, string] => [fg, bg]),
+    ),
     ['link', 'bg'],
     ['link', 'raised'],
     ['danger', 'bg'],
-    ['danger', 'surface'],
+    ['danger', 'raised'],
+    ['danger', 'danger-soft'],
     ['on-accent', 'accent'],
     ['on-accent', 'accent-hover'],
-    ['danger', 'danger-surface'],
     ['on-highlight', 'highlight'],
+    ['on-highlight', 'highlight-hover'],
+    ['on-danger-solid', 'danger-solid'],
     ['on-person', 'person'],
     ['on-agent', 'agent'],
     ['on-app', 'app'],
-  ])(`%s on %s reaches ${text}:1`, (fg, bg) => {
+    ...['person', 'agent', 'app'].flatMap((kind): [string, string][] => [
+      [`${kind}-text`, 'bg'],
+      [`${kind}-text`, 'raised'],
+      [`${kind}-text`, `${kind}-soft`],
+    ]),
+  ];
+
+  it.each(textPairs)(`%s on %s reaches ${text}:1`, (fg, bg) => {
     expect(contrast(t[fg] ?? '', t[bg] ?? '')).toBeGreaterThanOrEqual(text);
   });
 
-  it.each([
-    ['border', 'bg'],
-    ['focus', 'bg'],
-    ['accent', 'bg'],
-    ['border', 'raised'],
-    ['focus', 'raised'],
-    ['focus', 'surface'],
-    // The focus ring is drawn with an offset, so it sits on the background, not on the control.
-  ])('%s against %s reaches 3:1 for non-text contrast', (fg, bg) => {
+  // Marks a person has to find: field edges, the focus ring (drawn with an offset, so it sits on
+  // the surface rather than the control), lime control edges, proposal outlines, status glyphs.
+  const markPairs: [string, string][] = [
+    ...['border', 'focus', 'accent', 'status-fill', 'status-idle', 'status-track'].flatMap((fg) =>
+      ['ground', 'bg', 'raised', 'sunken'].map((bg): [string, string] => [fg, bg]),
+    ),
+    ['highlight-edge', 'bg'],
+    ['highlight-edge', 'raised'],
+    ['agent-line', 'bg'],
+    ['agent-line', 'raised'],
+    ['person', 'bg'],
+    ['app', 'bg'],
+  ];
+
+  it.each(markPairs)('%s against %s reaches 3:1 for non-text contrast', (fg, bg) => {
     expect(contrast(t[fg] ?? '', t[bg] ?? '')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('tunes every label swatch to 3:1 on the surfaces it sits on', () => {
+    const block = css.match(new RegExp(`\\[data-theme='${theme}'\\][^{]*\\{([^}]*)\\}`))?.[1] ?? '';
+    const swatches = [...block.matchAll(/--mb-label-([\w-]+):\s*(#[0-9a-f]{6})/gi)];
+    expect(swatches.map((m) => m[1])).toEqual([
+      'gray',
+      'red',
+      'orange',
+      'yellow',
+      'green',
+      'teal',
+      'blue',
+      'purple',
+      'pink',
+    ]);
+    for (const [, , hex] of swatches) {
+      for (const bg of ['bg', 'raised', 'ground']) {
+        expect(contrast(hex ?? '', t[bg] ?? '')).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 
   it('matches its prefers-color-scheme / prefers-contrast block', () => {
