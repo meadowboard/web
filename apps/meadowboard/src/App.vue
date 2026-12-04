@@ -123,9 +123,32 @@ useRouter().afterEach(async (to, from) => {
 
 .app-shell {
   display: grid;
+  grid-template-areas: 'sidebar main';
   grid-template-columns: 14rem minmax(0, 1fr);
   min-block-size: 100vh;
   min-block-size: 100dvh;
+}
+
+.app-header {
+  grid-area: sidebar;
+}
+
+.app-main {
+  grid-area: main;
+}
+
+/*
+ * Sidebar at the inline end (a preference). Only the visual order changes: the DOM, and so
+ * the reading and Tab order, stays navigation first, after the skip link.
+ */
+:root[data-sidebar='end'] .app-shell {
+  grid-template-areas: 'main sidebar';
+  grid-template-columns: minmax(0, 1fr) 14rem;
+}
+
+:root[data-sidebar='end'] .app-header {
+  border-inline-start: 1px solid var(--mb-color-hairline);
+  border-inline-end: 0;
 }
 
 .app-header {
@@ -271,6 +294,11 @@ useRouter().afterEach(async (to, from) => {
 
 /* Narrow screens: the sidebar becomes a top bar and the project list moves to its page. */
 @media (width < 60rem) {
+  /* The sidebar becomes a bar across the top, so the side preference doesn't apply. */
+  :root[data-sidebar='end'] .app-header {
+    border-inline-start: 0;
+  }
+
   .app-shell {
     display: block;
   }

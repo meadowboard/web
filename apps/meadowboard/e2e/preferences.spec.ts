@@ -73,6 +73,63 @@ test('comfortable density makes the targets 44px, compact 28px', async ({ page }
   expect(await newProject()).toBeGreaterThanOrEqual(44);
 });
 
+test('motion off removes transitions; reduced keeps them short', async ({ page }) => {
+  await openPreferences(page);
+  const motion = page.getByRole('group', { name: 'Motion' });
+  await expect(motion).toHaveAccessibleDescription(/Reduced keeps only short fades/);
+  const transition = () =>
+    page
+      .getByRole('button', { name: 'Go to…' })
+      .evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration) * 1000);
+
+  await motion.getByRole('radio', { name: 'Off' }).check();
+  await expect(html(page)).toHaveAttribute('data-motion', 'off');
+  expect(await transition()).toBe(0);
+
+  await motion.getByRole('radio', { name: 'Reduced' }).check();
+  await expect(html(page)).toHaveAttribute('data-motion', 'reduced');
+  expect(await transition()).toBeLessThan(1);
+
+  await motion.getByRole('radio', { name: 'System' }).check();
+  await expect(html(page)).not.toHaveAttribute('data-motion');
+});
+
+test('keyboard only: move the sidebar to the right; Tab order stays navigation first', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openPreferences(page);
+  const sidebar = page.getByRole('group', { name: 'Sidebar' });
+  await sidebar.getByRole('radio', { name: 'Left' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(sidebar.getByRole('radio', { name: 'Right' })).toBeChecked();
+  await expect(html(page)).toHaveAttribute('data-sidebar', 'end');
+
+  const nav = await page.getByRole('navigation', { name: 'Main' }).boundingBox();
+  const main = await page.getByRole('main').boundingBox();
+  expect(nav && main && nav.x > main.x).toBe(true);
+
+  // The skip link, then the sidebar's controls: the reading order is unchanged.
+  await page.reload();
+  await expect(html(page)).toHaveAttribute('data-sidebar', 'end');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Go to…' })).toBeFocused();
+  await expectNoAxeViolations(page);
+});
+
+test('in right-to-left the sidebar starts on the right', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openPreferences(page);
+  await page.evaluate(() => {
+    document.documentElement.dir = 'rtl';
+  });
+  const nav = await page.getByRole('navigation', { name: 'Main' }).boundingBox();
+  const main = await page.getByRole('main').boundingBox();
+  expect(nav && main && nav.x > main.x).toBe(true);
+});
+
 test('keyboard only: switch the language, and the whole interface follows', async ({ page }) => {
   await openPreferences(page);
   const select = page.getByRole('combobox', { name: 'Language of the interface' });

@@ -59,6 +59,8 @@ describe('readPreferences and writePreferences', () => {
       theme: 'dark',
       contrast: 'more',
       density: 'comfortable',
+      motion: 'off',
+      sidebar: 'end',
       language: 'cs',
     };
     writePreferences(storage, chosen);
@@ -88,13 +90,20 @@ describe('preferredLocale', () => {
 });
 
 describe('applyAppearance', () => {
-  it('sets and clears data-theme and data-density', () => {
+  it('sets and clears data-theme, data-density, data-motion and data-sidebar', () => {
     const root = document.createElement('html');
-    applyAppearance({ ...DEFAULT_PREFERENCES, theme: 'dark', density: 'compact' }, root);
+    applyAppearance(
+      { ...DEFAULT_PREFERENCES, theme: 'dark', density: 'compact', motion: 'off', sidebar: 'end' },
+      root,
+    );
     expect(root.dataset.theme).toBe('dark');
     expect(root.dataset.density).toBe('compact');
+    expect(root.dataset.motion).toBe('off');
+    expect(root.dataset.sidebar).toBe('end');
     applyAppearance(DEFAULT_PREFERENCES, root);
     expect(root.dataset.theme).toBeUndefined();
     expect(root.dataset.density).toBeUndefined();
+    expect(root.dataset.motion).toBeUndefined();
+    expect(root.dataset.sidebar).toBeUndefined();
   });
 });

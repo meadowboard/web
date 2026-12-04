@@ -10,12 +10,16 @@ describe('PreferencesView', () => {
     resetPreferencesForTests();
     delete root.dataset.theme;
     delete root.dataset.density;
+    delete root.dataset.motion;
+    delete root.dataset.sidebar;
   });
 
   afterEach(() => {
     resetPreferencesForTests();
     delete root.dataset.theme;
     delete root.dataset.density;
+    delete root.dataset.motion;
+    delete root.dataset.sidebar;
   });
 
   it('is reached from the main navigation and names each group of choices', async () => {
@@ -26,13 +30,21 @@ describe('PreferencesView', () => {
       'Theme',
       'Contrast',
       'Density',
+      'Motion',
+      'Sidebar',
     ]);
     expect(wrapper.get('header nav a[href="/preferences"]').attributes('aria-current')).toBe(
       'page',
     );
     // Every choice starts by following the system.
     const checked = wrapper.findAll<HTMLInputElement>('main input[type="radio"]:checked');
-    expect(checked.map((input) => input.element.value)).toEqual(['system', 'system', 'system']);
+    expect(checked.map((input) => input.element.value)).toEqual([
+      'system',
+      'system',
+      'system',
+      'system',
+      'start',
+    ]);
     wrapper.unmount();
   });
 
@@ -49,8 +61,25 @@ describe('PreferencesView', () => {
       theme: 'dark',
       contrast: 'more',
       density: 'comfortable',
+      motion: 'system',
+      sidebar: 'start',
       language: 'system',
     });
+    wrapper.unmount();
+  });
+
+  it('sets motion and the sidebar side, and names the sides left and right', async () => {
+    const { wrapper } = await mountApp({ path: '/preferences' });
+    const sides = wrapper.findAll('main input[name$="-sidebar"]');
+    expect(sides.map((input) => input.element.parentElement?.textContent?.trim())).toEqual([
+      'Left',
+      'Right',
+    ]);
+    await wrapper.get('main input[type="radio"][value="off"]').setValue(true);
+    await wrapper.get('main input[type="radio"][value="end"]').setValue(true);
+    await flush();
+    expect(root.dataset.motion).toBe('off');
+    expect(root.dataset.sidebar).toBe('end');
     wrapper.unmount();
   });
 
