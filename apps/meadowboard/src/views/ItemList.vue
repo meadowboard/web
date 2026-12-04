@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { MbIcon } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { announce, MbIcon, MbMenuButton } from '@meadowboard/ui';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import type { Actor, Item, Label, Project, Status } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
+import { stepMove, type ItemMove, type MoveStep } from './list-moves.ts';
 import BlockedNote from './BlockedNote.vue';
 import LabelChips from './LabelChips.vue';
 import PriorityMark from './PriorityMark.vue';
@@ -33,6 +34,14 @@ const props = defineProps<{
   blockersOf: (item: Item) => string[];
   /** Open every group, such as while the list is filtered, so no match is folded away. */
   expandAll?: boolean;
+  /**
+   * Moves an item to another place in the manual order. Without it, rows can't be moved (an
+   * archived project).
+   */
+  move?: (move: ItemMove) => Promise<void>;
+  /** The name of the field the list is sorted by, if any: rows can then only be moved after
+   * switching back to the manual order. */
+  sortedBy?: string;
 }>();
 const emit = defineEmits<{ toggle: [item: Item, checked: boolean] }>();
 
@@ -90,6 +99,50 @@ const assignee = (item: Item) =>
 
 const root = ref<HTMLElement>();
 
+const STEPS: readonly MoveStep[] = ['top', 'up', 'down', 'bottom'];
+const groupOf = (item: Item) => groups.value.find((g) => g.items.some((i) => i.id === item.id));
+
+/** The row's menu: moves that can't go further are unavailable, and all are while sorted. */
+function menuItems(item: Item) {
+  const group = groupOf(item)?.items ?? [];
+  return STEPS.map((step) => ({
+    id: step,
+    label: t(`items.move.${step}`),
+    disabled: Boolean(props.sortedBy) || !stepMove(group, item, step),
+  }));
+}
+
+/** Runs a move, then puts focus back on the moved item's title, wherever its row went. */
+async function moveBy(item: Item, step: MoveStep) {
+  if (!props.move) return;
+  if (props.sortedBy) {
+    announce(t('items.move.sorted', { column: props.sortedBy }));
+    return;
+  }
+  const group = groupOf(item);
+  const move = group && stepMove(group.items, item, step);
+  if (!move) {
+    announce(
+      t(step === 'up' || step === 'top' ? 'items.move.atTop' : 'items.move.atBottom', {
+        group: statusName(i18n, group?.status),
+      }),
+    );
+    return;
+  }
+  const hadFocus = root.value?.contains(document.activeElement);
+  await props.move(move);
+  await nextTick();
+  if (hadFocus) titleOf(item.id)?.focus();
+}
+
+function titleOf(id: string) {
+  return root.value?.querySelector<HTMLAnchorElement>(`li.row[data-item-id="${id}"] a.title`);
+}
+
+function onMenu(item: Item, step: string) {
+  void moveBy(item, step as MoveStep);
+}
+
 function titleLinks(): HTMLAnchorElement[] {
   return [...(root.value?.querySelectorAll<HTMLAnchorElement>('a.title') ?? [])].filter(
     (link) => !link.closest('[hidden]'),
@@ -98,9 +151,19 @@ function titleLinks(): HTMLAnchorElement[] {
 
 /** Moves focus from one title to another: J/K or the arrow keys, and Home/End. */
 function onKeydown(event: KeyboardEvent) {
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
   const target = event.target as HTMLElement;
-  if (!target.closest('li.row')) return;
+  const row = target.closest<HTMLElement>('li.row');
+  if (!row) return;
+  // Alt+Up/Down moves the row one place, with Shift to the top or bottom of its group.
+  if (event.altKey && !event.ctrlKey && !event.metaKey && /^Arrow(Up|Down)$/.test(event.key)) {
+    const item = props.items.find((i) => i.id === row.dataset.itemId);
+    if (!item || !props.move) return;
+    event.preventDefault();
+    const up = event.key === 'ArrowUp';
+    void moveBy(item, event.shiftKey ? (up ? 'top' : 'bottom') : up ? 'up' : 'down');
+    return;
+  }
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   const onTitle = target.matches('a.title');
   const links = titleLinks();
   const current = links.indexOf(target.closest('li.row')!.querySelector('a.title')!);
@@ -168,6 +231,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           :key="item.id"
           class="row"
           :class="{ selected: selected.has(item.id), closed: closed(item) }"
+          :data-item-id="item.id"
         >
           <span class="slot select-slot">
             <input
@@ -209,6 +273,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
                 t('items.labels.more', { count: labelsOf(item).length - 2 })
               }}</span>
             </span>
+            <MbMenuButton
+              v-if="move"
+              class="row-menu"
+              :items="menuItems(item)"
+              variant="quiet"
+              align="end"
+              @select="onMenu(item, $event)"
+            >
+              <MbIcon name="more" />
+              <span class="mb-visually-hidden">{{
+                t('items.row.more', { item: reference(item) ?? item.title })
+              }}</span>
+            </MbMenuButton>
             <span class="slot assignee">
               <ActorAvatar v-if="assignee(item)" :actor="assignee(item)!" size="sm" />
               <span v-else class="unassigned" aria-hidden="true"></span>
@@ -311,6 +388,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .row:hover {
   background-color: var(--mb-color-hover);
+}
+
+/* A row with focus, such as an open menu, sits above the rows after it. */
+.row:focus-within {
+  z-index: 2;
+}
+
+/* The row menu shows on hover or focus for fine pointers, and always on touch. */
+@media (hover: hover) and (pointer: fine) {
+  .row:not(:hover, :focus-within) .row-menu {
+    opacity: 0;
+  }
 }
 
 .row.selected {

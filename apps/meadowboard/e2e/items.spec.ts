@@ -30,7 +30,7 @@ test('a project lists its items grouped by status, with done work folded', async
     'Write the landing page copy',
   ]);
   await expect(itemRow(page, 'Write the landing page copy')).toHaveText(
-    /High\s*WEB-1\s*In progress\s*Write the landing page copy\s*Copy\s*Launch blocker\s*Unassigned/,
+    /High\s*WEB-1\s*In progress\s*Write the landing page copy\s*Copy\s*Launch blocker\s*More for WEB-1\s*Unassigned/,
   );
   await expect(itemRow(page, 'Draft the privacy notice')).toContainText('Not yet numbered');
 
@@ -229,4 +229,50 @@ test('keyboard only: undo a bulk change from its toast or with Ctrl+Z', async ({
   await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Medium');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('[data-mb-live="polite"]')).toHaveText('Nothing to undo.');
+});
+
+test('keyboard only: reorder an item with Alt+arrows, then undo it', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const contact = page.getByRole('link', { name: 'Set up the contact form' });
+  await contact.focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(itemTitles(page)).toHaveText([
+    'Draft the privacy notice',
+    'Set up the contact form',
+    'Pick the hero illustration',
+    'Write the landing page copy',
+  ]);
+  await expect(contact).toBeFocused();
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText(
+    'Moved WEB-3 to the top of To do.',
+  );
+  await page.reload();
+  await expect(itemTitles(page).nth(1)).toHaveText('Set up the contact form');
+  await page.getByRole('link', { name: 'Set up the contact form' }).focus();
+  await page.keyboard.press('Alt+Shift+ArrowDown');
+  await expect(itemTitles(page).nth(2)).toHaveText('Set up the contact form');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(itemTitles(page).nth(1)).toHaveText('Set up the contact form');
+});
+
+test('single pointer: reorder an item from its row menu', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const row = itemRow(page, 'Pick the hero illustration');
+  await row.hover();
+  const more = row.getByRole('button', { name: 'More for WEB-2' });
+  await more.click();
+  await expect(page.getByRole('menuitem', { name: 'Move up' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await expectNoAxeViolations(page);
+  await page.getByRole('menuitem', { name: 'Move down' }).click();
+  await expect(itemTitles(page).nth(2)).toHaveText('Pick the hero illustration');
+  await expect(page.getByRole('region', { name: 'Notifications' })).toContainText(
+    'Moved WEB-2 after WEB-3 in To do.',
+  );
 });

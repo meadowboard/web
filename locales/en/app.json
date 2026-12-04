@@ -437,5 +437,15 @@
   "toast.close": "Close",
   "undo.action": "Undo",
   "undo.done": "Undone.",
-  "undo.nothing": "Nothing to undo."
+  "undo.nothing": "Nothing to undo.",
+  "items.row.more": "More for {item}",
+  "items.move.top": "Move to top",
+  "items.move.up": "Move up",
+  "items.move.down": "Move down",
+  "items.move.bottom": "Move to bottom",
+  "items.move.sorted": "Sorted by {column}. Switch to manual order to reorder.",
+  "items.move.atTop": "Already at the top of {group}.",
+  "items.move.atBottom": "Already at the bottom of {group}.",
+  "items.move.after": "Moved {item} after {other} in {group}.",
+  "items.move.first": "Moved {item} to the top of {group}."
 }
