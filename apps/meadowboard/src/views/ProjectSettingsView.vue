@@ -3,7 +3,7 @@ import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import { useEngine, useRecords, type Label, type Project } from '../workspace/index.ts';
+import { useEngine, useRecords, type Label, type Project, type Team } from '../workspace/index.ts';
 import LabelDialog from './LabelDialog.vue';
 import ProjectCycles from './ProjectCycles.vue';
 import ProjectStatuses from './ProjectStatuses.vue';
@@ -60,6 +60,27 @@ async function saveDetails() {
   }
   name.value = newName;
   announce(t('settings.details.saved', { name: newName }));
+}
+
+const teams = useRecords<Team>('team');
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+const sortedTeams = computed(() =>
+  [...teams.value].sort((a, b) => collator.compare(a.name, b.name)),
+);
+const teamFieldId = useId();
+
+async function setTeam(event: Event) {
+  const current = project.value;
+  if (!current) return;
+  const teamId = (event.target as HTMLSelectElement).value || null;
+  if (teamId === (current.team_id ?? null)) return;
+  await engine.mutate('updateProject', { project_id: current.id, fields: { team_id: teamId } });
+  const team = teams.value.find((candidate) => candidate.id === teamId);
+  announce(
+    team
+      ? t('settings.team.set', { project: current.name, team: team.name })
+      : t('settings.team.cleared', { project: current.name }),
+  );
 }
 
 const confirmingArchive = ref(false);
@@ -144,6 +165,23 @@ async function deleteLabel() {
         />
         <MbButton v-if="!archived" type="submit">{{ t('settings.details.save') }}</MbButton>
       </form>
+      <div class="team-field">
+        <label :for="teamFieldId">{{ t('settings.team.label') }}</label>
+        <select
+          :id="teamFieldId"
+          :value="project.team_id ?? ''"
+          :disabled="archived"
+          :aria-describedby="`${teamFieldId}-help`"
+          data-project-team
+          @change="setTeam"
+        >
+          <option value="">{{ t('settings.team.none') }}</option>
+          <option v-for="team in sortedTeams" :key="team.id" :value="team.id">
+            {{ team.name }}
+          </option>
+        </select>
+        <p :id="`${teamFieldId}-help`" class="team-help">{{ t('settings.team.help') }}</p>
+      </div>
     </section>
     <ProjectStatuses :project="project" :read-only="archived" />
     <section ref="section" class="labels" aria-labelledby="settings-labels">
@@ -227,6 +265,33 @@ async function deleteLabel() {
 </template>
 
 <style scoped>
+.team-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mb-space-1);
+  margin-block-start: var(--mb-space-5);
+}
+
+.team-field label {
+  font-weight: 600;
+}
+
+.team-field select {
+  min-inline-size: min(20rem, 100%);
+}
+
+.team-field select:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+.team-help {
+  margin: 0;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
 section + section {
   margin-block-start: var(--mb-space-6);
 }

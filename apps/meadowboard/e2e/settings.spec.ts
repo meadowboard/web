@@ -283,3 +283,19 @@ test('the new cycle dialog has no axe violations', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'New cycle' })).toBeVisible();
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: move the project into a team, and it survives a reload', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, [
+    ...SAMPLE_WORKSPACE,
+    { kind: 'team', record: { id: 't1', key: 'WEB', name: 'Web', member_actor_ids: [] } },
+  ]);
+  await page.goto('/projects/WEB/settings');
+  const team = page.getByRole('combobox', { name: 'Team' });
+  await expect(team).toHaveValue('');
+  await team.focus();
+  await team.selectOption({ label: 'Web' });
+  await expect(page.getByRole('status')).toHaveText('Moved Website to the team Web.');
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Team' })).toHaveValue('t1');
+});

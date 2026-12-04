@@ -66,6 +66,42 @@ describe('projectEffects', () => {
     });
   });
 
+  it('updateProject sets the team, lead, description and features too', () => {
+    const view: Tables = new Map();
+    putRecord(view, 'project', { id: 'p1', name: 'Web', team_id: null, version: 1 });
+    projectEffects.updateProject!(
+      view,
+      {
+        project_id: 'p1',
+        fields: {
+          team_id: 't1',
+          lead_actor_id: 'a1',
+          description_md: 'The site',
+          features: ['releases'],
+        },
+      },
+      context,
+    );
+    expect(getRecord(view, 'project', 'p1')).toEqual({
+      id: 'p1',
+      name: 'Web',
+      team_id: 't1',
+      lead_actor_id: 'a1',
+      description_md: 'The site',
+      features: ['releases'],
+      version: 1,
+    });
+    projectEffects.updateProject!(view, { project_id: 'p1', fields: { team_id: null } }, context);
+    expect(getRecord(view, 'project', 'p1')?.team_id).toBeNull();
+  });
+
+  it('updateProject ignores fields the spec does not allow', () => {
+    const view: Tables = new Map();
+    putRecord(view, 'project', { id: 'p1', key: 'WEB', version: 1 });
+    projectEffects.updateProject!(view, { project_id: 'p1', fields: { key: 'NEW' } }, context);
+    expect(getRecord(view, 'project', 'p1')?.key).toBe('WEB');
+  });
+
   it('archiveProject sets archived_at to the time the mutation was issued, once', () => {
     const view: Tables = new Map();
     putRecord(view, 'project', { id: 'p1', archived_at: null, version: 2 });

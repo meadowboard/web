@@ -28,7 +28,9 @@ export const projectEffects: Record<string, OptimisticEffect> = {
     if ('name' in fields) {
       change.name = typeof fields.name === 'string' ? fields.name.trim() : fields.name;
     }
-    if ('visibility' in fields) change.visibility = fields.visibility;
+    for (const name of ['visibility', 'description_md', 'lead_actor_id', 'team_id', 'features']) {
+      if (name in fields) change[name] = fields[name];
+    }
     putRecord(view, 'project', { ...project, ...change });
   },
 
