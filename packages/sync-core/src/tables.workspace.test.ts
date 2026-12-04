@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { snapshotRecords } from './engine.ts';
 import type { SyncEvent } from './protocol.ts';
-import { applyEvent, FAVORITES, getRecord, listRecords, putRecord, type Tables } from './tables.ts';
+import {
+  applyEvent,
+  FAVORITES,
+  getRecord,
+  listRecords,
+  PREFERENCES,
+  putRecord,
+  type Tables,
+} from './tables.ts';
 
 function event(
   partial: Partial<SyncEvent> & Pick<SyncEvent, 'seq' | 'type' | 'subject'>,
@@ -156,6 +164,41 @@ describe('teams, views, releases and favourites', () => {
     expect(getRecord(tables, FAVORITES.kind, FAVORITES.id)).toEqual({
       id: 'favorites',
       list: [{ kind: 'view', id: 'v3' }],
+    });
+  });
+
+  it('keeps the synced preferences from the snapshot and preferences.changed', () => {
+    const values = { theme: 'dark', contrast: 'system', density: 'compact', language: 'system' };
+    const records = snapshotRecords({
+      seq: 1,
+      projects: [],
+      statuses: [],
+      labels: [],
+      cycles: [],
+      preferences: values,
+      items: [],
+      item_links: [],
+      comments: [],
+      attachments: [],
+      actors: [],
+    });
+    expect(records).toContainEqual({
+      kind: PREFERENCES.kind,
+      record: { id: PREFERENCES.id, values },
+    });
+    const tables = seeded();
+    applyEvent(
+      tables,
+      event({
+        seq: 1,
+        type: 'preferences.changed',
+        subject: { kind: 'actor', id: 'a' },
+        payload: { preferences: { ...values, theme: 'light' } },
+      }),
+    );
+    expect(getRecord(tables, PREFERENCES.kind, PREFERENCES.id)).toEqual({
+      id: 'preferences',
+      values: { ...values, theme: 'light' },
     });
   });
 });
