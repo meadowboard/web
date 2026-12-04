@@ -19,6 +19,7 @@ test('keyboard only: open with the shortcut, find an item by ID and go to it', a
   await expect(field).toBeFocused();
   await expect(dialog.getByRole('option')).toHaveText([
     'For you Page',
+    'Inbox Page',
     'Projects Page',
     'Teams Page',
     'People and agents Page',

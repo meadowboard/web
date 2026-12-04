@@ -77,6 +77,55 @@ test('keyboard only: what was opened shows on For you and first in the palette',
   await expectNoAxeViolations(page);
 });
 
+test('proposals waiting for review come first, and the sidebar counts unread', async ({ page }) => {
+  await openApp(page, 'en', '/');
+  const now = new Date().toISOString();
+  await seedLocalData(page, [
+    ...WORKSPACE,
+    {
+      kind: 'proposal',
+      record: {
+        id: 'pr1',
+        item_id: 'i3',
+        proposer_actor_id: 'a2',
+        mutation: { name: 'setStatus', version: 1, args: {} },
+        status: 'open',
+        created_at: now,
+        version: 1,
+      },
+    },
+    {
+      kind: 'notification',
+      record: {
+        id: 'n1',
+        reason: 'review_requested',
+        event: {
+          type: 'proposal.created',
+          actor: { id: 'a2', kind: 'agent' },
+          subject: { kind: 'proposal', id: 'pr1' },
+          occurred_at: now,
+        },
+        item_id: 'i3',
+        created_at: now,
+        read_at: null,
+        version: 1,
+      },
+    },
+  ]);
+  const review = page.getByRole('region', { name: 'Waiting for your review' });
+  await expect(review.getByRole('link')).toHaveText([
+    'Change the status of Set up the contact form',
+  ]);
+  await expect(review).toContainText('Proposed by Triage bot');
+  const inbox = page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: /^Inbox/ });
+  await expect(inbox).toHaveAccessibleName(/Inbox\s*1 unread/);
+  await expectNoAxeViolations(page);
+  await review.getByRole('link').click();
+  await expect(page).toHaveURL(/\/inbox$/);
+});
+
 test('the sidebar links to teams and to people and agents', async ({ page }) => {
   await openApp(page);
   const nav = page.getByRole('navigation', { name: 'Main' });

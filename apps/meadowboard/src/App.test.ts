@@ -29,6 +29,7 @@ describe('App shell', () => {
     expect(document.title).toBe('For you · Meadowboard');
     expect(wrapper.findAll('header nav > ul a').map((link) => link.text())).toEqual([
       'For you',
+      'Inbox',
       'Projects',
       'Search',
     ]);

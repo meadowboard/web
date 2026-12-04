@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { routeOfView, useRecent, type RecentTarget } from '../recent.ts';
+import { useInbox } from './inbox.ts';
 import {
   compareRank,
   useEngine,
@@ -13,6 +14,7 @@ import {
   type Actor,
   type Item,
   type Project,
+  type Proposal,
   type Status,
 } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
@@ -84,6 +86,21 @@ const recent = computed(() => {
 
 const VIEW_ICONS = { list: 'layout-list', board: 'layout-board', backlog: 'inbox' } as const;
 
+/** Changes agents proposed that wait for a decision: the most urgent thing on the page. */
+const { proposals } = useInbox();
+const REVIEW_LIMIT = 5;
+const itemById = computed(() => new Map(items.value.map((item) => [item.id, item])));
+const actorName = (actorId: string | null | undefined) =>
+  (actorId && actorById.value.get(actorId)?.display_name) || t('inbox.someone');
+function changeText(proposal: Proposal): string {
+  const title = proposal.mutation.args.title;
+  return t('inbox.review.change', {
+    name: proposal.mutation.name,
+    item: (proposal.item_id && itemById.value.get(proposal.item_id)?.title) || t('inbox.anItem'),
+    title: typeof title === 'string' ? title : '',
+  });
+}
+
 /** What the person opened lately on this device, for a quick way back. */
 const opened = useRecent(6);
 const openedLink = (visit: RecentTarget) =>
@@ -127,6 +144,30 @@ function ago(iso: string): string {
     <p class="summary">
       {{ meActor ? t('home.summary', { count: openCount }) : t('home.signedOut') }}
     </p>
+
+    <section v-if="proposals.length > 0" class="block" aria-labelledby="home-review">
+      <h2 id="home-review">{{ t('home.review') }}</h2>
+      <ul class="rows">
+        <li v-for="proposal in proposals.slice(0, REVIEW_LIMIT)" :key="proposal.id" class="row">
+          <MbIcon name="review" class="review-icon" />
+          <RouterLink class="title" :to="{ name: 'inbox' }">{{ changeText(proposal) }}</RouterLink>
+          <span class="where">{{
+            proposal.on_behalf_of_actor_id
+              ? t('inbox.review.byOnBehalf', {
+                  proposer: actorName(proposal.proposer_actor_id),
+                  principal: actorName(proposal.on_behalf_of_actor_id),
+                })
+              : t('inbox.review.by', { proposer: actorName(proposal.proposer_actor_id) })
+          }}</span>
+          <time class="when" :datetime="proposal.created_at">{{ ago(proposal.created_at) }}</time>
+        </li>
+      </ul>
+      <p v-if="proposals.length > REVIEW_LIMIT" class="more">
+        <RouterLink :to="{ name: 'inbox' }">{{
+          t('home.reviewMore', { count: proposals.length - REVIEW_LIMIT })
+        }}</RouterLink>
+      </p>
+    </section>
 
     <section v-if="opened.length > 0" class="block" aria-labelledby="home-opened">
       <h2 id="home-opened">{{ t('home.opened') }}</h2>
@@ -322,6 +363,16 @@ h2 {
   color: var(--mb-color-text-subtle);
   font-size: var(--mb-font-size-xs);
   white-space: nowrap;
+}
+
+.review-icon {
+  flex: none;
+  color: var(--mb-color-text-muted);
+}
+
+.more {
+  margin-block: var(--mb-space-2) 0;
+  font-size: var(--mb-font-size-sm);
 }
 
 .empty {

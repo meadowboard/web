@@ -109,6 +109,67 @@ describe('For you', () => {
     wrapper.unmount();
   });
 
+  it('lists proposals waiting for review first, linking to the inbox, and counts unread', async () => {
+    const proposal = (id: string, minutes: number) => ({
+      kind: 'proposal',
+      record: {
+        id,
+        item_id: 'i3',
+        proposer_actor_id: 'bot',
+        on_behalf_of_actor_id: 'me',
+        mutation: { name: 'setStatus', version: 1, args: {} },
+        status: 'open',
+        created_at: new Date(NOW.getTime() - minutes * 60_000).toISOString(),
+        version: 1,
+      },
+    });
+    const notification = (id: string, read_at: string | null) => ({
+      kind: 'notification',
+      record: {
+        id,
+        reason: 'assigned',
+        event: {
+          type: 'item.assigned',
+          actor: { id: 'bot', kind: 'agent' },
+          subject: { kind: 'item', id: 'i1' },
+          occurred_at: NOW.toISOString(),
+        },
+        item_id: 'i1',
+        created_at: NOW.toISOString(),
+        read_at,
+        version: 1,
+      },
+    });
+    const { wrapper } = await mountApp({
+      path: '/',
+      records: [
+        ...RECORDS,
+        ...[1, 2, 3, 4, 5, 6].map((n) => proposal(`pr${n}`, n)),
+        { ...proposal('done', 1), record: { ...proposal('done', 1).record, status: 'approved' } },
+        notification('n1', null),
+        notification('n2', null),
+        notification('n3', NOW.toISOString()),
+      ],
+      actorId: 'me',
+    });
+    const blocks = wrapper.findAll('main section h2').map((h) => h.text());
+    expect(blocks[0]).toBe('Waiting for your review');
+    const review = wrapper.get('section[aria-labelledby="home-review"]');
+    const rows = review.findAll('li');
+    expect(rows).toHaveLength(5);
+    expect(rows[0]!.get('a').text()).toBe('Change the status of Fix the form');
+    expect(rows[0]!.get('a').attributes('href')).toBe('/inbox');
+    expect(text(rows[0]!.get('.where'))).toBe('Proposed by Triage bot for Alex Novak');
+    expect(rows[0]!.get('time').text()).toBe('1 minute ago');
+    expect(text(review.get('.more a'))).toBe('1 more in the inbox');
+
+    const inbox = wrapper.findAll('header nav a').find((a) => a.attributes('href') === '/inbox')!;
+    expect(inbox.get('.nav-count').text()).toBe('2');
+    expect(inbox.get('.mb-visually-hidden').text()).toBe('2 unread');
+    expect(inbox.get('.nav-count').attributes('aria-hidden')).toBe('true');
+    wrapper.unmount();
+  });
+
   it('says when nothing is assigned', async () => {
     const { wrapper } = await mountApp({ path: '/', records: RECORDS, actorId: 'bot-2' });
     const mine = wrapper.get('section[aria-labelledby="home-mine"]');
