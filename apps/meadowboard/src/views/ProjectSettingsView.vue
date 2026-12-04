@@ -123,7 +123,7 @@ async function deleteLabel() {
 
 <template>
   <template v-if="project">
-    <ProjectHeader :project="project" />
+    <ProjectHeader :project="project" :page="t('views.settings')" />
     <section class="details" aria-labelledby="settings-details">
       <h2 id="settings-details">{{ t('settings.details.heading') }}</h2>
       <form

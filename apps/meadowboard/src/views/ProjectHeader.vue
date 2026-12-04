@@ -1,14 +1,24 @@
 <script setup lang="ts">
+import { FAVORITES } from '@meadowboard/sync-core';
+import { announce, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
-import type { Project } from '../workspace/index.ts';
+import { useEngine, useRecords, type Project } from '../workspace/index.ts';
 import { SHARED_FILTERS } from './item-filters.ts';
 import NewItemButton from './NewItemButton.vue';
 
-defineProps<{ project: Project }>();
+const props = defineProps<{
+  project: Project;
+  /**
+   * A page inside the project, such as Settings. It becomes the last crumb and the page's
+   * heading, and the project becomes a link. Without it the project name is the heading.
+   */
+  page?: string;
+}>();
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 
 // The list and the board share their search and cycle filters, so switching keeps them.
 const sharedQuery = computed(() =>
@@ -19,29 +29,104 @@ const sharedQuery = computed(() =>
     ]),
   ),
 );
+
+const projectLink = computed(() => ({
+  name: 'project',
+  params: { projectKey: props.project.key },
+}));
+
+// Favourites are personal and synced: one ordered list per person, at most 50.
+interface Favorite {
+  kind: string;
+  id: string;
+}
+const MAX_FAVORITES = 50;
+const engine = useEngine();
+const favoriteRecords = useRecords<{ id: string; list?: Favorite[] }>(FAVORITES.kind);
+const favorites = computed(
+  () => favoriteRecords.value.find((record) => record.id === FAVORITES.id)?.list ?? [],
+);
+const starred = computed(() =>
+  favorites.value.some((f) => f.kind === 'project' && f.id === props.project.id),
+);
+
+async function setStarred(on: boolean) {
+  const others = favorites.value.filter(
+    (f) => !(f.kind === 'project' && f.id === props.project.id),
+  );
+  if (on && others.length >= MAX_FAVORITES) {
+    announce(t('project.favoritesFull', { max: MAX_FAVORITES }));
+    return;
+  }
+  const list = on ? [...others, { kind: 'project', id: props.project.id }] : others;
+  await engine.mutate('setFavorites', { favorites: list });
+  announce(
+    t(on ? 'project.favoriteAdded' : 'project.favoriteRemoved', { project: props.project.name }),
+  );
+}
+
+const moreItems = computed(() => [
+  { id: 'settings', label: t('views.settings') },
+  { id: 'copy-link', label: t('project.copyLink') },
+]);
+
+async function onMore(id: string) {
+  if (id === 'settings') {
+    await router.push({ name: 'settings', params: { projectKey: props.project.key } });
+    return;
+  }
+  const url = new URL(router.resolve(projectLink.value).href, location.href).href;
+  try {
+    await navigator.clipboard.writeText(url);
+    announce(t('project.linkCopied'));
+  } catch {
+    announce(t('project.linkNotCopied'));
+  }
+}
 </script>
 
 <template>
-  <nav :aria-label="t('nav.breadcrumb')" class="breadcrumb">
-    <ol>
-      <li>
-        <RouterLink :to="{ name: 'projects' }">{{ t('projects.heading') }}</RouterLink>
-      </li>
-      <li aria-current="page">{{ project.name }}</li>
-    </ol>
-  </nav>
-  <div class="title-row">
-    <h1 tabindex="-1">{{ project.name }}</h1>
+  <div class="top-bar">
+    <nav :aria-label="t('nav.breadcrumb')" class="crumbs">
+      <ol>
+        <li>
+          <RouterLink :to="{ name: 'projects' }">{{ t('projects.heading') }}</RouterLink>
+        </li>
+        <li v-if="page">
+          <MbIcon name="chevron-end" class="separator" />
+          <RouterLink :to="projectLink">{{ project.name }}</RouterLink>
+        </li>
+        <li aria-current="page">
+          <MbIcon name="chevron-end" class="separator" />
+          <h1 tabindex="-1">{{ page ?? project.name }}</h1>
+        </li>
+      </ol>
+    </nav>
+    <MbIconButton
+      icon="star"
+      size="sm"
+      class="star"
+      :label="t('project.favorite')"
+      :pressed="starred"
+      @update:pressed="setStarred"
+    />
     <p v-if="project.archived_at" class="archived">{{ t('project.archivedBadge') }}</p>
-    <NewItemButton v-else :project="project" />
+    <div class="actions">
+      <NewItemButton v-if="!project.archived_at && !page" :project="project" />
+      <MbMenuButton :items="moreItems" variant="quiet" align="end" @select="onMore">
+        <MbIcon name="more" />
+        <span class="mb-visually-hidden">{{ t('project.more') }}</span>
+      </MbMenuButton>
+    </div>
   </div>
-  <nav :aria-label="t('views.label')" class="views">
+  <nav v-if="!page" :aria-label="t('views.label')" class="views">
     <ul>
       <li>
         <RouterLink
           :to="{ name: 'project', params: { projectKey: project.key }, query: sharedQuery }"
           exact-active-class="current"
         >
+          <MbIcon name="layout-list" />
           {{ t('views.list') }}
         </RouterLink>
       </li>
@@ -50,15 +135,8 @@ const sharedQuery = computed(() =>
           :to="{ name: 'board', params: { projectKey: project.key }, query: sharedQuery }"
           exact-active-class="current"
         >
+          <MbIcon name="layout-board" />
           {{ t('views.board') }}
-        </RouterLink>
-      </li>
-      <li>
-        <RouterLink
-          :to="{ name: 'settings', params: { projectKey: project.key } }"
-          exact-active-class="current"
-        >
-          {{ t('views.settings') }}
         </RouterLink>
       </li>
     </ul>
@@ -66,58 +144,108 @@ const sharedQuery = computed(() =>
 </template>
 
 <style scoped>
-.title-row {
+/*
+ * The top bar holds where you are (the breadcrumb, whose last crumb is the page heading) and
+ * what you can do here. It sticks to the top so both stay in reach while the work scrolls.
+ */
+.top-bar {
+  position: sticky;
+  z-index: 2;
+  inset-block-start: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mb-space-3) var(--mb-space-4);
-  margin-block-end: var(--mb-space-5);
+  gap: var(--mb-space-2) var(--mb-space-3);
+  box-sizing: border-box;
+  min-block-size: var(--mb-top-bar-height);
+  /* Spans the main area edge to edge; the page gutter comes from App.vue. */
+  margin-block: calc(-1 * var(--mb-page-gutter-block)) var(--mb-space-3);
+  margin-inline: calc(-1 * var(--mb-page-gutter));
+  padding-inline: var(--mb-page-gutter);
+  border-block-end: 1px solid var(--mb-color-hairline);
+  background-color: var(--mb-color-bg);
 }
 
-.title-row h1 {
-  margin: 0;
-  margin-inline-end: auto;
-  overflow-wrap: anywhere;
+.crumbs {
+  flex: 0 1 auto;
+  min-inline-size: 0;
 }
 
-.archived {
-  margin: 0;
-  padding-block: var(--mb-space-1);
-  padding-inline: var(--mb-space-3);
-  border: 1px dashed var(--mb-color-border);
-  border-radius: var(--mb-radius-pill);
-  color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-sm);
-  font-weight: 600;
+/* A starred project's star is filled, so the state shows in the shape too. */
+.top-bar :deep(.star[aria-pressed='true'] .mb-icon) {
+  fill: currentcolor;
 }
 
-.breadcrumb ol {
+.crumbs ol {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mb-space-2);
-  margin: 0 0 var(--mb-space-2);
+  align-items: center;
+  gap: var(--mb-space-1);
+  margin: 0;
   padding: 0;
   list-style: none;
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
 }
 
-.breadcrumb li + li::before {
-  content: '/';
-  margin-inline-end: var(--mb-space-2);
-  color: var(--mb-color-border);
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  min-inline-size: 0;
 }
 
-.breadcrumb a {
+.crumbs a {
+  border-radius: var(--mb-radius-xs);
   color: var(--mb-color-text-muted);
+  text-decoration: none;
 }
 
-.breadcrumb a:hover {
+@media (hover: hover) {
+  .crumbs a:hover {
+    color: var(--mb-color-text);
+    text-decoration: underline;
+  }
+}
+
+.separator {
+  --mb-icon-size: 0.875rem;
+
+  color: var(--mb-color-text-subtle);
+}
+
+/* The page heading is the last crumb: same size as the crumbs, set apart by weight and ink. */
+.top-bar .crumbs h1 {
+  margin: 0;
   color: var(--mb-color-text);
+  font-family: inherit;
+  font-size: var(--mb-font-size-sm);
+  font-weight: 600;
+  line-height: var(--mb-line-height-sm);
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+.archived {
+  margin: 0;
+  padding-block: 0.0625rem;
+  padding-inline: var(--mb-space-2);
+  border: 1px dashed var(--mb-color-border);
+  border-radius: var(--mb-radius-pill);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  margin-inline-start: auto;
 }
 
 .views {
-  margin-block-end: var(--mb-space-5);
+  margin-block-end: var(--mb-space-3);
 }
 
 .views ul {
@@ -134,9 +262,10 @@ const sharedQuery = computed(() =>
 .views a {
   display: inline-flex;
   align-items: center;
+  gap: 0.375rem;
   box-sizing: border-box;
   min-block-size: var(--mb-control-sm);
-  padding-inline: var(--mb-space-4);
+  padding-inline: 0.625rem;
   border: 1px solid transparent;
   border-radius: var(--mb-radius-pill);
   color: var(--mb-color-text-muted);

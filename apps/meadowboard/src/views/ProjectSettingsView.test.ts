@@ -36,10 +36,17 @@ async function clickButton(wrapper: Wrapper, name: string) {
 }
 
 describe('ProjectSettingsView', () => {
-  it("lists the project's labels by name with their colour, and marks the Settings view", async () => {
+  it("lists the project's labels by name with their colour, under a Settings crumb", async () => {
     const { wrapper } = await open();
     expect(rows(wrapper)).toEqual(['Accessibility Purple', 'Bug Red']);
-    expect(wrapper.get('a.current').text()).toBe('Settings');
+    const crumbs = wrapper.get('nav[aria-label="Breadcrumb"]');
+    expect(crumbs.findAll('li').map((li) => li.text())).toEqual([
+      'Projects',
+      'Website',
+      'Settings',
+    ]);
+    expect(crumbs.get('h1').text()).toBe('Settings');
+    expect(wrapper.find('nav[aria-label="Views"]').exists()).toBe(false);
     expect(document.title).toBe('Settings · Website · Meadowboard');
     wrapper.unmount();
   });
@@ -156,7 +163,9 @@ describe('ProjectSettingsView', () => {
       name: 'updateProject',
       args: { project_id: 'p1', fields: { name: 'Marketing site' } },
     });
-    expect(wrapper.get('h1').text()).toBe('Marketing site');
+    expect(wrapper.get('nav[aria-label="Breadcrumb"] li:nth-child(2) a').text()).toBe(
+      'Marketing site',
+    );
     wrapper.unmount();
   });
 
@@ -192,7 +201,7 @@ describe('ProjectSettingsView', () => {
       args: { project_id: 'p1' },
     });
     expect(engine.get('project', 'p1')?.archived_at).toEqual(expect.any(String));
-    expect(wrapper.get('.title-row').text()).toContain('Archived');
+    expect(wrapper.get('.top-bar').text()).toContain('Archived');
     expect(wrapper.find('[data-label-edit]').exists()).toBe(false);
     expect(
       wrapper.get('section[aria-labelledby="settings-details"] input').attributes(),
@@ -205,7 +214,7 @@ describe('ProjectSettingsView', () => {
       args: { project_id: 'p1' },
     });
     expect(engine.get('project', 'p1')?.archived_at).toBeNull();
-    expect(wrapper.get('.title-row').text()).toContain('New item');
+    expect(wrapper.get('.top-bar').text()).not.toContain('Archived');
     expect(document.activeElement?.textContent?.trim()).toBe('Archive project');
     wrapper.unmount();
   });

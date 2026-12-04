@@ -134,14 +134,42 @@ describe('BoardView', () => {
     wrapper.unmount();
   });
 
-  it('links the list, board and settings views and marks the current one', async () => {
+  it('links the list and board views and marks the current one; settings are in More', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/board', records });
     const views = wrapper.get('nav[aria-label="Views"]');
     expect(views.findAll('a').map((a) => [a.text(), a.attributes('aria-current')])).toEqual([
       ['List', undefined],
       ['Board', 'page'],
-      ['Settings', undefined],
     ]);
+    const more = wrapper.get('.top-bar [aria-haspopup="menu"]');
+    expect(more.text()).toBe('More project actions');
+    await more.trigger('click');
+    await flush();
+    expect(wrapper.findAll('.top-bar [role="menuitem"]').map((item) => item.text())).toEqual([
+      'Settings',
+      'Copy link',
+    ]);
+    wrapper.unmount();
+  });
+
+  it('stars the project as a synced favourite, and unstars it', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB/board', records });
+    const star = wrapper.get('button[aria-label="Add to favourites"]');
+    expect(star.attributes('aria-pressed')).toBe('false');
+    await star.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'setFavorites',
+      args: { favorites: [{ kind: 'project', id: 'p1' }] },
+    });
+    expect(star.attributes('aria-pressed')).toBe('true');
+    await star.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'setFavorites',
+      args: { favorites: [] },
+    });
+    expect(star.attributes('aria-pressed')).toBe('false');
     wrapper.unmount();
   });
 
@@ -153,7 +181,10 @@ describe('BoardView', () => {
     );
     const { wrapper } = await mountApp({ path: '/projects/WEB/board', records: archivedRecords });
     expect(columnsOf(wrapper)[0]!.cards).toEqual(['Pick font', 'Write copy']);
-    expect(wrapper.find('[aria-haspopup="menu"]').exists()).toBe(false);
+    const cardMenus = wrapper
+      .findAll('[aria-haspopup="menu"]')
+      .filter((button) => !button.element.closest('.top-bar'));
+    expect(cardMenus).toEqual([]);
     wrapper.unmount();
   });
 });
