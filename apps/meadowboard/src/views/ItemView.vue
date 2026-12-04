@@ -16,6 +16,7 @@ import { useActorGroups } from './actors.ts';
 import BlockedNote from './BlockedNote.vue';
 import { useOpenBlockers } from './blockers.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
+import { useProjectReleases } from './releases.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import { statusName } from './status-name.ts';
@@ -48,6 +49,7 @@ const statuses = computed(() =>
 );
 const projectLabels = computed(() => byProject(project.value?.id));
 const cycles = useProjectCycles(() => project.value?.id);
+const releases = useProjectReleases(() => project.value?.id);
 const displayId = computed(() =>
   item.value?.number != null
     ? `${project.value?.key}-${item.value.number}`
@@ -185,6 +187,20 @@ async function setAssignee(event: Event) {
   );
 }
 
+async function setRelease(event: Event) {
+  const value = (event.target as HTMLSelectElement).value;
+  const all = [...releases.value.unreleased, ...releases.value.released];
+  const release = value === '' ? null : (all.find((r) => r.id === value) ?? undefined);
+  if (!item.value || release === undefined) return;
+  if ((item.value.release_id ?? null) === (release?.id ?? null)) return;
+  await engine.mutate(
+    'updateItemFields',
+    { item_id: item.value.id, fields: { release_id: release?.id ?? null } },
+    base(),
+  );
+  announce(release ? t('item.releaseSet', { name: release.name }) : t('item.releaseCleared'));
+}
+
 async function setCycle(event: Event) {
   const value = (event.target as HTMLSelectElement).value;
   const cycle = value === '' ? null : (cycles.value.find((c) => c.id === value) ?? undefined);
@@ -315,6 +331,27 @@ async function setPriority(event: Event) {
             <option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
               {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
             </option>
+          </select>
+        </div>
+        <div class="field">
+          <label :for="`${id}-release`">{{ t('item.field.release') }}</label>
+          <select
+            :id="`${id}-release`"
+            :value="item.release_id ?? ''"
+            :disabled="archived"
+            @change="setRelease"
+          >
+            <option value="">{{ t('item.noRelease') }}</option>
+            <optgroup v-if="releases.unreleased.length > 0" :label="t('releases.unreleased')">
+              <option v-for="release in releases.unreleased" :key="release.id" :value="release.id">
+                {{ release.name }}
+              </option>
+            </optgroup>
+            <optgroup v-if="releases.released.length > 0" :label="t('releases.released')">
+              <option v-for="release in releases.released" :key="release.id" :value="release.id">
+                {{ release.name }}
+              </option>
+            </optgroup>
           </select>
         </div>
         <div class="field">

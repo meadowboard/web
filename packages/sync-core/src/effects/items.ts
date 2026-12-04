@@ -18,7 +18,17 @@ import { rankBetween } from './rank.ts';
  * change `version`, and do nothing when their target is missing.
  */
 
-const UPDATABLE_FIELDS = ['title', 'body_md', 'priority', 'cycle_id', 'parent_item_id'] as const;
+const UPDATABLE_FIELDS = [
+  'title',
+  'body_md',
+  'priority',
+  'cycle_id',
+  'release_id',
+  'parent_item_id',
+  'start_on',
+  'due_on',
+  'estimate',
+] as const;
 const STATUS_ORDER = ['backlog', 'todo'] as const;
 
 function updateItem(
@@ -86,6 +96,10 @@ export const itemEffects: Record<string, OptimisticEffect> = {
       priority: has(args, 'priority') ? args.priority : 0,
       assignee_actor_id: args.assignee_actor_id ?? null,
       cycle_id: args.cycle_id ?? null,
+      release_id: args.release_id ?? null,
+      start_on: args.start_on ?? null,
+      due_on: args.due_on ?? null,
+      estimate: args.estimate ?? null,
       parent_item_id: args.parent_item_id ?? null,
       label_ids: Array.isArray(args.label_ids) ? [...args.label_ids] : [],
       rank: rankAfterLast(view, args.project_id),
@@ -143,6 +157,7 @@ export const itemEffects: Record<string, OptimisticEffect> = {
       status_id: statusInCategory(view, target, category) ?? defaultStatus(view, target) ?? null,
       label_ids: [],
       cycle_id: null,
+      release_id: null,
       parent_item_id: null,
     });
     for (const child of listRecords(view, 'item')) {
