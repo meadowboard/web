@@ -9,6 +9,7 @@ export {
   type Label,
   type LabelColor,
   type Project,
+  type Release,
   type Status,
   type StatusCategory,
   type Team,
