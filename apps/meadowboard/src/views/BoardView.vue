@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { announce, MbButton, MbIcon, MbMenuButton, MbTextField } from '@meadowboard/ui';
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { announce, MbIcon, MbMenuButton } from '@meadowboard/ui';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -16,14 +16,14 @@ import ActorAvatar from './ActorAvatar.vue';
 import BlockedNote from './BlockedNote.vue';
 import LabelChips from './LabelChips.vue';
 import { useOpenBlockers } from './blockers.ts';
-import { cycleDates } from './cycles.ts';
-import { NO_CYCLE, PRIORITY_OPTIONS, UNASSIGNED, useItemFilters } from './item-filters.ts';
+import { useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { statusName } from './status-name.ts';
+import ViewBar from './ViewBar.vue';
 
 const props = defineProps<{ projectKey: string }>();
 const i18n = useI18n();
@@ -42,21 +42,7 @@ const statuses = computed(() =>
     .filter((s) => s.project_id === project.value?.id)
     .toSorted((a, b) => a.position - b.position),
 );
-const {
-  search,
-  cycleFilter,
-  cycles,
-  labelFilter,
-  labels,
-  priorityFilter,
-  assigneeFilter,
-  assigneeGroups,
-  actorById,
-  matches,
-  filtering,
-  clearFilters,
-} = useItemFilters(project);
-const filterId = useId();
+const { matches, filtering, actorById } = useItemFilters(project);
 const projectItems = computed(() =>
   allItems.value.filter((item) => item.project_id === project.value?.id),
 );
@@ -88,13 +74,8 @@ watch([shownCount, filtering], ([count, active], [oldCount, wasActive]) => {
 });
 onBeforeUnmount(() => clearTimeout(announceTimer));
 
-const filterForm = ref<HTMLFormElement>();
-/** Clears every filter, then moves focus to the search field, since the button disappears. */
-async function clear() {
-  clearFilters();
+function onCleared() {
   cleared = true;
-  await nextTick();
-  filterForm.value?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
 }
 
 usePageTitle(() =>
@@ -169,70 +150,12 @@ const blockersOf = useOpenBlockers();
   <template v-if="project">
     <ProjectHeader :project="project" />
     <p v-if="columns.length === 0" class="empty">{{ t('board.empty') }}</p>
-    <form
+    <ViewBar
       v-if="columns.length > 0 && projectItems.length > 0"
-      ref="filterForm"
-      role="search"
-      class="filters"
-      :aria-label="t('items.filter.label')"
-      @submit.prevent
-    >
-      <MbTextField
-        v-model="search"
-        type="search"
-        :label="t('items.filter.search')"
-        autocomplete="off"
-      />
-      <div v-if="cycles.length > 0 || cycleFilter" class="field" :class="{ set: cycleFilter }">
-        <label :for="`${filterId}-cycle`">{{ t('items.filter.cycle') }}</label>
-        <select :id="`${filterId}-cycle`" v-model="cycleFilter">
-          <option value="">{{ t('items.filter.allCycles') }}</option>
-          <option :value="NO_CYCLE">{{ t('items.filter.noCycle') }}</option>
-          <option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
-            {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
-          </option>
-        </select>
-      </div>
-      <div v-if="labels.length > 0 || labelFilter" class="field" :class="{ set: labelFilter }">
-        <label :for="`${filterId}-label`">{{ t('items.filter.labelSelect') }}</label>
-        <select :id="`${filterId}-label`" v-model="labelFilter">
-          <option value="">{{ t('items.filter.allLabels') }}</option>
-          <option v-for="label in labels" :key="label.id" :value="label.id">
-            {{ label.name }}
-          </option>
-        </select>
-      </div>
-      <div class="field" :class="{ set: priorityFilter }">
-        <label :for="`${filterId}-priority`">{{ t('items.filter.priority') }}</label>
-        <select :id="`${filterId}-priority`" v-model="priorityFilter">
-          <option value="">{{ t('items.filter.allPriorities') }}</option>
-          <option v-for="value in PRIORITY_OPTIONS" :key="value" :value="value">
-            {{ t('items.priority', { priority: value }) }}
-          </option>
-        </select>
-      </div>
-      <div
-        v-if="assigneeGroups.some((group) => group.actors.length > 0) || assigneeFilter"
-        class="field"
-        :class="{ set: assigneeFilter }"
-      >
-        <label :for="`${filterId}-assignee`">{{ t('items.filter.assignee') }}</label>
-        <select :id="`${filterId}-assignee`" v-model="assigneeFilter">
-          <option value="">{{ t('items.filter.allAssignees') }}</option>
-          <option :value="UNASSIGNED">{{ t('item.unassigned') }}</option>
-          <template v-for="group in assigneeGroups" :key="group.kind">
-            <optgroup v-if="group.actors.length > 0" :label="t(`item.assigneeGroup.${group.kind}`)">
-              <option v-for="actor in group.actors" :key="actor.id" :value="actor.id">
-                {{ actor.display_name }}
-              </option>
-            </optgroup>
-          </template>
-        </select>
-      </div>
-      <MbButton v-if="filtering" variant="quiet" size="sm" @click="clear">{{
-        t('items.filter.clear')
-      }}</MbButton>
-    </form>
+      :project="project"
+      :statuses="statuses"
+      @cleared="onCleared"
+    />
     <div v-if="columns.length > 0" ref="board" class="board">
       <section
         v-for="column in columns"

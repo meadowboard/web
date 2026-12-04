@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  chooseMenuItem,
   expectNoAxeViolations,
   itemList,
   itemRow,
@@ -137,8 +138,11 @@ test('keyboard only: search the board, and the filter carries over to the list',
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB/board');
-  const search = page.getByRole('search').getByRole('searchbox', { name: 'Search titles' });
-  await search.focus();
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+  await page.keyboard.press('f');
+  await chooseMenuItem(page, 'Title contains');
+  const search = page.getByRole('searchbox', { name: 'Title contains' });
+  await expect(search).toBeFocused();
   await page.keyboard.type('domain');
   await expect(search).toBeFocused();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Register the domain']);

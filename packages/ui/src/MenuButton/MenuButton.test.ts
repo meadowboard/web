@@ -231,4 +231,16 @@ describe('MbMenuButton', () => {
     expect(outer).not.toHaveBeenCalled();
     document.body.removeEventListener('keydown', outer);
   });
+
+  it('opens from a page shortcut through show(), and names the shortcut', async () => {
+    wrapper = mount(MbMenuButton, {
+      props: { items, shortcut: 'F' },
+      slots: { default: 'Filter' },
+      attachTo: document.body,
+    });
+    expect(trigger().attributes('aria-keyshortcuts')).toBe('F');
+    (wrapper.vm as unknown as { show(at: 'first' | 'last'): void }).show('first');
+    await tick();
+    expect(focusedLabel()).toBe('Rename');
+  });
 });

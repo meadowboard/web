@@ -37,8 +37,10 @@ const props = withDefaults(
     variant?: 'primary' | 'secondary' | 'quiet';
     /** Which edge of the trigger the menu lines up with. `end` suits triggers near the end. */
     align?: 'start' | 'end';
+    /** A shortcut that opens the menu, for `aria-keyshortcuts` (the caller listens for it). */
+    shortcut?: string;
   }>(),
-  { variant: 'secondary', align: 'start' },
+  { variant: 'secondary', align: 'start', shortcut: undefined },
 );
 
 const emit = defineEmits<{ select: [id: string] }>();
@@ -191,6 +193,11 @@ function onItemPointermove(event: PointerEvent, index: number) {
   if (event.pointerType === 'mouse' && active.value !== index) focusItem(index);
 }
 
+defineExpose({
+  /** Opens the menu with focus on its first or last item, as for a keyboard shortcut. */
+  show,
+});
+
 function onDocumentPointerDown(event: PointerEvent) {
   const target = event.target as Node;
   if (!menu.value?.contains(target) && !trigger.value?.contains(target)) hide(false);
@@ -213,6 +220,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-controls="menuId"
+      :aria-keyshortcuts="shortcut"
       @click="onTriggerClick"
       @keydown="onTriggerKeydown"
     >

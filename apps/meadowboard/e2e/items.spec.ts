@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  chooseMenuItem,
   expectNoAxeViolations,
   itemList,
   itemRow,
@@ -104,9 +105,12 @@ test('keyboard only: order the list by priority and back to the manual order', a
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  const order = page.getByRole('combobox', { name: 'Order' });
-  await order.focus();
-  await order.selectOption({ label: 'Priority, ascending' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+  const display = page.getByRole('button', { name: 'Display' });
+  await display.focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Priority');
+  await expect(display).toBeFocused();
   await expect(page).toHaveURL(/sort=priority/);
   // Within To do, high (WEB-3) comes before medium (WEB-2).
   await expect(itemTitles(page)).toHaveText([
@@ -115,11 +119,16 @@ test('keyboard only: order the list by priority and back to the manual order', a
     'Pick the hero illustration',
     'Write the landing page copy',
   ]);
-  await order.selectOption({ label: 'Priority, descending' });
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Descending');
   await expect(itemTitles(page).nth(1)).toHaveText('Pick the hero illustration');
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Order' })).toHaveValue('-priority');
-  await page.getByRole('combobox', { name: 'Order' }).selectOption({ label: 'Manual order' });
+  await page.getByRole('button', { name: 'Display' }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'Descending' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.getByRole('menuitemradio', { name: 'Manual order' }).click();
   await expect(page).not.toHaveURL(/sort=/);
   await expectNoAxeViolations(page);
 });
@@ -139,9 +148,8 @@ test('keyboard only: the list shows assignees and orders by them', async ({ page
   await page.goto('/projects/WEB');
   await expect(itemRow(page, 'Set up the contact form')).toContainText('Alex Novak');
   await expect(itemRow(page, 'Write the landing page copy')).toContainText('Unassigned');
-  await page
-    .getByRole('combobox', { name: 'Order' })
-    .selectOption({ label: 'Assignee, ascending' });
+  await page.getByRole('button', { name: 'Display' }).click();
+  await page.getByRole('menuitemradio', { name: 'Assignee' }).click();
   await expect(itemTitles(page).nth(1)).toHaveText('Set up the contact form');
   await expect(itemTitles(page).nth(2)).toHaveText('Pick the hero illustration');
   await expectNoAxeViolations(page);

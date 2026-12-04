@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, type MenuItem } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -15,12 +15,12 @@ import {
 import ItemList from './ItemList.vue';
 import type { ItemMove } from './list-moves.ts';
 import { useOpenBlockers } from './blockers.ts';
-import { cycleDates } from './cycles.ts';
-import { NO_CYCLE, PRIORITY_OPTIONS, UNASSIGNED, useItemFilters } from './item-filters.ts';
+import { PRIORITY_OPTIONS, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { statusName } from './status-name.ts';
+import ViewBar from './ViewBar.vue';
 
 const props = defineProps<{ projectKey: string }>();
 const i18n = useI18n();
@@ -46,27 +46,10 @@ const engine = useEngine();
 const bulkId = useId();
 
 // Filters live in the URL, so a filtered list can be bookmarked and shared.
-const {
-  queryValue,
-  setQuery,
-  search,
-  cycleFilter,
-  cycles,
-  labelFilter,
-  labels,
-  priorityFilter,
-  assigneeFilter,
-  assigneeGroups,
-  actorById,
-  matches,
-  filtering: filteringShared,
-  clearFilters,
-} = useItemFilters(project);
-const statusFilter = computed({
-  get: () => queryValue('status'),
-  set: (v) => setQuery('status', v),
-});
-const filterId = useId();
+const { queryValue, setQuery, assigneeGroups, actorById, matches, filtering } = useItemFilters(
+  project,
+  { withStatus: true },
+);
 const blockersOf = useOpenBlockers();
 
 // Sorting also lives in the URL: `sort=priority` ascending, `sort=-priority` descending.
@@ -84,6 +67,42 @@ const sortValue = computed({
   get: () => (sort.value ? `${sort.value.descending ? '-' : ''}${sort.value.column}` : ''),
   set: (value) => setQuery('sort', value),
 });
+
+/** The Display menu: the order, then its direction. */
+const displayItems = computed<MenuItem[]>(() => {
+  const order = t('items.sort.label');
+  const direction = t('items.sort.direction');
+  return [
+    {
+      id: 'manual',
+      label: t('items.sort.manual'),
+      group: order,
+      type: 'radio',
+      checked: !sort.value,
+    },
+    ...SORT_COLUMNS.map((column) => ({
+      id: column,
+      label: t(`items.column.${column}`),
+      group: order,
+      type: 'radio' as const,
+      checked: sort.value?.column === column,
+    })),
+    ...(['ascending', 'descending'] as const).map((way) => ({
+      id: way,
+      label: t(`items.sort.${way}`),
+      group: direction,
+      type: 'radio' as const,
+      checked: Boolean(sort.value) && sort.value?.descending === (way === 'descending'),
+      disabled: !sort.value,
+    })),
+  ];
+});
+function onDisplay(choice: string) {
+  if (choice === 'manual') sortValue.value = '';
+  else if (choice === 'ascending' || choice === 'descending') {
+    if (sort.value) sortValue.value = `${choice === 'descending' ? '-' : ''}${sort.value.column}`;
+  } else sortValue.value = `${sort.value?.descending ? '-' : ''}${choice}`;
+}
 
 // Urgent (1) first and "no priority" (0) last when ascending.
 const priorityOrder = (item: Item) => (item.priority ? item.priority : 5);
@@ -112,9 +131,7 @@ function compareBy(column: SortColumn, a: Item, b: Item): number {
 }
 
 const filtered = computed(() => {
-  const matching = items.value.filter(
-    (item) => (!statusFilter.value || item.status_id === statusFilter.value) && matches(item),
-  );
+  const matching = items.value.filter((item) => matches(item));
   const order = sort.value;
   if (!order) return matching;
   const direction = order.descending ? -1 : 1;
@@ -123,7 +140,6 @@ const filtered = computed(() => {
     (a, b) => direction * compareBy(order.column, a, b) || compareRank(a, b),
   );
 });
-const filtering = computed(() => filteringShared.value || statusFilter.value !== '');
 
 // Tell screen reader users how many items match, once typing pauses.
 let announceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -140,14 +156,8 @@ watch([() => filtered.value.length, filtering], ([count, active], [oldCount, was
   }, 500);
 });
 onBeforeUnmount(() => clearTimeout(announceTimer));
-
-const filterForm = ref<HTMLFormElement>();
-/** Clears every filter, then moves focus to the search field, since the button disappears. */
-async function clear() {
-  clearFilters(['status']);
+function onCleared() {
   cleared = true;
-  await nextTick();
-  filterForm.value?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
 }
 
 usePageTitle(() => project.value?.name ?? t('notFound.heading'));
@@ -321,103 +331,15 @@ async function applyAssignee() {
   <template v-if="project">
     <ProjectHeader :project="project" />
     <p v-if="items.length === 0" class="empty">{{ t('items.empty') }}</p>
-    <form
+    <ViewBar
       v-else
-      ref="filterForm"
-      role="search"
-      class="filters"
-      :aria-label="t('items.filter.label')"
-      @submit.prevent
-    >
-      <MbTextField
-        v-model="search"
-        type="search"
-        :label="t('items.filter.search')"
-        autocomplete="off"
-      />
-      <div class="field" :class="{ set: statusFilter }">
-        <label :for="`${filterId}-status`">{{ t('items.filter.status') }}</label>
-        <select :id="`${filterId}-status`" v-model="statusFilter">
-          <option value="">{{ t('items.filter.allStatuses') }}</option>
-          <option v-for="status in projectStatuses" :key="status.id" :value="status.id">
-            {{ statusName(i18n, status) }}
-          </option>
-        </select>
-      </div>
-      <div v-if="cycles.length > 0 || cycleFilter" class="field" :class="{ set: cycleFilter }">
-        <label :for="`${filterId}-cycle`">{{ t('items.filter.cycle') }}</label>
-        <select :id="`${filterId}-cycle`" v-model="cycleFilter">
-          <option value="">{{ t('items.filter.allCycles') }}</option>
-          <option :value="NO_CYCLE">{{ t('items.filter.noCycle') }}</option>
-          <option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
-            {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
-          </option>
-        </select>
-      </div>
-      <div v-if="labels.length > 0 || labelFilter" class="field" :class="{ set: labelFilter }">
-        <label :for="`${filterId}-label`">{{ t('items.filter.labelSelect') }}</label>
-        <select :id="`${filterId}-label`" v-model="labelFilter">
-          <option value="">{{ t('items.filter.allLabels') }}</option>
-          <option v-for="label in labels" :key="label.id" :value="label.id">
-            {{ label.name }}
-          </option>
-        </select>
-      </div>
-      <div class="field" :class="{ set: priorityFilter }">
-        <label :for="`${filterId}-priority`">{{ t('items.filter.priority') }}</label>
-        <select :id="`${filterId}-priority`" v-model="priorityFilter">
-          <option value="">{{ t('items.filter.allPriorities') }}</option>
-          <option v-for="value in PRIORITY_OPTIONS" :key="value" :value="value">
-            {{ t('items.priority', { priority: value }) }}
-          </option>
-        </select>
-      </div>
-      <div
-        v-if="assigneeGroups.some((group) => group.actors.length > 0) || assigneeFilter"
-        class="field"
-        :class="{ set: assigneeFilter }"
-      >
-        <label :for="`${filterId}-assignee`">{{ t('items.filter.assignee') }}</label>
-        <select :id="`${filterId}-assignee`" v-model="assigneeFilter">
-          <option value="">{{ t('items.filter.allAssignees') }}</option>
-          <option :value="UNASSIGNED">{{ t('item.unassigned') }}</option>
-          <template v-for="group in assigneeGroups" :key="group.kind">
-            <optgroup v-if="group.actors.length > 0" :label="t(`item.assigneeGroup.${group.kind}`)">
-              <option v-for="actor in group.actors" :key="actor.id" :value="actor.id">
-                {{ actor.display_name }}
-              </option>
-            </optgroup>
-          </template>
-        </select>
-      </div>
-      <div class="field" :class="{ set: sortValue }">
-        <label :for="`${filterId}-sort`">{{ t('items.sort.label') }}</label>
-        <select :id="`${filterId}-sort`" v-model="sortValue">
-          <option value="">{{ t('items.sort.manual') }}</option>
-          <template v-for="column in SORT_COLUMNS" :key="column">
-            <option :value="column">
-              {{
-                t('items.sort.option', {
-                  column: t(`items.column.${column}`),
-                  direction: 'ascending',
-                })
-              }}
-            </option>
-            <option :value="`-${column}`">
-              {{
-                t('items.sort.option', {
-                  column: t(`items.column.${column}`),
-                  direction: 'descending',
-                })
-              }}
-            </option>
-          </template>
-        </select>
-      </div>
-      <MbButton v-if="filtering" variant="quiet" size="sm" @click="clear">{{
-        t('items.filter.clear')
-      }}</MbButton>
-    </form>
+      :project="project"
+      :statuses="projectStatuses"
+      with-status
+      :display="displayItems"
+      @cleared="onCleared"
+      @display="onDisplay"
+    />
     <div
       v-if="!archived && filtered.length > 0"
       ref="bulkBar"
