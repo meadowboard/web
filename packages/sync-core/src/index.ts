@@ -37,6 +37,7 @@ export { cycleEffects } from './effects/cycles.ts';
 export { labelEffects } from './effects/labels.ts';
 export { statusEffects } from './effects/statuses.ts';
 export { projectEffects } from './effects/projects.ts';
+export { settingsEffects } from './effects/settings.ts';
 export {
   snapshotRecords,
   SyncEngine,

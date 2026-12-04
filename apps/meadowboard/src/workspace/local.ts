@@ -5,6 +5,7 @@ import {
   MemoryStorage,
   labelEffects,
   projectEffects,
+  settingsEffects,
   statusEffects,
   SyncEngine,
 } from '@meadowboard/sync-core';
@@ -14,6 +15,7 @@ const effects = {
   ...itemEffects,
   ...labelEffects,
   ...projectEffects,
+  ...settingsEffects,
   ...statusEffects,
 };
 
