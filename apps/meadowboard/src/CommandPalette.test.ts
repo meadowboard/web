@@ -43,6 +43,22 @@ const options = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
   wrapper.findAll('[role="option"]').map((option) => option.text().replace(/\s+/g, ' '));
 
 describe('CommandPalette', () => {
+  it('lists what was opened lately first, under Recent', async () => {
+    const { wrapper, router } = await mountApp({ records, path: '/projects/WEB/items/i2' });
+    await router.push('/projects/WEB/board');
+    await flush();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    await flush();
+    const groups = wrapper.findAll('[role="listbox"] [role="group"]');
+    const name = (group: (typeof groups)[number]) =>
+      document.getElementById(group.attributes('aria-labelledby')!)?.textContent;
+    expect(groups.map(name)).toEqual(['Recent', 'Pages', 'Projects']);
+    expect(groups[0]!.findAll('[role="option"]').map((o) => o.text().replace(/\s+/g, ' '))).toEqual(
+      ['Website Board · Project WEB', 'WEB-2 Task 2 Website · To do'],
+    );
+    wrapper.unmount();
+  });
+
   it('opens with Control+K and lists pages and active projects', async () => {
     const { wrapper } = await openPalette();
     expect(wrapper.find('[role="combobox"]').exists()).toBe(true);

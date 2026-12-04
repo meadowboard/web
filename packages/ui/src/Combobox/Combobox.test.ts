@@ -49,6 +49,29 @@ describe('MbCombobox', () => {
     expect(listbox().isVisible()).toBe(false);
   });
 
+  it('groups consecutive options under a labelled heading, and moves across groups', async () => {
+    mountCombobox({
+      inline: true,
+      options: [
+        { id: 'r1', label: 'Apple', group: 'Recent' },
+        { id: 'r2', label: 'Banana', group: 'Recent' },
+        { id: 'p1', label: 'Cherry', group: 'Pages' },
+        { id: 'x', label: 'Date' },
+      ],
+    });
+    const groups = wrapper.findAll('[role="group"]');
+    expect(groups).toHaveLength(2);
+    const name = (group: (typeof groups)[number]) =>
+      document.getElementById(group.attributes('aria-labelledby')!)?.textContent;
+    expect(groups.map(name)).toEqual(['Recent', 'Pages']);
+    expect(groups[0]!.findAll('[role="option"]').map((o) => o.text())).toEqual(['Apple', 'Banana']);
+    expect(wrapper.findAll('[role="option"]')).toHaveLength(4);
+    expect(activeLabel()).toBe('Apple');
+    await press('ArrowDown');
+    await press('ArrowDown');
+    expect(activeLabel()).toBe('Cherry');
+  });
+
   it('marks the input invalid and describes it with the error', () => {
     mountCombobox({ description: 'Pick one', error: 'Pick a fruit.' });
     const ids = input().attributes('aria-describedby')!.split(' ');

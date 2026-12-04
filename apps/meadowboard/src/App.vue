@@ -5,6 +5,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'v
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { loadMessages, useI18n } from './i18n/index.ts';
 import { preferredLocale, syncPreferences, usePreferences } from './preferences.ts';
+import { trackRecent } from './recent.ts';
 import { onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
 import SyncState from './SyncState.vue';
@@ -38,6 +39,7 @@ const main = ref<HTMLElement>();
 const navId = useId();
 
 const route = useRoute();
+trackRecent(route);
 // The sidebar marks the section and project the current page belongs to, even on nested pages
 // such as an item or the board.
 const currentProject = computed(() => route.params.projectKey);

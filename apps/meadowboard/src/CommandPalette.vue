@@ -12,6 +12,7 @@ import {
   type Project,
   type Status,
 } from './workspace/index.ts';
+import { useRecent } from './recent.ts';
 import { statusName } from './views/status-name.ts';
 
 /** At most this many items are listed, so the list stays short enough to scan. */
@@ -26,6 +27,9 @@ const items = useRecords<Item>('item');
 const statuses = useRecords<Status>('status');
 const actors = useRecords<Actor>('actor');
 
+/** Shown first while nothing is typed. */
+const recent = useRecent(5);
+
 const open = ref(false);
 const query = ref('');
 
@@ -34,6 +38,12 @@ const shortcut = isApple ? '⌘ K' : 'Ctrl K';
 
 interface Target extends ComboboxOption {
   to: RouteLocationRaw;
+}
+
+function itemLabel(item: Item, project: Project): string {
+  return item.number != null
+    ? t('palette.itemLabel', { ref: `${project.key}-${item.number}`, title: item.title })
+    : item.title;
 }
 
 const needle = computed(() => query.value.trim().toLocaleLowerCase(i18n.locale.value));
@@ -67,10 +77,45 @@ const targets = computed<Target[]>(() => {
       to: { name: 'project', params: { projectKey: project.key } },
     }));
 
-  if (!needle.value) return [...pages, ...projectTargets];
+  const statusById = new Map(statuses.value.map((status) => [status.id, status]));
+  const itemDescription = (item: Item, project: Project) =>
+    t('palette.kind.item', {
+      project: project.name,
+      status: statusName(i18n, statusById.get(item.status_id)),
+    });
+
+  if (!needle.value) {
+    const recentTargets: Target[] = recent.value.map((visit) =>
+      visit.kind === 'item'
+        ? {
+            id: `recent:${visit.key}`,
+            label: itemLabel(visit.item, visit.project),
+            description: itemDescription(visit.item, visit.project),
+            to: {
+              name: 'item',
+              params: { projectKey: visit.project.key, itemId: visit.item.id },
+            },
+          }
+        : {
+            id: `recent:${visit.key}`,
+            label: visit.project.name,
+            description: t(`palette.kind.${visit.kind}`, { key: visit.project.key }),
+            to: {
+              name: visit.kind === 'list' ? 'project' : 'board',
+              params: { projectKey: visit.project.key },
+            },
+          },
+    );
+    const group = (targets: Target[], label: string) =>
+      recentTargets.length > 0 ? targets.map((target) => ({ ...target, group: label })) : targets;
+    return [
+      ...group(recentTargets, t('palette.group.recent')),
+      ...group(pages, t('palette.group.pages')),
+      ...group(projectTargets, t('palette.group.projects')),
+    ];
+  }
 
   const projectById = new Map(visibleProjects.map((project) => [project.id, project]));
-  const statusById = new Map(statuses.value.map((status) => [status.id, status]));
   const itemTargets = items.value
     .flatMap((item) => {
       const project = projectById.get(item.project_id);
@@ -88,13 +133,10 @@ const targets = computed<Target[]>(() => {
         compareRank(a.item, b.item),
     )
     .slice(0, MAX_ITEMS)
-    .map(({ item, project, ref }) => ({
+    .map(({ item, project }) => ({
       id: `item:${item.id}`,
-      label: ref ? t('palette.itemLabel', { ref, title: item.title }) : item.title,
-      description: t('palette.kind.item', {
-        project: project.name,
-        status: statusName(i18n, statusById.get(item.status_id)),
-      }),
+      label: itemLabel(item, project),
+      description: itemDescription(item, project),
       to: { name: 'item', params: { projectKey: project.key, itemId: item.id } },
     }));
 
