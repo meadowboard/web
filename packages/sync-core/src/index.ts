@@ -38,6 +38,9 @@ export { labelEffects } from './effects/labels.ts';
 export { statusEffects } from './effects/statuses.ts';
 export { projectEffects } from './effects/projects.ts';
 export { settingsEffects } from './effects/settings.ts';
+export { releaseEffects } from './effects/releases.ts';
+export { teamEffects } from './effects/teams.ts';
+export { viewEffects } from './effects/views.ts';
 export {
   snapshotRecords,
   SyncEngine,
