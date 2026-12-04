@@ -12,7 +12,11 @@ export interface Project extends LocalRecord {
 
 /** A team of people within the workspace (see the Team schema in the API spec). */
 export interface Team extends LocalRecord {
+  /** Short key such as WEB, unique among teams; it never changes. */
+  key: string;
   name: string;
+  description_md?: string;
+  color_token?: LabelColor;
   member_actor_ids?: string[];
 }
 

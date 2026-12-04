@@ -53,6 +53,17 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/teams',
+        name: 'teams',
+        component: () => import('./views/TeamsView.vue'),
+      },
+      {
+        path: '/teams/:teamKey',
+        name: 'team-page',
+        component: () => import('./views/TeamPageView.vue'),
+        props: true,
+      },
+      {
         path: '/search',
         name: 'search',
         component: () => import('./views/SearchView.vue'),
