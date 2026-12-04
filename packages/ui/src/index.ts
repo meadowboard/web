@@ -5,6 +5,8 @@ export { MbCombobox, type ComboboxOption } from './Combobox/index.ts';
 export { MbDialog } from './Dialog/index.ts';
 export { ICONS, MbIcon, MIRRORED, type IconName, type IconStroke } from './Icon/index.ts';
 export { MbIconButton } from './IconButton/index.ts';
+export { MbKbd } from './Kbd/index.ts';
 export { MbMenuButton, type MenuItem } from './MenuButton/index.ts';
 export { MbTabs, type TabItem } from './Tabs/index.ts';
 export { MbTextField } from './TextField/index.ts';
+export { MbTooltip, OPEN_DELAY_MS, resetTooltipsForTests, WARM_MS } from './Tooltip/index.ts';

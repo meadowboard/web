@@ -7,9 +7,11 @@ import {
   MbDialog,
   MbIcon,
   MbIconButton,
+  MbKbd,
   MbMenuButton,
   MbTabs,
   MbTextField,
+  MbTooltip,
   type IconName,
 } from '../src/index.ts';
 
@@ -177,6 +179,22 @@ function saveRename() {
         />
       </div>
       <p id="merge-reason">Merging needs a passing check first.</p>
+    </section>
+
+    <section id="tooltip" aria-labelledby="tooltip-heading">
+      <h2 id="tooltip-heading">Tooltip</h2>
+      <div class="row">
+        <MbTooltip text="Moves the project out of the sidebar. You can restore it.">
+          <MbButton variant="secondary">Retire project</MbButton>
+        </MbTooltip>
+        <MbIconButton
+          icon="search"
+          label="Search"
+          :keys="[['Ctrl', 'K']]"
+          aria-keyshortcuts="Control+K"
+        />
+      </div>
+      <p>Go to inbox <MbKbd :keys="[['G'], ['I']]" then="then" /></p>
     </section>
 
     <section id="compact" aria-labelledby="compact-heading">
