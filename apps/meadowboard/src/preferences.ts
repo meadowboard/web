@@ -166,6 +166,33 @@ function firstSync(device: Pick<Storage, 'getItem' | 'setItem'> | undefined): bo
 const KEYS = Object.keys(DEFAULT_PREFERENCES) as (keyof Preferences)[];
 
 /**
+ * Changes made on this device that the local synced data has not stored yet. A change is kept
+ * here from the moment it is made until its `setPreferences` is safely queued, so a reload in
+ * between (the queue is written asynchronously) does not let older synced values replace it.
+ */
+const UNSENT_KEY = 'meadowboard.preferences.unsent';
+
+function readUnsent(device: Pick<Storage, 'getItem'> | undefined): Partial<Preferences> {
+  try {
+    const value: unknown = JSON.parse(device?.getItem(UNSENT_KEY) ?? '{}');
+    return value && typeof value === 'object' ? (value as Partial<Preferences>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeUnsent(
+  device: Pick<Storage, 'setItem'> | undefined,
+  unsent: Partial<Preferences>,
+): void {
+  try {
+    device?.setItem(UNSENT_KEY, JSON.stringify(unsent));
+  } catch {
+    // Without storage a reload can lose a change made in its last moment; nothing else breaks.
+  }
+}
+
+/**
  * Keeps `preferences` and the person's synced preferences in step. Changes that arrive from the
  * server (another device, another client) update `preferences`; changes made here are sent as
  * one `setPreferences` mutation with only the keys that changed. Until the first sync brings a
@@ -191,6 +218,19 @@ export function syncPreferences(
       values && typeof values === 'object' ? (values as Record<string, unknown>) : {},
     );
     const next = synced;
+    // A change made here just before a reload, which the synced data does not have yet, stays
+    // and is sent again. One the synced data already has is forgotten.
+    const unsent = readUnsent(device);
+    const stillUnsent = KEYS.filter(
+      (key) => key in unsent && unsent[key] === preferences[key] && next[key] !== unsent[key],
+    );
+    if (Object.keys(unsent).length > 0 && stillUnsent.length === 0) writeUnsent(device, {});
+    if (stillUnsent.length > 0) {
+      const kept = { ...next };
+      for (const key of stillUnsent) Object.assign(kept, { [key]: preferences[key] });
+      push(kept);
+      return;
+    }
     if (firstSync(device)) {
       const onlyDefaults = KEYS.every((key) => next[key] === DEFAULT_PREFERENCES[key]);
       if (onlyDefaults && KEYS.some((key) => preferences[key] !== next[key])) {
@@ -214,7 +254,15 @@ export function syncPreferences(
     for (const key of KEYS) if (now[key] !== base[key]) Object.assign(changes, { [key]: now[key] });
     if (Object.keys(changes).length === 0) return;
     synced = { ...base, ...changes };
-    void engine.mutate('setPreferences', { preferences: changes });
+    writeUnsent(device, { ...readUnsent(device), ...changes });
+    void engine.mutate('setPreferences', { preferences: changes }).then(() => {
+      // Queued and stored: forget each key unless it has changed again since.
+      const unsent = readUnsent(device);
+      for (const key of Object.keys(changes) as (keyof Preferences)[]) {
+        if (unsent[key] === changes[key]) delete unsent[key];
+      }
+      writeUnsent(device, unsent);
+    });
   }
 
   pull();
