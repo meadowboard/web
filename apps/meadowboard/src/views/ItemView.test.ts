@@ -288,6 +288,60 @@ describe('ItemView cycles', () => {
   });
 });
 
+describe('ItemView releases', () => {
+  const release = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+    kind: 'release',
+    record: {
+      id,
+      project_id: 'p1',
+      name,
+      description_md: '',
+      starts_on: null,
+      target_on: null,
+      released_at: null,
+      version: 1,
+      ...extra,
+    },
+  });
+
+  it("offers the project's releases, unreleased first, sets one and clears it", async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: [
+        ...records,
+        release('r2', '1.1', { target_on: '2027-02-01' }),
+        release('r1', '1.0', { target_on: '2026-12-20' }),
+        release('r0', '0.9', { released_at: '2026-11-02T10:00:00Z' }),
+        {
+          ...release('rx', 'Other'),
+          record: { ...release('rx', 'Other').record, project_id: 'p2' },
+        },
+      ],
+    });
+    const select = wrapper.get('select[id$="-release"]');
+    expect(select.findAll('optgroup').map((g) => g.attributes('label'))).toEqual([
+      'Unreleased',
+      'Released',
+    ]);
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'No release',
+      '1.0',
+      '1.1',
+      '0.9',
+    ]);
+    await select.setValue('r2');
+    await flush();
+    expect((select.element as HTMLSelectElement).value).toBe('r2');
+    await select.setValue('');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      ['updateItemFields', { item_id: 'i1', fields: { release_id: 'r2' } }, { item_version: 4 }],
+      ['updateItemFields', { item_id: 'i1', fields: { release_id: null } }, { item_version: 4 }],
+    ]);
+    wrapper.unmount();
+  });
+});
+
 describe('ItemView move to project', () => {
   const withProjects = [
     ...records,

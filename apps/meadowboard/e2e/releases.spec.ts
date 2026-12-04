@@ -116,3 +116,18 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: put an item in a release from the item page', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/projects/WEB/items/i2');
+  const select = page.getByRole('combobox', { name: 'Release' });
+  await select.focus();
+  await page.keyboard.press('ArrowDown'); // No release → 1.0 (unreleased, soonest first)
+  await expect(select).toHaveValue('r1');
+  await expect(page.getByRole('status')).toHaveText('Release set to 1.0.');
+  await page.goto('/projects/WEB/releases');
+  await expect(
+    page.locator('[data-release]').filter({ hasText: '1.0' }).locator('.progress-text'),
+  ).toHaveText('2 open items, 1 done');
+});

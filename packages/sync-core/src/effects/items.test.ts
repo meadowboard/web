@@ -45,6 +45,11 @@ describe('itemEffects', () => {
       { fields: { title: '  Ship it  ', priority: 2, cycle_id: null, status_id: 'ignored' } },
       { title: 'Ship it', priority: 2, cycle_id: null },
     ],
+    [
+      'updateItemFields',
+      { fields: { release_id: 'r1', start_on: '2026-12-01', due_on: null, estimate: 3 } },
+      { release_id: 'r1', start_on: '2026-12-01', due_on: null, estimate: 3 },
+    ],
     ['addLabel', { label_id: 'l2' }, { label_ids: ['l1', 'l2'] }],
     ['addLabel', { label_id: 'l1' }, { label_ids: ['l1'] }],
     ['removeLabel', { label_id: 'l1' }, { label_ids: [] }],
@@ -106,6 +111,7 @@ describe('itemEffects', () => {
       status_id: 's9',
       label_ids: [],
       cycle_id: null,
+      release_id: null,
       parent_item_id: null,
       rank: 'm~',
     });
@@ -121,6 +127,10 @@ describe('itemEffects', () => {
       status_id: 's1',
       priority: 0,
       label_ids: [],
+      release_id: null,
+      start_on: null,
+      due_on: null,
+      estimate: null,
       version: 1,
     });
     expect(String(item.rank) > 'a5').toBe(true);
