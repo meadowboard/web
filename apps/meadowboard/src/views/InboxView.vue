@@ -1,0 +1,300 @@
+<script setup lang="ts">
+import { announce, MbButton } from '@meadowboard/ui';
+import { computed, nextTick, ref, useId } from 'vue';
+import { RouterLink } from 'vue-router';
+import { useAccount } from '../connection/account.ts';
+import { useI18n } from '../i18n/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
+import { usePageTitle } from '../page-title.ts';
+import {
+  useEngine,
+  useRecords,
+  type Actor,
+  type Item,
+  type Notification,
+  type Project,
+  type Proposal,
+} from '../workspace/index.ts';
+import { decision, useInbox } from './inbox.ts';
+
+const i18n = useI18n();
+const { t } = i18n;
+const engine = useEngine();
+const id = useId();
+usePageTitle(() => t('inbox.heading'));
+
+const { notifications, unread, proposals } = useInbox();
+const account = useAccount();
+const actors = useRecords<Actor>('actor');
+const items = useRecords<Item>('item');
+const projects = useRecords<Project>('project');
+const actorById = computed(() => new Map(actors.value.map((a) => [a.id, a])));
+const itemById = computed(() => new Map(items.value.map((i) => [i.id, i])));
+const projectById = computed(() => new Map(projects.value.map((p) => [p.id, p])));
+
+const actorName = (actorId: string | null | undefined) =>
+  (actorId && actorById.value.get(actorId)?.display_name) || t('inbox.someone');
+const itemTitle = (itemId: string | null | undefined) =>
+  (itemId && itemById.value.get(itemId)?.title) || t('inbox.anItem');
+/** The item's page, when the item is on this device. */
+function itemLink(itemId: string | null | undefined) {
+  const item = itemId ? itemById.value.get(itemId) : undefined;
+  const project = item ? projectById.value.get(item.project_id) : undefined;
+  return item && project
+    ? { name: 'item', params: { projectKey: project.key, itemId: item.id } }
+    : undefined;
+}
+
+function changeText(proposal: Proposal): string {
+  const args = proposal.mutation.args;
+  return t('inbox.review.change', {
+    name: proposal.mutation.name,
+    item: itemTitle(proposal.item_id),
+    title: typeof args.title === 'string' ? args.title : '',
+  });
+}
+
+function notificationText(notification: Notification): string {
+  const item = itemTitle(notification.item_id);
+  if (notification.reason === 'proposal_decided') {
+    return t('inbox.decided', { decision: decision(notification.event.type), item });
+  }
+  return t('inbox.notification', {
+    reason: notification.reason,
+    actor: actorName(notification.event.actor.id),
+    item,
+  });
+}
+
+/** "5 minutes ago", "yesterday", in the interface language. */
+function ago(iso: string): string {
+  const seconds = Math.round((Date.parse(iso) - Date.now()) / 1000);
+  const format = new Intl.RelativeTimeFormat(formattingLocale(i18n.locale.value), {
+    numeric: 'auto',
+  });
+  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['day', 86_400],
+    ['hour', 3_600],
+    ['minute', 60],
+  ];
+  for (const [unit, size] of steps) {
+    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
+  }
+  return format.format(0, 'minute');
+}
+
+const reviewList = ref<HTMLElement>();
+
+async function decide(proposal: Proposal, approve: boolean) {
+  const index = proposals.value.findIndex((p) => p.id === proposal.id);
+  const change = changeText(proposal);
+  await engine.mutate(approve ? 'approveProposal' : 'rejectProposal', {
+    proposal_id: proposal.id,
+  });
+  announce(t(approve ? 'inbox.review.approved' : 'inbox.review.rejected', { change }));
+  // The decided proposal leaves the list; focus the next one's Approve button, or the heading.
+  await nextTick();
+  const buttons = reviewList.value?.querySelectorAll<HTMLElement>('[data-approve]');
+  const next = buttons?.[Math.min(index, (buttons?.length ?? 1) - 1)];
+  (next ?? document.getElementById(`${id}-review`))?.focus();
+}
+
+async function open(notification: Notification) {
+  if (!notification.read_at) {
+    await engine.mutate('markNotificationsRead', { notification_ids: [notification.id] });
+  }
+}
+
+async function markAllRead() {
+  const newest = notifications.value[0];
+  if (!newest) return;
+  await engine.mutate('markNotificationsRead', { up_to: newest.created_at });
+  announce(t('inbox.markedAllRead'));
+}
+</script>
+
+<template>
+  <h1 tabindex="-1">{{ t('inbox.heading') }}</h1>
+  <p class="intro">{{ t('inbox.intro') }}</p>
+  <p v-if="!account" class="muted offline">{{ t('inbox.offline') }}</p>
+
+  <section :aria-labelledby="`${id}-review`">
+    <h2 :id="`${id}-review`" tabindex="-1">{{ t('inbox.review.heading') }}</h2>
+    <p v-if="proposals.length === 0" class="muted">{{ t('inbox.review.empty') }}</p>
+    <ul v-else ref="reviewList" class="list">
+      <li v-for="proposal in proposals" :key="proposal.id" class="proposal">
+        <p class="change">
+          <RouterLink v-if="itemLink(proposal.item_id)" :to="itemLink(proposal.item_id)!">{{
+            changeText(proposal)
+          }}</RouterLink>
+          <template v-else>{{ changeText(proposal) }}</template>
+        </p>
+        <p class="meta">
+          {{
+            proposal.on_behalf_of_actor_id
+              ? t('inbox.review.byOnBehalf', {
+                  proposer: actorName(proposal.proposer_actor_id),
+                  principal: actorName(proposal.on_behalf_of_actor_id),
+                })
+              : t('inbox.review.by', { proposer: actorName(proposal.proposer_actor_id) })
+          }}
+          · <time :datetime="proposal.created_at">{{ ago(proposal.created_at) }}</time>
+        </p>
+        <p v-if="proposal.rationale_md" class="rationale">{{ proposal.rationale_md }}</p>
+        <div class="actions">
+          <MbButton data-approve @click="decide(proposal, true)">
+            {{ t('inbox.review.approve') }}
+            <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
+          </MbButton>
+          <MbButton variant="secondary" @click="decide(proposal, false)">
+            {{ t('inbox.review.reject') }}
+            <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
+          </MbButton>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <section :aria-labelledby="`${id}-notifications`">
+    <div class="section-head">
+      <h2 :id="`${id}-notifications`">{{ t('inbox.notifications.heading') }}</h2>
+      <MbButton v-if="unread > 0" variant="quiet" size="sm" @click="markAllRead">{{
+        t('inbox.markAllRead')
+      }}</MbButton>
+    </div>
+    <p v-if="notifications.length === 0" class="muted">{{ t('inbox.notifications.empty') }}</p>
+    <ul v-else class="list">
+      <li
+        v-for="notification in notifications"
+        :key="notification.id"
+        class="notification"
+        :class="{ unread: !notification.read_at }"
+      >
+        <span v-if="!notification.read_at" class="dot" aria-hidden="true"></span>
+        <span v-if="!notification.read_at" class="mb-visually-hidden">{{ t('inbox.unread') }}</span>
+        <RouterLink
+          v-if="itemLink(notification.item_id)"
+          :to="itemLink(notification.item_id)!"
+          class="text"
+          @click="open(notification)"
+          >{{ notificationText(notification) }}</RouterLink
+        >
+        <span v-else class="text">{{ notificationText(notification) }}</span>
+        <time :datetime="notification.created_at" class="when">{{
+          ago(notification.created_at)
+        }}</time>
+      </li>
+    </ul>
+  </section>
+</template>
+
+<style scoped>
+.intro,
+.muted {
+  color: var(--mb-color-text-muted);
+}
+
+.intro {
+  margin-block: 0 var(--mb-space-6);
+}
+
+section {
+  max-inline-size: 48rem;
+}
+
+section + section {
+  margin-block-start: var(--mb-space-8);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2);
+}
+
+h2 {
+  margin-block: 0 var(--mb-space-3);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proposal {
+  padding: var(--mb-space-4);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-raised);
+}
+
+.proposal p {
+  margin: 0;
+}
+
+.change {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta,
+.when {
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.meta {
+  margin-block-start: var(--mb-space-1);
+}
+
+.rationale {
+  margin-block-start: var(--mb-space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  margin-block-start: var(--mb-space-3);
+}
+
+.notification {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-control-md);
+  padding-block: var(--mb-space-2);
+  border-block-end: 1px solid var(--mb-color-hairline);
+}
+
+.notification .text {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.unread .text {
+  font-weight: 600;
+}
+
+.dot {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background-color: var(--mb-color-accent);
+}
+
+@media (forced-colors: active) {
+  .dot {
+    background-color: CanvasText;
+  }
+}
+</style>
