@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { flush, mountApp } from '../test-utils.ts';
 
 const project = (archived_at: string | null = null) => ({
@@ -217,5 +217,46 @@ describe('ProjectSettingsView', () => {
     expect(wrapper.get('.top-bar').text()).not.toContain('Archived');
     expect(document.activeElement?.textContent?.trim()).toBe('Archive project');
     wrapper.unmount();
+  });
+
+  describe('team', () => {
+    const teams = [
+      { kind: 'team', record: { id: 't2', name: 'Web', member_actor_ids: [] } },
+      { kind: 'team', record: { id: 't1', name: 'Platform', member_actor_ids: [] } },
+    ];
+    const liveText = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+
+    it('moves the project into a team and out again', async () => {
+      const { wrapper, engine } = await mountApp({
+        path: '/projects/WEB/settings',
+        records: [project(), ...teams] as never[],
+      });
+      const select = wrapper.get('[data-project-team]');
+      expect(select.findAll('option').map((o) => o.text())).toEqual(['No team', 'Platform', 'Web']);
+      expect((select.element as HTMLSelectElement).value).toBe('');
+      await select.setValue('t1');
+      await flush();
+      expect(engine.pendingMutations[0]).toMatchObject({
+        name: 'updateProject',
+        args: { project_id: 'p1', fields: { team_id: 't1' } },
+      });
+      await vi.waitFor(() => expect(liveText()).toBe('Moved Website to the team Platform.'));
+      await select.setValue('');
+      await flush();
+      expect(engine.pendingMutations[1]).toMatchObject({
+        args: { project_id: 'p1', fields: { team_id: null } },
+      });
+      await vi.waitFor(() => expect(liveText()).toBe('Took Website out of its team.'));
+      wrapper.unmount();
+    });
+
+    it('is read-only in an archived project', async () => {
+      const { wrapper } = await mountApp({
+        path: '/projects/WEB/settings',
+        records: [project('2026-01-01T00:00:00Z'), ...teams] as never[],
+      });
+      expect(wrapper.get('[data-project-team]').attributes('disabled')).toBeDefined();
+      wrapper.unmount();
+    });
   });
 });
