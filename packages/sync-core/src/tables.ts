@@ -14,6 +14,9 @@ export const SNAPSHOT_TABLES = {
   statuses: 'status',
   labels: 'label',
   cycles: 'cycle',
+  releases: 'release',
+  teams: 'team',
+  views: 'view',
   items: 'item',
   item_links: 'item_link',
   comments: 'comment',
@@ -26,14 +29,20 @@ export function itemLinkId(link: { from_item_id: unknown; to_item_id: unknown; k
   return `${String(link.from_item_id)}|${String(link.to_item_id)}|${String(link.kind)}`;
 }
 
-/** Which kinds hang off a parent record, through which field. Purging a parent purges these. */
+/**
+ * Which kinds hang off a parent record, through which field (a dotted path for a nested
+ * field). Purging a parent purges these.
+ */
 export const CHILDREN: Record<string, { kind: string; field: string }[]> = {
   project: [
     { kind: 'item', field: 'project_id' },
     { kind: 'status', field: 'project_id' },
     { kind: 'label', field: 'project_id' },
     { kind: 'cycle', field: 'project_id' },
+    { kind: 'release', field: 'project_id' },
+    { kind: 'view', field: 'scope.id' },
   ],
+  team: [{ kind: 'view', field: 'scope.id' }],
   item: [
     { kind: 'comment', field: 'item_id' },
     { kind: 'attachment', field: 'item_id' },
@@ -67,13 +76,27 @@ export function deleteRecord(tables: Tables, kind: string, id: string): boolean 
   return tables.get(kind)?.delete(id) ?? false;
 }
 
+/** The value at a dotted path, such as `scope.id`. */
+function fieldAt(record: LocalRecord, path: string): unknown {
+  let value: unknown = record;
+  for (const key of path.split('.')) {
+    if (typeof value !== 'object' || value === null) return undefined;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
+}
+
+/** The kind and id of the one record that holds the caller's favourites, in order. */
+export const FAVORITES = { kind: 'favorites', id: 'favorites' } as const;
+
 /** Deletes a record and, recursively, everything under it. Returns the keys removed. */
 export function purge(tables: Tables, kind: string, id: string): RecordKey[] {
   const removed: RecordKey[] = [];
   if (deleteRecord(tables, kind, id)) removed.push({ kind, id });
   for (const child of CHILDREN[kind] ?? []) {
     for (const record of listRecords(tables, child.kind)) {
-      if (record[child.field] === id) removed.push(...purge(tables, child.kind, record.id));
+      if (fieldAt(record, child.field) === id)
+        removed.push(...purge(tables, child.kind, record.id));
     }
   }
   return removed;
@@ -157,6 +180,9 @@ const CREATED_RECORD: Record<string, string> = {
   'status.created': 'status',
   'label.created': 'label',
   'cycle.created': 'cycle',
+  'release.created': 'release',
+  'team.created': 'team',
+  'view.created': 'view',
   'item.created': 'item',
   'comment.created': 'comment',
   'attachment.added': 'attachment',
@@ -166,6 +192,9 @@ const DELETED = new Set([
   'status.deleted',
   'label.deleted',
   'cycle.deleted',
+  'release.deleted',
+  'team.deleted',
+  'view.deleted',
   'item.deleted',
   'comment.deleted',
   'attachment.removed',
@@ -210,6 +239,11 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
         if (item.cycle_id === id) put('item', { ...item, cycle_id: null });
       }
     }
+    if (event.type === 'release.deleted') {
+      for (const item of listRecords(tables, 'item')) {
+        if (item.release_id === id) put('item', { ...item, release_id: null });
+      }
+    }
     return touched;
   }
 
@@ -248,6 +282,26 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
       update('item', id, withVersion);
       break;
     }
+    case 'team.member_added':
+    case 'team.member_removed': {
+      const actor = payload.actor_id;
+      update(kind, id, (r) => {
+        const members = (Array.isArray(r.member_actor_ids) ? r.member_actor_ids : []).filter(
+          (m) => m !== actor,
+        );
+        if (event.type === 'team.member_added') members.push(actor);
+        return withVersion({
+          ...r,
+          member_actor_ids: members.sort((x, y) =>
+            String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0,
+          ),
+        });
+      });
+      break;
+    }
+    case 'favorites.changed':
+      put(FAVORITES.kind, { id: FAVORITES.id, list: payload.favorites ?? [] });
+      break;
     case 'comment.edited':
       update(kind, id, (r) => ({
         ...applyChanges(r, payload.changes as Record<string, FieldChange>),

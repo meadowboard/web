@@ -56,6 +56,7 @@ export {
   applyChanges,
   applyEvent,
   deleteRecord,
+  FAVORITES,
   getRecord,
   itemLinkId,
   listRecords,
