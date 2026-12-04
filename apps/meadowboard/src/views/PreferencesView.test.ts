@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { resetPreferencesForTests } from '../preferences.ts';
 import { flush, mountApp } from '../test-utils.ts';
 
@@ -116,5 +116,49 @@ describe('PreferencesView', () => {
     expect(root.lang).toBe('en');
     expect(wrapper.find('main h1').text()).toBe('Preferences');
     wrapper.unmount();
+  });
+
+  describe('account', () => {
+    const account = { host: 'acme.test', actorId: 'a1' };
+    const sectionTitles = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
+      wrapper.findAll('main h2').map((h) => h.text());
+
+    it('has no account section without a server', async () => {
+      const { wrapper } = await mountApp({ path: '/preferences' });
+      expect(sectionTitles(wrapper)).not.toContain('Account');
+      wrapper.unmount();
+    });
+
+    it('signs out and goes to sign-in', async () => {
+      const signOut = vi.fn(async () => 'signed-out' as const);
+      const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
+      try {
+        const { wrapper } = await mountApp({ path: '/preferences', account: { account, signOut } });
+        expect(sectionTitles(wrapper)).toContain('Account');
+        expect(wrapper.text()).toContain('Signed in to acme.test.');
+        await wrapper
+          .findAll('main button')
+          .find((b) => b.text() === 'Sign out')!
+          .trigger('click');
+        await flush();
+        expect(signOut).toHaveBeenCalledOnce();
+        expect(assign).toHaveBeenCalledWith('/sign-in');
+        wrapper.unmount();
+      } finally {
+        assign.mockRestore();
+      }
+    });
+
+    it('says when signing out needs a connection', async () => {
+      const signOut = vi.fn(async () => 'unreachable' as const);
+      const { wrapper } = await mountApp({ path: '/preferences', account: { account, signOut } });
+      await wrapper
+        .findAll('main button')
+        .find((b) => b.text() === 'Sign out')!
+        .trigger('click');
+      await flush();
+      expect(wrapper.get('.sign-out-error').text()).toContain("Couldn't sign out");
+      wrapper.unmount();
+    });
   });
 });

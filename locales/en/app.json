@@ -603,5 +603,17 @@
   "signIn.error.emailInvalid": "Enter an email address, such as jana@example.com.",
   "signIn.error.codeInvalid": "That code doesn't work. Check it, or send a new one.",
   "signIn.error.rateLimited": "Too many attempts. Wait a few minutes, then try again.",
-  "signIn.error.unreachable": "Meadowboard can't be reached. Check your connection and try again."
+  "signIn.error.unreachable": "Meadowboard can't be reached. Check your connection and try again.",
+  "signIn.passkey": "Sign in with a passkey",
+  "signIn.withProvider": "Sign in with {provider}",
+  "signIn.or": "or",
+  "signIn.error.passkeyInvalid": "That passkey didn't work here. Try again, or use an email code.",
+  "signIn.error.oidcFailed": "Signing in with that provider didn't work. Try again, or use an email code.",
+  "signIn.error.oidcAccountExists": "An account with this email already exists. Sign in with an email code or a passkey, then connect the provider.",
+  "signIn.error.oidcNotInvited": "This account isn't a member of this workspace. Ask someone in it to invite you.",
+  "preferences.account": "Account",
+  "preferences.account.signedIn": "Signed in to {host}.",
+  "preferences.account.signOutHint": "Signing out also removes this workspace's data from this device.",
+  "preferences.account.signOut": "Sign out",
+  "preferences.account.signOutFailed": "Couldn't sign out: Meadowboard can't be reached. Try again when you're online."
 }

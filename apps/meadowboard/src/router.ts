@@ -4,6 +4,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
   return createRouter({
     history,
     routes: [
+      // Sign-in is shown outside the app; once signed in, its address leads to the start page.
+      {
+        path: '/sign-in',
+        redirect: (to) => ({ name: 'home', query: { locale: to.query.locale } }),
+      },
       {
         path: '/',
         name: 'home',

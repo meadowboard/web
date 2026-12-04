@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { announce } from '@meadowboard/ui';
-import { computed, useId, watch } from 'vue';
+import { announce, MbButton } from '@meadowboard/ui';
+import { computed, ref, useId, watch } from 'vue';
+import { useAccount } from '../connection/account.ts';
 import { negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
@@ -32,6 +33,24 @@ function sideName(side: (typeof SIDEBAR_CHOICES)[number]): string {
   const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
   const left = (side === 'start') !== rtl;
   return t(left ? 'preferences.sidebar.left' : 'preferences.sidebar.right');
+}
+
+const account = useAccount();
+const signingOut = ref(false);
+const signOutError = ref(false);
+
+async function signOut() {
+  if (!account || signingOut.value) return;
+  signingOut.value = true;
+  signOutError.value = false;
+  const result = await account.signOut();
+  if (result === 'signed-out') {
+    location.assign('/sign-in');
+    return;
+  }
+  signingOut.value = false;
+  signOutError.value = true;
+  announce(t('preferences.account.signOutFailed'), { politeness: 'assertive' });
 }
 
 const browserLocale = computed(() => negotiateLocale(navigator.languages));
@@ -154,9 +173,33 @@ watch(i18n.locale, (locale) => {
       </select>
     </div>
   </section>
+
+  <section v-if="account" :aria-labelledby="`${id}-account`">
+    <h2 :id="`${id}-account`">{{ t('preferences.account') }}</h2>
+    <div class="setting">
+      <p class="hint">
+        {{ t('preferences.account.signedIn', { host: account.account.host }) }}
+      </p>
+      <p class="hint">{{ t('preferences.account.signOutHint') }}</p>
+      <p v-if="signOutError" class="sign-out-error">
+        {{ t('preferences.account.signOutFailed') }}
+      </p>
+      <div>
+        <MbButton variant="secondary" :busy="signingOut" @click="signOut">{{
+          t('preferences.account.signOut')
+        }}</MbButton>
+      </div>
+    </div>
+  </section>
 </template>
 
 <style scoped>
+.sign-out-error {
+  margin: 0;
+  padding-inline-start: var(--mb-space-3);
+  border-inline-start: 3px solid var(--mb-color-danger);
+}
+
 .intro {
   margin-block: 0 var(--mb-space-6);
   color: var(--mb-color-text-muted);

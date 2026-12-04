@@ -57,6 +57,11 @@ async function fakeServer(page: Page) {
           return route.fulfill(json(400, { reason_key: 'auth.code_invalid' }));
         signedIn = true;
         return route.fulfill(json(200, ME));
+      case '/v1/auth/oidc/providers':
+        return route.fulfill(json(200, { providers: [{ id: 'kc', name: 'Keycloak' }] }));
+      case '/v1/auth/sign-out':
+        signedIn = false;
+        return route.fulfill(json(204));
       case '/v1/projects':
         return route.fulfill(json(200, { projects: [PROJECT], next_cursor: null }));
       case '/v1/sync/snapshot':
@@ -104,7 +109,7 @@ test('keyboard only: sign in with an emailed code, then see the server’s proje
       .getByRole('link', { name: /From the server/ })
       .first(),
   ).toBeVisible();
-  expect(requests.filter((r) => r.path.startsWith('/v1/auth'))).toEqual([
+  expect(requests.filter((r) => r.path.startsWith('/v1/auth/email-code'))).toEqual([
     { path: '/v1/auth/email-code', body: { email: 'jana@example.com' } },
     { path: '/v1/auth/email-code/verify', body: { email: 'jana@example.com', code: 'WRONG000' } },
     { path: '/v1/auth/email-code/verify', body: { email: 'jana@example.com', code: 'K7QM-2XPA' } },
@@ -117,6 +122,43 @@ test('without a server, the app keeps its data on the device and asks no one to 
   await page.goto('/');
   await expect(page.getByRole('main')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Sign in to Meadowboard' })).toBeHidden();
+});
+
+test('sign out from preferences, and the next start asks to sign in again', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/sign-in');
+  await page.getByRole('textbox', { name: 'Email' }).fill('jana@example.com');
+  await page.getByRole('button', { name: 'Email me a sign-in code' }).click();
+  await page.getByRole('textbox', { name: 'Sign-in code' }).fill('K7QM-2XPA');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/preferences');
+  const account = page.getByRole('region', { name: 'Account' });
+  await expect(account).toContainText('Signed in to');
+  await account.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole('heading', { name: 'Sign in to Meadowboard' })).toBeVisible();
+  // The signed-out account's local database is gone.
+  await expect
+    .poll(() =>
+      page.evaluate(async () =>
+        (await indexedDB.databases()).map((db) => db.name).filter((n) => n?.includes(':')),
+      ),
+    )
+    .toEqual([]);
+});
+
+test('offers a passkey and each OIDC provider, and explains a failed OIDC sign-in', async ({
+  page,
+}) => {
+  await fakeServer(page);
+  await page.goto('/sign-in?error=auth.oidc_account_exists');
+  await expect(page.getByText('An account with this email already exists.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in with Keycloak' })).toHaveAttribute(
+    'href',
+    '/v1/auth/oidc/kc/start?return_to=%2F',
+  );
 });
 
 for (const theme of THEMES) {

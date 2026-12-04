@@ -1,0 +1,49 @@
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { purgeSignedOutData, signOut } from './account.ts';
+import { rememberAccount, rememberedAccount } from './server.ts';
+
+const ACCOUNT = { host: 'acme.test', actorId: 'a1' };
+afterEach(() => localStorage.clear());
+
+describe('signOut', () => {
+  it('ends the session, forgets the account and deletes its data on the next start', async () => {
+    rememberAccount(ACCOUNT);
+    const fetchFn = vi.fn(
+      async () => new Response(null, { status: 204 }),
+    ) as unknown as typeof fetch;
+    expect(await signOut(ACCOUNT, fetchFn)).toBe('signed-out');
+    expect(fetchFn).toHaveBeenCalledWith(
+      '/v1/auth/sign-out',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(rememberedAccount('acme.test')).toBeUndefined();
+
+    const deleted: string[] = [];
+    const idb = {
+      deleteDatabase(name: string) {
+        deleted.push(name);
+        const request = {} as IDBOpenDBRequest;
+        queueMicrotask(() => request.onsuccess?.({} as Event));
+        return request;
+      },
+    } as unknown as IDBFactory;
+    await purgeSignedOutData(idb);
+    expect(deleted).toEqual(['meadowboard:acme.test:a1']);
+    await purgeSignedOutData(idb);
+    expect(deleted).toHaveLength(1);
+  });
+
+  it('counts an already ended session as signed out', async () => {
+    const fetchFn = (async () => new Response(null, { status: 401 })) as typeof fetch;
+    expect(await signOut(ACCOUNT, fetchFn)).toBe('signed-out');
+  });
+
+  it('keeps everything when the server cannot be reached', async () => {
+    rememberAccount(ACCOUNT);
+    const fetchFn = (async () => {
+      throw new TypeError('Failed to fetch');
+    }) as typeof fetch;
+    expect(await signOut(ACCOUNT, fetchFn)).toBe('unreachable');
+    expect(rememberedAccount('acme.test')).toEqual(ACCOUNT);
+  });
+});
