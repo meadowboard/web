@@ -30,6 +30,11 @@ input[type='radio'] {
   margin-block-end: var(--mb-space-5);
 }
 
+.filters .field select {
+  max-inline-size: 14rem;
+  text-overflow: ellipsis;
+}
+
 .filters .field,
 .filters .mb-text-field {
   display: inline-flex;

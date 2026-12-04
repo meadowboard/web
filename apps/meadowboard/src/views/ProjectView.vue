@@ -591,12 +591,12 @@ async function applyAssignee() {
 
 .items th,
 .items td {
-  padding-block: var(--mb-space-3);
+  padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);
   border-block-end: 1px solid var(--mb-color-hairline);
   font-size: var(--mb-font-size-sm);
   text-align: start;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .items tbody tr:last-child > * {
@@ -622,6 +622,7 @@ async function applyAssignee() {
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-2);
+  white-space: nowrap;
 }
 
 .status {
