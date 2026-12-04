@@ -6,6 +6,7 @@ import {
   MbCombobox,
   MbDialog,
   MbIcon,
+  MbIconButton,
   MbMenuButton,
   MbTabs,
   MbTextField,
@@ -16,6 +17,8 @@ const iconNames = Object.keys(ICONS) as IconName[];
 
 const clicks = ref(0);
 const bold = ref(false);
+const starred = ref(false);
+const inviting = ref(false);
 const title = ref('');
 const email = ref('');
 const emailError = computed(() =>
@@ -152,12 +155,37 @@ function saveRename() {
       <p>Last action: <output data-testid="last-action">{{ lastAction }}</output></p>
     </section>
 
+    <section id="button-variants" aria-labelledby="button-variants-heading">
+      <h2 id="button-variants-heading">Button variants</h2>
+      <div class="row">
+        <MbButton variant="highlight" icon="plus">New item</MbButton>
+        <MbButton variant="quiet" icon="external">Share</MbButton>
+        <MbButton variant="danger">Delete project</MbButton>
+        <MbButton size="lg">Create project</MbButton>
+        <MbButton variant="secondary" unavailable aria-describedby="merge-reason" @click="clicks++"
+          >Merge</MbButton
+        >
+        <MbButton variant="secondary" icon="plus" :busy="inviting" @click="inviting = true"
+          >Invite</MbButton
+        >
+        <MbIconButton icon="more" label="Project menu" @click="clicks++" />
+        <MbIconButton
+          v-model:pressed="starred"
+          icon="star"
+          label="Add to favourites"
+          variant="secondary"
+        />
+      </div>
+      <p id="merge-reason">Merging needs a passing check first.</p>
+    </section>
+
     <section id="compact" aria-labelledby="compact-heading">
       <h2 id="compact-heading">Compact controls</h2>
       <div class="row">
-        <MbButton variant="highlight" compact>New item</MbButton>
-        <MbButton variant="secondary" compact>Filter</MbButton>
-        <MbButton variant="quiet" compact>Clear</MbButton>
+        <MbButton variant="highlight" size="sm">New item</MbButton>
+        <MbButton variant="secondary" size="sm">Filter</MbButton>
+        <MbButton variant="quiet" size="sm">Clear</MbButton>
+        <MbIconButton icon="link" label="Copy link" size="sm" />
         <MbMenuButton :items="menuItems" variant="quiet" align="end" @select="lastAction = $event">
           <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
             <circle cx="5" cy="12" r="1.8" />
@@ -211,6 +239,7 @@ function saveRename() {
 .row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--mb-space-3);
 }
 

@@ -117,3 +117,73 @@ test('the layout mirrors in right-to-left', async ({ page }) => {
   const cancel = await page.getByRole('button', { name: 'Cancel' }).boundingBox();
   expect(save && cancel && save.x > cancel.x).toBe(true);
 });
+
+test('an unavailable button stays in the tab order, explains why and ignores activation', async ({
+  page,
+}) => {
+  await open(page);
+  const merge = page.getByRole('button', { name: 'Merge' });
+  await expect(merge).toHaveAttribute('aria-disabled', 'true');
+  await expect(merge).toHaveAccessibleDescription('Merging needs a passing check first.');
+  await page.getByRole('button', { name: 'Delete project' }).focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(merge).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  // Playwright treats aria-disabled as not actionable, so force the pointer click.
+  await merge.click({ force: true });
+  await expect(clicks(page)).toHaveText('0');
+});
+
+test('a busy button keeps its label and width', async ({ page }) => {
+  await open(page);
+  const invite = page.getByRole('button', { name: 'Invite' });
+  const before = await invite.boundingBox();
+  await invite.click();
+  await expect(invite).toHaveAttribute('aria-busy', 'true');
+  await expect(invite).toHaveText('Invite');
+  const after = await invite.boundingBox();
+  expect(Math.abs((after?.width ?? 0) - (before?.width ?? 0))).toBeLessThan(1);
+});
+
+test('icon buttons are named circles, and a toggle icon button reports its state', async ({
+  page,
+}) => {
+  await open(page);
+  const more = page.getByRole('button', { name: 'Project menu' });
+  const box = await more.boundingBox();
+  expect(box && Math.abs(box.width - box.height)).toBeLessThan(1);
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(clicks(page)).toHaveText('1');
+
+  const star = page.getByRole('button', { name: 'Add to favourites' });
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
+  await star.focus();
+  await page.keyboard.press('Space');
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+});
+
+for (const { density } of DENSITIES) {
+  test(`sizes follow the control scale (${density})`, async ({ page }) => {
+    await open(page, `?density=${density}`);
+    const height = (name: string) =>
+      page
+        .getByRole('button', { name, exact: true })
+        .evaluate((el) => (el as HTMLElement).offsetHeight);
+    // Measure each token with a probe, so rem and px resolve the way the page resolves them.
+    const token = (name: string) =>
+      page.evaluate((n) => {
+        const probe = document.createElement('div');
+        probe.style.blockSize = `var(${n})`;
+        document.body.append(probe);
+        const size = probe.offsetHeight;
+        probe.remove();
+        return size;
+      }, name);
+    expect(await height('Filter')).toBe(await token('--mb-control-sm'));
+    expect(await height('Save')).toBe(await token('--mb-control-md'));
+    expect(await height('Create project')).toBe(await token('--mb-control-lg'));
+  });
+}

@@ -350,7 +350,7 @@ async function applyAssignee() {
           </template>
         </select>
       </div>
-      <MbButton v-if="filtering" variant="quiet" compact @click="clear">{{
+      <MbButton v-if="filtering" variant="quiet" size="sm" @click="clear">{{
         t('items.filter.clear')
       }}</MbButton>
     </form>
