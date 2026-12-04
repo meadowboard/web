@@ -183,7 +183,7 @@ test('keyboard only: reorder and delete statuses, and the board follows', async 
 
   await backToProject(page);
   await page.getByRole('link', { name: 'Board' }).click();
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
     /^Backlog/,
     /^To do/,
     /^In review/,
@@ -203,7 +203,7 @@ test('keyboard only: reorder and delete statuses, and the board follows', async 
 
   await backToProject(page);
   await page.getByRole('link', { name: 'Board' }).click();
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
     /^Backlog/,
     /^To do/,
     /^In review/,

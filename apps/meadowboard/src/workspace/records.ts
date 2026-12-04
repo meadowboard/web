@@ -6,6 +6,14 @@ export interface Project extends LocalRecord {
   name: string;
   visibility?: 'workspace' | 'private' | 'public';
   archived_at?: string | null;
+  /** The team the project belongs to, if any. */
+  team_id?: string | null;
+}
+
+/** A team of people within the workspace (see the Team schema in the API spec). */
+export interface Team extends LocalRecord {
+  name: string;
+  member_actor_ids?: string[];
 }
 
 export type StatusCategory = 'backlog' | 'todo' | 'in_progress' | 'done' | 'cancelled';

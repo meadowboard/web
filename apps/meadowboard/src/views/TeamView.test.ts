@@ -45,7 +45,7 @@ describe('Team', () => {
     const { wrapper } = await mountApp({ path: '/team', records });
     await flush();
     expect(wrapper.get('h1').text()).toBe('Team');
-    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual(['People', 'Agents']);
+    expect(wrapper.findAll('main h2').map((h) => h.text())).toEqual(['People', 'Agents']);
     const links = wrapper.findAll('main li a');
     expect(links.map((a) => a.text().replace(/\s+/g, ' '))).toEqual([
       'Adam Nothing open, none done',
@@ -70,8 +70,10 @@ describe('Team', () => {
     expect(wrapper.get('h1').text()).toBe('Zoe');
     expect(document.title).toBe('Zoe · Meadowboard');
     expect(wrapper.get('.summary').text().replace(/\s+/g, ' ')).toBe('Person 1 open item, 2 done');
-    expect(wrapper.get('section h2').text()).toBe('Website');
-    expect(wrapper.get('section li').text().replace(/\s+/g, ' ')).toBe('WEB-1 Write copy To do');
+    expect(wrapper.get('main section h2').text()).toBe('Website');
+    expect(wrapper.get('main section li').text().replace(/\s+/g, ' ')).toBe(
+      'WEB-1 Write copy To do',
+    );
     expect(wrapper.get('details summary').text()).toBe('2 finished items');
     expect(wrapper.findAll('details li').map((li) => li.text().replace(/\s+/g, ' '))).toEqual([
       'WEB-2 Ship it Website · Done',
