@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAxeViolations,
   itemList,
@@ -275,4 +275,77 @@ test('single pointer: reorder an item from its row menu', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Notifications' })).toContainText(
     'Moved WEB-2 after WEB-3 in To do.',
   );
+});
+
+/** Scrolls a row to the middle of the window, away from the edges where a drag scrolls. */
+async function centre(page: Page, title: string) {
+  await itemRow(page, title).evaluate((row) => row.scrollIntoView({ block: 'center' }));
+  return (await itemRow(page, title).boundingBox())!;
+}
+
+async function dragRow(page: Page, title: string, to: { x: number; y: number }) {
+  const box = (await itemRow(page, title).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 6, { steps: 2 });
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+}
+
+test('drag a row up within its group, then into another group', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const hero = await centre(page, 'Pick the hero illustration');
+  await dragRow(page, 'Set up the contact form', { x: hero.x + 200, y: hero.y + 4 });
+  await expect(itemRow(page, 'Pick the hero illustration')).toHaveClass(/drop-before/);
+  await expectNoAxeViolations(page);
+  await page.mouse.up();
+  await expect(itemTitles(page)).toHaveText([
+    'Draft the privacy notice',
+    'Set up the contact form',
+    'Pick the hero illustration',
+    'Write the landing page copy',
+  ]);
+  // The drop did not open the item.
+  await expect(page).toHaveURL(/\/projects\/WEB$/);
+  await expect(page.getByRole('region', { name: 'Notifications' })).toContainText(
+    'Moved WEB-3 to the top of To do.',
+  );
+
+  const landing = await centre(page, 'Write the landing page copy');
+  await dragRow(page, 'Pick the hero illustration', {
+    x: landing.x + 200,
+    y: landing.y + landing.height - 4,
+  });
+  await page.mouse.up();
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('In progress');
+  await expect(itemTitles(page)).toHaveText([
+    'Draft the privacy notice',
+    'Set up the contact form',
+    'Write the landing page copy',
+    'Pick the hero illustration',
+  ]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('To do');
+});
+
+test('Escape cancels a drag, and a sorted list does not drag', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const hero = await centre(page, 'Pick the hero illustration');
+  await dragRow(page, 'Set up the contact form', { x: hero.x + 200, y: hero.y + 4 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(itemTitles(page).nth(1)).toHaveText('Pick the hero illustration');
+  await expect(itemRow(page, 'Pick the hero illustration')).not.toHaveClass(/drop-before/);
+
+  await page.goto('/projects/WEB?sort=title');
+  const first = await centre(page, 'Pick the hero illustration');
+  await dragRow(page, 'Set up the contact form', { x: first.x + 200, y: first.y + 4 });
+  await page.mouse.up();
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText(
+    'Sorted by Title. Switch to manual order to reorder.',
+  );
+  await expect(itemTitles(page).nth(1)).toHaveText('Pick the hero illustration');
 });
