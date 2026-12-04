@@ -1,0 +1,368 @@
+<script setup lang="ts">
+import { announce } from '@meadowboard/ui';
+import { computed, useId, watch } from 'vue';
+import { loadMessages, negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
+import { usePageTitle } from '../page-title.ts';
+import {
+  CONTRAST_CHOICES,
+  DENSITY_CHOICES,
+  preferredLocale,
+  THEME_CHOICES,
+  usePreferences,
+} from '../preferences.ts';
+
+const i18n = useI18n();
+const { t } = i18n;
+const id = useId();
+const preferences = usePreferences();
+usePageTitle(() => t('preferences.heading'));
+
+/** Each language by its own name, so people can find theirs whatever is showing now. */
+function endonym(locale: string): string {
+  return new Intl.DisplayNames([locale], { type: 'language' }).of(locale) ?? locale;
+}
+
+const browserLocale = computed(() => negotiateLocale(navigator.languages));
+
+watch(
+  () => preferences.language,
+  async () => {
+    const locale = preferredLocale(preferences, navigator.languages);
+    if (locale === i18n.locale.value) return;
+    i18n.setLocale(locale, await loadMessages(locale));
+    document.documentElement.lang = locale;
+    announce(t('preferences.language.changed', { language: endonym(locale) }));
+  },
+);
+</script>
+
+<template>
+  <h1 tabindex="-1">{{ t('preferences.heading') }}</h1>
+  <p class="intro">{{ t('preferences.intro') }}</p>
+
+  <section :aria-labelledby="`${id}-appearance`">
+    <h2 :id="`${id}-appearance`">{{ t('preferences.appearance') }}</h2>
+
+    <fieldset class="setting">
+      <legend>{{ t('preferences.theme') }}</legend>
+      <div class="themes">
+        <label v-for="choice in THEME_CHOICES" :key="choice" class="theme-choice">
+          <input v-model="preferences.theme" type="radio" :name="`${id}-theme`" :value="choice" />
+          <span class="preview" :class="`preview--${choice}`" aria-hidden="true">
+            <span class="preview-side" />
+            <span class="preview-main">
+              <span class="preview-line preview-line--title" />
+              <span class="preview-line" />
+              <span class="preview-line preview-line--short" />
+              <span class="preview-chip" />
+            </span>
+          </span>
+          <span class="choice-name">{{ t(`preferences.theme.${choice}`) }}</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset class="setting" :aria-describedby="`${id}-contrast-hint`">
+      <legend>{{ t('preferences.contrast') }}</legend>
+      <p :id="`${id}-contrast-hint`" class="hint">{{ t('preferences.contrast.hint') }}</p>
+      <div class="segments">
+        <label v-for="choice in CONTRAST_CHOICES" :key="choice" class="segment">
+          <input
+            v-model="preferences.contrast"
+            type="radio"
+            :name="`${id}-contrast`"
+            :value="choice"
+          />
+          <span>{{ t(`preferences.contrast.${choice}`) }}</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset class="setting" :aria-describedby="`${id}-density-hint`">
+      <legend>{{ t('preferences.density') }}</legend>
+      <p :id="`${id}-density-hint`" class="hint">{{ t('preferences.density.hint') }}</p>
+      <div class="segments">
+        <label v-for="choice in DENSITY_CHOICES" :key="choice" class="segment">
+          <input
+            v-model="preferences.density"
+            type="radio"
+            :name="`${id}-density`"
+            :value="choice"
+          />
+          <span>{{ t(`preferences.density.${choice}`) }}</span>
+        </label>
+      </div>
+    </fieldset>
+  </section>
+
+  <section :aria-labelledby="`${id}-language`">
+    <h2 :id="`${id}-language`">{{ t('preferences.language') }}</h2>
+    <div class="setting">
+      <label :for="`${id}-language-select`" class="setting-label">
+        {{ t('preferences.language.label') }}
+      </label>
+      <p :id="`${id}-language-hint`" class="hint">{{ t('preferences.language.hint') }}</p>
+      <select
+        :id="`${id}-language-select`"
+        v-model="preferences.language"
+        :aria-describedby="`${id}-language-hint`"
+      >
+        <option value="system">
+          {{ t('preferences.language.system', { language: endonym(browserLocale) }) }}
+        </option>
+        <option
+          v-for="locale in SUPPORTED_LOCALES"
+          :key="locale"
+          :value="locale"
+          :lang="locale"
+          translate="no"
+        >
+          {{ endonym(locale) }}
+        </option>
+      </select>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.intro {
+  margin-block: 0 var(--mb-space-6);
+  color: var(--mb-color-text-muted);
+}
+
+section {
+  max-inline-size: 44rem;
+}
+
+section + section {
+  margin-block-start: var(--mb-space-8);
+}
+
+h2 {
+  margin-block: 0 var(--mb-space-2);
+  padding-block-end: var(--mb-space-2);
+  border-block-end: 1px solid var(--mb-color-hairline);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.setting {
+  margin: 0;
+  padding: var(--mb-space-4) 0;
+  border: 0;
+  border-block-end: 1px solid var(--mb-color-hairline);
+  min-inline-size: 0;
+}
+
+legend,
+.setting-label {
+  display: block;
+  float: inline-start;
+  inline-size: 100%;
+  padding: 0;
+  font-weight: 600;
+}
+
+.hint {
+  clear: both;
+  margin-block: var(--mb-space-1) 0;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.themes,
+.segments,
+select {
+  clear: both;
+  margin-block-start: var(--mb-space-3);
+}
+
+/* Radios stay native and keyboard-operable; the visible control is the card or segment. */
+input[type='radio'] {
+  position: absolute;
+  opacity: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+  gap: var(--mb-space-3);
+}
+
+.theme-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-2);
+  padding: var(--mb-space-2);
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-lg);
+  background-color: var(--mb-color-raised);
+  cursor: pointer;
+}
+
+.theme-choice:has(input:checked) {
+  border-color: var(--mb-color-accent);
+  box-shadow: inset 0 0 0 1px var(--mb-color-accent);
+}
+
+.theme-choice:has(input:focus-visible),
+.segment:has(input:focus-visible) {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+.choice-name {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  padding-inline: var(--mb-space-1);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 500;
+}
+
+/* The selected choice gets a filled dot and weight, not only a coloured border. */
+.choice-name::before {
+  content: '';
+  flex: none;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border: 1.5px solid var(--mb-color-border);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.theme-choice:has(input:checked) .choice-name {
+  font-weight: 650;
+}
+
+.theme-choice:has(input:checked) .choice-name::before {
+  border: 0.25rem solid var(--mb-color-accent);
+}
+
+/* Miniature screens. Fixed colours on purpose: each shows its theme, whatever theme is on. */
+.preview {
+  display: flex;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--mb-radius-md);
+  --p-side: #f1f2ea;
+  --p-bg: #fbfbf7;
+  --p-ink: #0d1f17;
+  --p-chip: #c9f26b;
+  background: var(--p-bg);
+}
+
+.preview--dark {
+  --p-side: #0f1813;
+  --p-bg: #0a110d;
+  --p-ink: #e6efe9;
+}
+
+.preview--system {
+  background: linear-gradient(135deg, #fbfbf7 50%, #0a110d 50%);
+  --p-side: transparent;
+  --p-ink: #7b867e;
+}
+
+.preview-side {
+  flex: 0 0 28%;
+  background: var(--p-side);
+}
+
+.preview-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.6rem;
+}
+
+.preview-line {
+  block-size: 0.25rem;
+  border-radius: 999px;
+  background: var(--p-ink);
+  opacity: 0.35;
+}
+
+.preview-line--title {
+  inline-size: 60%;
+  block-size: 0.4rem;
+  opacity: 0.9;
+}
+
+.preview-line--short {
+  inline-size: 45%;
+}
+
+.preview-chip {
+  inline-size: 30%;
+  block-size: 0.45rem;
+  margin-block-start: auto;
+  margin-inline-start: auto;
+  border-radius: 999px;
+  background: var(--p-chip);
+}
+
+.segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-surface);
+}
+
+.segment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: calc(var(--mb-target-size) - 0.375rem);
+  padding-inline: var(--mb-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--mb-radius-pill);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segment:has(input:checked) {
+  border-color: var(--mb-color-hairline);
+  background-color: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-raised);
+  color: var(--mb-color-text);
+  font-weight: 650;
+}
+
+select {
+  display: block;
+  min-inline-size: min(18rem, 100%);
+}
+
+@media (forced-colors: active) {
+  .theme-choice,
+  .segment {
+    border-color: CanvasText;
+  }
+
+  .theme-choice:has(input:checked),
+  .segment:has(input:checked) {
+    border: 3px solid Highlight;
+  }
+
+  .theme-choice:has(input:checked) .choice-name::before {
+    border-color: Highlight;
+  }
+
+  .preview {
+    forced-color-adjust: none;
+  }
+}
+</style>

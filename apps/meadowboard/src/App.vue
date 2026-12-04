@@ -80,6 +80,16 @@ useRouter().afterEach(async (to, from) => {
               {{ t('search.heading') }}
             </RouterLink>
           </li>
+          <li>
+            <RouterLink :to="{ name: 'preferences' }">
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18">
+                <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+                <circle cx="15" cy="7" r="2" />
+                <circle cx="9" cy="17" r="2" />
+              </svg>
+              {{ t('preferences.heading') }}
+            </RouterLink>
+          </li>
         </ul>
       </nav>
       <nav v-if="projects.length > 0" :aria-label="t('nav.projects')" class="project-nav">
@@ -127,8 +137,9 @@ useRouter().afterEach(async (to, from) => {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 15.5rem minmax(0, 1fr);
+  grid-template-columns: 14rem minmax(0, 1fr);
   min-block-size: 100vh;
+  min-block-size: 100dvh;
 }
 
 .app-header {
@@ -139,6 +150,7 @@ useRouter().afterEach(async (to, from) => {
   gap: var(--mb-space-5);
   box-sizing: border-box;
   block-size: 100vh;
+  block-size: 100dvh;
   overflow-y: auto;
   padding-block: var(--mb-space-5);
   padding-inline: var(--mb-space-3);
@@ -156,7 +168,7 @@ useRouter().afterEach(async (to, from) => {
   border-radius: var(--mb-radius-sm);
   color: var(--mb-color-text);
   font-family: var(--mb-font-display);
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 650;
   letter-spacing: -0.03em;
   text-decoration: none;
@@ -263,8 +275,12 @@ useRouter().afterEach(async (to, from) => {
   min-inline-size: 0;
   inline-size: 100%;
   max-inline-size: 110rem;
-  padding-block: var(--mb-space-6) var(--mb-space-8);
-  padding-inline: clamp(var(--mb-space-4), 3vw, var(--mb-space-8));
+  padding-block: var(--mb-space-6) calc(var(--mb-space-8) + env(safe-area-inset-bottom));
+  padding-inline: max(
+    clamp(var(--mb-space-4), 3vw, var(--mb-space-8)),
+    env(safe-area-inset-left),
+    env(safe-area-inset-right)
+  );
 }
 
 .app-main:focus {
@@ -289,7 +305,9 @@ useRouter().afterEach(async (to, from) => {
     align-items: center;
     gap: var(--mb-space-2) var(--mb-space-3);
     block-size: auto;
-    padding-block: var(--mb-space-2);
+    /* Clear the notch and rounded corners when installed full screen. */
+    padding-block: max(var(--mb-space-2), env(safe-area-inset-top)) var(--mb-space-2);
+    padding-inline: max(var(--mb-space-3), env(safe-area-inset-left), env(safe-area-inset-right));
     border-inline-end: 0;
     border-block-end: 1px solid var(--mb-color-hairline);
   }
