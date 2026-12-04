@@ -218,8 +218,8 @@ describe('item list', () => {
     wrapper.unmount();
   });
 
-  it('does not take J while typing in the search field', async () => {
-    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+  it('does not take J while typing in the title filter', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB?q=e', records });
     const search = wrapper.get('input[type="search"]');
     (search.element as HTMLInputElement).focus();
     await search.trigger('keydown', { key: 'j' });

@@ -397,7 +397,7 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
         </button>
       </div>
     </div>
-    <p role="status" class="mb-visually-hidden">{{ status }}</p>
+    <p v-if="open" role="status" class="mb-visually-hidden">{{ status }}</p>
   </div>
 </template>
 

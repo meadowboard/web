@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  addFilter,
+  chooseMenuItem,
   expectNoAxeViolations,
+  filterChip,
   itemList,
   itemRow,
   itemTitles,
@@ -19,10 +22,12 @@ async function openList(page: Page, query = '') {
 
 test('keyboard only: filter by title and status without losing focus', async ({ page }) => {
   await openList(page);
+  await page.keyboard.press('f');
+  await chooseMenuItem(page, 'Title contains');
   const search = page
-    .getByRole('search', { name: 'Filter items' })
-    .getByRole('searchbox', { name: 'Search titles' });
-  await search.focus();
+    .getByRole('group', { name: 'Filters' })
+    .getByRole('searchbox', { name: 'Title contains' });
+  await expect(search).toBeFocused();
   await page.keyboard.type('the');
   await expect(search).toBeFocused();
   // While filtering, every group is open, so the done item shows too.
@@ -40,22 +45,26 @@ test('keyboard only: filter by title and status without losing focus', async ({ 
 
   await page.keyboard.press('Control+A');
   await page.keyboard.press('Backspace');
-  await page.keyboard.press('Tab');
-  const status = page.getByRole('combobox', { name: 'Status' });
-  await expect(status).toBeFocused();
-  await status.selectOption({ label: 'To do' });
+  // Escape in an empty title filter removes it, and focus moves to the Filter button.
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeFocused();
+  await addFilter(page, 'Status', ['To do']);
+  await expect(filterChip(page, 'Status')).toBeFocused();
+  await expect(filterChip(page, 'Status')).toHaveText(/To do/);
   await expect(itemTitles(page)).toHaveText([
     'Pick the hero illustration',
     'Set up the contact form',
   ]);
   await expect(page).toHaveURL(/status=s2/);
+  await expectNoAxeViolations(page);
 });
 
 test('filters come from the URL and say when nothing matches', async ({ page }) => {
   await openList(page, '?q=nothing-like-this');
   await expect(itemList(page)).toHaveCount(0);
   await expect(page.getByText('No items match these filters.')).toBeVisible();
-  await expect(page.getByRole('searchbox', { name: 'Search titles' })).toHaveValue(
+  await expect(page.getByRole('searchbox', { name: 'Title contains' })).toHaveValue(
     'nothing-like-this',
   );
 });
@@ -89,31 +98,40 @@ test('keyboard only: filter by cycle', async ({ page }) => {
     },
   ]);
   await page.goto('/projects/WEB');
-  const cycle = page.getByRole('search').getByRole('combobox', { name: 'Cycle' });
-  await cycle.focus();
-  await cycle.selectOption({ label: 'Launch sprint (Dec 7 – 20, 2026)' });
-  await expect(cycle).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+  await page.keyboard.press('f');
+  await chooseMenuItem(page, 'Cycle');
+  await expect(page.getByRole('option', { name: 'Launch sprint Dec 7 – 20, 2026' })).toBeVisible();
+  await page.keyboard.type('launch');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(filterChip(page, 'Cycle')).toBeFocused();
   await expect(itemTitles(page)).toHaveText(['Pick the hero illustration']);
   await expect(page.getByRole('status')).toHaveText('1 item matches.');
   await expect(page).toHaveURL(/cycle=c1/);
   await page.reload();
   await expect(itemTitles(page)).toHaveText(['Pick the hero illustration']);
-  await page.getByRole('combobox', { name: 'Cycle' }).selectOption({ label: 'No cycle' });
+  await filterChip(page, 'Cycle').focus();
+  await page.keyboard.press('Enter');
+  // The picker starts on the chosen value: Enter takes it off, then No cycle goes on.
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('no cycle');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/cycle=none/);
   await expect(itemRow(page, 'Pick the hero illustration')).toHaveCount(0);
   await expectNoAxeViolations(page);
 });
 
 test('keyboard only: filter by label on the list and the board', async ({ page }) => {
   await openList(page);
-  const label = page.getByRole('search').getByRole('combobox', { name: 'Label' });
-  await label.focus();
-  await label.selectOption({ label: 'Design' });
-  await expect(label).toBeFocused();
+  await addFilter(page, 'Label', ['Design']);
+  await expect(filterChip(page, 'Label')).toBeFocused();
   await expect(itemTitles(page)).toHaveText(['Pick the hero illustration']);
   await expect(page).toHaveURL(/label=l1/);
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Pick the hero illustration']);
-  await expect(page.getByRole('search').getByRole('combobox', { name: 'Label' })).toHaveValue('l1');
+  await expect(filterChip(page, 'Label')).toHaveText(/Design/);
   await expectNoAxeViolations(page);
 });
 
@@ -129,47 +147,70 @@ test('keyboard only: filter by assignee on the list and the board', async ({ pag
   );
   await page.goto('/projects/WEB');
   await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
-  const assignee = page.getByRole('search').getByRole('combobox', { name: 'Assignee' });
-  await assignee.focus();
-  await assignee.selectOption({ label: 'Triage bot' });
-  await expect(assignee).toBeFocused();
+  await addFilter(page, 'Assignee', ['Triage bot']);
+  await expect(filterChip(page, 'Assignee')).toBeFocused();
   await expect(itemTitles(page)).toHaveText(['Register the domain']);
   await expect(page).toHaveURL(/assignee=a2/);
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Register the domain']);
-  await expect(page.getByRole('search').getByRole('combobox', { name: 'Assignee' })).toHaveValue(
-    'a2',
-  );
+  await expect(filterChip(page, 'Assignee')).toHaveText(/Triage bot/);
   await expectNoAxeViolations(page);
 });
 
-test('keyboard only: clear all filters and land back in the search field', async ({ page }) => {
+test('keyboard only: clear all filters and land on the Filter button', async ({ page }) => {
   await openList(page, '?q=contact&label=l1&sort=-title');
   await expect(itemTitles(page)).toHaveCount(0);
-  const clear = page.getByRole('button', { name: 'Clear filters' });
-  await clear.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('searchbox', { name: 'Search titles' })).toBeFocused();
+  await page.keyboard.press('f');
+  await chooseMenuItem(page, 'Clear filters');
+  await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeFocused();
   await expect(page).toHaveURL(/\/projects\/WEB\?sort=-title$/);
   // Done work is folded again once no filter is set.
   await expect(itemTitles(page)).toHaveCount(4);
-  await expect(clear).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Clear filters' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('status')).toHaveText('Filters cleared. 5 items.');
   await expectNoAxeViolations(page);
 });
 
 test('keyboard only: filter by priority on the list and the board', async ({ page }) => {
   await openList(page);
-  const priority = page.getByRole('search').getByRole('combobox', { name: 'Priority' });
-  await priority.focus();
-  await priority.selectOption({ label: 'High' });
-  await expect(priority).toBeFocused();
+  await addFilter(page, 'Priority', ['High']);
   await expect(page).toHaveURL(/priority=2/);
   await expect(itemTitles(page)).toHaveText(['Write the landing page copy']);
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Write the landing page copy']);
-  await expect(page.getByRole('search').getByRole('combobox', { name: 'Priority' })).toHaveValue(
-    '2',
-  );
+  await expect(filterChip(page, 'Priority')).toHaveText(/High/);
   await expectNoAxeViolations(page);
 });
+
+test('remove one filter from its chip, and pick several values for one field', async ({ page }) => {
+  await openList(page, '?priority=2');
+  await filterChip(page, 'Priority').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('medium');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('listbox', { name: 'Priority' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(filterChip(page, 'Priority')).toHaveText(/High or Medium/);
+  await expect(page).toHaveURL(/priority=2%2C3|priority=2,3/);
+  await page.getByRole('button', { name: 'Remove filter: Priority' }).click();
+  await expect(page.getByRole('group', { name: 'Filters' })).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText('Filter removed: Priority');
+  await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeFocused();
+});
+
+for (const theme of THEMES) {
+  test(`the view bar with an open filter picker has no axe violations (${theme.name})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia(theme.media);
+    // On the board, so the open popup covers no list checkbox (a covered control fails
+    // axe's target-size rule although nobody can reach it while the popup is open).
+    await openList(page);
+    await page.goto('/projects/WEB/board?priority=2,3&q=the');
+    await filterChip(page, 'Priority').click();
+    await expect(page.getByRole('listbox', { name: 'Priority' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}

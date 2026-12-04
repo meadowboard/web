@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  chooseMenuItem,
   expectNoAxeViolations,
   itemList,
   itemRow,
@@ -116,9 +117,18 @@ test('keyboard only: an item created on a filtered list goes to that person', as
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  const filter = page.getByRole('combobox', { name: 'Assignee' });
-  const person = (await filter.locator('optgroup option').first().textContent())!.trim();
-  await filter.selectOption({ label: person });
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+  await page.keyboard.press('f');
+  await chooseMenuItem(page, 'Assignee');
+  const person = (await page
+    .getByRole('group', { name: 'People' })
+    .getByRole('option')
+    .first()
+    .locator('.mb-picker__label')
+    .textContent())!.trim();
+  await page.keyboard.type(person);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'New item' }).focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'New item in Website' });

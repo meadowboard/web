@@ -156,3 +156,42 @@ export async function openAllGroups(page: Page): Promise<void> {
   const folded = itemList(page).locator('h2 button[aria-expanded="false"]');
   while ((await folded.count()) > 0) await folded.first().click();
 }
+
+/** With a menu open, moves the highlight with the arrow keys to an item and activates it. */
+export async function chooseMenuItem(page: Page, name: string): Promise<void> {
+  const item = page
+    .getByRole('menu')
+    .locator('[role^="menuitem"]')
+    .filter({ has: page.locator('.mb-menu-button__label', { hasText: new RegExp(`^${name}$`) }) });
+  await expect(item).toBeVisible();
+  for (let step = 0; step < 12; step++) {
+    if (await item.evaluate((element) => element === document.activeElement)) break;
+    await page.keyboard.press('ArrowDown');
+  }
+  await expect(item).toBeFocused();
+  await page.keyboard.press('Enter');
+}
+
+/**
+ * Keyboard only: opens the Filter menu with `F`, adds a filter on `field` and picks `values`
+ * by typing each and pressing Enter, then closes the picker with Escape. Focus must not be in a
+ * text field when this starts.
+ */
+export async function addFilter(page: Page, field: string, values: string[]): Promise<void> {
+  await page.keyboard.press('f');
+  await chooseMenuItem(page, field);
+  const filter = page.getByRole('combobox', { name: field });
+  await expect(filter).toBeFocused();
+  for (const value of values) {
+    await filter.fill(value);
+    await expect(page.getByRole('option', { name: value, exact: true })).toBeVisible();
+    await page.keyboard.press('Enter');
+  }
+  await page.keyboard.press('Escape');
+}
+
+/** The filter chip of a field in the view bar: its picker button. */
+export const filterChip = (page: Page, field: string) =>
+  page
+    .getByRole('group', { name: 'Filters' })
+    .getByRole('button', { name: new RegExp(`^${field} `) });

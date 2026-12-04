@@ -184,7 +184,7 @@ describe('BoardView', () => {
     expect(columnsOf(wrapper)[0]!.cards).toEqual(['Pick font', 'Write copy']);
     const cardMenus = wrapper
       .findAll('[aria-haspopup="menu"]')
-      .filter((button) => !button.element.closest('.top-bar'));
+      .filter((button) => !button.element.closest('.top-bar, .view-bar'));
     expect(cardMenus).toEqual([]);
     wrapper.unmount();
   });
@@ -220,6 +220,21 @@ describe('BoardView filters', () => {
       { heading: 'Doing No items', cards: [] },
       { heading: 'Done 1 item', cards: ['Buy domain'] },
     ]);
+    // The board has no status filter: statuses are its columns.
+    await wrapper.get('.filter-menu button').trigger('click');
+    await flush();
+    expect(wrapper.findAll('.filter-menu .mb-menu-button__label').map((l) => l.text())).toEqual([
+      'Title contains',
+      'Assignee',
+      'Priority',
+      'Cycle',
+      'Clear filters',
+    ]);
+    await wrapper
+      .findAll('.filter-menu [role="menuitem"]')
+      .find((i) => i.text() === 'Title contains')!
+      .trigger('click');
+    await flush();
     await wrapper.get('input[type="search"]').setValue('buy');
     await flush();
     expect(columnsOf(wrapper).map((c) => c.cards)).toEqual([[], [], ['Buy domain']]);
@@ -339,16 +354,24 @@ describe('BoardView filters', () => {
     ]);
     wrapper.unmount();
   });
-  it('clears its filters with one button, which only shows while filtering', async () => {
+  it('clears its filters from the Filter menu, which offers it only while filtering', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB/board?q=domain', records });
-    const clearButton = () =>
-      wrapper.findAll('form[role="search"] button').find((b) => b.text() === 'Clear filters');
+    const menuLabels = async () => {
+      await wrapper.get('.filter-menu button').trigger('click');
+      await flush();
+      return wrapper.findAll('.filter-menu .mb-menu-button__label').map((l) => l.text());
+    };
     expect(columnsOf(wrapper).map((c) => c.cards)).toEqual([[], [], ['Buy domain']]);
-    await clearButton()!.trigger('click');
+    expect(await menuLabels()).toContain('Clear filters');
+    await wrapper
+      .findAll('.filter-menu [role="menuitem"]')
+      .find((i) => i.text() === 'Clear filters')!
+      .trigger('click');
     await flush();
     expect(router.currentRoute.value.query).toEqual({});
-    expect(clearButton()).toBeUndefined();
-    expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element);
+    expect(await menuLabels()).not.toContain('Clear filters');
+    await wrapper.get('.filter-menu button').trigger('click');
+    expect(document.activeElement).toBe(wrapper.get('.filter-menu button').element);
     wrapper.unmount();
   });
   it('filters cards by priority and keeps it when switching to the list', async () => {

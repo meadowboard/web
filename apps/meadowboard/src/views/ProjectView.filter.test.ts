@@ -41,6 +41,56 @@ const withCycles = [
   })),
 ];
 
+type Wrapper = Awaited<ReturnType<typeof mountApp>>['wrapper'];
+
+/** Opens the Filter menu and chooses a field, which opens that field's picker. */
+async function addFilter(wrapper: Wrapper, field: string) {
+  await wrapper.get('.filter-menu button').trigger('click');
+  await flush();
+  const item = wrapper
+    .findAll('.filter-menu [role="menuitem"]')
+    .find((i) => i.get('.mb-menu-button__label').text() === field);
+  if (!item) throw new Error(`no filter field ${field}`);
+  await item.trigger('click');
+  await flush();
+}
+
+const filterFields = async (wrapper: Wrapper) => {
+  await wrapper.get('.filter-menu button').trigger('click');
+  await flush();
+  const fields = wrapper
+    .findAll('.filter-menu .mb-menu-button__label')
+    .map((label) => label.text());
+  await wrapper.get('.filter-menu button').trigger('click');
+  return fields;
+};
+
+const chip = (wrapper: Wrapper, field: string) => wrapper.get(`.chip[data-field="${field}"]`);
+const pickerOptions = (wrapper: Wrapper, field: string) =>
+  chip(wrapper, field)
+    .findAll('[role="option"]')
+    .map((o) => o.get('.mb-picker__label').text());
+
+/** Toggles an option in the open picker of a filter chip. */
+async function pick(wrapper: Wrapper, field: string, label: string) {
+  const option = chip(wrapper, field)
+    .findAll('[role="option"]')
+    .find((o) => o.get('.mb-picker__label').text() === label);
+  if (!option) throw new Error(`no option ${label}`);
+  await option.trigger('click');
+  await flush();
+}
+
+async function display(wrapper: Wrapper, label: string) {
+  await wrapper.get('.display-menu button').trigger('click');
+  await flush();
+  const item = wrapper
+    .findAll('.display-menu [role="menuitemradio"]')
+    .find((i) => i.get('.mb-menu-button__label').text() === label)!;
+  await item.trigger('click');
+  await flush();
+}
+
 const titles = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
   wrapper.findAll('.item-list a.title').map((link) => link.text());
 
@@ -64,6 +114,8 @@ describe('list filters', () => {
 
   it('filters by title, case-insensitively, and keeps the filter in the URL', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB', records });
+    await addFilter(wrapper, 'Title contains');
+    expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element);
     await wrapper.get('input[type="search"]').setValue('WRITE');
     await flush();
     expect(titles(wrapper)).toEqual(['Write copy', 'Write tests']);
@@ -79,10 +131,15 @@ describe('list filters', () => {
   });
 
   it('filters by status and combines filters', async () => {
-    const { wrapper } = await mountApp({ path: '/projects/WEB?q=write', records });
-    await wrapper.get('form[role="search"] select').setValue('s2');
-    await flush();
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB?q=write', records });
+    await addFilter(wrapper, 'Status');
+    expect(pickerOptions(wrapper, 'status')).toEqual(['To do', 'Done']);
+    await pick(wrapper, 'status', 'Done');
     expect(titles(wrapper)).toEqual(['Write tests']);
+    await pick(wrapper, 'status', 'To do');
+    expect(router.currentRoute.value.query).toEqual({ q: 'write', status: 's2,s1' });
+    expect(titles(wrapper)).toEqual(['Write copy', 'Write tests']);
+    expect(chip(wrapper, 'status').get('.chip-value').text()).toBe('To do or Done');
   });
 
   it('says when nothing matches', async () => {
@@ -93,30 +150,29 @@ describe('list filters', () => {
 
   it('filters by cycle or by no cycle, and keeps the filter in the URL', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: withCycles });
-    const select = wrapper.get('form[role="search"] select[id$="-cycle"]');
-    expect(select.findAll('option').map((o) => o.text())).toEqual([
-      'All cycles',
-      'No cycle',
-      'Sprint 1 (Dec 1, 2026)',
-      'Sprint 2 (Dec 15, 2026)',
-    ]);
-    await select.setValue('c2');
-    await flush();
+    await addFilter(wrapper, 'Cycle');
+    expect(pickerOptions(wrapper, 'cycle')).toEqual(['No cycle', 'Sprint 1', 'Sprint 2']);
+    await pick(wrapper, 'cycle', 'Sprint 2');
     expect(titles(wrapper)).toEqual(['Write tests']);
     expect(router.currentRoute.value.query).toEqual({ cycle: 'c2' });
-    await select.setValue('none');
-    await flush();
+    await pick(wrapper, 'cycle', 'Sprint 2');
+    await pick(wrapper, 'cycle', 'No cycle');
     expect(titles(wrapper)).toEqual(['Pick font']);
     wrapper.unmount();
   });
 
   it('offers no cycle filter when the project has no cycles', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
-    expect(wrapper.find('form[role="search"] select[id$="-cycle"]').exists()).toBe(false);
+    expect(await filterFields(wrapper)).toEqual([
+      'Title contains',
+      'Status',
+      'Assignee',
+      'Priority',
+    ]);
     wrapper.unmount();
   });
 
-  it('sorts within each group from the Order field: ascending, descending, then manual', async () => {
+  it('sorts within each group from the Display menu: by a field, descending, then manual', async () => {
     const sortable = records.map((r) =>
       r.kind === 'item'
         ? {
@@ -126,31 +182,32 @@ describe('list filters', () => {
         : r,
     );
     const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: sortable });
-    const order = wrapper.get('form[role="search"] select[id$="-sort"]');
-    expect(order.findAll('option').map((o) => o.text())).toEqual([
-      'Manual order',
-      'ID, ascending',
-      'ID, descending',
-      'Title, ascending',
-      'Title, descending',
-      'Assignee, ascending',
-      'Assignee, descending',
-      'Priority, ascending',
-      'Priority, descending',
-    ]);
-
-    await order.setValue('priority');
+    await wrapper.get('.display-menu button').trigger('click');
     await flush();
+    const menu = wrapper.get('.display-menu [role="menu"]');
+    expect(
+      menu
+        .findAll('[role="group"]')
+        .map((g) => [
+          wrapper.get(`#${g.attributes('aria-labelledby')}`).text(),
+          g.findAll('.mb-menu-button__label').map((l) => l.text()),
+        ]),
+    ).toEqual([
+      ['Order by', ['Manual order', 'ID', 'Title', 'Assignee', 'Priority']],
+      ['Direction', ['Ascending', 'Descending']],
+    ]);
+    await wrapper.get('.display-menu button').trigger('click');
+
+    await display(wrapper, 'Priority');
     expect(router.currentRoute.value.query).toEqual({ sort: 'priority' });
     // Medium before no priority; the done group stays last.
     expect(titles(wrapper)).toEqual(['Pick font', 'Write copy', 'Write tests']);
 
-    await order.setValue('-priority');
-    await flush();
+    await display(wrapper, 'Descending');
+    expect(router.currentRoute.value.query).toEqual({ sort: '-priority' });
     expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
 
-    await order.setValue('');
-    await flush();
+    await display(wrapper, 'Manual order');
     expect(router.currentRoute.value.query).toEqual({});
     expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
     wrapper.unmount();
@@ -214,23 +271,17 @@ describe('list filters', () => {
       { kind: 'label', record: { id: 'l3', project_id: 'p2', name: 'Elsewhere', color: 'gray' } },
     ];
     const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: withLabels });
-    const select = wrapper.get('form[role="search"] select[id$="-label"]');
-    expect(select.findAll('option').map((o) => o.text())).toEqual([
-      'All labels',
-      'Accessibility',
-      'Bug',
-    ]);
-    await select.setValue('l1');
-    await flush();
+    await addFilter(wrapper, 'Label');
+    expect(pickerOptions(wrapper, 'label')).toEqual(['Accessibility', 'Bug']);
+    await pick(wrapper, 'label', 'Bug');
     expect(titles(wrapper)).toEqual(['Write copy']);
     expect(router.currentRoute.value.query).toEqual({ label: 'l1' });
-    await select.setValue('l2');
-    await flush();
+    await pick(wrapper, 'label', 'Accessibility');
     expect(titles(wrapper)).toEqual(['Write copy', 'Write tests']);
     wrapper.unmount();
 
     const plain = await mountApp({ path: '/projects/WEB', records });
-    expect(plain.wrapper.find('form[role="search"] select[id$="-label"]').exists()).toBe(false);
+    expect(await filterFields(plain.wrapper)).not.toContain('Label');
     plain.wrapper.unmount();
   });
   it('filters by assignee, grouped by kind, including unassigned items', async () => {
@@ -251,51 +302,35 @@ describe('list filters', () => {
       path: '/projects/WEB',
       records: withAssignees,
     });
-    const select = wrapper.get('form[role="search"] select[id$="-assignee"]');
-    expect(select.findAll('optgroup').map((g) => g.attributes('label'))).toEqual([
-      'People',
-      'Agents',
-    ]);
-    expect(select.findAll('option').map((o) => o.text())).toEqual([
-      'All assignees',
-      'Unassigned',
-      'Adam',
-      'Zoe',
-      'Triage bot',
-    ]);
-    await select.setValue('a2');
-    await flush();
+    await addFilter(wrapper, 'Assignee');
+    expect(
+      chip(wrapper, 'assignee')
+        .findAll('[role="group"]')
+        .map((g) => wrapper.get(`#${g.attributes('aria-labelledby')}`).text()),
+    ).toEqual(['People', 'Agents']);
+    expect(pickerOptions(wrapper, 'assignee')).toEqual(['Unassigned', 'Adam', 'Zoe', 'Triage bot']);
+    await pick(wrapper, 'assignee', 'Triage bot');
     expect(titles(wrapper)).toEqual(['Write tests']);
     expect(router.currentRoute.value.query).toEqual({ assignee: 'a2' });
-    await select.setValue('none');
-    await flush();
+    await pick(wrapper, 'assignee', 'Triage bot');
+    await pick(wrapper, 'assignee', 'Unassigned');
     expect(titles(wrapper)).toEqual(['Pick font']);
-    await select.setValue('a3');
-    await flush();
+    await pick(wrapper, 'assignee', 'Unassigned');
+    await pick(wrapper, 'assignee', 'Adam');
     expect(wrapper.text()).toContain('No items match');
     wrapper.unmount();
-
-    const plain = await mountApp({ path: '/projects/WEB', records });
-    expect(plain.wrapper.find('form[role="search"] select[id$="-assignee"]').exists()).toBe(false);
-    plain.wrapper.unmount();
   });
-  it('clears every filter but keeps the sort, and moves focus to the search', async () => {
+  it('clears every filter but keeps the sort, and moves focus to the Filter button', async () => {
     const { wrapper, router } = await mountApp({
       path: '/projects/WEB?q=write&status=s1&cycle=c1&sort=-title',
       records: withCycles,
     });
     expect(titles(wrapper)).toEqual(['Write copy']);
-    const clear = wrapper
-      .findAll('form[role="search"] button')
-      .find((b) => b.text() === 'Clear filters')!;
-    await clear.trigger('click');
-    await flush();
+    await addFilter(wrapper, 'Clear filters');
     expect(router.currentRoute.value.query).toEqual({ sort: '-title' });
     expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
-    expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element);
-    expect(wrapper.findAll('form[role="search"] button').map((b) => b.text())).not.toContain(
-      'Clear filters',
-    );
+    expect(document.activeElement).toBe(wrapper.get('.filter-menu button').element);
+    expect(wrapper.findAll('.view-bar button').map((b) => b.text())).not.toContain('Clear filters');
     await vi.waitFor(() =>
       expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
         'Filters cleared. 3 items.',
@@ -310,22 +345,65 @@ describe('list filters', () => {
         : r,
     );
     const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: prioritised });
-    const select = wrapper.get('form[role="search"] select[id$="-priority"]');
-    expect(select.findAll('option').map((o) => o.text())).toEqual([
-      'All priorities',
+    await addFilter(wrapper, 'Priority');
+    expect(pickerOptions(wrapper, 'priority')).toEqual([
       'Urgent',
       'High',
       'Medium',
       'Low',
       'No priority',
     ]);
-    await select.setValue('2');
-    await flush();
+    await pick(wrapper, 'priority', 'High');
     expect(titles(wrapper)).toEqual(['Write copy', 'Write tests']);
     expect(router.currentRoute.value.query).toEqual({ priority: '2' });
-    await select.setValue('0');
-    await flush();
+    await pick(wrapper, 'priority', 'High');
+    await pick(wrapper, 'priority', 'No priority');
     expect(titles(wrapper)).toEqual(['Pick font']);
+    wrapper.unmount();
+  });
+
+  it('removes one filter with its chip button, says so, and moves focus on', async () => {
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB?status=s1&priority=0',
+      records,
+    });
+    expect(chip(wrapper, 'status').get('.mb-picker__trigger').text().replace(/\s+/g, ' ')).toBe(
+      'Status Status To do',
+    );
+    const remove = chip(wrapper, 'status').get('button[aria-label="Remove filter: Status"]');
+    await remove.trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ priority: '0' });
+    expect(document.activeElement).toBe(chip(wrapper, 'priority').get('button').element);
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Filter removed: Status',
+      ),
+    );
+    wrapper.unmount();
+  });
+
+  it('opens the Filter menu with F, but not while typing', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB?q=w', records });
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+    await flush();
+    expect(wrapper.find('.filter-menu [role="menu"]').exists()).toBe(true);
+    await wrapper.get('.filter-menu [role="menu"]').trigger('keydown', { key: 'Escape' });
+    wrapper
+      .get('input[type="search"]')
+      .element.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+    await flush();
+    expect(wrapper.find('.filter-menu [role="menu"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('drops a filter that was added but given no value', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    await addFilter(wrapper, 'Priority');
+    expect(wrapper.find('.chip[data-field="priority"]').exists()).toBe(true);
+    await chip(wrapper, 'priority').get('input').trigger('keydown', { key: 'Escape' });
+    await flush();
+    expect(wrapper.find('.chip[data-field="priority"]').exists()).toBe(false);
     wrapper.unmount();
   });
 });
