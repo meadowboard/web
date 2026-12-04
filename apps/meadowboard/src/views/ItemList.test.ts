@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { resetToastsForTests } from '@meadowboard/ui';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { flush, mountApp } from '../test-utils.ts';
+import { resetUndoForTests } from '../undo.ts';
 
 const statuses = (
   [
@@ -37,6 +39,96 @@ const groups = (wrapper: Wrapper) =>
   }));
 
 describe('item list', () => {
+  afterEach(() => {
+    resetUndoForTests();
+    resetToastsForTests();
+  });
+
+  it('moves a row with Alt+arrows, keeps focus on it, announces it and offers Undo', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    const link = (title: string) =>
+      wrapper.findAll('.item-list a.title').find((a) => a.text() === title)!;
+    const live = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+
+    (link('Fix nav').element as HTMLElement).focus();
+    await link('Fix nav').trigger('keydown', { key: 'ArrowUp', altKey: true });
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['moveItem', { item_id: 'i4', after_item_id: null }],
+    ]);
+    expect(groups(wrapper)[1]!.titles).toEqual(['Fix nav', 'Write copy']);
+    expect(document.activeElement?.textContent).toBe('Fix nav');
+    await vi.waitFor(() => expect(live()).toBe('Moved WEB-12 to the top of In progress.'));
+
+    // Already at the top: nothing is sent, and it says so.
+    await link('Fix nav').trigger('keydown', { key: 'ArrowUp', altKey: true });
+    await flush();
+    expect(engine.pendingMutations).toHaveLength(1);
+    await vi.waitFor(() => expect(live()).toBe('Already at the top of In progress.'));
+
+    // Alt+Shift+Down: to the bottom of the group.
+    await link('Fix nav').trigger('keydown', { key: 'ArrowDown', altKey: true, shiftKey: true });
+    await flush();
+    expect(engine.pendingMutations.at(-1)!.args).toEqual({ item_id: 'i4', after_item_id: 'i1' });
+    await vi.waitFor(() => expect(live()).toBe('Moved WEB-12 after WEB-1 in In progress.'));
+
+    // Undo puts it back after the item that was before it in its status.
+    await wrapper.findAll('.mb-toast-action').at(-1)!.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.at(-1)!.args).toEqual({ item_id: 'i4', after_item_id: null });
+    expect(groups(wrapper)[1]!.titles).toEqual(['Fix nav', 'Write copy']);
+    wrapper.unmount();
+  });
+
+  it('offers the same moves in each row menu, with the impossible ones unavailable', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    const row = wrapper.findAll('.item-list li.row').find((r) => r.text().includes('Write copy'))!;
+    expect(row.get('.row-menu button').text()).toBe('More for WEB-1');
+    await row.get('.row-menu button').trigger('click');
+    const items = row.findAll('[role="menuitem"]');
+    expect(items.map((i) => [i.text(), i.attributes('aria-disabled')])).toEqual([
+      ['Move to top', 'true'],
+      ['Move up', 'true'],
+      ['Move down', undefined],
+      ['Move to bottom', undefined],
+    ]);
+    await items[2]!.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+      { item_id: 'i1', after_item_id: 'i4' },
+    ]);
+    wrapper.unmount();
+  });
+
+  it('does not move rows while the list is sorted, and says how to', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB?sort=title', records });
+    const link = wrapper.findAll('.item-list a.title').find((a) => a.text() === 'Fix nav')!;
+    await link.trigger('keydown', { key: 'ArrowDown', altKey: true });
+    await flush();
+    expect(engine.pendingMutations).toHaveLength(0);
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Sorted by Title. Switch to manual order to reorder.',
+      ),
+    );
+    wrapper.unmount();
+  });
+
+  it('offers no moves in an archived project', async () => {
+    const archived = records.map((r) =>
+      r.kind === 'project'
+        ? { ...r, record: { ...r.record, archived_at: '2026-12-01T00:00:00Z' } }
+        : r,
+    );
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: archived });
+    expect(wrapper.find('.row-menu').exists()).toBe(false);
+    const link = wrapper.get('.item-list a.title');
+    await link.trigger('keydown', { key: 'ArrowDown', altKey: true });
+    await flush();
+    expect(engine.pendingMutations).toHaveLength(0);
+    wrapper.unmount();
+  });
+
   it('groups items by status in workflow order, hides empty groups and folds done work', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
     expect(groups(wrapper)).toEqual([
@@ -108,7 +200,7 @@ describe('item list', () => {
     await links()[0]!.trigger('keydown', { key: 'End' });
     expect(focused()).toBe('Fix nav');
     // Modified keys are left alone.
-    await links()[2]!.trigger('keydown', { key: 'ArrowUp', altKey: true });
+    await links()[2]!.trigger('keydown', { key: 'ArrowUp', ctrlKey: true });
     expect(focused()).toBe('Fix nav');
     wrapper.unmount();
   });

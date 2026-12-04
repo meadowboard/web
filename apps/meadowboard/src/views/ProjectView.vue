@@ -13,6 +13,7 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import ItemList from './ItemList.vue';
+import type { ItemMove } from './list-moves.ts';
 import { useOpenBlockers } from './blockers.ts';
 import { cycleDates } from './cycles.ts';
 import { NO_CYCLE, PRIORITY_OPTIONS, UNASSIGNED, useItemFilters } from './item-filters.ts';
@@ -174,6 +175,28 @@ const listLabel = computed(() =>
       : t('items.caption', { project: project.value.name, count: items.value.length })
     : '',
 );
+
+const referenceOf = (item: Item) =>
+  item.number != null && project.value ? `${project.value.key}-${item.number}` : item.title;
+const sortedBy = computed(() => (sort.value ? t(`items.column.${sort.value.column}`) : undefined));
+
+/**
+ * Moves an item in the manual order with `moveItem`, announces where it went and offers Undo,
+ * which puts it back after the item that was before it in its status.
+ */
+async function moveItem({ item, after }: ItemMove) {
+  const sameStatus = items.value.filter((other) => other.status_id === item.status_id);
+  const index = sameStatus.findIndex((other) => other.id === item.id);
+  const before = sameStatus[index - 1]?.id ?? null;
+  await engine.mutate('moveItem', { item_id: item.id, after_item_id: after?.id ?? null });
+  const group = statusName(i18n, statusById.value.get(item.status_id));
+  const message = after
+    ? t('items.move.after', { item: referenceOf(item), other: referenceOf(after), group })
+    : t('items.move.first', { item: referenceOf(item), group });
+  offerUndo(t, message, {
+    undo: () => engine.mutate('moveItem', { item_id: item.id, after_item_id: before }),
+  });
+}
 
 const selectedItems = computed(() => filtered.value.filter((i) => selected.value.has(i.id)));
 const allSelected = computed(
@@ -462,6 +485,8 @@ async function applyAssignee() {
       :labels-of="ofItem"
       :blockers-of="blockersOf"
       :expand-all="filtering"
+      :move="archived ? undefined : moveItem"
+      :sorted-by="sortedBy"
       @toggle="toggle"
     />
   </template>
