@@ -37,6 +37,8 @@ export default defineConfig({
         // Server routes, such as the OIDC callback, must reach the server, not the app shell.
         navigateFallbackDenylist: [/^\/v1\//, /^\/oauth\//, /^\/mcp(\/|$)/, /^\/\.well-known\//],
         cleanupOutdatedCaches: true,
+        // Shows Web Push notifications and opens their item when one is clicked.
+        importScripts: ['push-sw.js'],
       },
     }),
   ],
