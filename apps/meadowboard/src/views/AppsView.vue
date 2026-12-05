@@ -207,6 +207,53 @@ async function applyUpdate(app: InstalledApp) {
   announce(t('apps.update.done', { name: app.manifest_id, version: answer.value.version }));
 }
 
+// Changing what an app may do, within what its newest manifest asks for.
+const changing = ref<{ app: InstalledApp; requested: Scope[] }>();
+const access = ref<Scope[]>([]);
+const confirmingAccess = computed({
+  get: () => changing.value !== undefined,
+  set: (open) => {
+    if (!open) changing.value = undefined;
+  },
+});
+
+async function startAccess(app: InstalledApp) {
+  if (busy.value) return;
+  problem.value = undefined;
+  busy.value = app.id;
+  const answer = await previewManifest(app.manifest_url);
+  busy.value = undefined;
+  if (answer.kind === 'problem') {
+    problem.value = reason(answer.reasonKey);
+    return;
+  }
+  access.value = [...app.granted_scopes];
+  changing.value = { app, requested: answer.value.manifest.scopes };
+}
+
+function setAccess(scope: Scope, on: boolean) {
+  access.value = on ? [...access.value, scope] : access.value.filter((s) => s !== scope);
+}
+
+async function saveAccess() {
+  const current = changing.value;
+  if (!current || busy.value) return;
+  problem.value = undefined;
+  busy.value = current.app.id;
+  const answer = await updateApp(
+    current.app.id,
+    current.requested.filter((s) => access.value.includes(s)),
+  );
+  busy.value = undefined;
+  changing.value = undefined;
+  if (answer.kind === 'problem') {
+    problem.value = reason(answer.reasonKey);
+    return;
+  }
+  replace(answer.value);
+  announce(t('apps.access.done', { name: current.app.manifest_id }));
+}
+
 // Uninstalling, after a confirmation.
 const removing = ref<InstalledApp>();
 const confirmingRemove = computed({
@@ -361,6 +408,14 @@ async function uninstall() {
             <MbButton
               variant="secondary"
               size="sm"
+              :busy="busy === app.id && !changing"
+              :aria-label="t('apps.access.changeLabel', { name: app.manifest_id })"
+              @click="startAccess(app)"
+              >{{ t('apps.access.change') }}</MbButton
+            >
+            <MbButton
+              variant="secondary"
+              size="sm"
               :aria-label="t('apps.uninstallLabel', { name: app.manifest_id })"
               @click="removing = app"
               >{{ t('apps.uninstall') }}</MbButton
@@ -415,6 +470,37 @@ async function uninstall() {
       <template #actions>
         <MbButton variant="primary" autofocus @click="closeSecrets">{{
           t('apps.secrets.done')
+        }}</MbButton>
+      </template>
+    </MbDialog>
+
+    <MbDialog
+      v-model:open="confirmingAccess"
+      :title="t('apps.access.title', { name: changing?.app.manifest_id ?? '' })"
+      :description="t('apps.access.body')"
+      :close-label="t('apps.dialogClose')"
+    >
+      <fieldset v-if="changing">
+        <legend>{{ t('apps.install.grant') }}</legend>
+        <p v-if="changing.requested.length === 0" class="hint">
+          {{ t('apps.install.noScopes') }}
+        </p>
+        <label v-for="scope in changing.requested" :key="scope" class="choice">
+          <input
+            type="checkbox"
+            :value="scope"
+            :checked="access.includes(scope)"
+            @change="setAccess(scope, ($event.target as HTMLInputElement).checked)"
+          />
+          <span>{{ scopeLabel(scope) }}</span>
+        </label>
+      </fieldset>
+      <template #actions>
+        <MbButton variant="secondary" @click="changing = undefined">{{
+          t('apps.cancel')
+        }}</MbButton>
+        <MbButton variant="primary" :busy="busy !== undefined" @click="saveAccess">{{
+          t('apps.access.save')
         }}</MbButton>
       </template>
     </MbDialog>
