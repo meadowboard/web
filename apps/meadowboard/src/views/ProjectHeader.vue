@@ -67,12 +67,13 @@ async function setStarred(on: boolean) {
 
 const moreItems = computed(() => [
   { id: 'releases', label: t('project.releases'), icon: 'release' as const },
+  { id: 'insights', label: t('project.insights'), icon: 'insights' as const },
   { id: 'settings', label: t('views.settings'), icon: 'settings' as const },
   { id: 'copy-link', label: t('project.copyLink'), icon: 'link' as const },
 ]);
 
 async function onMore(id: string) {
-  if (id === 'settings' || id === 'releases') {
+  if (id === 'settings' || id === 'releases' || id === 'insights') {
     await router.push({ name: id, params: { projectKey: props.project.key } });
     return;
   }

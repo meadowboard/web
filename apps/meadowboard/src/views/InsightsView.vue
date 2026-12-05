@@ -1,0 +1,633 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { useAccount } from '../connection/account.ts';
+import {
+  addDays,
+  getInsightSeries,
+  niceTicks,
+  viewerTimeZone,
+  type InsightChart,
+  type InsightSeries,
+} from '../connection/insights.ts';
+import { useI18n } from '../i18n/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
+import { usePageTitle } from '../page-title.ts';
+import { useRecords, type Cycle, type Project } from '../workspace/index.ts';
+import NotFoundView from './NotFoundView.vue';
+import ProjectHeader from './ProjectHeader.vue';
+import { formatDay, localToday, useProjectReleases } from './releases.ts';
+
+const props = defineProps<{ projectKey: string }>();
+const i18n = useI18n();
+const { t } = i18n;
+const id = useId();
+const account = useAccount();
+
+const projects = useRecords<Project>('project');
+const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
+const cycleRecords = useRecords<Cycle>('cycle');
+const cycles = computed(() =>
+  cycleRecords.value
+    .filter((c) => c.project_id === project.value?.id)
+    .toSorted((a, b) => b.starts_on.localeCompare(a.starts_on)),
+);
+const releases = useProjectReleases(() => project.value?.id);
+const releaseList = computed(() => [...releases.value.unreleased, ...releases.value.released]);
+
+usePageTitle(() =>
+  project.value ? t('insights.pageTitle', { project: project.value.name }) : t('notFound.heading'),
+);
+
+const CHARTS = ['burn_up', 'cycle_time'] as const;
+const PERIODS = [2, 4, 12] as const;
+const chart = ref<(typeof CHARTS)[number]>('burn_up');
+/** `all`, `cycle:<id>` or `release:<id>`. */
+const scope = ref('all');
+const weeks = ref<(typeof PERIODS)[number]>(4);
+const today = localToday();
+
+const scopedCycle = computed(() =>
+  scope.value.startsWith('cycle:')
+    ? cycles.value.find((c) => `cycle:${c.id}` === scope.value)
+    : undefined,
+);
+
+const query = computed(() => {
+  if (!project.value) return undefined;
+  const conditions: unknown[] = [{ field: 'project', op: 'in', value: [project.value.id] }];
+  const [kind, scopeId] = scope.value.split(':');
+  if (kind === 'cycle' || kind === 'release')
+    conditions.push({ field: kind, op: 'in', value: [scopeId] });
+  const cycle = scopedCycle.value;
+  const from = cycle ? cycle.starts_on : addDays(today, -7 * weeks.value + 1);
+  const to = cycle ? cycle.ends_on : today;
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+  return {
+    chart: chart.value as InsightChart,
+    filter: { all: conditions },
+    from,
+    to,
+    interval: days > 60 ? ('week' as const) : ('day' as const),
+    time_zone: viewerTimeZone(),
+    today,
+  };
+});
+
+const series = ref<InsightSeries>();
+const problem = ref<string>();
+const loading = ref(false);
+let request = 0;
+
+async function load() {
+  const q = query.value;
+  if (!account || !q) return;
+  const mine = ++request;
+  loading.value = true;
+  const answer = await getInsightSeries(q);
+  if (mine !== request) return;
+  loading.value = false;
+  if (answer.kind === 'ok') {
+    series.value = answer.series;
+    problem.value = undefined;
+  } else {
+    series.value = undefined;
+    problem.value =
+      answer.reasonKey === 'insight.too_many_items' ? 'insights.tooMany' : 'insights.failed';
+  }
+}
+
+watch(query, load, { immediate: true, deep: true });
+
+/** The two lines of each chart: the first is the one the chart is about. */
+const LINES: Record<(typeof CHARTS)[number], { key: string; label: string }[]> = {
+  burn_up: [
+    { key: 'completed', label: 'insights.series.completed' },
+    { key: 'scope', label: 'insights.series.scope' },
+  ],
+  cycle_time: [
+    { key: 'p50_hours', label: 'insights.series.p50' },
+    { key: 'p85_hours', label: 'insights.series.p85' },
+  ],
+};
+const lines = computed(
+  () => LINES[series.value?.chart === 'cycle_time' ? 'cycle_time' : 'burn_up'],
+);
+const points = computed(() => series.value?.points ?? []);
+const hasData = computed(() =>
+  points.value.some((p) => lines.value.some((line) => (p.values[line.key] ?? 0) > 0)),
+);
+
+const numberFormat = computed(
+  () => new Intl.NumberFormat(formattingLocale(i18n.locale.value), { maximumFractionDigits: 1 }),
+);
+const shortDay = computed(
+  () =>
+    new Intl.DateTimeFormat(formattingLocale(i18n.locale.value), {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }),
+);
+const dayLabel = (day: string) => shortDay.value.format(Date.parse(day));
+function valueText(value: number | null | undefined): string {
+  if (value === null || value === undefined) return t('insights.noValue');
+  return series.value?.chart === 'cycle_time'
+    ? t('insights.hours', { value })
+    : numberFormat.value.format(value);
+}
+
+const summary = computed(() => {
+  const last = points.value.at(-1);
+  if (!series.value || !last) return '';
+  if (series.value.chart === 'cycle_time') {
+    const count = points.value.reduce((sum, p) => sum + (p.values.completed ?? 0), 0);
+    return t('insights.summary.cycle_time', { count });
+  }
+  return t('insights.summary.burn_up', {
+    completed: last.values.completed ?? 0,
+    scope: last.values.scope ?? 0,
+  });
+});
+
+// Geometry. The chart is drawn at its real width so text keeps its size.
+const frame = ref<HTMLElement>();
+const width = ref(640);
+const HEIGHT = 240;
+const PAD = { top: 12, end: 16, bottom: 28, start: 44 };
+let observer: ResizeObserver | undefined;
+// The frame appears once the first series arrives, so watch for it rather than mounting.
+watch(frame, (element) => {
+  observer?.disconnect();
+  if (!element || typeof ResizeObserver === 'undefined') return;
+  observer ??= new ResizeObserver(([entry]) => {
+    if (entry) width.value = Math.max(280, Math.round(entry.contentRect.width));
+  });
+  observer.observe(element);
+});
+onBeforeUnmount(() => observer?.disconnect());
+
+const ticks = computed(() =>
+  niceTicks(
+    Math.max(0, ...points.value.flatMap((p) => lines.value.map((l) => p.values[l.key] ?? 0))),
+  ),
+);
+const yMax = computed(() => ticks.value.at(-1) ?? 1);
+const plotWidth = computed(() => width.value - PAD.start - PAD.end);
+const plotHeight = HEIGHT - PAD.top - PAD.bottom;
+const x = (index: number) =>
+  PAD.start +
+  (points.value.length <= 1
+    ? plotWidth.value / 2
+    : (index / (points.value.length - 1)) * plotWidth.value);
+const y = (value: number) => PAD.top + plotHeight - (value / yMax.value) * plotHeight;
+
+/** One SVG path per line; a missing value (no finished items) breaks the line. */
+const paths = computed(() =>
+  lines.value.map((line) => {
+    let d = '';
+    let pen = false;
+    points.value.forEach((point, index) => {
+      const value = point.values[line.key];
+      if (value === null || value === undefined) {
+        pen = false;
+        return;
+      }
+      d += `${pen ? 'L' : 'M'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`;
+      pen = true;
+    });
+    return { ...line, d };
+  }),
+);
+/** Single values that no line joins get a dot, so they stay visible. */
+const dots = computed(() =>
+  lines.value.flatMap((line, lineIndex) =>
+    points.value.flatMap((point, index) => {
+      const value = point.values[line.key];
+      const prev = points.value[index - 1]?.values[line.key];
+      const next = points.value[index + 1]?.values[line.key];
+      const alone = (prev === null || prev === undefined) && (next === null || next === undefined);
+      return value !== null && value !== undefined && alone
+        ? [{ key: `${line.key}-${index}`, line: lineIndex, cx: x(index), cy: y(value) }]
+        : [];
+    }),
+  ),
+);
+const xLabels = computed(() => {
+  const n = points.value.length;
+  if (n === 0) return [];
+  const picks = n <= 2 ? [...Array(n).keys()] : [0, Math.floor((n - 1) / 2), n - 1];
+  return picks.map((index) => ({
+    index,
+    x: x(index),
+    text: dayLabel(points.value[index]!.date),
+    anchor: index === 0 ? 'start' : index === n - 1 ? 'end' : 'middle',
+  }));
+});
+
+// Hover: a crosshair on the nearest point, with its values.
+const hover = ref<number>();
+function onPointer(event: PointerEvent) {
+  const svg = event.currentTarget as SVGSVGElement;
+  const box = svg.getBoundingClientRect();
+  const n = points.value.length;
+  if (n === 0 || box.width === 0) return;
+  const px = ((event.clientX - box.left) / box.width) * width.value;
+  const ratio = (px - PAD.start) / plotWidth.value;
+  hover.value = Math.min(n - 1, Math.max(0, Math.round(ratio * (n - 1))));
+}
+const hovered = computed(() => (hover.value === undefined ? undefined : points.value[hover.value]));
+const tooltipStyle = computed(() => {
+  if (hover.value === undefined) return {};
+  const left = x(hover.value);
+  const flip = left > width.value * 0.6;
+  return flip
+    ? { insetInlineEnd: `${width.value - left + 8}px` }
+    : { insetInlineStart: `${left + 8}px` };
+});
+
+const tableDateHeading = computed(() =>
+  t(series.value?.interval === 'week' ? 'insights.table.week' : 'insights.table.day'),
+);
+</script>
+
+<template>
+  <div v-if="project">
+    <ProjectHeader :project="project" :page="t('insights.heading')" />
+    <p class="help">{{ t('insights.help') }}</p>
+    <p v-if="!account" class="help">{{ t('insights.noServer') }}</p>
+    <template v-else>
+      <div class="controls">
+        <fieldset class="charts">
+          <legend>{{ t('insights.chart') }}</legend>
+          <label v-for="name in CHARTS" :key="name" class="choice">
+            <input v-model="chart" type="radio" :name="`${id}-chart`" :value="name" />
+            <span>{{ t(`insights.chart.${name}`) }}</span>
+          </label>
+        </fieldset>
+        <div class="field">
+          <label :for="`${id}-scope`">{{ t('insights.items') }}</label>
+          <select :id="`${id}-scope`" v-model="scope">
+            <option value="all">{{ t('insights.items.all') }}</option>
+            <optgroup v-if="cycles.length > 0" :label="t('insights.items.cycles')">
+              <option
+                v-for="cycle in cycles"
+                :key="cycle.id"
+                translate="no"
+                :value="`cycle:${cycle.id}`"
+              >
+                {{ cycle.name }}
+              </option>
+            </optgroup>
+            <optgroup v-if="releaseList.length > 0" :label="t('insights.items.releases')">
+              <option
+                v-for="release in releaseList"
+                :key="release.id"
+                translate="no"
+                :value="`release:${release.id}`"
+              >
+                {{ release.name }}
+              </option>
+            </optgroup>
+          </select>
+        </div>
+        <div v-if="!scopedCycle" class="field">
+          <label :for="`${id}-period`">{{ t('insights.period') }}</label>
+          <select :id="`${id}-period`" v-model.number="weeks">
+            <option v-for="n in PERIODS" :key="n" :value="n">
+              {{ t('insights.period.weeks', { weeks: n }) }}
+            </option>
+          </select>
+        </div>
+        <p v-else class="help period-note">
+          {{
+            t('insights.period.cycle', {
+              from: formatDay(i18n, scopedCycle.starts_on),
+              to: formatDay(i18n, scopedCycle.ends_on),
+            })
+          }}
+        </p>
+      </div>
+
+      <section class="chart" :aria-labelledby="`${id}-title`" :aria-busy="loading">
+        <h2 :id="`${id}-title`">{{ t(`insights.chart.${chart}`) }}</h2>
+        <p v-if="problem" class="problem" role="alert">{{ t(problem) }}</p>
+        <p v-else-if="!series" class="help">{{ t('insights.loading') }}</p>
+        <template v-else>
+          <p :id="`${id}-summary`" class="summary" aria-live="polite">{{ summary }}</p>
+          <p v-if="!hasData" class="help">{{ t('insights.empty') }}</p>
+          <template v-else>
+            <ul class="legend">
+              <li v-for="(line, index) in lines" :key="line.key" :data-line="index">
+                <svg width="20" height="8" aria-hidden="true">
+                  <line x1="1" y1="4" x2="19" y2="4" />
+                </svg>
+                {{ t(line.label) }}
+              </li>
+            </ul>
+            <div ref="frame" class="frame">
+              <svg
+                role="img"
+                :aria-labelledby="`${id}-title ${id}-summary`"
+                :width="width"
+                :height="HEIGHT"
+                :viewBox="`0 0 ${width} ${HEIGHT}`"
+                @pointermove="onPointer"
+                @pointerleave="hover = undefined"
+              >
+                <!-- Formatted numbers and dates, not translatable text. -->
+                <g class="grid" translate="no">
+                  <g v-for="tick in ticks" :key="tick">
+                    <line :x1="PAD.start" :x2="width - PAD.end" :y1="y(tick)" :y2="y(tick)" />
+                    <text
+                      :x="PAD.start - 6"
+                      :y="y(tick)"
+                      text-anchor="end"
+                      dominant-baseline="middle"
+                    >
+                      {{
+                        series.chart === 'cycle_time'
+                          ? t('insights.hours', { value: tick })
+                          : numberFormat.format(tick)
+                      }}
+                    </text>
+                  </g>
+                  <text
+                    v-for="label in xLabels"
+                    :key="label.index"
+                    :x="label.x"
+                    :y="HEIGHT - 8"
+                    :text-anchor="label.anchor"
+                  >
+                    {{ label.text }}
+                  </text>
+                </g>
+                <line
+                  v-if="hover !== undefined"
+                  class="crosshair"
+                  :x1="x(hover)"
+                  :x2="x(hover)"
+                  :y1="PAD.top"
+                  :y2="PAD.top + plotHeight"
+                />
+                <path
+                  v-for="(path, index) in paths"
+                  :key="path.key"
+                  class="line"
+                  :data-line="index"
+                  :d="path.d"
+                />
+                <circle
+                  v-for="dot in dots"
+                  :key="dot.key"
+                  class="dot"
+                  :data-line="dot.line"
+                  :cx="dot.cx"
+                  :cy="dot.cy"
+                  r="4"
+                />
+              </svg>
+              <div v-if="hovered" class="tooltip" :style="tooltipStyle" aria-hidden="true">
+                <p class="tooltip-date">{{ formatDay(i18n, hovered.date) }}</p>
+                <p v-for="line in lines" :key="line.key">
+                  {{ t(line.label) }}: <strong>{{ valueText(hovered.values[line.key]) }}</strong>
+                </p>
+              </div>
+            </div>
+          </template>
+          <details v-if="points.length > 0">
+            <summary>{{ t('insights.table') }}</summary>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{{ tableDateHeading }}</th>
+                  <th v-for="line in lines" :key="line.key" scope="col">{{ t(line.label) }}</th>
+                  <th v-if="series.chart === 'cycle_time'" scope="col">
+                    {{ t('insights.series.finished') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody translate="no">
+                <tr v-for="point in points" :key="point.date">
+                  <th scope="row">{{ formatDay(i18n, point.date) }}</th>
+                  <td v-for="line in lines" :key="line.key">
+                    {{ valueText(point.values[line.key]) }}
+                  </td>
+                  <td v-if="series.chart === 'cycle_time'">
+                    {{ numberFormat.format(point.values.completed ?? 0) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </details>
+        </template>
+      </section>
+    </template>
+  </div>
+  <NotFoundView v-else />
+</template>
+
+<style scoped>
+.help {
+  margin: 0 0 var(--mb-space-4);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--mb-space-3) var(--mb-space-5);
+  margin-block-end: var(--mb-space-5);
+}
+
+.charts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1) var(--mb-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.charts legend,
+.field label {
+  display: block;
+  margin-block-end: var(--mb-space-1);
+  padding: 0;
+  font-size: var(--mb-font-size-sm);
+  font-weight: 600;
+}
+
+.choice input {
+  accent-color: var(--mb-color-accent);
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: 24px;
+}
+
+.field select {
+  min-block-size: var(--mb-control-md);
+}
+
+.period-note {
+  margin: 0;
+}
+
+.chart h2 {
+  margin: 0 0 var(--mb-space-1);
+  font-size: var(--mb-font-size-lg);
+}
+
+.summary {
+  margin: 0 0 var(--mb-space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.problem {
+  color: var(--mb-color-danger);
+}
+
+/* Two lines: the one the chart is about in the accent colour, the other muted and dashed, so
+   they differ in lightness and pattern, never in hue alone. */
+.chart {
+  --line-0: var(--mb-color-accent);
+  --line-1: var(--mb-color-text-muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1) var(--mb-space-4);
+  margin: 0 0 var(--mb-space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--mb-font-size-sm);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.legend line,
+.line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-line='0'] line,
+.line[data-line='0'] {
+  stroke: var(--line-0);
+}
+
+[data-line='1'] line,
+.line[data-line='1'] {
+  stroke: var(--line-1);
+  stroke-dasharray: 4 4;
+}
+
+.dot[data-line='0'] {
+  fill: var(--line-0);
+}
+
+.dot[data-line='1'] {
+  fill: var(--line-1);
+}
+
+.dot {
+  stroke: var(--mb-color-surface);
+  stroke-width: 2;
+}
+
+.frame {
+  position: relative;
+  inline-size: 100%;
+  max-inline-size: 64rem;
+  overflow: hidden;
+}
+
+.frame svg {
+  display: block;
+  max-inline-size: 100%;
+  touch-action: pan-y;
+}
+
+.grid line {
+  stroke: var(--mb-color-hairline);
+  stroke-width: 1;
+}
+
+.grid text {
+  fill: var(--mb-color-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.crosshair {
+  stroke: var(--mb-color-text-muted);
+  stroke-width: 1;
+}
+
+.tooltip {
+  position: absolute;
+  inset-block-start: 0;
+  padding: var(--mb-space-2) var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-sm);
+  background: var(--mb-color-surface);
+  color: var(--mb-color-text);
+  font-size: var(--mb-font-size-sm);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.tooltip p {
+  margin: 0;
+}
+
+.tooltip-date {
+  font-weight: 600;
+}
+
+details {
+  margin-block-start: var(--mb-space-4);
+}
+
+summary {
+  cursor: pointer;
+  min-block-size: 24px;
+}
+
+table {
+  margin-block-start: var(--mb-space-2);
+  border-collapse: collapse;
+  font-size: var(--mb-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: var(--mb-space-1) var(--mb-space-3);
+  border-block-end: 1px solid var(--mb-color-hairline);
+  text-align: start;
+}
+
+td {
+  text-align: end;
+}
+
+@media (forced-colors: active) {
+  .chart {
+    --line-0: CanvasText;
+    --line-1: GrayText;
+  }
+}
+</style>
