@@ -217,3 +217,26 @@ test('insights are fully translated in the pseudo-locale', async ({ page }) => {
   });
   expect(untranslated).toEqual([]);
 });
+
+test('names each series at the end of its line where there is room', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/projects/WEB/insights');
+  const labels = chart(page, 'Burn-up').locator('text.end-label');
+  if ((page.viewportSize()?.width ?? 0) >= 800) {
+    await expect(labels).toHaveText(['Scope', 'Completed']);
+    await page.getByRole('radio', { name: 'Cumulative flow' }).check();
+    await expect(chart(page, 'Cumulative flow').locator('text.end-label')).toHaveText([
+      'Backlog',
+      'To do',
+      'In progress',
+      'Done',
+    ]);
+    await page.screenshot({
+      path: test.info().outputPath('insights.png'),
+    });
+  } else {
+    // A phone keeps the legend only.
+    await expect(chart(page, 'Burn-up')).toBeVisible();
+    await expect(labels).toHaveCount(0);
+  }
+});

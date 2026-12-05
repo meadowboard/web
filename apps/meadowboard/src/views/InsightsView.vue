@@ -190,7 +190,14 @@ const summary = computed(() => {
 const frame = ref<HTMLElement>();
 const width = ref(640);
 const HEIGHT = 240;
-const PAD = { top: 12, end: 16, bottom: 28, start: 44 };
+const PAD = { top: 12, bottom: 28, start: 44 };
+/**
+ * Series names are written at the end of their line or band, so identity never rests on colour
+ * or the legend alone. A narrow chart has no room for them and keeps the legend only.
+ */
+const LABEL_ROOM = 120;
+const directLabels = computed(() => width.value >= 480);
+const padEnd = computed(() => (directLabels.value ? LABEL_ROOM : 16));
 let observer: ResizeObserver | undefined;
 // The frame appears once the first series arrives, so watch for it rather than mounting.
 watch(frame, (element) => {
@@ -216,7 +223,7 @@ const ticks = computed(() =>
   ),
 );
 const yMax = computed(() => ticks.value.at(-1) ?? 1);
-const plotWidth = computed(() => width.value - PAD.start - PAD.end);
+const plotWidth = computed(() => width.value - PAD.start - padEnd.value);
 const plotHeight = HEIGHT - PAD.top - PAD.bottom;
 const x = (index: number) =>
   PAD.start +
@@ -273,6 +280,37 @@ const dots = computed(() =>
     }),
   ),
 );
+/** A name for each line at its last value, or each band at its middle, kept 13px apart. */
+const endLabels = computed(() => {
+  if (!directLabels.value || points.value.length === 0) return [];
+  const last = points.value.length - 1;
+  let wanted: { key: string; label: string; index: number; y: number }[];
+  if (stacked.value) {
+    let below = 0;
+    wanted = lines.value.flatMap((line, index) => {
+      const value = points.value[last]!.values[line.key] ?? 0;
+      const middle = below + value / 2;
+      below += value;
+      // A band thinner than a line of text is named by the legend only.
+      const thick = (value / yMax.value) * plotHeight >= 13;
+      return thick ? [{ key: line.key, label: line.label, index, y: y(middle) }] : [];
+    });
+  } else {
+    wanted = lines.value.flatMap((line, index) => {
+      const at = points.value.findLastIndex((p) => p.values[line.key] != null);
+      const value = at < 0 ? undefined : points.value[at]!.values[line.key];
+      return value == null ? [] : [{ key: line.key, label: line.label, index, y: y(value) }];
+    });
+  }
+  // Top to bottom, each at least a line below the one above.
+  const placed = wanted.toSorted((a, b) => a.y - b.y);
+  placed.forEach((label, i) => {
+    const above = placed[i - 1];
+    if (above && label.y - above.y < 13) label.y = above.y + 13;
+  });
+  return placed;
+});
+
 const xLabels = computed(() => {
   const n = points.value.length;
   if (n === 0) return [];
@@ -424,7 +462,7 @@ const tableDateHeading = computed(() =>
                 <!-- Formatted numbers and dates, not translatable text. -->
                 <g class="grid" translate="no">
                   <g v-for="tick in ticks" :key="tick">
-                    <line :x1="PAD.start" :x2="width - PAD.end" :y1="y(tick)" :y2="y(tick)" />
+                    <line :x1="PAD.start" :x2="width - padEnd" :y1="y(tick)" :y2="y(tick)" />
                     <text
                       :x="PAD.start - 6"
                       :y="y(tick)"
@@ -470,6 +508,17 @@ const tableDateHeading = computed(() =>
                   :data-line="index"
                   :d="path.d"
                 />
+                <text
+                  v-for="label in endLabels"
+                  :key="`label-${label.key}`"
+                  class="end-label"
+                  :x="width - padEnd + 8"
+                  :y="label.y"
+                  dominant-baseline="middle"
+                  aria-hidden="true"
+                >
+                  {{ t(label.label) }}
+                </text>
                 <circle
                   v-for="dot in dots"
                   :key="dot.key"
@@ -686,6 +735,12 @@ h1 {
   fill: var(--mb-color-text-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+.end-label {
+  fill: var(--mb-color-text);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .crosshair {
