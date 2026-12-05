@@ -4,6 +4,7 @@ import { computed, ref, useId, watch } from 'vue';
 import { useAccount } from '../connection/account.ts';
 import { negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
+import NotificationSettings from './NotificationSettings.vue';
 import SecuritySettings from './SecuritySettings.vue';
 import {
   CONTRAST_CHOICES,
@@ -191,6 +192,11 @@ watch(i18n.locale, (locale) => {
         }}</MbButton>
       </div>
     </div>
+  </section>
+
+  <section v-if="account" :aria-labelledby="`${id}-notifications`">
+    <h2 :id="`${id}-notifications`">{{ t('push.heading') }}</h2>
+    <NotificationSettings />
   </section>
 
   <section v-if="account" :aria-labelledby="`${id}-security`">
