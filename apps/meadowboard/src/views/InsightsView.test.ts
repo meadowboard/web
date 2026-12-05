@@ -50,18 +50,29 @@ function fakeServer(options: { reject?: string; empty?: boolean } = {}) {
           headers: { 'content-type': 'application/problem+json' },
         });
       const points =
-        query.chart === 'burn_up'
+        query.chart === 'cumulative_flow'
           ? [
-              { date: '2026-12-01', values: { scope: options.empty ? 0 : 4, completed: 0 } },
+              {
+                date: '2026-12-01',
+                values: { backlog: 5, todo: 3, in_progress: 1, done: 0, cancelled: 1 },
+              },
               {
                 date: '2026-12-02',
-                values: { scope: options.empty ? 0 : 6, completed: options.empty ? 0 : 3 },
+                values: { backlog: 4, todo: 2, in_progress: 2, done: 2, cancelled: 1 },
               },
             ]
-          : [
-              { date: '2026-12-01', values: { completed: 0, p50_hours: null, p85_hours: null } },
-              { date: '2026-12-02', values: { completed: 2, p50_hours: 20.5, p85_hours: 30 } },
-            ];
+          : query.chart === 'burn_up'
+            ? [
+                { date: '2026-12-01', values: { scope: options.empty ? 0 : 4, completed: 0 } },
+                {
+                  date: '2026-12-02',
+                  values: { scope: options.empty ? 0 : 6, completed: options.empty ? 0 : 3 },
+                },
+              ]
+            : [
+                { date: '2026-12-01', values: { completed: 0, p50_hours: null, p85_hours: null } },
+                { date: '2026-12-02', values: { completed: 2, p50_hours: 20.5, p85_hours: 30 } },
+              ];
       return new Response(
         JSON.stringify({
           chart: query.chart,
@@ -156,6 +167,47 @@ describe('InsightsView', () => {
     wrapper.unmount();
   });
 
+  it('stacks the stages in cumulative flow, done at the bottom', async () => {
+    const queries = fakeServer();
+    const { wrapper } = await open();
+    await wrapper.get('input[value="cumulative_flow"]').setValue(true);
+    await flush();
+    expect(queries.at(-1)?.chart).toBe('cumulative_flow');
+    expect(wrapper.get('.summary').text()).toBe(
+      'Now 2 in progress, 2 to do, 4 in the backlog and 2 done.',
+    );
+    expect(wrapper.findAll('.legend li').map((li) => li.text())).toEqual([
+      'Done',
+      'In progress',
+      'To do',
+      'Backlog',
+    ]);
+    expect(wrapper.findAll('path.area')).toHaveLength(4);
+    expect(wrapper.findAll('path.line')).toHaveLength(0);
+    // The scale fits the whole stack: 10 items on the second day.
+    expect(
+      wrapper
+        .findAll('.grid text')
+        .map((t) => t.text())
+        .slice(0, 3),
+    ).toEqual(['0', '5', '10']);
+    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
+      'Day',
+      'Done',
+      'In progress',
+      'To do',
+      'Backlog',
+      'Cancelled',
+    ]);
+    expect(
+      wrapper
+        .findAll('tbody tr')[1]!
+        .findAll('td')
+        .map((td) => td.text()),
+    ).toEqual(['2', '2', '2', '4', '1']);
+    wrapper.unmount();
+  });
+
   it('charts weekly over twelve weeks, and a release', async () => {
     const queries = fakeServer();
     const { wrapper } = await open();
@@ -198,7 +250,8 @@ describe('niceTicks', () => {
     [3, [0, 1, 2, 3]],
     [7, [0, 2, 4, 6, 8]],
     [42, [0, 20, 40, 60]],
-    [100, [0, 25, 50, 75, 100]],
+    [100, [0, 50, 100]],
+    [1, [0, 1]],
   ])('%s', (max, ticks) => {
     expect(niceTicks(max)).toEqual(ticks);
   });

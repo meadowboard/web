@@ -67,15 +67,18 @@ export function addDays(day: string, days: number): string {
   return new Date(time).toISOString().slice(0, 10);
 }
 
-/** Round, evenly spaced axis ticks from 0 up to at least `max`. */
+/** Round, evenly spaced axis ticks from 0 up to at least `max`, in whole steps of 1, 2 or 5. */
 export function niceTicks(max: number, count = 4): number[] {
   if (!(max > 0)) return [0, 1];
   const raw = max / count;
   const magnitude = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= raw) ?? 10 * magnitude;
+  const step = Math.max(
+    1,
+    [1, 2, 5, 10].map((m) => m * magnitude).find((s) => s >= raw) ?? 10 * magnitude,
+  );
   const ticks: number[] = [];
   for (let value = 0; value < max + step; value += step) {
-    ticks.push(Math.round(value * 1000) / 1000);
+    ticks.push(value);
     if (value >= max) break;
   }
   return ticks;

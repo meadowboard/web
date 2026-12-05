@@ -40,13 +40,21 @@ function series(chart: string, interval: string) {
   const points = Array.from({ length: 14 }, (_, day) => ({
     date: new Date(Date.UTC(2026, 10, 23 + day)).toISOString().slice(0, 10),
     values:
-      chart === 'burn_up'
-        ? { scope: 8 + Math.min(day, 6), completed: Math.max(0, day - 3) }
-        : {
-            completed: day % 3 === 0 ? 0 : 2,
-            p50_hours: day % 3 === 0 ? null : 18 + day,
-            p85_hours: day % 3 === 0 ? null : 30 + 2 * day,
-          },
+      chart === 'cumulative_flow'
+        ? {
+            backlog: 6 - Math.floor(day / 3),
+            todo: 3,
+            in_progress: 2 + (day % 2),
+            done: day,
+            cancelled: 1,
+          }
+        : chart === 'burn_up'
+          ? { scope: 8 + Math.min(day, 6), completed: Math.max(0, day - 3) }
+          : {
+              completed: day % 3 === 0 ? 0 : 2,
+              p50_hours: day % 3 === 0 ? null : 18 + day,
+              p85_hours: day % 3 === 0 ? null : 30 + 2 * day,
+            },
   }));
   return { chart, interval, measure: 'count', time_zone: 'UTC', items: 14, points };
 }
@@ -96,6 +104,11 @@ test('keyboard only: open insights, switch to cycle time and chart a cycle', asy
 
   await page.getByRole('radio', { name: 'Burn-up' }).focus();
   await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Cumulative flow' })).toBeChecked();
+  await expect(chart(page, 'Cumulative flow')).toHaveAccessibleName(
+    'Cumulative flow Now 3 in progress, 3 to do, 2 in the backlog and 13 done.',
+  );
+  await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Cycle time' })).toBeChecked();
   await expect(chart(page, 'Cycle time')).toBeVisible();
 
@@ -140,6 +153,9 @@ for (const theme of THEMES) {
     await page.goto('/projects/WEB/insights');
     await expect(chart(page, 'Burn-up')).toBeVisible();
     await page.getByText('Show as a table').click();
+    await expectNoAxeViolations(page);
+    await page.getByRole('radio', { name: 'Cumulative flow' }).check();
+    await expect(chart(page, 'Cumulative flow')).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }
