@@ -135,10 +135,20 @@ test('keyboard only: open insights, switch to cycle time and chart a cycle', asy
   await expect(table.getByRole('row')).toHaveCount(15);
 });
 
+test('burn-up can sum estimates instead of counting items', async ({ page }) => {
+  const queries = await fakeServer(page);
+  await page.goto('/projects/WEB/insights');
+  await expect(chart(page, 'Burn-up')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Count' }).selectOption({ label: 'Estimates' });
+  await expect.poll(() => queries.at(-1)).toMatchObject({ chart: 'burn_up', measure: 'estimate' });
+});
+
 test('hovering the chart shows the values of the nearest day', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/projects/WEB/insights');
   const img = chart(page, 'Burn-up');
+  // On a phone the chart starts below the fold.
+  await img.scrollIntoViewIfNeeded();
   const box = (await img.boundingBox())!;
   await page.mouse.move(box.x + box.width - 20, box.y + box.height / 2);
   const tooltip = page.locator('.tooltip');

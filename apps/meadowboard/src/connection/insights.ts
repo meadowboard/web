@@ -12,6 +12,7 @@ export interface InsightQuery {
   interval?: 'day' | 'week';
   time_zone?: string;
   today?: string;
+  measure?: 'count' | 'estimate';
 }
 
 export interface InsightPoint {
@@ -22,6 +23,7 @@ export interface InsightPoint {
 export interface InsightSeries {
   chart: InsightChart;
   interval: 'day' | 'week';
+  measure?: 'count' | 'estimate';
   items: number;
   points: InsightPoint[];
 }

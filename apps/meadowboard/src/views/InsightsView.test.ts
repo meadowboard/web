@@ -29,6 +29,7 @@ const RECORDS = [
 ];
 
 type Query = {
+  measure?: string;
   chart: string;
   filter: { all: unknown[] };
   from: string;
@@ -77,7 +78,7 @@ function fakeServer(options: { reject?: string; empty?: boolean } = {}) {
         JSON.stringify({
           chart: query.chart,
           interval: query.interval,
-          measure: 'count',
+          measure: query.measure ?? 'count',
           time_zone: 'UTC',
           items: 6,
           points,
@@ -143,7 +144,8 @@ describe('InsightsView', () => {
         ],
       },
     });
-    expect(wrapper.findAll('select')).toHaveLength(1);
+    // Items and Count stay; the period is the cycle's.
+    expect(wrapper.findAll('select')).toHaveLength(2);
     expect(wrapper.text()).toContain('Charted over the cycle, Nov 23, 2026 to Dec 6, 2026.');
 
     await wrapper.get('input[value="cycle_time"]').setValue(true);
@@ -208,10 +210,25 @@ describe('InsightsView', () => {
     wrapper.unmount();
   });
 
+  it('sums estimates on request, but cycle time always counts items', async () => {
+    const queries = fakeServer();
+    const { wrapper } = await open();
+    expect(queries.at(-1)?.measure).toBe('count');
+    await wrapper.findAll('select')[1]!.setValue('estimate');
+    await flush();
+    expect(queries.at(-1)?.measure).toBe('estimate');
+    expect(wrapper.get('.summary').text()).toBe('3 of 6 estimate points done.');
+    await wrapper.get('input[value="cycle_time"]').setValue(true);
+    await flush();
+    expect(queries.at(-1)).toMatchObject({ chart: 'cycle_time', measure: 'count' });
+    expect(wrapper.findAll('select')).toHaveLength(2);
+    wrapper.unmount();
+  });
+
   it('charts weekly over twelve weeks, and a release', async () => {
     const queries = fakeServer();
     const { wrapper } = await open();
-    await wrapper.findAll('select')[1]!.setValue('12');
+    await wrapper.findAll('select')[2]!.setValue('12');
     await flush();
     expect(queries.at(-1)?.interval).toBe('week');
     await wrapper.findAll('select')[0]!.setValue('release:r1');
