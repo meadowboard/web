@@ -126,6 +126,11 @@ describe('InsightsView', () => {
     expect(wrapper.findAll('.legend li').map((li) => li.text())).toEqual(['Completed', 'Scope']);
     const svg = wrapper.get('svg[role="img"]');
     expect(svg.findAll('path.line')).toHaveLength(2);
+    // Each line is named at its end, top to bottom.
+    expect(svg.findAll('text.end-label').map((label) => label.text())).toEqual([
+      'Scope',
+      'Completed',
+    ]);
     expect(wrapper.findAll('tbody tr').map((row) => row.text())).toEqual([
       'Dec 1, 202604',
       'Dec 2, 202636',
@@ -190,6 +195,12 @@ describe('InsightsView', () => {
     ]);
     expect(wrapper.findAll('path.area')).toHaveLength(4);
     expect(wrapper.findAll('path.line')).toHaveLength(0);
+    expect(wrapper.findAll('text.end-label').map((label) => label.text())).toEqual([
+      'Backlog',
+      'To do',
+      'In progress',
+      'Done',
+    ]);
     // The scale fits the whole stack: 10 items on the second day.
     expect(
       wrapper
