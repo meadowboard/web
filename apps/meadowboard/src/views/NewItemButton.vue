@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
-import { computed, ref, useId } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useAccount } from '../connection/account.ts';
+import { findSimilarItems, type SimilarItem } from '../connection/similar.ts';
 import { useI18n } from '../i18n/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
 import { useActorGroups } from './actors.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
@@ -47,6 +50,43 @@ const labelIds = ref<string[]>([]);
 
 const open = ref(false);
 const title = ref('');
+
+// Before creating an item, people can look for one that already says the same. The search runs
+// only on request, since the text goes to the workspace's embedding provider.
+const account = useAccount();
+const duplicates = ref<SimilarItem[]>();
+const duplicatesProblem = ref<string>();
+const checking = ref(false);
+const projects = useRecords<Project>('project');
+const percent = computed(
+  () => new Intl.NumberFormat(formattingLocale(i18n.locale.value), { style: 'percent' }),
+);
+function duplicateRef(result: SimilarItem): string | undefined {
+  const key = projects.value.find((p) => p.id === result.item.project_id)?.key;
+  return key && result.item.number != null ? `${key}-${result.item.number}` : undefined;
+}
+async function checkDuplicates() {
+  const text = title.value.trim();
+  if (!text || checking.value) return;
+  checking.value = true;
+  duplicatesProblem.value = undefined;
+  const answer = await findSimilarItems({ text, project: props.project.id }, { limit: 3 });
+  checking.value = false;
+  if (answer.kind === 'problem') {
+    duplicates.value = undefined;
+    duplicatesProblem.value =
+      answer.reasonKey === 'search.embeddings_unavailable'
+        ? 'newItem.duplicates.unavailable'
+        : 'newItem.duplicates.failed';
+    return;
+  }
+  duplicates.value = answer.results;
+  announce(t('newItem.duplicates.found', { count: answer.results.length }));
+}
+watch(title, () => {
+  duplicates.value = undefined;
+  duplicatesProblem.value = undefined;
+});
 const error = ref<string>();
 const form = ref<HTMLFormElement>();
 const formId = useId();
@@ -132,6 +172,29 @@ async function submit() {
         required
         autocomplete="off"
       />
+      <div v-if="account" class="duplicates">
+        <MbButton variant="quiet" size="sm" :busy="checking" @click="checkDuplicates">{{
+          t('newItem.duplicates.check')
+        }}</MbButton>
+        <p v-if="duplicatesProblem" class="hint" role="alert">{{ t(duplicatesProblem) }}</p>
+        <template v-else-if="duplicates">
+          <p v-if="duplicates.length === 0" class="hint">{{ t('newItem.duplicates.none') }}</p>
+          <template v-else>
+            <p :id="`${formId}-duplicates`" class="hint">{{ t('newItem.duplicates.intro') }}</p>
+            <ul :aria-labelledby="`${formId}-duplicates`">
+              <li v-for="result in duplicates" :key="result.item.id">
+                <span v-if="duplicateRef(result)" class="reference" translate="no">{{
+                  duplicateRef(result)
+                }}</span
+                >{{ ' ' }}<span translate="no">{{ result.item.title }}</span>{{ ' '
+                }}<span class="hint">{{
+                  t('similar.score', { score: percent.format(result.score) })
+                }}</span>
+              </li>
+            </ul>
+          </template>
+        </template>
+      </div>
       <div class="selects">
         <div v-if="statuses.length > 0" class="field">
           <label :for="`${formId}-status`">{{ t('item.field.status') }}</label>
@@ -284,5 +347,32 @@ async function submit() {
 .field select:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
+}
+.duplicates {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--mb-space-1);
+}
+
+.duplicates ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.duplicates li {
+  padding-block: var(--mb-space-1);
+}
+
+.duplicates .hint {
+  margin: 0;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.reference {
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
 }
 </style>

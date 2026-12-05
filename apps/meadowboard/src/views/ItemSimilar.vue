@@ -58,7 +58,7 @@ async function find() {
   if (busy.value) return;
   busy.value = true;
   problem.value = undefined;
-  const answer = await findSimilarItems(props.itemId);
+  const answer = await findSimilarItems({ itemId: props.itemId });
   busy.value = false;
   if (answer.kind === 'problem') {
     results.value = undefined;
