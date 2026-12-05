@@ -63,3 +63,25 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: reorder favourites from their menus', async ({ page }) => {
+  await open(page);
+  for (const key of ['WEB', 'API']) {
+    await page.goto(`/projects/${key}`);
+    const star = page.getByRole('button', { name: 'Add to favourites' });
+    await star.click();
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('status')).toHaveText(/to favourites/);
+  }
+  const favorites = nav(page).getByRole('region', { name: 'Favourites' });
+  await expect(favorites.getByRole('link')).toHaveText([/Website/, /API gateway/]);
+
+  await favorites.getByRole('button', { name: 'Options for API gateway' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(favorites.getByRole('link')).toHaveText([/API gateway/, /Website/]);
+  await expect(page.getByRole('status')).toHaveText('Moved API gateway up.');
+  await expect(favorites.getByRole('button', { name: 'Options for API gateway' })).toBeFocused();
+  await expectNoAxeViolations(page);
+});
