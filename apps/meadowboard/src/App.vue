@@ -268,6 +268,12 @@ useRouter().afterEach(async (to, from) => {
                 {{ t('apps.heading') }}
               </RouterLink>
             </li>
+            <li v-if="account">
+              <RouterLink :to="{ name: 'export' }">
+                <MbIcon name="archive" />
+                {{ t('transfer.heading') }}
+              </RouterLink>
+            </li>
             <li>
               <RouterLink :to="{ name: 'preferences' }">
                 <MbIcon name="display" />
