@@ -2,6 +2,7 @@
 import { announce, MbButton, MbDialog, MbTabs, MbTextField } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
+import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
@@ -9,6 +10,7 @@ import { useEngine, useRecords, type Item, type Project, type Status } from '../
 import ItemAttachments from './ItemAttachments.vue';
 import ItemComments from './ItemComments.vue';
 import ItemLinks from './ItemLinks.vue';
+import ItemSimilar from './ItemSimilar.vue';
 import ItemPager from './ItemPager.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
@@ -23,6 +25,7 @@ import { statusName } from './status-name.ts';
 
 const props = defineProps<{ projectKey: string; itemId: string }>();
 const i18n = useI18n();
+const account = useAccount();
 const { t } = i18n;
 const engine = useEngine();
 const id = useId();
@@ -355,6 +358,7 @@ async function setPriority(event: Event) {
           </div>
         </form>
         <ItemLinks :item="item" :read-only="archived" />
+        <ItemSimilar v-if="account" :item-id="item.id" :read-only="archived" />
         <ItemHierarchy :item="item" :project="project" :read-only="archived" />
         <ItemAttachments :item-id="item.id" :read-only="archived" />
         <ItemComments :item-id="item.id" :read-only="archived" />
