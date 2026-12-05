@@ -9,6 +9,7 @@ const PAGES = [
   { name: 'agents', label: 'agents.heading' },
   { name: 'apps', label: 'apps.heading' },
   { name: 'models', label: 'models.heading' },
+  { name: 'signInProviders', label: 'sso.heading' },
   { name: 'export', label: 'transfer.heading' },
 ] as const;
 </script>
