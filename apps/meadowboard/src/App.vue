@@ -51,7 +51,7 @@ const currentProject = computed(() => route.params.projectKey);
 const inProjects = computed(() => route.path.startsWith('/projects'));
 const inTeams = computed(() => route.path.startsWith('/teams'));
 const inPeople = computed(() => /^\/team(\/|$)/.test(route.path));
-const WORKSPACE_PAGES = new Set(['members', 'agents', 'apps', 'export']);
+const WORKSPACE_PAGES = new Set(['members', 'agents', 'apps', 'models', 'export']);
 const inWorkspace = computed(() => WORKSPACE_PAGES.has(String(route.name)));
 
 // Active projects, for quick switching from the sidebar.
