@@ -115,6 +115,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         component: () => import('./views/AppsView.vue'),
       },
       {
+        path: '/export',
+        name: 'export',
+        component: () => import('./views/DataView.vue'),
+      },
+      {
         path: '/preferences',
         name: 'preferences',
         component: () => import('./views/PreferencesView.vue'),
