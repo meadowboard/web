@@ -16,6 +16,7 @@ import {
 import { listMembers, type Member } from '../connection/members.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
+import WorkspaceNav from './WorkspaceNav.vue';
 import AgentFields, { type AgentDraft } from './AgentFields.vue';
 
 const { t, list, locale } = useI18n();
@@ -280,6 +281,7 @@ async function setEnabled(agent: Agent, enabled: boolean) {
 </script>
 
 <template>
+  <WorkspaceNav v-if="account" />
   <h1 tabindex="-1">{{ t('agents.heading') }}</h1>
   <p class="intro">{{ t('agents.intro') }}</p>
 

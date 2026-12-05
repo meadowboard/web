@@ -106,7 +106,11 @@ async function openAgents(page: Page) {
 test('the sidebar leads to agents', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/projects');
-  await page.getByRole('link', { name: 'Agents', exact: true }).click();
+  await page.getByRole('link', { name: 'Workspace', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Workspace settings' })
+    .getByRole('link', { name: 'Agents' })
+    .click();
   await expect(page).toHaveURL(/\/agents$/);
   await expect(page.getByText('Sorts new bug reports')).toBeVisible();
 });

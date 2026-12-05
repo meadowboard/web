@@ -16,6 +16,7 @@ import {
 import { listMembers } from '../connection/members.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
+import WorkspaceNav from './WorkspaceNav.vue';
 
 const { t, d, list, locale } = useI18n();
 const id = useId();
@@ -236,6 +237,7 @@ async function uninstall() {
 </script>
 
 <template>
+  <WorkspaceNav v-if="account" />
   <h1 tabindex="-1">{{ t('apps.heading') }}</h1>
   <p class="intro">{{ t('apps.intro') }}</p>
 

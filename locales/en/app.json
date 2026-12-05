@@ -640,6 +640,8 @@
   "team.nothingOpen": "No open items are assigned here.",
   "team.finished": "{count, plural, one {# finished item} other {# finished items}}",
   "team.finishedContext": "{project} · {status}",
+  "workspace.heading": "Workspace",
+  "workspace.nav": "Workspace settings",
   "members.heading": "Members",
   "members.intro": "The people in this workspace and what they may do. Owners and admins invite people and change their roles.",
   "members.noServer": "Members are managed on the server. Sign in to a workspace to see them.",

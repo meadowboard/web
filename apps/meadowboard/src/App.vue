@@ -51,6 +51,8 @@ const currentProject = computed(() => route.params.projectKey);
 const inProjects = computed(() => route.path.startsWith('/projects'));
 const inTeams = computed(() => route.path.startsWith('/teams'));
 const inPeople = computed(() => /^\/team(\/|$)/.test(route.path));
+const WORKSPACE_PAGES = new Set(['members', 'agents', 'apps', 'export']);
+const inWorkspace = computed(() => WORKSPACE_PAGES.has(String(route.name)));
 
 // Active projects, for quick switching from the sidebar.
 const allProjects = useRecords<Project>('project');
@@ -251,27 +253,9 @@ useRouter().afterEach(async (to, from) => {
               </RouterLink>
             </li>
             <li v-if="account">
-              <RouterLink :to="{ name: 'members' }">
+              <RouterLink :to="{ name: 'members' }" :class="{ 'is-current': inWorkspace }">
                 <MbIcon name="settings" />
-                {{ t('members.heading') }}
-              </RouterLink>
-            </li>
-            <li v-if="account">
-              <RouterLink :to="{ name: 'agents' }">
-                <MbIcon name="apps" />
-                {{ t('agents.heading') }}
-              </RouterLink>
-            </li>
-            <li v-if="account">
-              <RouterLink :to="{ name: 'apps' }">
-                <MbIcon name="views" />
-                {{ t('apps.heading') }}
-              </RouterLink>
-            </li>
-            <li v-if="account">
-              <RouterLink :to="{ name: 'export' }">
-                <MbIcon name="archive" />
-                {{ t('transfer.heading') }}
+                {{ t('workspace.heading') }}
               </RouterLink>
             </li>
             <li>
