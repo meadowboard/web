@@ -11,10 +11,10 @@ const respond = (status: number, body?: unknown) =>
     headers: { 'content-type': 'application/json' },
   });
 
-async function open(fetchFn: typeof fetch) {
+async function open(fetchFn: typeof fetch, again?: { returnTo: string }) {
   const messages = await loadMessages('en');
   const wrapper = mount(SignInView, {
-    props: { fetch: fetchFn },
+    props: { fetch: fetchFn, again },
     global: { plugins: [createI18n({ locale: 'en', messages })] },
     attachTo: document.body,
   });
@@ -170,6 +170,22 @@ describe('SignInView', () => {
     await flush();
     expect(wrapper.get('.other-error').text()).toBe(
       "This account isn't a member of this workspace. Ask someone in it to invite you.",
+    );
+    wrapper.unmount();
+  });
+
+  it('confirms a signed-in person again, then goes back where they came from', async () => {
+    const fetchFn = vi.fn(async () =>
+      respond(200, { providers: [{ id: 'kc', name: 'Keycloak' }] }),
+    ) as unknown as typeof fetch;
+    const wrapper = await open(fetchFn, { returnTo: '/preferences' });
+    expect(wrapper.get('h1').text()).toBe("Confirm it's you");
+    expect(document.title).toBe("Confirm it's you · Meadowboard");
+    expect(wrapper.text()).toContain('Sign in again to continue.');
+    expect(wrapper.get('a[href="/preferences"]').text()).toBe('Go back without signing in');
+    // A provider brings the person back to the page that asked, not to this one.
+    expect(wrapper.get('a.provider').attributes('href')).toBe(
+      '/v1/auth/oidc/kc/start?return_to=%2Fpreferences',
     );
     wrapper.unmount();
   });

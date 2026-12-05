@@ -20,10 +20,15 @@ const props = defineProps<{
   credentials?: Pick<CredentialsContainer, 'get'>;
   /** Defaults to the page's own; tests pass a fake. */
   location?: Pick<Location, 'pathname' | 'search'>;
+  /**
+   * Set when a signed-in person confirms who they are before a sensitive change, such as adding
+   * a passkey; signing in then returns to `returnTo`.
+   */
+  again?: { returnTo: string };
 }>();
 const emit = defineEmits<{ signedIn: [me: Me] }>();
 const { t } = useI18n();
-usePageTitle(() => t('signIn.title'));
+usePageTitle(() => t(props.again ? 'signIn.again.title' : 'signIn.title'));
 
 const { step, email, code, busy, error, requestCode, verify, changeEmail } = useEmailCodeSignIn(
   props.fetch,
@@ -34,7 +39,8 @@ const errorText = computed(() => (error.value ? t(`signIn.error.${error.value}`)
 
 const here = props.location ?? window.location;
 /** Where to go after signing in: back here, unless here is the sign-in page itself. */
-const returnTo = here.pathname === '/sign-in' ? '/' : here.pathname;
+const returnTo =
+  props.again?.returnTo ?? (here.pathname.startsWith('/sign-in') ? '/' : here.pathname);
 
 /** An error from another way of signing in (passkey or OIDC), shown above them. */
 const otherError = ref<string | undefined>(oidcErrorFrom(here.search));
@@ -102,7 +108,8 @@ async function resend() {
       <path class="blade" d="M13 29V10Q13 3 19 3V29Z" />
       <path class="blade blade--light" d="M22 29V15Q22 9 28 9V29Z" />
     </svg>
-    <h1>{{ t('signIn.heading') }}</h1>
+    <h1>{{ t(again ? 'signIn.again.heading' : 'signIn.heading') }}</h1>
+    <p v-if="again && step === 'email'" class="lead">{{ t('signIn.again.lead') }}</p>
     <p v-if="otherError" class="other-error">{{ t(`signIn.error.${otherError}`) }}</p>
     <div v-if="step === 'email' && (canUsePasskey || providers.length > 0)" class="other-ways">
       <MbButton
@@ -156,6 +163,7 @@ async function resend() {
       <MbButton variant="quiet" :busy="busy" @click="resend">{{ t('signIn.resend') }}</MbButton>
       <MbButton variant="quiet" @click="changeEmail">{{ t('signIn.changeEmail') }}</MbButton>
     </div>
+    <a v-if="again" class="back" :href="again.returnTo">{{ t('signIn.again.cancel') }}</a>
   </main>
   <MbLiveRegion />
 </template>
@@ -194,6 +202,11 @@ form {
 
 .wide {
   inline-size: 100%;
+}
+
+.back {
+  align-self: center;
+  min-block-size: 24px;
 }
 
 .other-error {

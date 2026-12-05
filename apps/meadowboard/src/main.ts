@@ -12,6 +12,7 @@ import { preferredLocale, usePreferences } from './preferences.ts';
 import { registerServiceWorker } from './pwa.ts';
 import { createAppRouter } from './router.ts';
 import { provideAccount, purgeSignedOutData, signOut } from './connection/account.ts';
+import { safeReturnPath } from './connection/passkey.ts';
 import SignInView from './connection/SignInView.vue';
 import {
   accountDatabase,
@@ -48,12 +49,21 @@ const [messages, plan] = await Promise.all([
 document.documentElement.lang = locale;
 const i18n = createI18n({ locale, messages });
 
-if (plan?.kind === 'sign-in') {
+// `/sign-in/again?return_to=…` lets a signed-in person confirm who they are before a sensitive
+// change, such as adding a passkey, then returns them.
+const again =
+  location.pathname === '/sign-in/again'
+    ? { returnTo: safeReturnPath(new URLSearchParams(location.search).get('return_to')) }
+    : undefined;
+
+if (plan?.kind === 'sign-in' || (again && plan?.kind === 'account')) {
   createApp(SignInView, {
+    again,
     onSignedIn: (me: Me) => {
       rememberAccount({ host: location.host, actorId: me.actor.id });
       // Back to the page that needed sign-in; from /sign-in itself, to the start page.
-      if (location.pathname === '/sign-in') location.assign('/');
+      if (again) location.assign(again.returnTo);
+      else if (location.pathname.startsWith('/sign-in')) location.assign('/');
       else location.reload();
     },
   })

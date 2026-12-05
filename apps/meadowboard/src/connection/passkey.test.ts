@@ -6,6 +6,8 @@ import {
   oidcErrorFrom,
   oidcStartUrl,
   parseRequestOptions,
+  safeReturnPath,
+  signInAgainUrl,
   signInWithPasskey,
   toBase64Url,
 } from './passkey.ts';
@@ -129,5 +131,16 @@ describe('OIDC', () => {
     expect(oidcErrorFrom('?error=auth.oidc_account_exists')).toBe('oidcAccountExists');
     expect(oidcErrorFrom('?error=auth.oidc_failed')).toBe('oidcFailed');
     expect(oidcErrorFrom('?error=something.else')).toBe('oidcFailed');
+  });
+});
+
+describe('safeReturnPath', () => {
+  it('keeps same-site paths and replaces anything else with the start page', () => {
+    expect(safeReturnPath('/preferences')).toBe('/preferences');
+    expect(safeReturnPath('//evil.example')).toBe('/');
+    expect(safeReturnPath('/\\evil.example')).toBe('/');
+    expect(safeReturnPath('https://evil.example')).toBe('/');
+    expect(safeReturnPath(null)).toBe('/');
+    expect(signInAgainUrl('/preferences')).toBe('/sign-in/again?return_to=%2Fpreferences');
   });
 });
