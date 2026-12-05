@@ -72,6 +72,21 @@ export interface Release extends LocalRecord {
   released_at: string | null;
 }
 
+/** A saved way of looking at items (see `specs/views.md` in meadowboard/server). */
+export interface SavedView extends LocalRecord {
+  name: string;
+  scope: { kind: 'workspace' | 'team' | 'project'; id: string | null };
+  owner_actor_id: string | null;
+  shared: boolean;
+  layout: 'list' | 'board' | 'table' | 'timeline';
+  /** An item filter tree (`specs/filters.md`). */
+  filter: unknown;
+  group_by: string | null;
+  sub_group_by: string | null;
+  order_by: { field: string; direction?: 'asc' | 'desc' };
+  properties: string[];
+}
+
 /** An item (task, bug, …) as the client sees it. */
 export interface Item extends LocalRecord {
   project_id: string;

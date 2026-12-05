@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/index.ts';
 import { useEngine, useRecords, type Project } from '../workspace/index.ts';
 import { SHARED_FILTERS } from './item-filters.ts';
 import NewItemButton from './NewItemButton.vue';
+import { LAYOUT_ICONS, useOpenView, viewLocation } from './saved-views.ts';
 
 const props = defineProps<{
   project: Project;
@@ -20,14 +21,27 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
+// Saved views come after the layouts. With one open, the layouts start afresh rather than
+// taking the view's filters along.
+const { view: openView, views: savedViews } = useOpenView(() => props.project);
+const LAYOUTS = [
+  { route: 'project', icon: 'layout-list', label: 'views.list' },
+  { route: 'backlog', icon: 'inbox', label: 'views.backlog' },
+  { route: 'board', icon: 'layout-board', label: 'views.board' },
+  { route: 'table', icon: 'layout-table', label: 'views.table' },
+  { route: 'timeline', icon: 'layout-timeline', label: 'views.timeline' },
+] as const;
+
 // The list and the board share their search and cycle filters, so switching keeps them.
 const sharedQuery = computed(() =>
-  Object.fromEntries(
-    SHARED_FILTERS.filter((name) => typeof route.query[name] === 'string').map((name) => [
-      name,
-      route.query[name],
-    ]),
-  ),
+  openView.value
+    ? {}
+    : Object.fromEntries(
+        SHARED_FILTERS.filter((name) => typeof route.query[name] === 'string').map((name) => [
+          name,
+          route.query[name],
+        ]),
+      ),
 );
 
 const projectLink = computed(() => ({
@@ -123,49 +137,34 @@ async function onMore(id: string) {
   </div>
   <nav v-if="!page" :aria-label="t('views.label')" class="views">
     <ul>
-      <li>
+      <li v-for="layout in LAYOUTS" :key="layout.route">
         <RouterLink
-          :to="{ name: 'project', params: { projectKey: project.key }, query: sharedQuery }"
-          exact-active-class="current"
+          v-slot="{ href, navigate, isExactActive }"
+          :to="{ name: layout.route, params: { projectKey: project.key }, query: sharedQuery }"
+          custom
         >
-          <MbIcon name="layout-list" />
-          <span class="view-label">{{ t('views.list') }}</span>
+          <a
+            :href="href"
+            :class="{ current: isExactActive && !openView }"
+            :aria-current="isExactActive && !openView ? 'page' : undefined"
+            @click="navigate"
+          >
+            <MbIcon :name="layout.icon" />
+            <span class="view-label">{{ t(layout.label) }}</span>
+          </a>
         </RouterLink>
       </li>
-      <li>
-        <RouterLink
-          :to="{ name: 'backlog', params: { projectKey: project.key }, query: sharedQuery }"
-          exact-active-class="current"
-        >
-          <MbIcon name="inbox" />
-          <span class="view-label">{{ t('views.backlog') }}</span>
-        </RouterLink>
-      </li>
-      <li>
-        <RouterLink
-          :to="{ name: 'board', params: { projectKey: project.key }, query: sharedQuery }"
-          exact-active-class="current"
-        >
-          <MbIcon name="layout-board" />
-          <span class="view-label">{{ t('views.board') }}</span>
-        </RouterLink>
-      </li>
-      <li>
-        <RouterLink
-          :to="{ name: 'table', params: { projectKey: project.key }, query: sharedQuery }"
-          exact-active-class="current"
-        >
-          <MbIcon name="layout-table" />
-          <span class="view-label">{{ t('views.table') }}</span>
-        </RouterLink>
-      </li>
-      <li>
-        <RouterLink
-          :to="{ name: 'timeline', params: { projectKey: project.key }, query: sharedQuery }"
-          exact-active-class="current"
-        >
-          <MbIcon name="layout-timeline" />
-          <span class="view-label">{{ t('views.timeline') }}</span>
+      <li v-for="saved in savedViews" :key="saved.id" class="saved">
+        <RouterLink v-slot="{ href, navigate }" :to="viewLocation(saved, project)" custom>
+          <a
+            :href="href"
+            :class="{ current: openView?.id === saved.id }"
+            :aria-current="openView?.id === saved.id ? 'page' : undefined"
+            @click="navigate"
+          >
+            <MbIcon :name="LAYOUT_ICONS[saved.layout]" />
+            <span class="view-label" translate="no">{{ saved.name }}</span>
+          </a>
         </RouterLink>
       </li>
     </ul>
@@ -314,6 +313,12 @@ async function onMore(id: string) {
 }
 
 /* The current view is marked by a raised, outlined surface and weight, not colour alone. */
+/* Saved views follow the layouts, set apart by a hairline. */
+.views li:not(.saved) + li.saved {
+  padding-inline-start: var(--mb-space-1);
+  border-inline-start: 1px solid var(--mb-color-hairline);
+}
+
 .views a.current {
   border-color: var(--mb-color-hairline);
   background-color: var(--mb-color-raised);

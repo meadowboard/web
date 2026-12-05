@@ -12,6 +12,7 @@ export {
   type LabelColor,
   type Project,
   type Release,
+  type SavedView,
   type Status,
   type StatusCategory,
   type Team,

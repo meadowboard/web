@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   announce,
+  MbButton,
+  MbDialog,
   MbIcon,
   MbIconButton,
   MbMenuButton,
@@ -11,7 +13,9 @@ import {
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
+import { useRoute, useRouter } from 'vue-router';
 import { isTyping } from '../undo.ts';
+import { useEngine } from '../workspace/index.ts';
 import type { Project, Status } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { cycleDates } from './cycles.ts';
@@ -23,6 +27,8 @@ import {
   type ListField,
 } from './item-filters.ts';
 import PriorityMark from './PriorityMark.vue';
+import SavedViewDialog from './SavedViewDialog.vue';
+import { filterFromQuery, orderFromQuery, useOpenView, viewLocation } from './saved-views.ts';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
 
@@ -226,6 +232,71 @@ function onKeydown(event: KeyboardEvent) {
 onMounted(() => document.addEventListener('keydown', onKeydown));
 onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 
+// Saved views: save what the page shows, and change or delete the view that is open.
+const route = useRoute();
+const router = useRouter();
+const engine = useEngine();
+const { view: openView, representable, modified } = useOpenView(() => props.project);
+const viewDialog = ref(false);
+const editingView = ref(false);
+const deletingView = ref(false);
+
+const viewItems = computed<MenuItem[]>(() => {
+  const view = openView.value;
+  if (!view) return [{ id: 'save-new', label: t('savedViews.saveNew'), icon: 'plus' }];
+  return [
+    {
+      id: 'save',
+      label: t('savedViews.saveChanges'),
+      icon: 'check',
+      disabled: !modified.value,
+    },
+    ...(modified.value
+      ? [{ id: 'discard', label: t('savedViews.discard'), icon: 'undo' as const }]
+      : []),
+    { id: 'save-new', label: t('savedViews.saveNew'), icon: 'plus' },
+    { id: 'edit', label: t('savedViews.edit'), icon: 'settings' },
+    { id: 'delete', label: t('savedViews.delete'), icon: 'trash' },
+  ];
+});
+
+async function onView(action: string) {
+  const view = openView.value;
+  if (action === 'save-new') {
+    editingView.value = false;
+    viewDialog.value = true;
+  } else if (!view) {
+    return;
+  } else if (action === 'edit') {
+    editingView.value = true;
+    viewDialog.value = true;
+  } else if (action === 'delete') {
+    deletingView.value = true;
+  } else if (action === 'discard') {
+    await router.replace(viewLocation(view, props.project));
+    announce(t('savedViews.discarded', { name: view.name }));
+  } else if (action === 'save') {
+    await engine.mutate('updateView', {
+      view_id: view.id,
+      fields: { filter: filterFromQuery(route.query), order_by: orderFromQuery(route.query) },
+    });
+    announce(t('savedViews.saved', { name: view.name }));
+  }
+}
+
+async function deleteView() {
+  const view = openView.value;
+  deletingView.value = false;
+  if (!view) return;
+  await engine.mutate('deleteView', { view_id: view.id });
+  const query = { ...route.query };
+  delete query.view;
+  await router.replace({ query });
+  announce(t('savedViews.deleted', { name: view.name }));
+  await nextTick();
+  bar.value?.querySelector<HTMLElement>('.view-menu button')?.focus();
+}
+
 const actorOf = (option: PickerOption) => actorById.value.get(option.id);
 const statusOf = (option: PickerOption) => props.statuses.find((s) => s.id === option.id);
 const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === option.id);
@@ -233,82 +304,85 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
 
 <template>
   <div ref="bar" class="view-bar">
-    <div
-      v-if="chips.length > 0 || titleChip"
-      class="chips"
-      role="group"
-      :aria-label="t('items.filter.label')"
-    >
-      <div v-if="titleChip" class="chip" data-field="q">
-        <MbIcon :name="FIELD_ICONS.q!" class="chip-icon" />
-        <label class="chip-field" :for="`${id}-title`">{{ fieldName('q') }}</label>
-        <input
-          :id="`${id}-title`"
-          ref="titleInput"
-          v-model="search"
-          class="chip-input"
-          type="search"
-          autocomplete="off"
-          spellcheck="false"
-          enterkeyhint="search"
-          @blur="onTitleBlur"
-          @keydown="onTitleKeydown"
-        />
-        <MbIconButton
-          icon="close"
-          size="sm"
-          class="chip-remove"
-          :label="t('items.filter.remove', { field: fieldName('q') })"
-          @click="remove('q')"
-        />
+    <div class="filters">
+      <div
+        v-if="chips.length > 0 || titleChip"
+        class="chips"
+        role="group"
+        :aria-label="t('items.filter.label')"
+      >
+        <div v-if="titleChip" class="chip" data-field="q">
+          <MbIcon :name="FIELD_ICONS.q!" class="chip-icon" />
+          <label class="chip-field" :for="`${id}-title`">{{ fieldName('q') }}</label>
+          <input
+            :id="`${id}-title`"
+            ref="titleInput"
+            v-model="search"
+            class="chip-input"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="search"
+            @blur="onTitleBlur"
+            @keydown="onTitleKeydown"
+          />
+          <MbIconButton
+            icon="close"
+            size="sm"
+            class="chip-remove"
+            :label="t('items.filter.remove', { field: fieldName('q') })"
+            @click="remove('q')"
+          />
+        </div>
+        <div v-for="field in chips" :key="field" class="chip" :data-field="field">
+          <MbPicker
+            :ref="(picker) => (pickers[field] = picker as never)"
+            class="chip-body"
+            variant="quiet"
+            multiple
+            :label="fieldName(field)"
+            :options="options[field]"
+            :model-value="values(field)"
+            :filter-placeholder="t('items.filter.find')"
+            :empty-text="t('items.filter.noMatches')"
+            :selected-text="(count: number) => t('items.filter.selected', { count })"
+            :clear-label="t('items.filter.clearValues')"
+            @update:model-value="onPick(field, $event)"
+            @close="onPickerClose(field)"
+          >
+            <MbIcon :name="FIELD_ICONS[field]!" class="chip-icon" />
+            <span class="chip-field" aria-hidden="true">{{ fieldName(field) }}</span>
+            {{ ' ' }}
+            <span class="chip-value">{{ summary(field) }}</span>
+            <template #option="{ option }">
+              <StatusGlyph
+                v-if="field === 'status' && statusOf(option)"
+                :category="statusOf(option)!.category"
+              />
+              <PriorityMark v-else-if="field === 'priority'" :priority="Number(option.id)" />
+              <ActorAvatar
+                v-else-if="field === 'assignee' && actorOf(option)"
+                :actor="actorOf(option)!"
+                size="xs"
+              />
+              <span v-else-if="field === 'assignee'" class="unassigned" aria-hidden="true"></span>
+              <span
+                v-else-if="field === 'label' && labelOf(option)"
+                class="swatch"
+                :style="{ backgroundColor: `var(--mb-label-${labelOf(option)!.color})` }"
+              ></span>
+            </template>
+          </MbPicker>
+          <MbIconButton
+            icon="close"
+            size="sm"
+            class="chip-remove"
+            :label="t('items.filter.remove', { field: fieldName(field) })"
+            @click="remove(field)"
+          />
+        </div>
       </div>
-      <div v-for="field in chips" :key="field" class="chip" :data-field="field">
-        <MbPicker
-          :ref="(picker) => (pickers[field] = picker as never)"
-          class="chip-body"
-          variant="quiet"
-          multiple
-          :label="fieldName(field)"
-          :options="options[field]"
-          :model-value="values(field)"
-          :filter-placeholder="t('items.filter.find')"
-          :empty-text="t('items.filter.noMatches')"
-          :selected-text="(count: number) => t('items.filter.selected', { count })"
-          :clear-label="t('items.filter.clearValues')"
-          @update:model-value="onPick(field, $event)"
-          @close="onPickerClose(field)"
-        >
-          <MbIcon :name="FIELD_ICONS[field]!" class="chip-icon" />
-          <span class="chip-field" aria-hidden="true">{{ fieldName(field) }}</span>
-          {{ ' ' }}
-          <span class="chip-value">{{ summary(field) }}</span>
-          <template #option="{ option }">
-            <StatusGlyph
-              v-if="field === 'status' && statusOf(option)"
-              :category="statusOf(option)!.category"
-            />
-            <PriorityMark v-else-if="field === 'priority'" :priority="Number(option.id)" />
-            <ActorAvatar
-              v-else-if="field === 'assignee' && actorOf(option)"
-              :actor="actorOf(option)!"
-              size="xs"
-            />
-            <span v-else-if="field === 'assignee'" class="unassigned" aria-hidden="true"></span>
-            <span
-              v-else-if="field === 'label' && labelOf(option)"
-              class="swatch"
-              :style="{ backgroundColor: `var(--mb-label-${labelOf(option)!.color})` }"
-            ></span>
-          </template>
-        </MbPicker>
-        <MbIconButton
-          icon="close"
-          size="sm"
-          class="chip-remove"
-          :label="t('items.filter.remove', { field: fieldName(field) })"
-          @click="remove(field)"
-        />
-      </div>
+      <p v-if="openView && !representable" class="view-note">{{ t('savedViews.apiFilter') }}</p>
     </div>
     <div class="actions">
       <MbMenuButton
@@ -334,7 +408,36 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
         <MbIcon name="display" />
         <span class="action-label">{{ t('items.display.label') }}</span>
       </MbMenuButton>
+      <MbMenuButton
+        class="view-menu"
+        variant="quiet"
+        align="end"
+        :items="viewItems"
+        @select="onView"
+      >
+        <MbIcon name="views" />
+        <span class="action-label">{{ t('savedViews.menu') }}</span>
+        <span v-if="modified" class="unsaved">{{ t('savedViews.unsaved') }}</span>
+      </MbMenuButton>
     </div>
+    <SavedViewDialog
+      v-model:open="viewDialog"
+      :project="project"
+      :view="editingView ? openView : undefined"
+    />
+    <MbDialog
+      v-model:open="deletingView"
+      :title="t('savedViews.deleteTitle', { name: openView?.name ?? '' })"
+      :description="t('savedViews.deleteDescription')"
+      :close-label="t('savedViews.close')"
+    >
+      <template #actions>
+        <MbButton variant="secondary" autofocus @click="deletingView = false">{{
+          t('savedViews.cancel')
+        }}</MbButton>
+        <MbButton @click="deleteView">{{ t('savedViews.deleteConfirm') }}</MbButton>
+      </template>
+    </MbDialog>
   </div>
 </template>
 
@@ -362,6 +465,30 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
   flex: none;
   gap: var(--mb-space-1);
   margin-inline-start: auto;
+}
+
+.filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--mb-space-1-5);
+  min-inline-size: 0;
+}
+
+.view-note {
+  margin: 0;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+/* Changes not saved to the open view: a word, not only a mark. */
+.unsaved {
+  padding-inline: var(--mb-space-1-5);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-surface);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 600;
 }
 
 /* Quiet buttons with an icon and a word: the bar's own actions. */

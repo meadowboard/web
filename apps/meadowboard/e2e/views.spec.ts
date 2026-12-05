@@ -1,0 +1,75 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  expectNoAxeViolations,
+  openApp,
+  SAMPLE_WORKSPACE,
+  seedLocalData,
+  THEMES,
+} from './fixtures.ts';
+
+const viewTabs = (page: Page) => page.getByRole('navigation', { name: 'Views' }).getByRole('link');
+
+async function openDoneItems(page: Page) {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB?status=s4');
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+}
+
+test('keyboard only: save the filtered list as a view, then delete it', async ({ page }) => {
+  await openDoneItems(page);
+  await page.getByRole('button', { name: 'View', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Save as new view…' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Save as a view' });
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
+  await page.keyboard.type('Finished');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('View “Finished” saved.');
+  await expect(viewTabs(page).last()).toHaveText('Finished');
+  await expect(viewTabs(page).last()).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: 'List' })).not.toHaveAttribute('aria-current');
+
+  // The view outlives a reload and opens from its tab with its filter.
+  await page.goto('/projects/WEB');
+  await viewTabs(page).last().focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/status=s4/);
+  await expect(viewTabs(page).last()).toHaveAttribute('aria-current', 'page');
+
+  await page.getByRole('button', { name: 'View', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('End');
+  await expect(page.getByRole('menuitem', { name: 'Delete view…' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const confirm = page.getByRole('dialog', { name: 'Delete view “Finished”?' });
+  await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(confirm.getByRole('button', { name: 'Delete view' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(confirm).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('View “Finished” deleted.');
+  await expect(viewTabs(page)).toHaveText(['List', 'Backlog', 'Board', 'Table', 'Timeline']);
+  await expect(page.getByRole('button', { name: 'View', exact: true })).toBeFocused();
+});
+
+for (const theme of THEMES) {
+  test(`saved views have no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openDoneItems(page);
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
+    await expect(page.getByRole('dialog', { name: 'Save as a view' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('textbox', { name: 'Name' }).fill('Finished');
+    await page.getByRole('button', { name: 'Save view' }).click();
+    await expect(page).toHaveURL(/view=/);
+    await page.goto(
+      '/projects/WEB?status=s2,s4&view=' + new URL(page.url()).searchParams.get('view'),
+    );
+    await expect(page.getByText('Unsaved')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}
