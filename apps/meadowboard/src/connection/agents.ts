@@ -119,3 +119,36 @@ export async function createCredentials(
 
 /** The token endpoint agents use with these credentials, on this workspace's host. */
 export const tokenEndpoint = (): string => `${location.origin}/oauth/token`;
+
+/** What an agent did over a window (GET /v1/agents/{id}/stats); counts only what the caller sees. */
+export interface AgentStats {
+  agent_id: string;
+  since: string;
+  until: string;
+  proposals: {
+    open: number;
+    approved: number;
+    rejected: number;
+    conflict: number;
+    superseded: number;
+  };
+  approval_rate: number | null;
+  mutations_applied: number;
+  median_review_seconds: number | null;
+}
+
+/** The agent's statistics for the last 30 days, or undefined when they can't be read. */
+export async function getAgentStats(
+  agentId: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<AgentStats | undefined> {
+  try {
+    const response = await fetchFn(`${API_BASE}/agents/${encodeURIComponent(agentId)}/stats`, {
+      credentials: 'same-origin',
+      headers: { accept: 'application/json' },
+    });
+    return response.ok ? ((await response.json()) as AgentStats) : undefined;
+  } catch {
+    return undefined;
+  }
+}

@@ -61,6 +61,16 @@ function fakeServer(options: { role?: string; reject?: string; elevated?: boolea
           members: [member(ME, 'Jana', options.role ?? 'member'), member('a2', 'Ada', 'admin')],
           next_cursor: null,
         });
+      if (path === '/v1/agents/g1/stats')
+        return json({
+          agent_id: 'g1',
+          since: '2026-11-05T00:00:00Z',
+          until: '2026-12-05T00:00:00Z',
+          proposals: { open: 2, approved: 9, rejected: 3, conflict: 0, superseded: 1 },
+          approval_rate: 0.75,
+          mutations_applied: 1,
+          median_review_seconds: 7200,
+        });
       if (path.endsWith('/client-secret'))
         return json({ client_id: 'c-new', client_secret: 'mbcs_secret' }, 201);
       if (path === '/v1/mutations') {
@@ -276,6 +286,20 @@ describe('AgentsView', () => {
     await flush();
     expect(wrapper.get('[role="alert"]').text()).toContain('Only owners and admins');
     expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('shows what each agent did in the last 30 days', async () => {
+    fakeServer();
+    const { wrapper } = await open();
+    await flush();
+    const rows = listRows(wrapper);
+    expect(rows[1]!.text()).toContain('Last 30 days: 15 proposals, 1 change applied directly.');
+    expect(rows[1]!.text()).toContain(
+      '75% of its reviewed proposals were approved, half of them within 2 hours.',
+    );
+    // No numbers where they couldn't be read.
+    expect(rows[0]!.text()).not.toContain('Last 30 days');
     wrapper.unmount();
   });
 

@@ -3,6 +3,7 @@ import { announce, MbButton, MbDialog } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, ref, useId } from 'vue';
 import { useAccount } from '../connection/account.ts';
 import {
+  getAgentStats,
   createAgent,
   createCredentials,
   DEFAULT_SCOPES,
@@ -11,10 +12,12 @@ import {
   tokenEndpoint,
   updateAgent,
   type Agent,
+  type AgentStats,
   type Credentials,
 } from '../connection/agents.ts';
 import { listMembers, type Member } from '../connection/members.ts';
 import { useI18n } from '../i18n/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import WorkspaceNav from './WorkspaceNav.vue';
 import AgentFields, { type AgentDraft } from './AgentFields.vue';
@@ -53,6 +56,54 @@ async function load() {
   loadFailed.value = !Array.isArray(a) || !Array.isArray(m);
   agents.value = Array.isArray(a) ? a : [];
   members.value = Array.isArray(m) ? m : [];
+  void loadStats();
+}
+
+// What each agent did in the last 30 days, loaded after the list so it never holds it up.
+const stats = ref(new Map<string, AgentStats>());
+async function loadStats() {
+  const found = await Promise.all(
+    (agents.value ?? []).map(
+      async (agent) => [agent.actor.id, await getAgentStats(agent.actor.id)] as const,
+    ),
+  );
+  stats.value = new Map(
+    found.flatMap(([agentId, value]) => (value ? [[agentId, value] as const] : [])),
+  );
+}
+
+function activityText(value: AgentStats): string {
+  const p = value.proposals;
+  return t('agents.stats.activity', {
+    proposals: p.open + p.approved + p.rejected + p.conflict + p.superseded,
+    applied: value.mutations_applied,
+  });
+}
+
+/** "5 hours", "2 days": the median review time in the largest unit that fits. */
+function durationText(seconds: number): string {
+  const [unit, size] =
+    seconds < 3600
+      ? (['minute', 60] as const)
+      : seconds < 172_800
+        ? (['hour', 3600] as const)
+        : (['day', 86_400] as const);
+  return new Intl.NumberFormat(formattingLocale(locale.value), {
+    style: 'unit',
+    unit,
+    unitDisplay: 'long',
+    maximumFractionDigits: 0,
+  }).format(Math.max(1, Math.round(seconds / size)));
+}
+
+function reviewText(value: AgentStats): string | undefined {
+  if (value.approval_rate === null) return undefined;
+  const rate = new Intl.NumberFormat(formattingLocale(locale.value), { style: 'percent' }).format(
+    value.approval_rate,
+  );
+  return value.median_review_seconds === null
+    ? t('agents.stats.approved', { rate })
+    : t('agents.stats.review', { rate, duration: durationText(value.median_review_seconds) });
 }
 onMounted(() => {
   if (account) void load();
@@ -328,6 +379,12 @@ async function setEnabled(agent: Agent, enabled: boolean) {
             <p class="hint">
               {{ t('agents.scopes.granted', { scopes: scopesText(agent.details.granted_scopes) }) }}
             </p>
+            <template v-if="stats.get(agent.actor.id)">
+              <p class="hint">{{ activityText(stats.get(agent.actor.id)!) }}</p>
+              <p v-if="reviewText(stats.get(agent.actor.id)!)" class="hint">
+                {{ reviewText(stats.get(agent.actor.id)!) }}
+              </p>
+            </template>
             <p v-if="agent.status === 'active' && agent.client_id === null" class="hint">
               {{ t('agents.credentials.missing') }}
             </p>
