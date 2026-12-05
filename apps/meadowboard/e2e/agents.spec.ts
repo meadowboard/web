@@ -72,6 +72,18 @@ async function fakeServer(page: Page) {
         return route.fulfill(json(200, { members: MEMBERS, next_cursor: null }));
       case '/v1/agents':
         return route.fulfill(json(200, { agents, next_cursor: null }));
+      case `/v1/agents/${TRIAGE.actor.id}/stats`:
+        return route.fulfill(
+          json(200, {
+            agent_id: TRIAGE.actor.id,
+            since: '2026-11-05T00:00:00Z',
+            until: '2026-12-05T00:00:00Z',
+            proposals: { open: 1, approved: 6, rejected: 2, conflict: 0, superseded: 0 },
+            approval_rate: 0.75,
+            mutations_applied: 4,
+            median_review_seconds: 1800,
+          }),
+        );
       case '/v1/mutations': {
         const body = route.request().postDataJSON() as Mutation;
         mutations.push({ name: body.name, args: body.args });
@@ -214,6 +226,9 @@ for (const theme of THEMES) {
     await page.emulateMedia(theme.media);
     await fakeServer(page);
     await openAgents(page);
+    await expect(
+      page.getByText('Last 30 days: 9 proposals, 4 changes applied directly.'),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'New credentials for Triage bot' }).click();
     await page.getByRole('button', { name: 'Replace credentials' }).click();
@@ -230,6 +245,8 @@ test('agents are fully translated in the pseudo-locale', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/agents?locale=en-XA');
   await expect(page.getByText('Sorts new bug reports')).toBeVisible();
+  // The statistics load after the list.
+  await expect(page.getByText(/75\s?%/)).toBeVisible();
   const untranslated = await page.locator('main').evaluate((root) => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const found: string[] = [];
