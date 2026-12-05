@@ -44,6 +44,9 @@ const chart = ref<(typeof CHARTS)[number]>('burn_up');
 /** `all`, `cycle:<id>` or `release:<id>`. */
 const scope = ref('all');
 const weeks = ref<(typeof PERIODS)[number]>(4);
+/** Count items, or sum their estimates. Cycle time always counts items. */
+const MEASURES = ['count', 'estimate'] as const;
+const measure = ref<(typeof MEASURES)[number]>('count');
 const today = localToday();
 
 const scopedCycle = computed(() =>
@@ -68,6 +71,7 @@ const query = computed(() => {
     from,
     to,
     interval: days > 60 ? ('week' as const) : ('day' as const),
+    measure: chart.value === 'cycle_time' ? ('count' as const) : measure.value,
     time_zone: viewerTimeZone(),
     today,
   };
@@ -160,10 +164,15 @@ const summary = computed(() => {
     const count = points.value.reduce((sum, p) => sum + (p.values.completed ?? 0), 0);
     return t('insights.summary.cycle_time', { count });
   }
-  return t('insights.summary.burn_up', {
-    completed: last.values.completed ?? 0,
-    scope: last.values.scope ?? 0,
-  });
+  return t(
+    series.value.measure === 'estimate'
+      ? 'insights.summary.burn_up.estimate'
+      : 'insights.summary.burn_up',
+    {
+      completed: last.values.completed ?? 0,
+      scope: last.values.scope ?? 0,
+    },
+  );
 });
 
 // Geometry. The chart is drawn at its real width so text keeps its size.
@@ -329,6 +338,14 @@ const tableDateHeading = computed(() =>
                 {{ release.name }}
               </option>
             </optgroup>
+          </select>
+        </div>
+        <div v-if="chart !== 'cycle_time'" class="field">
+          <label :for="`${id}-measure`">{{ t('insights.measure') }}</label>
+          <select :id="`${id}-measure`" v-model="measure">
+            <option v-for="name in MEASURES" :key="name" :value="name">
+              {{ t(`insights.measure.${name}`) }}
+            </option>
           </select>
         </div>
         <div v-if="!scopedCycle" class="field">
