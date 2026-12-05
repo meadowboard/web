@@ -4,10 +4,19 @@ import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import { useEngine, type Actor } from '../workspace/index.ts';
+import {
+  compareRank,
+  useEngine,
+  useRecords,
+  type Actor,
+  type Item,
+  type Status,
+} from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { useActorGroups } from './actors.ts';
 import NotFoundView from './NotFoundView.vue';
+import PriorityMark from './PriorityMark.vue';
+import StatusGlyph from './StatusGlyph.vue';
 import TeamDialog from './TeamDialog.vue';
 import { useTeams } from './teams.ts';
 
@@ -22,6 +31,36 @@ const entry = computed(() => teams.value.find((e) => e.team.key === props.teamKe
 const team = computed(() => entry.value?.team);
 const projects = computed(() => entry.value?.projects ?? []);
 usePageTitle(() => team.value?.name ?? t('notFound.heading'));
+
+// The team's active work: what is in progress, then what is up next, across its projects.
+const items = useRecords<Item>('item');
+const statuses = useRecords<Status>('status');
+const categoryOf = computed(() => new Map(statuses.value.map((s) => [s.id, s.category])));
+const projectById = computed(() => new Map(projects.value.map((p) => [p.id, p])));
+/** Most urgent first ("no priority" last), then each project's manual order. */
+const byUrgency = (a: Item, b: Item) => (a.priority || 5) - (b.priority || 5) || compareRank(a, b);
+const ACTIVE = ['in_progress', 'todo'] as const;
+const activeGroups = computed(() =>
+  ACTIVE.map((category) => ({
+    category,
+    items: items.value
+      .filter(
+        (item) =>
+          projectById.value.has(item.project_id) &&
+          !projectById.value.get(item.project_id)?.archived_at &&
+          categoryOf.value.get(item.status_id) === category,
+      )
+      .toSorted(byUrgency),
+  })).filter((group) => group.items.length > 0),
+);
+const reference = (item: Item) => {
+  const key = projectById.value.get(item.project_id)?.key;
+  return item.number != null && key ? `${key}-${item.number}` : '';
+};
+const itemLink = (item: Item) => ({
+  name: 'item',
+  params: { projectKey: projectById.value.get(item.project_id)?.key ?? '', itemId: item.id },
+});
 
 const { groups, byId } = useActorGroups();
 const members = computed(() =>
@@ -125,6 +164,33 @@ async function deleteTeam() {
       <p class="muted help">{{ t('teamPage.projectsHelp') }}</p>
     </section>
 
+    <section v-if="projects.length > 0" :aria-labelledby="`${id}-active`">
+      <h2 :id="`${id}-active`">{{ t('teamPage.active') }}</h2>
+      <p v-if="activeGroups.length === 0" class="muted">{{ t('teamPage.noActive') }}</p>
+      <template v-for="group in activeGroups" :key="group.category">
+        <h3 class="group">
+          <StatusGlyph :category="group.category" />
+          {{ t(`home.category.${group.category}`) }}
+          <span class="count">{{ group.items.length }}</span>
+        </h3>
+        <ul class="rows">
+          <li v-for="item in group.items" :key="item.id" class="work-row">
+            <PriorityMark :priority="item.priority ?? 0" />
+            <span class="mb-visually-hidden">{{
+              t('items.priority', { priority: String(item.priority ?? 0) })
+            }}</span>
+            <span class="reference" translate="no">{{ reference(item) }}</span>
+            <RouterLink class="title" :to="itemLink(item)">{{ item.title }}</RouterLink>
+            <ActorAvatar
+              v-if="item.assignee_actor_id && byId.get(item.assignee_actor_id)"
+              :actor="byId.get(item.assignee_actor_id)!"
+              size="xs"
+            />
+          </li>
+        </ul>
+      </template>
+    </section>
+
     <section :aria-labelledby="`${id}-members`">
       <h2 :id="`${id}-members`">{{ t('teamPage.members') }}</h2>
       <p class="muted help">{{ t('teamPage.membersHelp') }}</p>
@@ -195,6 +261,82 @@ async function deleteTeam() {
 </template>
 
 <style scoped>
+.group {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-control-md);
+  margin: var(--mb-space-3) 0 0;
+  border-block-end: 1px solid var(--mb-color-hairline);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 600;
+}
+
+.count {
+  color: var(--mb-color-text-subtle);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 400;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-row-height);
+  padding-inline: var(--mb-space-1);
+  border-radius: var(--mb-radius-sm);
+  font-size: var(--mb-font-size-sm);
+}
+
+@media (hover: hover) {
+  .work-row:hover {
+    background-color: var(--mb-color-hover);
+  }
+}
+
+.work-row:focus-within {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: calc(-1 * var(--mb-focus-ring-width));
+}
+
+.reference {
+  flex: none;
+  min-inline-size: 4.25rem;
+  color: var(--mb-color-text-subtle);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+}
+
+.work-row .title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--mb-color-text);
+  font-weight: 500;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The whole row is the link's target. */
+.work-row .title::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.work-row .title:focus-visible {
+  outline: none;
+}
+
 .crumbs {
   margin-block-end: var(--mb-space-2);
   font-size: var(--mb-font-size-sm);

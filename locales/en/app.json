@@ -867,6 +867,8 @@
   "teamDialog.created": "Created team {name}.",
   "teamPage.more": "More actions for {name}",
   "teamPage.insights": "Insights",
+  "teamPage.active": "Active work",
+  "teamPage.noActive": "Nothing is in progress or up next in this team's projects.",
   "teamPage.edit": "Edit team",
   "teamPage.delete": "Delete team",
   "teamPage.projects": "Projects",

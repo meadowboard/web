@@ -134,6 +134,63 @@ describe('TeamPageView', () => {
     wrapper.unmount();
   });
 
+  it("shows the team's active work, in progress first, most urgent first", async () => {
+    const status = (id: string, project_id: string, category: string) => ({
+      kind: 'status',
+      record: { id, project_id, name_key: `status.${category}`, name: null, category, position: 0 },
+    });
+    const item = (
+      id: string,
+      project_id: string,
+      number: number,
+      title: string,
+      status_id: string,
+      priority: number,
+      assignee_actor_id: string | null = null,
+    ) => ({
+      kind: 'item',
+      record: {
+        id,
+        project_id,
+        number,
+        title,
+        status_id,
+        priority,
+        assignee_actor_id,
+        rank: 'a',
+        version: 1,
+      },
+    });
+    const { wrapper } = await mountApp({
+      path: '/teams/WEB',
+      records: [
+        ...RECORDS,
+        status('s1', 'p1', 'todo'),
+        status('s2', 'p1', 'in_progress'),
+        status('s3', 'p2', 'done'),
+        status('s4', 'p3', 'in_progress'),
+        item('i1', 'p1', 1, 'Write copy', 's1', 3),
+        item('i2', 'p1', 2, 'Fix header', 's1', 1),
+        item('i3', 'p1', 3, 'Build nav', 's2', 0, 'a1'),
+        item('i4', 'p2', 1, 'Shipped', 's3', 1),
+        item('i5', 'p3', 1, 'Other team', 's4', 1),
+      ] as never[],
+    });
+    const section = wrapper.get('section[aria-labelledby$="-active"]');
+    expect(section.findAll('h3').map((h) => h.text().replace(/\s+/g, ' '))).toEqual([
+      'In progress 1',
+      'Up next 2',
+    ]);
+    expect(section.findAll('.work-row .reference').map((r) => r.text())).toEqual([
+      'SITE-3',
+      'SITE-2',
+      'SITE-1',
+    ]);
+    expect(section.get('.work-row a').attributes('href')).toBe('/projects/SITE/items/i3');
+    expect(section.find('.work-row [title="Zoe"], .work-row .avatar').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
   it('shows the not-found page for an unknown team', async () => {
     const { wrapper } = await mountApp({ path: '/teams/NOPE', records: RECORDS as never[] });
     expect(wrapper.find('[data-member-add]').exists()).toBe(false);
