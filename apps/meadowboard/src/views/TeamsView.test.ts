@@ -191,6 +191,19 @@ describe('TeamPageView', () => {
     wrapper.unmount();
   });
 
+  it('stars a team, which the sidebar then lists as a favourite', async () => {
+    const { wrapper } = await mountApp({ path: '/teams/WEB', records: RECORDS as never[] });
+    const star = wrapper.get('.head button[aria-pressed]');
+    expect(star.attributes('aria-pressed')).toBe('false');
+    await star.trigger('click');
+    await flush();
+    expect(star.attributes('aria-pressed')).toBe('true');
+    const favorite = wrapper.get('section[aria-labelledby$="-favorites"] a');
+    expect(favorite.text()).toBe('Web');
+    expect(favorite.attributes('href')).toBe('/teams/WEB');
+    wrapper.unmount();
+  });
+
   it('shows the not-found page for an unknown team', async () => {
     const { wrapper } = await mountApp({ path: '/teams/NOPE', records: RECORDS as never[] });
     expect(wrapper.find('[data-member-add]').exists()).toBe(false);

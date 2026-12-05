@@ -26,6 +26,7 @@ import {
   useItemFilters,
   type ListField,
 } from './item-filters.ts';
+import { useFavorites } from './favorites.ts';
 import PriorityMark from './PriorityMark.vue';
 import SavedViewDialog from './SavedViewDialog.vue';
 import { filterFromQuery, orderFromQuery, useOpenView, viewLocation } from './saved-views.ts';
@@ -237,6 +238,7 @@ const route = useRoute();
 const router = useRouter();
 const engine = useEngine();
 const { view: openView, representable, modified } = useOpenView(() => props.project);
+const { isFavorite, setFavorite } = useFavorites();
 const viewDialog = ref(false);
 const editingView = ref(false);
 const deletingView = ref(false);
@@ -255,6 +257,9 @@ const viewItems = computed<MenuItem[]>(() => {
       ? [{ id: 'discard', label: t('savedViews.discard'), icon: 'undo' as const }]
       : []),
     { id: 'save-new', label: t('savedViews.saveNew'), icon: 'plus' },
+    isFavorite('view', view.id)
+      ? { id: 'unfavorite', label: t('savedViews.unfavorite'), icon: 'star' }
+      : { id: 'favorite', label: t('savedViews.favorite'), icon: 'star' },
     { id: 'edit', label: t('savedViews.edit'), icon: 'settings' },
     { id: 'delete', label: t('savedViews.delete'), icon: 'trash' },
   ];
@@ -267,6 +272,8 @@ async function onView(action: string) {
     viewDialog.value = true;
   } else if (!view) {
     return;
+  } else if (action === 'favorite' || action === 'unfavorite') {
+    await setFavorite('view', view.id, action === 'favorite', view.name);
   } else if (action === 'edit') {
     editingView.value = true;
     viewDialog.value = true;

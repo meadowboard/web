@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  chooseMenuItem,
   expectNoAxeViolations,
   openApp,
   SAMPLE_WORKSPACE,
@@ -73,3 +74,24 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: add a view to favourites and open it from the sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openDoneItems(page);
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Finished');
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page).toHaveURL(/view=/);
+
+  await page.getByRole('button', { name: 'View', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Add to favourites');
+  await expect(page.getByRole('status')).toHaveText('Added Finished to favourites.');
+
+  await page.goto('/');
+  const favorites = page.getByRole('region', { name: 'Favourites' });
+  await favorites.getByRole('link', { name: 'Finished' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\?status=s4&view=/);
+});

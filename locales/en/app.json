@@ -162,6 +162,8 @@
   "savedViews.saveNew": "Save as new view…",
   "savedViews.saveChanges": "Save changes to this view",
   "savedViews.discard": "Discard changes",
+  "savedViews.favorite": "Add to favourites",
+  "savedViews.unfavorite": "Remove from favourites",
   "savedViews.edit": "Rename or share…",
   "savedViews.delete": "Delete view…",
   "savedViews.apiFilter": "This view also has conditions that only an app or agent can change.",

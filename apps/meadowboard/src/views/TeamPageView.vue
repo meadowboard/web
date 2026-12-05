@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbIcon, MbMenuButton } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -14,6 +14,7 @@ import {
 } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { useActorGroups } from './actors.ts';
+import { useFavorites } from './favorites.ts';
 import NotFoundView from './NotFoundView.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
@@ -61,6 +62,12 @@ const itemLink = (item: Item) => ({
   name: 'item',
   params: { projectKey: projectById.value.get(item.project_id)?.key ?? '', itemId: item.id },
 });
+
+const { isFavorite, setFavorite } = useFavorites();
+const starred = computed(() => (team.value ? isFavorite('team', team.value.id) : false));
+function setStarred(on: boolean) {
+  if (team.value) void setFavorite('team', team.value.id, on, team.value.name);
+}
 
 const { groups, byId } = useActorGroups();
 const members = computed(() =>
@@ -144,6 +151,14 @@ async function deleteTeam() {
       ></span>
       <h1 tabindex="-1">{{ team.name }}</h1>
       <span class="key">{{ team.key }}</span>
+      <MbIconButton
+        icon="star"
+        size="sm"
+        class="star"
+        :label="t('project.favorite')"
+        :pressed="starred"
+        @update:pressed="setStarred"
+      />
       <MbMenuButton :items="menuItems" variant="quiet" align="end" class="more" @select="onMenu">
         <MbIcon name="more" />
         <span class="mb-visually-hidden">{{ t('teamPage.more', { name: team.name }) }}</span>
@@ -335,6 +350,11 @@ async function deleteTeam() {
 
 .work-row .title:focus-visible {
   outline: none;
+}
+
+/* A starred team's star is filled, so the state shows in the shape too. */
+.head :deep(.star[aria-pressed='true'] .mb-icon) {
+  fill: currentcolor;
 }
 
 .crumbs {

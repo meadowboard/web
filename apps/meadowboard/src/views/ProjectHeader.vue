@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { FAVORITES } from '@meadowboard/sync-core';
 import { announce, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
-import { useEngine, useRecords, type Project } from '../workspace/index.ts';
+import type { Project } from '../workspace/index.ts';
+import { useFavorites } from './favorites.ts';
 import { SHARED_FILTERS } from './item-filters.ts';
 import NewItemButton from './NewItemButton.vue';
 import { LAYOUT_ICONS, useOpenView, viewLocation } from './saved-views.ts';
@@ -49,35 +49,11 @@ const projectLink = computed(() => ({
   params: { projectKey: props.project.key },
 }));
 
-// Favourites are personal and synced: one ordered list per person, at most 50.
-interface Favorite {
-  kind: string;
-  id: string;
-}
-const MAX_FAVORITES = 50;
-const engine = useEngine();
-const favoriteRecords = useRecords<{ id: string; list?: Favorite[] }>(FAVORITES.kind);
-const favorites = computed(
-  () => favoriteRecords.value.find((record) => record.id === FAVORITES.id)?.list ?? [],
-);
-const starred = computed(() =>
-  favorites.value.some((f) => f.kind === 'project' && f.id === props.project.id),
-);
-
-async function setStarred(on: boolean) {
-  const others = favorites.value.filter(
-    (f) => !(f.kind === 'project' && f.id === props.project.id),
-  );
-  if (on && others.length >= MAX_FAVORITES) {
-    announce(t('project.favoritesFull', { max: MAX_FAVORITES }));
-    return;
-  }
-  const list = on ? [...others, { kind: 'project', id: props.project.id }] : others;
-  await engine.mutate('setFavorites', { favorites: list });
-  announce(
-    t(on ? 'project.favoriteAdded' : 'project.favoriteRemoved', { project: props.project.name }),
-  );
-}
+// Favourites are personal and synced: one ordered list per person.
+const { isFavorite, setFavorite } = useFavorites();
+const starred = computed(() => isFavorite('project', props.project.id));
+const setStarred = (on: boolean) =>
+  setFavorite('project', props.project.id, on, props.project.name);
 
 const moreItems = computed(() => [
   { id: 'releases', label: t('project.releases'), icon: 'release' as const },
