@@ -200,4 +200,23 @@ describe('saved views', () => {
     expect(router.currentRoute.value.query).toEqual({ status: 's1' });
     expect(tabs(wrapper).map((tab) => tab.name)).not.toContain('Open work');
   });
+
+  it('adds the open view to favourites, where the sidebar lists it', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?status=s1&view=v1',
+      records: [...records, view('v1', {})],
+    });
+    const favorites = () =>
+      wrapper.find('section[aria-labelledby$="-favorites"]').exists()
+        ? wrapper.findAll('section[aria-labelledby$="-favorites"] a').map((a) => a.text())
+        : [];
+    expect(favorites()).toEqual([]);
+    await viewMenu(wrapper, 'Add to favourites');
+    expect(favorites()).toEqual(['Open work']);
+    expect(wrapper.get('section[aria-labelledby$="-favorites"] a').attributes('href')).toBe(
+      '/projects/WEB?status=s1&view=v1',
+    );
+    await viewMenu(wrapper, 'Remove from favourites');
+    expect(favorites()).toEqual([]);
+  });
 });

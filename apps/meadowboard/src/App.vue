@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { FAVORITES } from '@meadowboard/sync-core';
 import { MbIcon, MbLiveRegion, MbToastRegion } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
@@ -7,12 +6,20 @@ import { useAccount } from './connection/account.ts';
 import { loadMessages, useI18n } from './i18n/index.ts';
 import { preferredLocale, syncPreferences, usePreferences } from './preferences.ts';
 import { trackRecent } from './recent.ts';
+import { useFavorites } from './views/favorites.ts';
 import { useInbox } from './views/inbox.ts';
+import { LAYOUT_ICONS, viewLocation } from './views/saved-views.ts';
 import { onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
 import SyncState from './SyncState.vue';
 import UpdatePrompt from './UpdatePrompt.vue';
-import { useEngine, useRecords, type Project, type Team } from './workspace/index.ts';
+import {
+  useEngine,
+  useRecords,
+  type Project,
+  type SavedView,
+  type Team,
+} from './workspace/index.ts';
 
 const i18n = useI18n();
 const { t, locale } = i18n;
@@ -63,18 +70,34 @@ const projects = computed(() => {
     .toSorted((a, b) => collator.compare(a.name, b.name));
 });
 
-// Starred projects, in the person's own order.
-const favoriteRecords = useRecords<{ id: string; list?: { kind: string; id: string }[] }>(
-  FAVORITES.kind,
+// Favourites in the person's own order: projects, teams and saved views they can see.
+const { list: favoriteList } = useFavorites();
+const savedViews = useRecords<SavedView>('view');
+type FavoriteEntry =
+  | { kind: 'project'; id: string; project: Project }
+  | { kind: 'team'; id: string; team: Team }
+  | { kind: 'view'; id: string; view: SavedView; project: Project };
+const favorites = computed(() =>
+  favoriteList.value.flatMap((favorite): FavoriteEntry[] => {
+    if (favorite.kind === 'project') {
+      const project = projects.value.find((p) => p.id === favorite.id);
+      return project ? [{ kind: 'project', id: project.id, project }] : [];
+    }
+    if (favorite.kind === 'team') {
+      const team = allTeams.value.find((x) => x.id === favorite.id);
+      return team ? [{ kind: 'team', id: team.id, team }] : [];
+    }
+    if (favorite.kind === 'view') {
+      const view = savedViews.value.find((v) => v.id === favorite.id);
+      const project =
+        view?.scope.kind === 'project'
+          ? projects.value.find((p) => p.id === view.scope.id)
+          : undefined;
+      return view && project ? [{ kind: 'view', id: view.id, view, project }] : [];
+    }
+    return [];
+  }),
 );
-const favoriteProjects = computed(() => {
-  const list = favoriteRecords.value.find((record) => record.id === FAVORITES.id)?.list ?? [];
-  return list.flatMap((favorite) => {
-    if (favorite.kind !== 'project') return [];
-    const project = projects.value.find((p) => p.id === favorite.id);
-    return project ? [project] : [];
-  });
-});
 
 // Projects grouped by team, teams by name; projects without a team come last.
 const allTeams = useRecords<Team>('team');
@@ -155,21 +178,37 @@ useRouter().afterEach(async (to, from) => {
         </ul>
 
         <section
-          v-if="favoriteProjects.length > 0"
+          v-if="favorites.length > 0"
           class="project-section"
           :aria-labelledby="`${navId}-favorites`"
         >
           <h2 :id="`${navId}-favorites`" class="section-label">{{ t('nav.favorites') }}</h2>
           <ul class="nav-list">
-            <li v-for="project in favoriteProjects" :key="project.id">
+            <li v-for="favorite in favorites" :key="`${favorite.kind}:${favorite.id}`">
               <RouterLink
-                :to="{ name: 'project', params: { projectKey: project.key } }"
+                v-if="favorite.kind === 'project'"
+                :to="{ name: 'project', params: { projectKey: favorite.project.key } }"
                 class="project-link"
-                :class="{ 'is-current': currentProject === project.key }"
+                :class="{ 'is-current': currentProject === favorite.project.key }"
               >
-                <span class="project-key" translate="no">{{ project.key }}</span>
+                <span class="project-key" translate="no">{{ favorite.project.key }}</span>
                 {{ ' ' }}
-                <span class="project-name">{{ project.name }}</span>
+                <span class="project-name">{{ favorite.project.name }}</span>
+              </RouterLink>
+              <RouterLink
+                v-else-if="favorite.kind === 'team'"
+                :to="{ name: 'team-page', params: { teamKey: favorite.team.key } }"
+              >
+                <MbIcon name="team" />
+                <span class="project-name" translate="no">{{ favorite.team.name }}</span>
+              </RouterLink>
+              <RouterLink
+                v-else
+                :to="viewLocation(favorite.view, favorite.project)"
+                :class="{ 'is-current': route.query.view === favorite.view.id }"
+              >
+                <MbIcon :name="LAYOUT_ICONS[favorite.view.layout]" />
+                <span class="project-name" translate="no">{{ favorite.view.name }}</span>
               </RouterLink>
             </li>
           </ul>
