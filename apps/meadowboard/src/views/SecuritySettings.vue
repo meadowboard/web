@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, ref, useId } from 'vue';
 import type { AccountContext } from '../connection/account.ts';
+import {
+  addPasskey,
+  listPasskeys,
+  passkeysSupported,
+  removePasskey,
+  signInAgainUrl,
+  type Passkey,
+  type PasskeyChange,
+} from '../connection/passkey.ts';
 import {
   endSession,
   listConnections,
@@ -13,24 +22,86 @@ import {
 import { useI18n } from '../i18n/index.ts';
 import { useRecords, type Actor } from '../workspace/index.ts';
 
-const props = defineProps<{ account: AccountContext }>();
+const props = defineProps<{
+  account: AccountContext;
+  /** Defaults to `navigator.credentials`; tests pass a fake. */
+  credentials?: Pick<CredentialsContainer, 'create'>;
+}>();
 
 const { t, d, list } = useI18n();
 const id = useId();
 
+const passkeys = ref<Passkey[] | undefined>();
 const sessions = ref<Session[] | undefined>();
 const connections = ref<Connection[] | undefined>();
 const loadFailed = ref(false);
 const busy = ref<string | undefined>();
 const sessionsHeading = ref<HTMLElement>();
 const connectionsHeading = ref<HTMLElement>();
+const passkeysHeading = ref<HTMLElement>();
 
 onMounted(async () => {
-  const [s, c] = await Promise.all([listSessions(), listConnections()]);
+  const [p, s, c] = await Promise.all([listPasskeys(), listSessions(), listConnections()]);
+  passkeys.value = p;
   sessions.value = s;
   connections.value = c;
-  loadFailed.value = !s || !c;
+  loadFailed.value = !p || !s || !c;
 });
+
+// Passkeys. Adding or removing one needs a recent sign-in; the server says when it is too old.
+const canCreatePasskeys = props.credentials !== undefined || passkeysSupported();
+const passkeyName = ref('');
+const passkeyNameError = ref<string>();
+const passkeyError = ref<string>();
+const needsSignIn = ref(false);
+const adding = ref(false);
+const signInAgain = signInAgainUrl('/preferences');
+
+function passkeyFailed(outcome: PasskeyChange<unknown>) {
+  if (outcome.kind === 'reauthenticate') {
+    needsSignIn.value = true;
+    announce(t('security.passkeys.signInAgain'), { politeness: 'assertive' });
+  } else if (outcome.kind === 'error') {
+    passkeyError.value = t(`security.passkeys.error.${outcome.error}`);
+    announce(passkeyError.value, { politeness: 'assertive' });
+  }
+}
+
+async function add() {
+  if (adding.value) return;
+  passkeyError.value = undefined;
+  needsSignIn.value = false;
+  const name = passkeyName.value.trim();
+  passkeyNameError.value = name ? undefined : t('security.passkeys.nameMissing');
+  if (passkeyNameError.value) return;
+  adding.value = true;
+  const outcome = await addPasskey(name, fetch, props.credentials);
+  adding.value = false;
+  if (outcome.kind !== 'done') {
+    passkeyFailed(outcome);
+    return;
+  }
+  passkeys.value = [...(passkeys.value ?? []), outcome.value];
+  passkeyName.value = '';
+  announce(t('security.passkeys.added', { name: outcome.value.name }));
+}
+
+async function remove(passkey: Passkey) {
+  if (busy.value) return;
+  passkeyError.value = undefined;
+  needsSignIn.value = false;
+  busy.value = passkey.id;
+  const outcome = await removePasskey(passkey.id);
+  busy.value = undefined;
+  if (outcome.kind !== 'done') {
+    passkeyFailed(outcome);
+    return;
+  }
+  passkeys.value = passkeys.value?.filter((p) => p.id !== passkey.id);
+  announce(t('security.passkeys.removed', { name: passkey.name }));
+  await nextTick();
+  passkeysHeading.value?.focus();
+}
 
 const actors = useRecords<Actor>('actor');
 const actorName = (actorId: string) =>
@@ -96,6 +167,58 @@ async function signOutEverywhere() {
 <template>
   <div class="security">
     <p v-if="loadFailed" class="problem">{{ t('security.loadFailed') }}</p>
+
+    <h3 :id="`${id}-passkeys`" ref="passkeysHeading" tabindex="-1">
+      {{ t('security.passkeys') }}
+    </h3>
+    <p class="hint">{{ t('security.passkeys.hint') }}</p>
+    <template v-if="passkeys">
+      <p v-if="passkeys.length === 0" class="hint empty">{{ t('security.passkeys.none') }}</p>
+      <ul v-else class="rows" :aria-labelledby="`${id}-passkeys`">
+        <li v-for="passkey in passkeys" :key="passkey.id" class="row">
+          <div class="row-text">
+            <p class="row-title" translate="no">{{ passkey.name }}</p>
+            <p class="hint">
+              {{
+                passkey.last_used_at
+                  ? t('security.passkeys.lastUsed', {
+                      created: date(passkey.created_at),
+                      used: date(passkey.last_used_at),
+                    })
+                  : t('security.passkeys.created', { created: date(passkey.created_at) })
+              }}
+            </p>
+          </div>
+          <MbButton
+            variant="secondary"
+            size="sm"
+            :busy="busy === passkey.id"
+            :aria-label="t('security.passkeys.removeLabel', { name: passkey.name })"
+            @click="remove(passkey)"
+            >{{ t('security.passkeys.remove') }}</MbButton
+          >
+        </li>
+      </ul>
+    </template>
+    <p v-if="needsSignIn" class="problem">
+      {{ t('security.passkeys.signInAgain') }}
+      <a :href="signInAgain">{{ t('security.passkeys.signInAgainLink') }}</a>
+    </p>
+    <p v-if="passkeyError" class="problem">{{ passkeyError }}</p>
+    <form v-if="canCreatePasskeys" class="add-passkey" novalidate @submit.prevent="add">
+      <MbTextField
+        v-model="passkeyName"
+        :label="t('security.passkeys.name')"
+        :description="t('security.passkeys.nameHint')"
+        :error="passkeyNameError"
+        maxlength="100"
+        autocomplete="off"
+      />
+      <MbButton type="submit" variant="secondary" :busy="adding">{{
+        t('security.passkeys.add')
+      }}</MbButton>
+    </form>
+    <p v-else class="hint">{{ t('security.passkeys.unsupported') }}</p>
 
     <h3 :id="`${id}-sessions`" ref="sessionsHeading" tabindex="-1">
       {{ t('security.sessions') }}
@@ -275,6 +398,18 @@ h3:first-of-type {
 
 .everywhere {
   margin-block-start: var(--mb-space-3);
+}
+
+.add-passkey {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mb-space-3);
+  margin-block-start: var(--mb-space-3);
+}
+
+.add-passkey > :first-child {
+  flex: 1 1 16rem;
 }
 
 .problem {

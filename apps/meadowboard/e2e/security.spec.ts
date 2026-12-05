@@ -77,6 +77,8 @@ async function fakeServer(page: Page) {
   });
   await page.route('**/v1/**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname.startsWith('/v1/me/passkeys/') && route.request().method() === 'DELETE')
+      return route.fulfill(json(403, { reason_key: 'auth.reauthentication_required' }));
     if (route.request().method() === 'DELETE') {
       deletes.push(url.pathname);
       if (url.pathname === '/v1/me/sessions') signedIn = false;
@@ -91,6 +93,23 @@ async function fakeServer(page: Page) {
         return route.fulfill(json(200, SNAPSHOT));
       case '/v1/me/sessions':
         return route.fulfill(json(200, { sessions: SESSIONS }));
+      case '/v1/me/passkeys':
+        return route.fulfill(
+          json(200, {
+            passkeys: [
+              {
+                id: '01938a00-0000-7000-8000-0000000000k1',
+                name: 'Laptop',
+                created_at: '2026-11-01T08:00:00Z',
+                last_used_at: null,
+              },
+            ],
+          }),
+        );
+      case '/v1/auth/email-code':
+        return route.fulfill(json(202));
+      case '/v1/auth/email-code/verify':
+        return route.fulfill(json(200, ME));
       case '/v1/me/connections':
         return route.fulfill(json(200, { connections: CONNECTIONS }));
       case '/v1/auth/oidc/providers':
@@ -150,6 +169,25 @@ test('keyboard only: sign out everywhere after confirming', async ({ page }) => 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/sign-in$/);
   expect(deletes).toEqual(['/v1/me/sessions']);
+});
+
+test('changing a passkey after a while asks to sign in again, which returns here', async ({
+  page,
+}) => {
+  await fakeServer(page);
+  await openPreferences(page);
+  await section(page).getByRole('button', { name: 'Remove passkey Laptop' }).click();
+  await expect(section(page)).toContainText('needs a sign-in from the last 10 minutes');
+  await section(page).getByRole('link', { name: 'Sign in again' }).click();
+  await expect(page).toHaveURL(/\/sign-in\/again\?return_to=%2Fpreferences$/);
+  await expect(page.getByRole('heading', { level: 1, name: "Confirm it's you" })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole('textbox', { name: 'Email' }).fill('jana@example.com');
+  await page.getByRole('button', { name: 'Email me a sign-in code' }).click();
+  await page.getByRole('textbox', { name: 'Sign-in code' }).fill('K7QM-2XPA');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/preferences$/);
+  await expect(section(page).getByText('Laptop')).toBeVisible();
 });
 
 for (const theme of THEMES) {
