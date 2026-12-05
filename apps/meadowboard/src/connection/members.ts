@@ -1,4 +1,5 @@
 import { uuidv7 } from '@meadowboard/sync-core';
+import { submitDirect } from './direct.ts';
 import { API_BASE } from './server.ts';
 
 /**
@@ -28,7 +29,7 @@ export interface Invitation {
 }
 
 /** Reads every page of a list. `undefined` when any page fails, `forbidden` on a 403. */
-async function readAll<T>(
+export async function readAll<T>(
   path: string,
   field: string,
   fetchFn: typeof fetch,
@@ -64,40 +65,14 @@ export const listMembers = (fetchFn: typeof fetch = fetch) =>
 export const listInvitations = (fetchFn: typeof fetch = fetch) =>
   readAll<Invitation>('/invitations', 'invitations', fetchFn);
 
-export type SubmitResult = { kind: 'applied' } | { kind: 'rejected'; reasonKey: string };
+export type { SubmitResult } from './direct.ts';
 
-/**
- * Submits a membership mutation and waits for the server's answer. These need the server to
- * decide at once (who may invite, the last owner), so they are not queued for later.
- */
-export async function submitMembership(
+/** Submits a membership mutation and waits for the server's answer (see `submitDirect`). */
+export const submitMembership = (
   name: 'inviteMember' | 'revokeInvitation' | 'changeMemberRole' | 'removeMember',
   args: Record<string, unknown>,
   fetchFn: typeof fetch = fetch,
-): Promise<SubmitResult> {
-  try {
-    const response = await fetchFn(`${API_BASE}/mutations`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({
-        client_mutation_id: uuidv7(),
-        name,
-        version: 1,
-        args,
-        issued_at: new Date().toISOString(),
-      }),
-    });
-    const body = (await response.json().catch(() => ({}))) as {
-      status?: string;
-      reason_key?: string;
-    };
-    if (response.ok && body.status === 'applied') return { kind: 'applied' };
-    return { kind: 'rejected', reasonKey: body.reason_key ?? 'problem.unreachable' };
-  } catch {
-    return { kind: 'rejected', reasonKey: 'problem.unreachable' };
-  }
-}
+) => submitDirect(name, args, fetchFn);
 
 /** A new invitation's id, generated here as the mutation asks. */
 export const newInvitationId = (): string => uuidv7();

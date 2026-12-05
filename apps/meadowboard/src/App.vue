@@ -256,6 +256,12 @@ useRouter().afterEach(async (to, from) => {
                 {{ t('members.heading') }}
               </RouterLink>
             </li>
+            <li v-if="account">
+              <RouterLink :to="{ name: 'agents' }">
+                <MbIcon name="apps" />
+                {{ t('agents.heading') }}
+              </RouterLink>
+            </li>
             <li>
               <RouterLink :to="{ name: 'preferences' }">
                 <MbIcon name="display" />
