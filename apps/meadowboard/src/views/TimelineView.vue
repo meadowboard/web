@@ -35,8 +35,11 @@ import ViewBar from './ViewBar.vue';
  * those days, over a window of six weeks that moves with Earlier, Today and Later. Release
  * target days are marked. Dates are changed on the item page, so nothing here needs dragging.
  * The window's first day lives in the URL (`from`), with the filters.
+ *
+ * Without a project it is the workspace Roadmap (`specs/views.md`): the top-level items with a
+ * due day, of every project that is not archived, grouped by project.
  */
-const props = defineProps<{ projectKey: string }>();
+const props = defineProps<{ projectKey?: string }>();
 const i18n = useI18n();
 const { t } = i18n;
 const id = useId();
@@ -50,19 +53,37 @@ const projects = useRecords<Project>('project');
 const allItems = useRecords<Item>('item');
 const allStatuses = useRecords<Status>('status');
 const allReleases = useRecords<Release>('release');
-const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
+const roadmap = computed(() => !props.projectKey);
+const project = computed(() =>
+  props.projectKey ? projects.value.find((p) => p.key === props.projectKey) : undefined,
+);
+/** The projects shown: the one project, or for the Roadmap every project not archived, by name. */
+const shownProjects = computed(() =>
+  project.value
+    ? [project.value]
+    : roadmap.value
+      ? projects.value
+          .filter((p) => !p.archived_at)
+          .toSorted((a, b) => a.name.localeCompare(b.name, formattingLocale(i18n.locale.value)))
+      : [],
+);
+const projectById = computed(() => new Map(projects.value.map((p) => [p.id, p])));
 const statuses = computed(() =>
   allStatuses.value
     .filter((s) => s.project_id === project.value?.id)
     .toSorted((a, b) => a.position - b.position),
 );
-const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
+const statusById = computed(() => new Map(allStatuses.value.map((s) => [s.id, s])));
 const { queryValue, setQuery, matches, filtering } = useItemFilters(project, {
   withStatus: true,
 });
 
 usePageTitle(() =>
-  project.value ? t('timeline.pageTitle', { project: project.value.name }) : t('notFound.heading'),
+  project.value
+    ? t('timeline.pageTitle', { project: project.value.name })
+    : roadmap.value
+      ? t('roadmap.heading')
+      : t('notFound.heading'),
 );
 
 const locale = computed(() => formattingLocale(i18n.locale.value));
@@ -109,8 +130,14 @@ const rangeLabel = computed(() =>
   rangeFormat.value.formatRange(Date.parse(from.value), Date.parse(to.value)),
 );
 
+const shownIds = computed(() => new Set(shownProjects.value.map((p) => p.id)));
 const projectItems = computed(() =>
-  allItems.value.filter((item) => item.project_id === project.value?.id && matches(item)),
+  allItems.value.filter(
+    (item) =>
+      shownIds.value.has(item.project_id) &&
+      (!roadmap.value || (!item.parent_item_id && isDay(item.due_on))) &&
+      matches(item),
+  ),
 );
 const firstKnownDay = (item: Item) =>
   isDay(item.start_on) ? item.start_on : isDay(item.due_on) ? item.due_on : undefined;
@@ -126,6 +153,16 @@ const rows = computed(() =>
   }),
 );
 const outside = computed(() => scheduled.value.length - rows.value.length);
+/** The rows by project, in the projects' order; the Roadmap names each group. */
+const groups = computed(() =>
+  shownProjects.value
+    .map((p) => ({ project: p, rows: rows.value.filter((row) => row.item.project_id === p.id) }))
+    .filter((group) => group.rows.length > 0),
+);
+const itemLink = (item: Item) => ({
+  name: 'item',
+  params: { projectKey: projectById.value.get(item.project_id)?.key ?? '', itemId: item.id },
+});
 const unscheduled = computed(() =>
   projectItems.value.filter((item) => !firstKnownDay(item)).toSorted(compareRank),
 );
@@ -180,17 +217,30 @@ watch([shownCount, filtering], ([count, active], [oldCount, wasActive]) => {
 });
 onBeforeUnmount(() => clearTimeout(announceTimer));
 
+// The Roadmap has nothing to show until a top-level item has a due day.
 const hasItems = computed(() =>
-  allItems.value.some((item) => item.project_id === project.value?.id),
+  roadmap.value
+    ? projectItems.value.length > 0
+    : allItems.value.some((item) => shownIds.value.has(item.project_id)),
 );
 </script>
 
 <template>
-  <template v-if="project">
-    <ProjectHeader :project="project" />
-    <p v-if="!hasItems" class="empty">{{ t('items.empty') }}</p>
+  <template v-if="project || roadmap">
+    <ProjectHeader v-if="project" :project="project" />
     <template v-else>
-      <ViewBar :project="project" :statuses="statuses" with-status @cleared="cleared = true" />
+      <h1 tabindex="-1">{{ t('roadmap.heading') }}</h1>
+      <p class="note">{{ t('roadmap.help') }}</p>
+    </template>
+    <p v-if="!hasItems" class="empty">{{ t(roadmap ? 'roadmap.empty' : 'items.empty') }}</p>
+    <template v-else>
+      <ViewBar
+        v-if="project"
+        :project="project"
+        :statuses="statuses"
+        with-status
+        @cleared="cleared = true"
+      />
       <div class="toolbar">
         <h2 :id="`${id}-range`" class="range">{{ rangeLabel }}</h2>
         <div class="moves">
@@ -266,36 +316,48 @@ const hasItems = computed(() =>
             <p v-if="rows.length === 0" class="row none">
               {{ t('timeline.noneInRange') }}
             </p>
-            <ul v-else class="rows" :aria-label="t('timeline.itemsLabel')">
-              <li
-                v-for="{ item, placement } in rows"
-                :key="item.id"
-                class="row"
-                :data-item-id="item.id"
+            <template v-for="group in groups" v-else :key="group.project.id">
+              <h3 v-if="roadmap" class="row group-title" translate="no">
+                {{ group.project.name }}
+              </h3>
+              <ul
+                class="rows"
+                :aria-label="
+                  roadmap
+                    ? t('roadmap.itemsLabel', { project: group.project.name })
+                    : t('timeline.itemsLabel')
+                "
               >
-                <span class="row-title">
-                  <StatusGlyph :category="category(item)" />
-                  <RouterLink
-                    :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
-                    >{{ item.title }}</RouterLink
-                  >
-                  <span class="mb-visually-hidden">
-                    {{ statusName(i18n, statusById.get(item.status_id)!) }}, {{ datesText(item) }}
+                <li
+                  v-for="{ item, placement } in group.rows"
+                  :key="item.id"
+                  class="row"
+                  :data-item-id="item.id"
+                >
+                  <span class="row-title">
+                    <StatusGlyph :category="category(item)" />
+                    <RouterLink :to="itemLink(item)">{{ item.title }}</RouterLink>
+                    <span class="mb-visually-hidden">
+                      {{ statusName(i18n, statusById.get(item.status_id)!) }}, {{ datesText(item) }}
+                    </span>
                   </span>
-                </span>
-                <span class="track" aria-hidden="true">
-                  <span
-                    class="bar"
-                    :class="[
-                      `bar--${placement.kind}`,
-                      `bar--${category(item)}`,
-                      { 'bar--before': placement.startsBefore, 'bar--after': placement.endsAfter },
-                    ]"
-                    :style="{ gridColumn: `${placement.column + 1} / span ${placement.span}` }"
-                  ></span>
-                </span>
-              </li>
-            </ul>
+                  <span class="track" aria-hidden="true">
+                    <span
+                      class="bar"
+                      :class="[
+                        `bar--${placement.kind}`,
+                        `bar--${category(item)}`,
+                        {
+                          'bar--before': placement.startsBefore,
+                          'bar--after': placement.endsAfter,
+                        },
+                      ]"
+                      :style="{ gridColumn: `${placement.column + 1} / span ${placement.span}` }"
+                    ></span>
+                  </span>
+                </li>
+              </ul>
+            </template>
           </div>
         </div>
       </div>
@@ -313,10 +375,7 @@ const hasItems = computed(() =>
         <ul>
           <li v-for="item in unscheduled" :key="item.id">
             <StatusGlyph :category="category(item)" />
-            <RouterLink
-              :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
-              >{{ item.title }}</RouterLink
-            >
+            <RouterLink :to="itemLink(item)">{{ item.title }}</RouterLink>
           </li>
         </ul>
       </section>
@@ -472,8 +531,20 @@ const hasItems = computed(() =>
   border-block-end: 1px solid var(--mb-color-hairline);
 }
 
-.rows .row:last-child {
+.rows:last-child .row:last-child {
   border-block-end: 0;
+}
+
+/* The Roadmap's project groups: a row across the whole timeline, above the grid lines. */
+.group-title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding-inline: var(--mb-space-3);
+  background-color: var(--mb-color-surface);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 650;
 }
 
 .row-title {

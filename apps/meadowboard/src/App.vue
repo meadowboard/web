@@ -241,6 +241,12 @@ useRouter().afterEach(async (to, from) => {
           <h2 :id="`${navId}-workspace`" class="section-label">{{ t('nav.workspace') }}</h2>
           <ul class="nav-list">
             <li>
+              <RouterLink :to="{ name: 'roadmap' }">
+                <MbIcon name="roadmap" />
+                {{ t('roadmap.heading') }}
+              </RouterLink>
+            </li>
+            <li>
               <RouterLink :to="{ name: 'teams' }" :class="{ 'is-current': inTeams }">
                 <MbIcon name="team" />
                 {{ t('teams.heading') }}
