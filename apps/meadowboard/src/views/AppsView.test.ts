@@ -117,7 +117,11 @@ describe('AppsView', () => {
     expect(row.text()).toContain('May: See items');
     expect(row.text()).toContain('Its webhook is paused');
     expect(row.text()).toContain('Version 2.0.0 is available. It also asks to: Write comments.');
-    expect(row.findAll('button').map((b) => b.text())).toEqual(['Allow and update', 'Uninstall']);
+    expect(row.findAll('button').map((b) => b.text())).toEqual([
+      'Allow and update',
+      'Change access',
+      'Uninstall',
+    ]);
     wrapper.unmount();
   });
 
@@ -184,6 +188,37 @@ describe('AppsView', () => {
     });
     expect(rows(wrapper)[0]!.text()).toContain('Version 2.0.0 · installed');
     expect(rows(wrapper)[0]!.text()).not.toContain('is available');
+    wrapper.unmount();
+  });
+
+  it('changes what an app may do, within what it asks for', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    await wrapper.get('button[aria-label="Change access for org.example.notes"]').trigger('click');
+    await flush();
+    expect(calls.at(-1)).toMatchObject({
+      path: '/v1/apps/manifest-preview',
+      body: { manifest_url: NOTES.manifest_url },
+    });
+    const dialog = wrapper.get('dialog[open]');
+    const boxes = dialog.findAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(boxes.map((b) => [b.element.value, b.element.checked])).toEqual([
+      ['items:read', true],
+      ['attachments:write', false],
+      ['confidential:read', false],
+    ]);
+    await boxes[0]!.setValue(false);
+    await boxes[1]!.setValue(true);
+    await dialog
+      .findAll('button')
+      .find((b) => b.text() === 'Save access')!
+      .trigger('click');
+    await flush();
+    expect(calls.at(-1)).toMatchObject({
+      path: '/v1/apps/p1/update',
+      body: { granted_scopes: ['attachments:write'] },
+    });
+    expect(rows(wrapper)[0]!.text()).toContain('May: Add and remove attachments');
     wrapper.unmount();
   });
 

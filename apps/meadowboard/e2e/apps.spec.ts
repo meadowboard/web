@@ -187,6 +187,28 @@ test('keyboard only: apply an update and uninstall an app', async ({ page }) => 
   ]);
 });
 
+test('keyboard only: change what an app may do', async ({ page }) => {
+  const requests = await fakeServer(page);
+  await openApps(page);
+  await page.getByRole('button', { name: 'Change access for org.example.notes' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Change what org.example.notes may do' });
+  await expect(dialog.getByRole('checkbox', { name: 'See items' })).toBeChecked();
+  await dialog.getByRole('checkbox', { name: 'Add and remove attachments' }).focus();
+  await page.keyboard.press('Space');
+  await dialog.getByRole('button', { name: 'Save access' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  expect(requests.map((r) => [r.method, r.path, r.body])).toEqual([
+    ['POST', '/v1/apps/manifest-preview', { manifest_url: NOTES.manifest_url }],
+    [
+      'POST',
+      `/v1/apps/${NOTES.id}/update`,
+      { granted_scopes: ['items:read', 'attachments:write'] },
+    ],
+  ]);
+});
+
 for (const theme of THEMES) {
   test(`apps have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
@@ -198,6 +220,10 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Install', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Change access for org.example.notes' }).click();
+    await expect(page.getByRole('dialog', { name: /Change what/ })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }
