@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { flush, mountApp } from '../test-utils.ts';
+import { filterFromQuery, orderFromQuery, queryFromFilter, sortFromOrder } from './saved-views.ts';
+
+const records = [
+  { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+  ...(
+    [
+      ['s1', 'status.todo', 'todo', 0],
+      ['s2', 'status.done', 'done', 1],
+    ] as const
+  ).map(([id, name_key, category, position]) => ({
+    kind: 'status',
+    record: { id, project_id: 'p1', name_key, name: null, category, position },
+  })),
+  ...(
+    [
+      ['i1', 1, 'Write copy', 's1', 'a1', 2],
+      ['i2', 2, 'Pick font', 's1', 'a2', 1],
+      ['i3', 3, 'Write tests', 's2', 'a3', 0],
+    ] as const
+  ).map(([id, number, title, status_id, rank, priority]) => ({
+    kind: 'item',
+    record: { id, project_id: 'p1', number, title, status_id, rank, priority, version: 1 },
+  })),
+];
+
+const view = (id: string, fields: Record<string, unknown>) => ({
+  kind: 'view',
+  record: {
+    id,
+    name: 'Open work',
+    scope: { kind: 'project', id: 'p1' },
+    owner_actor_id: null,
+    shared: true,
+    layout: 'list',
+    filter: { all: [{ field: 'status', op: 'in', value: ['s1'] }] },
+    group_by: null,
+    sub_group_by: null,
+    order_by: { field: 'rank', direction: 'asc' },
+    properties: ['key', 'status', 'priority', 'assignee'],
+    version: 1,
+    ...fields,
+  },
+});
+
+type Wrapper = Awaited<ReturnType<typeof mountApp>>['wrapper'];
+
+const titles = (wrapper: Wrapper) =>
+  wrapper.findAll('.item-list a.title').map((link) => link.text());
+const tabs = (wrapper: Wrapper) =>
+  wrapper.findAll('nav.views a').map((a) => ({
+    name: a.text(),
+    current: a.attributes('aria-current') === 'page',
+  }));
+
+/** Opens the View menu and chooses an item. */
+async function viewMenu(wrapper: Wrapper, label: string) {
+  await wrapper.get('.view-menu button').trigger('click');
+  await flush();
+  const item = wrapper
+    .findAll('.view-menu [role="menuitem"]')
+    .find((i) => i.get('.mb-menu-button__label').text() === label);
+  if (!item) throw new Error(`no view menu item ${label}`);
+  await item.trigger('click');
+  await flush();
+}
+
+describe('filters and views', () => {
+  it('turns the bar into a filter and back', () => {
+    const query = {
+      status: 's2,s1',
+      assignee: 'none,a1',
+      priority: '1,0',
+      label: 'l1',
+      cycle: 'none',
+    };
+    const filter = filterFromQuery({ ...query, q: 'write' });
+    expect(filter).toEqual({
+      all: [
+        { field: 'status', op: 'in', value: ['s2', 's1'] },
+        { field: 'assignee', op: 'in', value: [null, 'a1'] },
+        { field: 'priority', op: 'in', value: [1, 0] },
+        { field: 'label', op: 'has_any', value: ['l1'] },
+        { field: 'cycle', op: 'in', value: [null] },
+      ],
+    });
+    expect(queryFromFilter(filter)).toEqual(query);
+  });
+
+  it('leaves filters the bar cannot show to the view', () => {
+    expect(queryFromFilter({ any: [] })).toBeUndefined();
+    expect(queryFromFilter({ all: [{ field: 'due_on', op: 'is_set' }] })).toBeUndefined();
+    expect(queryFromFilter({ all: [{ field: 'assignee', op: 'in', value: ['@me'] }] })).toBe(
+      undefined,
+    );
+    expect(queryFromFilter({ all: [{ field: 'label', op: 'has_all', value: ['l1'] }] })).toBe(
+      undefined,
+    );
+  });
+
+  it('keeps the orders a view can hold', () => {
+    expect(orderFromQuery({ sort: '-due' })).toEqual({ field: 'due_on', direction: 'desc' });
+    expect(orderFromQuery({ sort: 'title' })).toEqual({ field: 'rank', direction: 'asc' });
+    expect(sortFromOrder({ field: 'priority', direction: 'asc' })).toBe('priority');
+    expect(sortFromOrder({ field: 'created_at', direction: 'asc' })).toBe('');
+  });
+});
+
+describe('saved views', () => {
+  it('saves the filtered list as a view and opens it', async () => {
+    const { wrapper, router, engine } = await mountApp({
+      path: '/projects/WEB?status=s2&q=write&sort=-priority',
+      records,
+    });
+    await viewMenu(wrapper, 'Save as new view…');
+    const dialog = wrapper.get('dialog[open]');
+    await dialog.get('input:not([type="checkbox"])').setValue('Finished');
+    await dialog.get('input[type="checkbox"]').setValue(true);
+    await dialog.get('form').trigger('submit');
+    await flush();
+
+    const [saved] = engine.list('view') as Record<string, unknown>[];
+    expect(saved).toMatchObject({
+      name: 'Finished',
+      shared: true,
+      layout: 'list',
+      scope: { kind: 'project', id: 'p1' },
+      filter: { all: [{ field: 'status', op: 'in', value: ['s2'] }] },
+      order_by: { field: 'priority', direction: 'desc' },
+    });
+    expect(router.currentRoute.value.query).toEqual({
+      status: 's2',
+      sort: '-priority',
+      view: saved!.id,
+    });
+    expect(tabs(wrapper).filter((tab) => tab.current)).toEqual([
+      { name: 'Finished', current: true },
+    ]);
+  });
+
+  it('opens a view from its tab, and saves or discards changes to it', async () => {
+    const { wrapper, router, engine } = await mountApp({
+      path: '/projects/WEB',
+      records: [...records, view('v1', {})],
+    });
+    expect(tabs(wrapper).map((tab) => tab.name)).toEqual([
+      'List',
+      'Backlog',
+      'Board',
+      'Table',
+      'Timeline',
+      'Open work',
+    ]);
+    await wrapper.findAll('nav.views a').at(-1)!.trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ status: 's1', view: 'v1' });
+    expect(titles(wrapper)).toEqual(['Write copy', 'Pick font']);
+    expect(wrapper.find('.unsaved').exists()).toBe(false);
+
+    await router.replace({ query: { status: 's1,s2', view: 'v1' } });
+    await flush();
+    expect(wrapper.get('.unsaved').text()).toBe('Unsaved');
+    await viewMenu(wrapper, 'Discard changes');
+    expect(router.currentRoute.value.query).toEqual({ status: 's1', view: 'v1' });
+
+    await router.replace({ query: { status: 's2', view: 'v1' } });
+    await flush();
+    await viewMenu(wrapper, 'Save changes to this view');
+    expect(engine.list('view')[0]).toMatchObject({
+      filter: { all: [{ field: 'status', op: 'in', value: ['s2'] }] },
+    });
+    expect(wrapper.find('.unsaved').exists()).toBe(false);
+  });
+
+  it('applies a filter the bar cannot show', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?view=v2',
+      records: [
+        ...records,
+        view('v2', { filter: { not: { field: 'priority', op: 'in', value: [1] } } }),
+      ],
+    });
+    expect(titles(wrapper)).toEqual(['Write copy', 'Write tests']);
+    expect(wrapper.text()).toContain(
+      'This view also has conditions that only an app or agent can change.',
+    );
+  });
+
+  it('deletes the open view and keeps its filters', async () => {
+    const { wrapper, router, engine } = await mountApp({
+      path: '/projects/WEB?status=s1&view=v1',
+      records: [...records, view('v1', {})],
+    });
+    await viewMenu(wrapper, 'Delete view…');
+    const confirm = wrapper.findAll('dialog[open] button').find((b) => b.text() === 'Delete view')!;
+    await confirm.trigger('click');
+    await flush();
+    expect(engine.list('view')).toEqual([]);
+    expect(router.currentRoute.value.query).toEqual({ status: 's1' });
+    expect(tabs(wrapper).map((tab) => tab.name)).not.toContain('Open work');
+  });
+});

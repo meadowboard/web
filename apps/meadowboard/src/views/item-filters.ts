@@ -5,6 +5,7 @@ import type { Item, Project } from '../workspace/index.ts';
 import { useActorGroups } from './actors.ts';
 import { useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
+import { useViewFilter } from './saved-views.ts';
 
 /** The cycle filter value for items in no cycle. */
 export const NO_CYCLE = 'none';
@@ -65,9 +66,12 @@ export function useItemFilters(
   const { byProject } = useItemLabels();
   const labels = computed(() => byProject(toValue(project)?.id));
   const { groups: assigneeGroups, byId: actorById } = useActorGroups();
+  // A saved view whose filter the bar cannot show still filters by it.
+  const viewMatches = useViewFilter(project);
 
   /** Whether the item matches the title text (or its exact id) and every list filter. */
   function matches(item: Item): boolean {
+    if (!viewMatches(item)) return false;
     for (const field of fields.value) {
       const wanted = values(field);
       if (wanted.length === 0) continue;

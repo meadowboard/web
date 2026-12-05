@@ -1,0 +1,278 @@
+import {
+  matchesFilter,
+  parseFilter,
+  type FilterContext,
+  type FilterNode,
+} from '@meadowboard/sync-core';
+import { computed, type MaybeRefOrGetter, toValue } from 'vue';
+import { useRoute, type LocationQuery } from 'vue-router';
+import { useAccount } from '../connection/account.ts';
+import {
+  useRecords,
+  type Item,
+  type Project,
+  type SavedView,
+  type Status,
+} from '../workspace/index.ts';
+import { NO_CYCLE, UNASSIGNED } from './item-filters.ts';
+import { localToday } from './releases.ts';
+
+/**
+ * Saved views of a project (`specs/views.md`). The filter bar keeps its filters in the URL, so
+ * a view is saved from the URL and opened by turning its filter back into URL parameters, plus
+ * `view=<id>` to say which view is open. Filters the bar cannot show (made through the API, with
+ * `any`, `not` or other fields) still apply: the view's own filter is then evaluated as well.
+ */
+
+export type ViewLayout = SavedView['layout'];
+
+/** The route of each layout. */
+export const LAYOUT_ROUTES: Record<ViewLayout, string> = {
+  list: 'project',
+  board: 'board',
+  table: 'table',
+  timeline: 'timeline',
+};
+
+export const LAYOUT_ICONS = {
+  list: 'layout-list',
+  board: 'layout-board',
+  table: 'layout-table',
+  timeline: 'layout-timeline',
+} as const;
+
+/** The layout of a project page; the Backlog is a list. */
+export function layoutOfRoute(name: unknown): ViewLayout {
+  if (name === 'board' || name === 'table' || name === 'timeline') return name;
+  return 'list';
+}
+
+interface Condition {
+  field: string;
+  op: string;
+  value: (string | number | null)[];
+}
+
+const first = (query: LocationQuery, name: string) => {
+  const value = query[name];
+  return typeof value === 'string' ? value : '';
+};
+const list = (query: LocationQuery, name: string) =>
+  [...new Set(first(query, name).split(','))].filter((value) => value !== '');
+
+/** The filter bar's URL parameters as a filter tree. The title search is not saved. */
+export function filterFromQuery(query: LocationQuery): { all: Condition[] } {
+  const all: Condition[] = [];
+  const status = list(query, 'status');
+  if (status.length > 0) all.push({ field: 'status', op: 'in', value: status });
+  const assignee = list(query, 'assignee');
+  if (assignee.length > 0) {
+    all.push({
+      field: 'assignee',
+      op: 'in',
+      value: assignee.map((id) => (id === UNASSIGNED ? null : id)),
+    });
+  }
+  const priority = list(query, 'priority')
+    .map(Number)
+    .filter((value) => Number.isInteger(value) && value >= 0 && value <= 4);
+  if (priority.length > 0) all.push({ field: 'priority', op: 'in', value: priority });
+  const label = list(query, 'label');
+  if (label.length > 0) all.push({ field: 'label', op: 'has_any', value: label });
+  const cycle = list(query, 'cycle');
+  if (cycle.length > 0) {
+    all.push({
+      field: 'cycle',
+      op: 'in',
+      value: cycle.map((id) => (id === NO_CYCLE ? null : id)),
+    });
+  }
+  return { all };
+}
+
+/**
+ * The URL parameter and operator of each field the filter bar shows. A function, since the
+ * filter bar's module imports this one.
+ */
+const barFields = (): Record<string, { param: string; op: string; none?: string }> => ({
+  status: { param: 'status', op: 'in' },
+  assignee: { param: 'assignee', op: 'in', none: UNASSIGNED },
+  priority: { param: 'priority', op: 'in' },
+  label: { param: 'label', op: 'has_any' },
+  cycle: { param: 'cycle', op: 'in', none: NO_CYCLE },
+});
+
+/**
+ * A view's filter as the filter bar's URL parameters, or undefined when the bar cannot show
+ * it: anything but one `all` of conditions the bar offers, each field at most once.
+ */
+export function queryFromFilter(filter: unknown): Record<string, string> | undefined {
+  if (!filter || typeof filter !== 'object') return undefined;
+  const all = (filter as { all?: unknown }).all;
+  if (Object.keys(filter).length !== 1 || !Array.isArray(all)) return undefined;
+  const query: Record<string, string> = {};
+  const fields = barFields();
+  for (const node of all) {
+    if (!node || typeof node !== 'object') return undefined;
+    const { field, op, value } = node as { field?: unknown; op?: unknown; value?: unknown };
+    const bar = typeof field === 'string' ? fields[field] : undefined;
+    if (!bar || op !== bar.op || !Array.isArray(value) || bar.param in query) return undefined;
+    const values: string[] = [];
+    for (const v of value) {
+      if (v === null && bar.none) values.push(bar.none);
+      else if (typeof v === 'number' && field === 'priority') values.push(String(v));
+      else if (typeof v === 'string' && field !== 'priority' && !v.startsWith('@')) values.push(v);
+      else return undefined;
+    }
+    query[bar.param] = values.join(',');
+  }
+  return query;
+}
+
+/** The `sort` URL values of the list and the table that an item order can hold. */
+const SORT_ORDERS: Record<string, string> = {
+  id: 'number',
+  priority: 'priority',
+  start: 'start_on',
+  due: 'due_on',
+  estimate: 'estimate',
+  updated: 'updated_at',
+};
+
+/** The URL's `sort` as a view order; a sort that an order cannot hold is the manual order. */
+export function orderFromQuery(query: LocationQuery): {
+  field: string;
+  direction: 'asc' | 'desc';
+} {
+  const sort = first(query, 'sort');
+  const descending = sort.startsWith('-');
+  const field = SORT_ORDERS[descending ? sort.slice(1) : sort];
+  return field
+    ? { field, direction: descending ? 'desc' : 'asc' }
+    : { field: 'rank', direction: 'asc' };
+}
+
+/** A view order as the URL's `sort`, empty for the manual order. */
+export function sortFromOrder(order: SavedView['order_by'] | undefined): string {
+  const column = Object.entries(SORT_ORDERS).find(([, field]) => field === order?.field)?.[0];
+  if (!column) return '';
+  return `${order?.direction === 'desc' ? '-' : ''}${column}`;
+}
+
+/** The address of a view: its layout's page with its filter and order. */
+export function viewLocation(view: SavedView, project: Project) {
+  const query: Record<string, string> = { ...queryFromFilter(view.filter) };
+  const sort = sortFromOrder(view.order_by);
+  if (sort) query.sort = sort;
+  query.view = view.id;
+  return { name: LAYOUT_ROUTES[view.layout], params: { projectKey: project.key }, query };
+}
+
+/** A filter with its lists sorted, so two filters can be compared as JSON. */
+function canonical(filter: { all: Condition[] }): string {
+  return JSON.stringify(
+    filter.all
+      .map((c) => ({
+        ...c,
+        value: [...c.value].sort((a, b) => String(a).localeCompare(String(b))),
+      }))
+      .sort((a, b) => a.field.localeCompare(b.field)),
+  );
+}
+
+/** The project's saved views, by name. */
+export function useProjectViews(project: MaybeRefOrGetter<Project | undefined>) {
+  const views = useRecords<SavedView>('view');
+  return computed(() => {
+    const id = toValue(project)?.id;
+    if (!id) return [];
+    return views.value
+      .filter((view) => view.scope?.kind === 'project' && view.scope.id === id)
+      .toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  });
+}
+
+/**
+ * The view open on a project page, from the URL's `view`; whether the bar can show its filter;
+ * and whether the bar's filters or order now differ from what the view saved.
+ */
+export function useOpenView(project: MaybeRefOrGetter<Project | undefined>) {
+  const route = useRoute();
+  const views = useProjectViews(project);
+  const view = computed(() => {
+    const id = first(route.query, 'view');
+    return id ? views.value.find((v) => v.id === id) : undefined;
+  });
+  const shown = computed(() => (view.value ? queryFromFilter(view.value.filter) : undefined));
+  const representable = computed(() => shown.value !== undefined);
+  const modified = computed(() => {
+    if (!view.value || !shown.value) return false;
+    return (
+      canonical(filterFromQuery(shown.value)) !== canonical(filterFromQuery(route.query)) ||
+      sortFromOrder(view.value.order_by) !== sortFromOrder(orderFromQuery(route.query))
+    );
+  });
+  return { view, views, representable, modified };
+}
+
+/**
+ * Matches items against the open view's own filter when the bar cannot show it. Views the bar
+ * can show are matched through their URL parameters instead, so this then matches everything.
+ */
+export function useViewFilter(project: MaybeRefOrGetter<Project | undefined>) {
+  const { view, representable } = useOpenView(project);
+  const account = useAccount();
+  const statuses = useRecords<Status>('status');
+  const projects = useRecords<Project>('project');
+  const parsed = computed<FilterNode | null | undefined>(() => {
+    if (!view.value || representable.value) return undefined;
+    const now = new Date();
+    try {
+      return parseFilter(view.value.filter, {
+        today: localToday(),
+        now,
+        me: account?.account.actorId ?? '',
+      });
+    } catch {
+      // A view the server accepted is valid; one this client can't read shows nothing.
+      return null;
+    }
+  });
+  const context = computed<FilterContext>(() => {
+    const category = new Map(statuses.value.map((s) => [s.id, s.category]));
+    const team = new Map(projects.value.map((p) => [p.id, p.team_id ?? null]));
+    return {
+      statusCategory: (id) => category.get(id),
+      projectTeam: (id) => team.get(id) ?? null,
+    };
+  });
+  return (item: Item): boolean => {
+    const node = parsed.value;
+    if (node === undefined) return true;
+    if (node === null) return false;
+    return matchesFilter(
+      node,
+      {
+        id: item.id,
+        project_id: item.project_id,
+        number: item.number ?? 0,
+        rank: item.rank ?? '',
+        status_id: item.status_id,
+        priority: item.priority ?? 0,
+        assignee_actor_id: item.assignee_actor_id ?? null,
+        created_by: item.created_by_actor_id ?? '',
+        label_ids: item.label_ids ?? [],
+        cycle_id: item.cycle_id ?? null,
+        release_id: item.release_id ?? null,
+        parent_item_id: item.parent_item_id ?? null,
+        start_on: item.start_on ?? null,
+        due_on: item.due_on ?? null,
+        estimate: item.estimate ?? null,
+        created_at: item.created_at ?? '',
+        updated_at: item.updated_at ?? '',
+        confidential: Boolean((item as { confidential?: boolean }).confidential),
+      },
+      context.value,
+    );
+  };
+}
