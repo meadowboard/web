@@ -79,6 +79,14 @@ function fakeServer(options: { role?: string; problem?: [number, string] } = {})
           granted_scopes: body.granted_scopes ?? NOTES.granted_scopes,
           available_update: body.granted_scopes ? null : NOTES.available_update,
         });
+      if (path === '/v1/apps/p1/webhook/enable') return new Response(null, { status: 204 });
+      if (path === '/v1/apps/p1/webhook/secret')
+        return json({
+          secret: 'whsec_new',
+          previous_secret_expires_at: body.previous_secret_ttl_seconds
+            ? '2026-12-06T08:00:00Z'
+            : null,
+        });
       if (method === 'DELETE') return new Response(null, { status: 204 });
       return new Response(null, { status: 404 });
     }),
@@ -115,9 +123,11 @@ describe('AppsView', () => {
     const row = rows(wrapper)[0]!;
     expect(row.find('.row-title').text()).toBe('org.example.notes');
     expect(row.text()).toContain('May: See items');
-    expect(row.text()).toContain('Its webhook is paused');
+    expect(row.text()).toContain('Deliveries to notes.example.org are paused');
     expect(row.text()).toContain('Version 2.0.0 is available. It also asks to: Write comments.');
     expect(row.findAll('button').map((b) => b.text())).toEqual([
+      'Resume deliveries',
+      'New signing secret',
       'Allow and update',
       'Change access',
       'Uninstall',
@@ -236,6 +246,70 @@ describe('AppsView', () => {
     await flush();
     expect(calls.at(-1)).toMatchObject({ path: '/v1/apps/p1', method: 'DELETE' });
     expect(wrapper.text()).toContain('No apps are installed yet.');
+    wrapper.unmount();
+  });
+
+  it('resumes paused webhook deliveries', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    await wrapper
+      .get('button[aria-label="Resume deliveries to org.example.notes"]')
+      .trigger('click');
+    await flush();
+    expect(calls.at(-1)).toMatchObject({ path: '/v1/apps/p1/webhook/enable', method: 'POST' });
+    const row = rows(wrapper)[0]!;
+    expect(row.text()).toContain('Sends workspace events to notes.example.org.');
+    expect(row.find('button[aria-label^="Resume"]').exists()).toBe(false);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'New signing secret for org.example.notes',
+    );
+    wrapper.unmount();
+  });
+
+  it('creates a new signing secret, keeping the old one for a day unless asked', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    const start = () =>
+      wrapper.get('button[aria-label="New signing secret for org.example.notes"]').trigger('click');
+    const confirm = () =>
+      wrapper
+        .get('dialog[open]')
+        .findAll('button')
+        .find((b) => b.text() === 'Create secret')!
+        .trigger('click');
+
+    await start();
+    await flush();
+    expect(wrapper.get('dialog[open]').text()).toContain(
+      'Create a new signing secret for org.example.notes?',
+    );
+    await confirm();
+    await flush();
+    expect(calls.at(-1)).toMatchObject({
+      path: '/v1/apps/p1/webhook/secret',
+      body: { previous_secret_ttl_seconds: 86400 },
+    });
+    let shown = wrapper.get('dialog[open]');
+    expect(shown.text()).toContain('whsec_new');
+    expect(shown.text()).toContain('The old secret keeps working until');
+    await shown
+      .findAll('button')
+      .find((b) => b.text() === 'Done')!
+      .trigger('click');
+    await flush();
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'New signing secret for org.example.notes',
+    );
+
+    await start();
+    await flush();
+    await wrapper.get('dialog[open] input[type="checkbox"]').setValue(true);
+    await confirm();
+    await flush();
+    expect(calls.at(-1)?.body).toEqual({ previous_secret_ttl_seconds: 0 });
+    shown = wrapper.get('dialog[open]');
+    expect(shown.text()).toContain('The old secret no longer works.');
     wrapper.unmount();
   });
 

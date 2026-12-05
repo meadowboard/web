@@ -4,14 +4,17 @@ import { computed, nextTick, onMounted, ref, useId } from 'vue';
 import { useAccount } from '../connection/account.ts';
 import type { Scope } from '../connection/agents.ts';
 import {
+  enableWebhook,
   installApp,
   listApps,
   previewManifest,
+  rotateWebhookSecret,
   uninstallApp,
   updateApp,
   type AppInstallation,
   type InstalledApp,
   type ManifestPreview,
+  type WebhookSecret,
 } from '../connection/apps.ts';
 import { listMembers } from '../connection/members.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -255,6 +258,79 @@ async function saveAccess() {
   announce(t('apps.access.done', { name: current.app.manifest_id }));
 }
 
+// Webhooks: resume paused deliveries, and replace the signing secret.
+async function resumeWebhook(app: InstalledApp) {
+  if (busy.value || !app.webhook) return;
+  problem.value = undefined;
+  busy.value = `${app.id}-webhook`;
+  const answer = await enableWebhook(app.id);
+  busy.value = undefined;
+  if (answer.kind === 'problem') {
+    problem.value = reason(answer.reasonKey);
+    return;
+  }
+  replace({ ...app, webhook: { ...app.webhook, enabled: true } });
+  announce(t('apps.webhook.resumed', { name: app.manifest_id }));
+  // The Resume button is gone, so focus moves to the row's next webhook control.
+  await nextTick();
+  document.querySelector<HTMLElement>(`[data-rotate="${app.id}"]`)?.focus();
+}
+
+const rotating = ref<InstalledApp>();
+const revokeOld = ref(false);
+const rotated = ref<{ app: InstalledApp; secret: WebhookSecret }>();
+const confirmingRotate = computed({
+  get: () => rotating.value !== undefined,
+  set: (open) => {
+    if (!open) rotating.value = undefined;
+  },
+});
+const showingRotated = computed({
+  get: () => rotated.value !== undefined,
+  set: (open) => {
+    if (!open) void closeRotated();
+  },
+});
+
+function startRotate(app: InstalledApp) {
+  revokeOld.value = false;
+  rotating.value = app;
+}
+
+/** How long the previous secret stays valid by default: a day, for the app to switch. */
+const GRACE_SECONDS = 86_400;
+
+async function rotate() {
+  const app = rotating.value;
+  if (!app || busy.value) return;
+  problem.value = undefined;
+  busy.value = `${app.id}-webhook`;
+  const answer = await rotateWebhookSecret(app.id, revokeOld.value ? 0 : GRACE_SECONDS);
+  busy.value = undefined;
+  rotating.value = undefined;
+  if (answer.kind === 'problem') {
+    problem.value = reason(answer.reasonKey);
+    return;
+  }
+  rotated.value = { app, secret: answer.value };
+}
+
+const rotatedNote = computed(() => {
+  const until = rotated.value?.secret.previous_secret_expires_at;
+  return until
+    ? t('apps.webhook.oldValidUntil', {
+        date: d(new Date(until), { dateStyle: 'medium', timeStyle: 'short' }),
+      })
+    : t('apps.webhook.oldRevoked');
+});
+
+async function closeRotated() {
+  const app = rotated.value?.app;
+  rotated.value = undefined;
+  await nextTick();
+  if (app) document.querySelector<HTMLElement>(`[data-rotate="${app.id}"]`)?.focus();
+}
+
 // Uninstalling, after a confirmation.
 const removing = ref<InstalledApp>();
 const confirmingRemove = computed({
@@ -368,9 +444,34 @@ async function uninstall() {
             <p class="hint">
               {{ t('apps.scopes.granted', { scopes: scopesText(app.granted_scopes) }) }}
             </p>
-            <p v-if="app.webhook && !app.webhook.enabled" class="hint">
-              {{ t('apps.webhookPaused') }}
-            </p>
+            <template v-if="app.webhook">
+              <p class="hint">
+                {{
+                  t(app.webhook.enabled ? 'apps.webhook.sends' : 'apps.webhook.paused', {
+                    host: host(app.webhook.url),
+                  })
+                }}
+              </p>
+              <p v-if="isAdmin" class="webhook-actions">
+                <MbButton
+                  v-if="!app.webhook.enabled"
+                  variant="secondary"
+                  size="sm"
+                  :busy="busy === `${app.id}-webhook`"
+                  :aria-label="t('apps.webhook.resumeLabel', { name: app.manifest_id })"
+                  @click="resumeWebhook(app)"
+                  >{{ t('apps.webhook.resume') }}</MbButton
+                >
+                <MbButton
+                  variant="quiet"
+                  size="sm"
+                  :data-rotate="app.id"
+                  :aria-label="t('apps.webhook.rotateLabel', { name: app.manifest_id })"
+                  @click="startRotate(app)"
+                  >{{ t('apps.webhook.rotate') }}</MbButton
+                >
+              </p>
+            </template>
             <p v-if="app.available_update" class="notice">
               {{
                 t('apps.update.available', {
@@ -503,6 +604,55 @@ async function uninstall() {
         }}</MbButton>
         <MbButton variant="primary" :busy="busy !== undefined" @click="saveAccess">{{
           t('apps.access.save')
+        }}</MbButton>
+      </template>
+    </MbDialog>
+
+    <MbDialog
+      v-model:open="confirmingRotate"
+      :title="t('apps.webhook.rotateTitle', { name: rotating?.manifest_id ?? '' })"
+      :description="t('apps.webhook.rotateBody')"
+      :close-label="t('apps.dialogClose')"
+    >
+      <label class="choice">
+        <input v-model="revokeOld" type="checkbox" />
+        <span>{{ t('apps.webhook.revokeOld') }}</span>
+      </label>
+      <template #actions>
+        <MbButton variant="secondary" autofocus @click="rotating = undefined">{{
+          t('apps.cancel')
+        }}</MbButton>
+        <MbButton variant="primary" :busy="busy !== undefined" @click="rotate">{{
+          t('apps.webhook.rotateConfirm')
+        }}</MbButton>
+      </template>
+    </MbDialog>
+
+    <MbDialog
+      v-model:open="showingRotated"
+      :title="t('apps.webhook.newTitle', { name: rotated?.app.manifest_id ?? '' })"
+      :description="t('apps.secrets.body')"
+      :close-label="t('apps.dialogClose')"
+    >
+      <dl v-if="rotated" class="secrets">
+        <div>
+          <dt>{{ t('apps.secrets.signing') }}</dt>
+          <dd>
+            <code translate="no">{{ rotated.secret.secret }}</code>
+            <MbButton
+              variant="quiet"
+              size="sm"
+              :aria-label="t('apps.secrets.copySigning')"
+              @click="copy(rotated.secret.secret, t('apps.secrets.signing'))"
+              >{{ t('apps.secrets.copy') }}</MbButton
+            >
+          </dd>
+        </div>
+      </dl>
+      <p class="hint">{{ rotatedNote }}</p>
+      <template #actions>
+        <MbButton variant="primary" autofocus @click="closeRotated">{{
+          t('apps.secrets.done')
         }}</MbButton>
       </template>
     </MbDialog>
@@ -706,5 +856,11 @@ legend {
   .notice {
     border-color: CanvasText;
   }
+}
+.webhook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  margin: 0;
 }
 </style>
