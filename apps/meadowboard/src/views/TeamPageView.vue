@@ -71,11 +71,14 @@ async function removeMember(actor: Actor) {
 const editing = ref(false);
 const deleting = ref(false);
 const menuItems = computed(() => [
+  { id: 'insights', label: t('teamPage.insights'), icon: 'insights' as const },
   { id: 'edit', label: t('teamPage.edit') },
   { id: 'delete', label: t('teamPage.delete') },
 ]);
 function onMenu(action: string) {
-  if (action === 'edit') editing.value = true;
+  if (action === 'insights')
+    void router.push({ name: 'team-insights', params: { teamKey: team.value!.key } });
+  else if (action === 'edit') editing.value = true;
   else deleting.value = true;
 }
 

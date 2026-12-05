@@ -6,8 +6,16 @@ test.use({ serviceWorkers: 'block' });
 
 const ME = { actor: { id: 'me', kind: 'human', display_name: 'Jana' }, scopes: [], role: 'member' };
 const PROJECTS = [
-  { id: 'p1', key: 'WEB', name: 'Website', visibility: 'workspace', archived_at: null },
+  {
+    id: 'p1',
+    key: 'WEB',
+    name: 'Website',
+    visibility: 'workspace',
+    archived_at: null,
+    team_id: 't1',
+  },
 ];
+const TEAMS = [{ id: 't1', key: 'DES', name: 'Design', color_token: 'green', version: 1 }];
 const SNAPSHOT = {
   seq: 1,
   projects: PROJECTS,
@@ -24,7 +32,7 @@ const SNAPSHOT = {
     },
   ],
   releases: [],
-  teams: [],
+  teams: TEAMS,
   views: [],
   favorites: [],
   preferences: {},
@@ -154,6 +162,24 @@ test('hovering the chart shows the values of the nearest day', async ({ page }) 
   const tooltip = page.locator('.tooltip');
   await expect(tooltip).toContainText('Completed: 10');
   await expect(tooltip).toContainText('Scope: 14');
+});
+
+test("keyboard only: open a team's insights from its page", async ({ page }) => {
+  const queries = await fakeServer(page);
+  await page.goto('/teams/DES');
+  await page.getByRole('button', { name: 'More actions for Design' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Insights' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/teams\/DES\/insights$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
+  await expect(chart(page, 'Burn-up')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Items' })).toHaveCount(0);
+  expect(queries.at(-1)).toMatchObject({
+    chart: 'burn_up',
+    filter: { all: [{ field: 'team', op: 'in', value: ['t1'] }] },
+  });
+  await expectNoAxeViolations(page);
 });
 
 for (const theme of THEMES) {

@@ -3,7 +3,11 @@ import { addDays, niceTicks } from '../connection/insights.ts';
 import { flush, mountApp } from '../test-utils.ts';
 
 const RECORDS = [
-  { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+  { kind: 'team', record: { id: 't1', key: 'DES', name: 'Design', color_token: null } },
+  {
+    kind: 'project',
+    record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null, team_id: 't1' },
+  },
   {
     kind: 'cycle',
     record: {
@@ -90,9 +94,9 @@ function fakeServer(options: { reject?: string; empty?: boolean } = {}) {
   return queries;
 }
 
-async function open() {
+async function open(path = '/projects/WEB/insights') {
   const mounted = await mountApp({
-    path: '/projects/WEB/insights',
+    path,
     records: RECORDS as never[],
     account: { account: { host: 'acme.test', actorId: 'a1' }, signOut: async () => 'signed-out' },
   });
@@ -248,6 +252,22 @@ describe('InsightsView', () => {
     fakeServer({ reject: 'insight.too_many_items' });
     const { wrapper } = await open();
     expect(wrapper.get('[role="alert"]').text()).toContain('too many items');
+    wrapper.unmount();
+  });
+
+  it("charts every project of a team, without the project's cycles and releases", async () => {
+    const queries = fakeServer();
+    const { wrapper } = await open('/teams/DES/insights');
+    expect(document.title).toBe('Insights · Design · Meadowboard');
+    expect(wrapper.get('h1').text()).toBe('Insights');
+    expect(wrapper.findAll('nav a').map((a) => a.text())).toContain('Design');
+    expect(queries.at(-1)).toMatchObject({
+      chart: 'burn_up',
+      filter: { all: [{ field: 'team', op: 'in', value: ['t1'] }] },
+    });
+    // Count and period only: cycles and releases belong to projects.
+    expect(wrapper.findAll('select')).toHaveLength(2);
+    expect(wrapper.get('.summary').text()).toBe('3 of 6 items done.');
     wrapper.unmount();
   });
 
