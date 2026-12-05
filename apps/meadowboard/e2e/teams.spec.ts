@@ -108,3 +108,17 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test("keyboard only: open an item from a team's active work", async ({ page }) => {
+  await openTeams(page);
+  await page.goto('/teams/WEB');
+  const active = page.getByRole('main').getByRole('region', { name: 'Active work' });
+  await expect(active.getByRole('link')).toHaveText([
+    'Write the landing page copy',
+    'Set up the contact form',
+    'Pick the hero illustration',
+  ]);
+  await active.getByRole('link', { name: 'Set up the contact form' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\/items\/i3$/);
+});
