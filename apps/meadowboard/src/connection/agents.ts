@@ -1,0 +1,114 @@
+import { uuidv7 } from '@meadowboard/sync-core';
+import { submitDirect, type SubmitResult } from './direct.ts';
+import { readAll } from './members.ts';
+import { API_BASE } from './server.ts';
+
+/** Agents and their credentials (specs/mutations/createAgent.md, specs/auth.md). */
+
+export const SCOPES = [
+  'items:read',
+  'items:write',
+  'items:propose',
+  'comments:read',
+  'comments:write',
+  'attachments:write',
+  'projects:read',
+  'projects:write',
+  'members:read',
+  'confidential:read',
+] as const;
+export type Scope = (typeof SCOPES)[number];
+
+/** What a new agent may do unless the person picks otherwise: read, and propose changes. */
+export const DEFAULT_SCOPES: Scope[] = [
+  'items:read',
+  'items:propose',
+  'comments:read',
+  'projects:read',
+];
+
+export const AUTONOMY = ['propose', 'auto_low_risk', 'auto'] as const;
+export type Autonomy = (typeof AUTONOMY)[number];
+
+/** An agent (the `Agent` schema). */
+export interface Agent {
+  actor: { id: string; kind: string; display_name: string };
+  status: 'active' | 'disabled';
+  details: {
+    owner_actor_id: string;
+    description: string | null;
+    autonomy_level: Autonomy;
+    granted_scopes: Scope[];
+    model_hint: string | null;
+  };
+  client_id: string | null;
+}
+
+export interface Credentials {
+  client_id: string;
+  client_secret: string;
+}
+
+export const listAgents = (fetchFn: typeof fetch = fetch) =>
+  readAll<Agent>('/agents', 'agents', fetchFn);
+
+export interface NewAgent {
+  displayName: string;
+  description: string;
+  autonomy: Autonomy;
+  scopes: Scope[];
+}
+
+/** Registers an agent owned by the caller. Resolves to its id once applied. */
+export async function createAgent(
+  agent: NewAgent,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ kind: 'applied'; agentId: string } | { kind: 'rejected'; reasonKey: string }> {
+  const agentId = uuidv7();
+  const args: Record<string, unknown> = {
+    agent_id: agentId,
+    display_name: agent.displayName,
+    autonomy_level: agent.autonomy,
+    granted_scopes: agent.scopes,
+  };
+  if (agent.description) args.description = agent.description;
+  const result = await submitDirect('createAgent', args, fetchFn);
+  return result.kind === 'applied' ? { kind: 'applied', agentId } : result;
+}
+
+export const setAgentEnabled = (
+  agentId: string,
+  enabled: boolean,
+  fetchFn: typeof fetch = fetch,
+): Promise<SubmitResult> =>
+  submitDirect(enabled ? 'enableAgent' : 'disableAgent', { agent_id: agentId }, fetchFn);
+
+/**
+ * Creates the agent's OAuth client credentials, replacing any it had. The secret is shown
+ * once. `revokeTokens` also ends the tokens the old credentials issued.
+ */
+export async function createCredentials(
+  agentId: string,
+  revokeTokens: boolean,
+  fetchFn: typeof fetch = fetch,
+): Promise<Credentials | 'forbidden' | undefined> {
+  try {
+    const response = await fetchFn(
+      `${API_BASE}/agents/${encodeURIComponent(agentId)}/client-secret`,
+      {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ revoke_tokens: revokeTokens }),
+      },
+    );
+    if (response.status === 403 || response.status === 404) return 'forbidden';
+    if (!response.ok) return undefined;
+    return (await response.json()) as Credentials;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The token endpoint agents use with these credentials, on this workspace's host. */
+export const tokenEndpoint = (): string => `${location.origin}/oauth/token`;
