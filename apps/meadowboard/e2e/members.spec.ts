@@ -99,9 +99,20 @@ async function openMembers(page: Page) {
 test('the sidebar leads to members', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/projects');
-  await page.getByRole('link', { name: 'Members' }).click();
+  await page.getByRole('link', { name: 'Workspace', exact: true }).click();
   await expect(page).toHaveURL(/\/members$/);
   await expect(page.getByText('ada@example.org')).toBeVisible();
+});
+
+test('keyboard only: the workspace pages link to each other', async ({ page }) => {
+  await fakeServer(page);
+  await openMembers(page);
+  const nav = page.getByRole('navigation', { name: 'Workspace settings' });
+  await expect(nav.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('link', { name: 'Agents' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/agents$/);
+  await expect(nav.getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('keyboard only: invite someone and revoke an invitation', async ({ page }) => {

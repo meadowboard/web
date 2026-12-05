@@ -116,7 +116,11 @@ async function openPage(page: Page) {
 test('the sidebar leads to export and import', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/projects');
-  await page.getByRole('link', { name: 'Export and import' }).click();
+  await page.getByRole('link', { name: 'Workspace', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Workspace settings' })
+    .getByRole('link', { name: 'Export and import' })
+    .click();
   await expect(page).toHaveURL(/\/export$/);
 });
 

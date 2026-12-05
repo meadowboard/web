@@ -124,7 +124,11 @@ async function openApps(page: Page) {
 test('the sidebar leads to apps', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/projects');
-  await page.getByRole('link', { name: 'Apps', exact: true }).click();
+  await page.getByRole('link', { name: 'Workspace', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Workspace settings' })
+    .getByRole('link', { name: 'Apps' })
+    .click();
   await expect(page).toHaveURL(/\/apps$/);
   await expect(page.getByText('org.example.notes')).toBeVisible();
 });

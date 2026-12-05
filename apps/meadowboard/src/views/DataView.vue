@@ -14,6 +14,7 @@ import {
 } from '../connection/transfer.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
+import WorkspaceNav from './WorkspaceNav.vue';
 import { useRecords, type Project } from '../workspace/index.ts';
 
 const { t, d, list, locale } = useI18n();
@@ -185,6 +186,7 @@ async function runImport(dryRun: boolean) {
 </script>
 
 <template>
+  <WorkspaceNav v-if="account" />
   <h1 tabindex="-1">{{ t('transfer.heading') }}</h1>
   <p class="intro">{{ t('transfer.intro') }}</p>
 
