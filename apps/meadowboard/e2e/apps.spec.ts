@@ -32,7 +32,7 @@ const NOTES = {
   version: '1.0.0',
   granted_scopes: ['items:read'],
   installed_at: '2026-11-01T08:00:00Z',
-  webhook: null,
+  webhook: { url: 'https://notes.example.org/hook', enabled: false },
   manifest_url: 'https://notes.example.org/manifest.json',
   available_update: { version: '2.0.0', added_scopes: ['comments:write'] },
   manifest_problem: null,
@@ -100,6 +100,15 @@ async function fakeServer(page: Page) {
             version: '2.0.0',
             granted_scopes: ['items:read', 'comments:write'],
             available_update: null,
+          }),
+        );
+      case `POST /v1/apps/${NOTES.id}/webhook/enable`:
+        return route.fulfill({ status: 204 });
+      case `POST /v1/apps/${NOTES.id}/webhook/secret`:
+        return route.fulfill(
+          json(200, {
+            secret: 'whsec_rotated',
+            previous_secret_expires_at: '2026-12-06T08:00:00Z',
           }),
         );
       case `DELETE /v1/apps/${NOTES.id}`:
@@ -209,6 +218,34 @@ test('keyboard only: change what an app may do', async ({ page }) => {
   ]);
 });
 
+test('keyboard only: resume deliveries and create a new signing secret', async ({ page }) => {
+  const requests = await fakeServer(page);
+  await openApps(page);
+  await page.getByRole('button', { name: 'Resume deliveries to org.example.notes' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Sends workspace events to notes.example.org.')).toBeVisible();
+  const rotate = page.getByRole('button', { name: 'New signing secret for org.example.notes' });
+  await expect(rotate).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  const confirm = page.getByRole('dialog', {
+    name: 'Create a new signing secret for org.example.notes?',
+  });
+  await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await confirm.getByRole('button', { name: 'Create secret' }).focus();
+  await page.keyboard.press('Enter');
+  const shown = page.getByRole('dialog', { name: 'New signing secret for org.example.notes' });
+  await expect(shown).toContainText('whsec_rotated');
+  await expect(shown).toContainText('The old secret keeps working until');
+  await page.keyboard.press('Escape');
+  await expect(shown).toBeHidden();
+  await expect(rotate).toBeFocused();
+  expect(requests.map((r) => [r.method, r.path, r.body])).toEqual([
+    ['POST', `/v1/apps/${NOTES.id}/webhook/enable`, null],
+    ['POST', `/v1/apps/${NOTES.id}/webhook/secret`, { previous_secret_ttl_seconds: 86400 }],
+  ]);
+});
+
 for (const theme of THEMES) {
   test(`apps have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
@@ -224,6 +261,10 @@ for (const theme of THEMES) {
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Change access for org.example.notes' }).click();
     await expect(page.getByRole('dialog', { name: /Change what/ })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'New signing secret for org.example.notes' }).click();
+    await expect(page.getByRole('dialog', { name: /Create a new signing secret/ })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }

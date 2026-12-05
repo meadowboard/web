@@ -96,3 +96,28 @@ export const updateApp = (appId: string, grantedScopes?: Scope[], fetchFn: typeo
 
 export const uninstallApp = (appId: string, fetchFn: typeof fetch = fetch) =>
   call<undefined>('DELETE', `/apps/${encodeURIComponent(appId)}`, undefined, fetchFn);
+
+export interface WebhookSecret {
+  secret: string;
+  previous_secret_expires_at?: string | null;
+}
+
+/**
+ * Creates a new signing secret for the app's webhook. The previous one stays valid for
+ * `previousSecretTtlSeconds` (0 revokes it at once), while deliveries carry both signatures.
+ */
+export const rotateWebhookSecret = (
+  appId: string,
+  previousSecretTtlSeconds: number,
+  fetchFn: typeof fetch = fetch,
+) =>
+  call<WebhookSecret>(
+    'POST',
+    `/apps/${encodeURIComponent(appId)}/webhook/secret`,
+    { previous_secret_ttl_seconds: previousSecretTtlSeconds },
+    fetchFn,
+  );
+
+/** Resumes webhook deliveries that were paused after failures. */
+export const enableWebhook = (appId: string, fetchFn: typeof fetch = fetch) =>
+  call<undefined>('POST', `/apps/${encodeURIComponent(appId)}/webhook/enable`, undefined, fetchFn);
