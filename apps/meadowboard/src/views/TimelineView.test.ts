@@ -92,4 +92,70 @@ describe('TimelineView', () => {
     expect(router.currentRoute.value.query.from).toBeUndefined();
     wrapper.unmount();
   });
+
+  it('shows top-level items with a due day from every open project on the Roadmap', async () => {
+    const more = [
+      { kind: 'project', record: { id: 'p2', key: 'API', name: 'API gateway', archived_at: null } },
+      {
+        kind: 'project',
+        record: { id: 'p3', key: 'OLD', name: 'Old site', archived_at: '2026-01-01T00:00:00Z' },
+      },
+      ...(
+        [
+          // A sub-item and an item that only starts are left out; so is an archived project.
+          ['i4', 'p2', 'Rate limits', '2026-12-10', null],
+          ['i5', 'p2', 'Limit docs', '2026-12-11', 'i4'],
+          ['i6', 'p3', 'Retire', '2026-12-12', null],
+        ] as const
+      ).map(([id, project_id, title, due_on, parent_item_id]) => ({
+        kind: 'item',
+        record: {
+          id,
+          project_id,
+          number: 1,
+          title,
+          status_id: 's1',
+          rank: 'a',
+          due_on,
+          parent_item_id,
+          version: 1,
+        },
+      })),
+      {
+        kind: 'item',
+        record: {
+          id: 'i7',
+          project_id: 'p2',
+          number: 3,
+          title: 'Starts only',
+          status_id: 's1',
+          rank: 'b',
+          start_on: '2026-12-01',
+          version: 1,
+        },
+      },
+    ];
+    const { wrapper } = await mountApp({ path: '/roadmap', records: [...records, ...more] });
+    expect(wrapper.get('h1').text()).toBe('Roadmap');
+    expect(wrapper.findAll('h3.group-title').map((h) => h.text())).toEqual([
+      'API gateway',
+      'Website',
+    ]);
+    expect(wrapper.findAll('[data-item-id]').map((row) => row.attributes('data-item-id'))).toEqual([
+      'i4',
+      'i1',
+    ]);
+    expect(wrapper.get('[data-item-id="i4"] a').attributes('href')).toBe('/projects/API/items/i4');
+    expect(wrapper.find('.unscheduled').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('says how to fill an empty Roadmap', async () => {
+    const { wrapper } = await mountApp({
+      path: '/roadmap',
+      records: records.filter((r) => r.record.id !== 'i1' && r.record.id !== 'i2'),
+    });
+    expect(wrapper.text()).toContain('Nothing is planned yet.');
+    wrapper.unmount();
+  });
 });

@@ -127,3 +127,31 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: open the Roadmap from the sidebar and an item from it', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Roadmap' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Roadmap' })).toBeVisible();
+  const website = page.getByRole('list', { name: 'Scheduled items in Website' });
+  await expect(website.getByRole('link')).toHaveText([
+    'Write the landing page copy',
+    'Pick the hero illustration',
+  ]);
+  await website.getByRole('link', { name: 'Pick the hero illustration' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\/items\/i2$/);
+});
+
+for (const theme of THEMES) {
+  test(`the Roadmap has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openApp(page);
+    await seedLocalData(page, WORKSPACE);
+    await page.goto('/roadmap');
+    await expect(page.getByRole('list', { name: 'Scheduled items in Website' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}
