@@ -38,7 +38,7 @@ usePageTitle(() =>
   project.value ? t('insights.pageTitle', { project: project.value.name }) : t('notFound.heading'),
 );
 
-const CHARTS = ['burn_up', 'cycle_time'] as const;
+const CHARTS = ['burn_up', 'cumulative_flow', 'cycle_time'] as const;
 const PERIODS = [2, 4, 12] as const;
 const chart = ref<(typeof CHARTS)[number]>('burn_up');
 /** `all`, `cycle:<id>` or `release:<id>`. */
@@ -98,8 +98,17 @@ async function load() {
 
 watch(query, load, { immediate: true, deep: true });
 
-/** The two lines of each chart: the first is the one the chart is about. */
+/**
+ * The series of each chart. Burn-up and cycle time draw two lines, the first being the one the
+ * chart is about. Cumulative flow stacks its four stages, done at the bottom.
+ */
 const LINES: Record<(typeof CHARTS)[number], { key: string; label: string }[]> = {
+  cumulative_flow: [
+    { key: 'done', label: 'insights.series.done' },
+    { key: 'in_progress', label: 'insights.series.in_progress' },
+    { key: 'todo', label: 'insights.series.todo' },
+    { key: 'backlog', label: 'insights.series.backlog' },
+  ],
   burn_up: [
     { key: 'completed', label: 'insights.series.completed' },
     { key: 'scope', label: 'insights.series.scope' },
@@ -109,9 +118,9 @@ const LINES: Record<(typeof CHARTS)[number], { key: string; label: string }[]> =
     { key: 'p85_hours', label: 'insights.series.p85' },
   ],
 };
-const lines = computed(
-  () => LINES[series.value?.chart === 'cycle_time' ? 'cycle_time' : 'burn_up'],
-);
+const shownChart = computed(() => series.value?.chart ?? 'burn_up');
+const stacked = computed(() => shownChart.value === 'cumulative_flow');
+const lines = computed(() => LINES[shownChart.value]);
 const points = computed(() => series.value?.points ?? []);
 const hasData = computed(() =>
   points.value.some((p) => lines.value.some((line) => (p.values[line.key] ?? 0) > 0)),
@@ -139,6 +148,14 @@ function valueText(value: number | null | undefined): string {
 const summary = computed(() => {
   const last = points.value.at(-1);
   if (!series.value || !last) return '';
+  if (series.value.chart === 'cumulative_flow') {
+    return t('insights.summary.cumulative_flow', {
+      backlog: last.values.backlog ?? 0,
+      todo: last.values.todo ?? 0,
+      inProgress: last.values.in_progress ?? 0,
+      done: last.values.done ?? 0,
+    });
+  }
   if (series.value.chart === 'cycle_time') {
     const count = points.value.reduce((sum, p) => sum + (p.values.completed ?? 0), 0);
     return t('insights.summary.cycle_time', { count });
@@ -168,7 +185,14 @@ onBeforeUnmount(() => observer?.disconnect());
 
 const ticks = computed(() =>
   niceTicks(
-    Math.max(0, ...points.value.flatMap((p) => lines.value.map((l) => p.values[l.key] ?? 0))),
+    Math.max(
+      0,
+      ...points.value.map((p) =>
+        stacked.value
+          ? lines.value.reduce((sum, l) => sum + (p.values[l.key] ?? 0), 0)
+          : Math.max(0, ...lines.value.map((l) => p.values[l.key] ?? 0)),
+      ),
+    ),
   ),
 );
 const yMax = computed(() => ticks.value.at(-1) ?? 1);
@@ -183,7 +207,7 @@ const y = (value: number) => PAD.top + plotHeight - (value / yMax.value) * plotH
 
 /** One SVG path per line; a missing value (no finished items) breaks the line. */
 const paths = computed(() =>
-  lines.value.map((line) => {
+  (stacked.value ? [] : lines.value).map((line) => {
     let d = '';
     let pen = false;
     points.value.forEach((point, index) => {
@@ -198,9 +222,26 @@ const paths = computed(() =>
     return { ...line, d };
   }),
 );
+/** Cumulative flow: each stage is the band between the stages below it and itself. */
+const areas = computed(() => {
+  if (!stacked.value) return [];
+  const below = points.value.map(() => 0);
+  return lines.value.map((line) => {
+    const lower = [...below];
+    points.value.forEach((point, index) => {
+      below[index]! += point.values[line.key] ?? 0;
+    });
+    const top = below.map((value, index) => `${x(index).toFixed(1)} ${y(value).toFixed(1)}`);
+    const bottom = lower
+      .map((value, index) => `${x(index).toFixed(1)} ${y(value).toFixed(1)}`)
+      .toReversed();
+    return { ...line, d: `M${top.join('L')}L${bottom.join('L')}Z` };
+  });
+});
+
 /** Single values that no line joins get a dot, so they stay visible. */
 const dots = computed(() =>
-  lines.value.flatMap((line, lineIndex) =>
+  (stacked.value ? [] : lines.value).flatMap((line, lineIndex) =>
     points.value.flatMap((point, index) => {
       const value = point.values[line.key];
       const prev = points.value[index - 1]?.values[line.key];
@@ -317,8 +358,16 @@ const tableDateHeading = computed(() =>
           <p v-if="!hasData" class="help">{{ t('insights.empty') }}</p>
           <template v-else>
             <ul class="legend">
-              <li v-for="(line, index) in lines" :key="line.key" :data-line="index">
-                <svg width="20" height="8" aria-hidden="true">
+              <li
+                v-for="(line, index) in lines"
+                :key="line.key"
+                :data-line="stacked ? undefined : index"
+                :data-area="stacked ? index : undefined"
+              >
+                <svg v-if="stacked" width="12" height="12" aria-hidden="true">
+                  <rect x="0" y="0" width="12" height="12" rx="2" />
+                </svg>
+                <svg v-else width="20" height="8" aria-hidden="true">
                   <line x1="1" y1="4" x2="19" y2="4" />
                 </svg>
                 {{ t(line.label) }}
@@ -361,6 +410,13 @@ const tableDateHeading = computed(() =>
                     {{ label.text }}
                   </text>
                 </g>
+                <path
+                  v-for="(area, index) in areas"
+                  :key="area.key"
+                  class="area"
+                  :data-area="index"
+                  :d="area.d"
+                />
                 <line
                   v-if="hover !== undefined"
                   class="crosshair"
@@ -404,6 +460,9 @@ const tableDateHeading = computed(() =>
                   <th v-if="series.chart === 'cycle_time'" scope="col">
                     {{ t('insights.series.finished') }}
                   </th>
+                  <th v-if="series.chart === 'cumulative_flow'" scope="col">
+                    {{ t('insights.series.cancelled') }}
+                  </th>
                 </tr>
               </thead>
               <tbody translate="no">
@@ -414,6 +473,9 @@ const tableDateHeading = computed(() =>
                   </td>
                   <td v-if="series.chart === 'cycle_time'">
                     {{ numberFormat.format(point.values.completed ?? 0) }}
+                  </td>
+                  <td v-if="series.chart === 'cumulative_flow'">
+                    {{ numberFormat.format(point.values.cancelled ?? 0) }}
                   </td>
                 </tr>
               </tbody>
@@ -624,7 +686,39 @@ td {
   text-align: end;
 }
 
+/* Cumulative flow: an ordinal one-hue ramp, the most prominent step for done. Each band is
+   outlined in the surface colour, so neighbours stay apart. */
+.area {
+  stroke: var(--mb-color-surface);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+[data-area='0'] rect,
+.area[data-area='0'] {
+  fill: var(--mb-color-chart-ramp-4);
+}
+
+[data-area='1'] rect,
+.area[data-area='1'] {
+  fill: var(--mb-color-chart-ramp-3);
+}
+
+[data-area='2'] rect,
+.area[data-area='2'] {
+  fill: var(--mb-color-chart-ramp-2);
+}
+
+[data-area='3'] rect,
+.area[data-area='3'] {
+  fill: var(--mb-color-chart-ramp-1);
+}
+
 @media (forced-colors: active) {
+  .area {
+    stroke: Canvas;
+  }
+
   .chart {
     --line-0: CanvasText;
     --line-1: GrayText;
