@@ -185,6 +185,26 @@ test('keyboard only: replace credentials and disable an agent', async ({ page })
   expect(mutations.at(-1)).toEqual({ name: 'disableAgent', args: { agent_id: TRIAGE.actor.id } });
 });
 
+test('keyboard only: edit an agent', async ({ page }) => {
+  const { mutations } = await fakeServer(page);
+  await openAgents(page);
+  await page.getByRole('button', { name: 'Edit Triage bot' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Edit Triage bot' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('radio', { name: /Apply low-risk changes/ }).focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(dialog.getByRole('radio', { name: /Propose everything/ })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Save changes' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Owner: Jana · Propose everything')).toBeVisible();
+  expect(mutations.at(-1)).toEqual({
+    name: 'updateAgent',
+    args: { agent_id: TRIAGE.actor.id, fields: { autonomy_level: 'propose' } },
+  });
+});
+
 for (const theme of THEMES) {
   test(`agents have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
@@ -194,6 +214,10 @@ for (const theme of THEMES) {
     await page.getByRole('button', { name: 'New credentials for Triage bot' }).click();
     await page.getByRole('button', { name: 'Replace credentials' }).click();
     await expect(page.getByRole('dialog', { name: 'Credentials for Triage bot' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Edit Triage bot' }).click();
+    await expect(page.getByRole('dialog', { name: 'Edit Triage bot' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }
