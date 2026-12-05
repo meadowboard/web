@@ -4,6 +4,7 @@ import { computed, ref, useId, watch } from 'vue';
 import { useAccount } from '../connection/account.ts';
 import { negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
+import SecuritySettings from './SecuritySettings.vue';
 import {
   CONTRAST_CHOICES,
   DENSITY_CHOICES,
@@ -190,6 +191,11 @@ watch(i18n.locale, (locale) => {
         }}</MbButton>
       </div>
     </div>
+  </section>
+
+  <section v-if="account" :aria-labelledby="`${id}-security`">
+    <h2 :id="`${id}-security`">{{ t('security.heading') }}</h2>
+    <SecuritySettings :account="account" />
   </section>
 </template>
 

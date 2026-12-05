@@ -42,17 +42,20 @@ export type SignOutResult = 'signed-out' | 'unreachable';
 
 /**
  * Ends the session on the server, then forgets the account on this device and deletes its local
- * data on the next start, so the next person on a shared device sees none of it.
+ * data on the next start, so the next person on a shared device sees none of it. `everywhere`
+ * also ends every other session of the person on the workspace and disconnects every client
+ * they connected (`DELETE /v1/me/sessions`).
  */
 export async function signOut(
   account: Account,
   fetchFn: typeof fetch = fetch,
+  everywhere = false,
 ): Promise<SignOutResult> {
   try {
-    const response = await fetchFn(`${API_BASE}/auth/sign-out`, {
-      method: 'POST',
-      credentials: 'same-origin',
-    });
+    const response = await fetchFn(
+      everywhere ? `${API_BASE}/me/sessions` : `${API_BASE}/auth/sign-out`,
+      { method: everywhere ? 'DELETE' : 'POST', credentials: 'same-origin' },
+    );
     // 401: the session had already ended. Either way it is over now.
     if (!response.ok && response.status !== 401) return 'unreachable';
   } catch {
@@ -65,7 +68,8 @@ export async function signOut(
 
 export interface AccountContext {
   account: Account;
-  signOut(): Promise<SignOutResult>;
+  /** Signs out on this device, or everywhere on the workspace. */
+  signOut(everywhere?: boolean): Promise<SignOutResult>;
 }
 
 export const ACCOUNT_KEY: InjectionKey<AccountContext> = Symbol('account');
