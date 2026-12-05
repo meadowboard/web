@@ -1157,5 +1157,19 @@
   "insights.noValue": "None",
   "insights.table": "Show as a table",
   "insights.table.day": "Day",
-  "insights.table.week": "Week starting"
+  "insights.table.week": "Week starting",
+  "similar.heading": "Similar items",
+  "similar.help": "Find items that mean much the same as this one, such as duplicates. The search uses the workspace's embedding model.",
+  "similar.find": "Find similar items",
+  "similar.again": "Search again",
+  "similar.found": "{count, plural, =0 {No similar items found.} one {Found # similar item.} other {Found # similar items.}}",
+  "similar.none": "No similar items found.",
+  "similar.score": "{score} match",
+  "similar.mark": "Mark as duplicate",
+  "similar.markLabel": "Mark as duplicate of {title}",
+  "similar.marked": "Marked as a duplicate of {title}.",
+  "similar.isDuplicate": "Marked as duplicate",
+  "similar.unavailable": "Finding similar items needs an embedding model, or the items are still being prepared for a new one.",
+  "similar.setUp": "AI models",
+  "similar.failed": "Similar items couldn't be found. Check your connection and try again."
 }
