@@ -24,11 +24,24 @@ const agent = (id: string, name: string, owner: string, extra: Record<string, un
 type Call = { path: string; method: string; body?: Record<string, unknown> };
 
 /** A fake server. `role` is the viewer's role; `reject` rejects every mutation. */
-function fakeServer(options: { role?: string; reject?: string } = {}) {
+function fakeServer(options: { role?: string; reject?: string; elevated?: boolean } = {}) {
   const calls: Call[] = [];
   const agents = [
     agent('g1', 'Triage bot', ME),
     agent('g2', 'Release notes', 'a2', { client_id: null }),
+    ...(options.elevated
+      ? [
+          agent('g3', 'Watcher', ME, {
+            details: {
+              owner_actor_id: ME,
+              description: null,
+              autonomy_level: 'auto',
+              granted_scopes: ['items:read', 'confidential:read'],
+              model_hint: null,
+            },
+          }),
+        ]
+      : []),
   ];
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -98,7 +111,11 @@ describe('AgentsView', () => {
     expect(rows[0]!.text()).toContain("No credentials yet, so it can't sign in.");
     // A member manages only their own agents.
     expect(rows[0]!.find('button').exists()).toBe(false);
-    expect(rows[1]!.findAll('button').map((b) => b.text())).toEqual(['New credentials', 'Disable']);
+    expect(rows[1]!.findAll('button').map((b) => b.text())).toEqual([
+      'Edit',
+      'New credentials',
+      'Disable',
+    ]);
     wrapper.unmount();
   });
 
@@ -195,6 +212,59 @@ describe('AgentsView', () => {
     expect(mutations(calls).at(-1)).toEqual(['enableAgent', { agent_id: 'g1' }]);
     // Enabling doesn't bring credentials back.
     expect(listRows(wrapper)[1]!.text()).toContain("No credentials yet, so it can't sign in.");
+    wrapper.unmount();
+  });
+
+  it('edits an agent, sending only what changed', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    await wrapper.get('button[aria-label="Edit Triage bot"]').trigger('click');
+    await flush();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.text()).toContain('Edit Triage bot');
+    const name = dialog.findAll<HTMLInputElement>('input')[0]!;
+    expect(name.element.value).toBe('Triage bot');
+    await dialog.get('input[value="auto_low_risk"]').setValue(true);
+    await dialog.get('input[value="items:propose"]').setValue(false);
+    await dialog
+      .findAll('button')
+      .find((b) => b.text() === 'Save changes')!
+      .trigger('click');
+    await flush();
+    expect(mutations(calls).at(-1)).toEqual([
+      'updateAgent',
+      {
+        agent_id: 'g1',
+        fields: { autonomy_level: 'auto_low_risk', granted_scopes: ['items:read'] },
+      },
+    ]);
+    expect(listRows(wrapper)[1]!.text()).toContain('Owner: Jana · Apply low-risk changes');
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('lets a member only remove what an admin granted', async () => {
+    const calls = fakeServer({ elevated: true });
+    const { wrapper } = await open();
+    await wrapper.get('button[aria-label="Edit Watcher"]').trigger('click');
+    await flush();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.text()).toContain('only an admin can add scopes');
+    expect(dialog.get<HTMLInputElement>('input[value="auto"]').element.checked).toBe(true);
+    expect(dialog.get<HTMLInputElement>('input[value="confidential:read"]').element.disabled).toBe(
+      false,
+    );
+    expect(dialog.get<HTMLInputElement>('input[value="items:write"]').element.disabled).toBe(true);
+    await dialog.get('input[value="confidential:read"]').setValue(false);
+    await dialog
+      .findAll('button')
+      .find((b) => b.text() === 'Save changes')!
+      .trigger('click');
+    await flush();
+    expect(mutations(calls).at(-1)).toEqual([
+      'updateAgent',
+      { agent_id: 'g3', fields: { granted_scopes: ['items:read'] } },
+    ]);
     wrapper.unmount();
   });
 

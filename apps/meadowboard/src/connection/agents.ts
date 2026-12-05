@@ -76,6 +76,13 @@ export async function createAgent(
   return result.kind === 'applied' ? { kind: 'applied', agentId } : result;
 }
 
+/** Changes an agent's name, description, autonomy or scopes; `fields` holds only the changes. */
+export const updateAgent = (
+  agentId: string,
+  fields: Record<string, unknown>,
+  fetchFn: typeof fetch = fetch,
+): Promise<SubmitResult> => submitDirect('updateAgent', { agent_id: agentId, fields }, fetchFn);
+
 export const setAgentEnabled = (
   agentId: string,
   enabled: boolean,

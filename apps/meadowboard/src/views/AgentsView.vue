@@ -1,24 +1,22 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, ref, useId } from 'vue';
 import { useAccount } from '../connection/account.ts';
 import {
-  AUTONOMY,
   createAgent,
   createCredentials,
   DEFAULT_SCOPES,
   listAgents,
-  SCOPES,
   setAgentEnabled,
   tokenEndpoint,
+  updateAgent,
   type Agent,
-  type Autonomy,
   type Credentials,
-  type Scope,
 } from '../connection/agents.ts';
 import { listMembers, type Member } from '../connection/members.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
+import AgentFields, { type AgentDraft } from './AgentFields.vue';
 
 const { t, list, locale } = useI18n();
 const id = useId();
@@ -78,35 +76,36 @@ function fail(reasonKey: string) {
   problem.value = t(REASONS[reasonKey] ?? 'agents.error.failed');
 }
 
+/** The reason a name can't be used, if any. */
+function nameProblem(displayName: string): string | undefined {
+  if (displayName.length === 0) return t('agents.register.nameMissing');
+  if (displayName.length > 100) return t('agents.register.nameTooLong');
+  return undefined;
+}
+
 // Registering.
-const name = ref('');
-const description = ref('');
-const autonomy = ref<Autonomy>('propose');
-const scopes = ref<Scope[]>([...DEFAULT_SCOPES]);
+const blankDraft = (): AgentDraft => ({
+  name: '',
+  description: '',
+  autonomy: 'propose',
+  scopes: [...DEFAULT_SCOPES],
+});
+const draft = ref<AgentDraft>(blankDraft());
 const nameError = ref<string>();
 const registering = ref(false);
-const autonomyChoices = computed(() => AUTONOMY.filter((a) => a !== 'auto' || isAdmin.value));
-const scopeChoices = computed(() =>
-  SCOPES.filter((s) => s !== 'confidential:read' || isAdmin.value),
-);
 
 async function register() {
   if (registering.value) return;
   problem.value = undefined;
-  const displayName = name.value.trim();
-  nameError.value =
-    displayName.length === 0
-      ? t('agents.register.nameMissing')
-      : displayName.length > 100
-        ? t('agents.register.nameTooLong')
-        : undefined;
+  const displayName = draft.value.name.trim();
+  nameError.value = nameProblem(displayName);
   if (nameError.value) return;
   registering.value = true;
   const result = await createAgent({
     displayName,
-    description: description.value.trim(),
-    autonomy: autonomy.value,
-    scopes: SCOPES.filter((s) => scopes.value.includes(s)),
+    description: draft.value.description.trim(),
+    autonomy: draft.value.autonomy,
+    scopes: draft.value.scopes,
   });
   if (result.kind === 'rejected') {
     registering.value = false;
@@ -116,8 +115,7 @@ async function register() {
   // The agent needs credentials to sign in; create them straight away.
   const credentials = await createCredentials(result.agentId, false);
   registering.value = false;
-  name.value = '';
-  description.value = '';
+  draft.value = blankDraft();
   announce(t('agents.register.done', { name: displayName }));
   await load();
   if (credentials && credentials !== 'forbidden') {
@@ -125,6 +123,72 @@ async function register() {
   } else {
     problem.value = t('agents.credentials.failed');
   }
+}
+
+// Editing.
+const editing = ref<Agent>();
+const editDraft = ref<AgentDraft>(blankDraft());
+const editNameError = ref<string>();
+const confirmingEdit = computed({
+  get: () => editing.value !== undefined,
+  set: (open) => {
+    if (!open) editing.value = undefined;
+  },
+});
+
+function startEdit(agent: Agent) {
+  editNameError.value = undefined;
+  editDraft.value = {
+    name: agent.actor.display_name,
+    description: agent.details.description ?? '',
+    autonomy: agent.details.autonomy_level,
+    scopes: [...agent.details.granted_scopes],
+  };
+  editing.value = agent;
+}
+
+async function save() {
+  const agent = editing.value;
+  if (!agent || busy.value) return;
+  problem.value = undefined;
+  const next = editDraft.value;
+  const displayName = next.name.trim();
+  editNameError.value = nameProblem(displayName);
+  if (editNameError.value) return;
+  const fields: Record<string, unknown> = {};
+  if (displayName !== agent.actor.display_name) fields.display_name = displayName;
+  if (next.description.trim() !== (agent.details.description ?? ''))
+    fields.description = next.description.trim();
+  if (next.autonomy !== agent.details.autonomy_level) fields.autonomy_level = next.autonomy;
+  if (next.scopes.join() !== agent.details.granted_scopes.join())
+    fields.granted_scopes = next.scopes;
+  if (Object.keys(fields).length === 0) {
+    editing.value = undefined;
+    return;
+  }
+  busy.value = agent.actor.id;
+  const result = await updateAgent(agent.actor.id, fields);
+  busy.value = undefined;
+  editing.value = undefined;
+  if (result.kind === 'rejected') {
+    fail(result.reasonKey);
+    return;
+  }
+  agents.value = agents.value?.map((a) =>
+    a.actor.id === agent.actor.id
+      ? {
+          ...a,
+          actor: { ...a.actor, display_name: displayName },
+          details: {
+            ...a.details,
+            description: next.description.trim() || null,
+            autonomy_level: next.autonomy,
+            granted_scopes: next.scopes,
+          },
+        }
+      : a,
+  );
+  announce(t('agents.edit.done', { name: displayName }));
 }
 
 // Credentials, shown once.
@@ -227,50 +291,7 @@ async function setEnabled(agent: Agent, enabled: boolean) {
     <section v-if="canRegister" :aria-labelledby="`${id}-register`">
       <h2 :id="`${id}-register`">{{ t('agents.register') }}</h2>
       <form class="register" novalidate @submit.prevent="register">
-        <MbTextField
-          v-model="name"
-          :label="t('agents.register.name')"
-          :error="nameError"
-          autocomplete="off"
-          required
-        />
-        <MbTextField
-          v-model="description"
-          :label="t('agents.register.description')"
-          :description="t('agents.register.descriptionHint')"
-          autocomplete="off"
-        />
-        <fieldset>
-          <legend>{{ t('agents.autonomy') }}</legend>
-          <label v-for="choice in autonomyChoices" :key="choice" class="choice">
-            <input
-              v-model="autonomy"
-              type="radio"
-              :name="`${id}-autonomy`"
-              :value="choice"
-              :aria-describedby="`${id}-autonomy-${choice}`"
-            />
-            <span>
-              <span class="choice-name">{{ t(`agents.autonomy.${choice}`) }}</span>
-              <span :id="`${id}-autonomy-${choice}`" class="hint">{{
-                t(`agents.autonomy.${choice}.hint`)
-              }}</span>
-            </span>
-          </label>
-        </fieldset>
-        <fieldset>
-          <legend>{{ t('agents.scopes') }}</legend>
-          <p :id="`${id}-scopes-hint`" class="hint">{{ t('agents.scopes.hint') }}</p>
-          <label v-for="scope in scopeChoices" :key="scope" class="choice">
-            <input
-              v-model="scopes"
-              type="checkbox"
-              :value="scope"
-              :aria-describedby="`${id}-scopes-hint`"
-            />
-            <span class="choice-name">{{ scopeLabel(scope) }}</span>
-          </label>
-        </fieldset>
+        <AgentFields v-model="draft" :admin="isAdmin" :name-error="nameError" />
         <div>
           <MbButton type="submit" :busy="registering">{{ t('agents.register.submit') }}</MbButton>
         </div>
@@ -310,6 +331,13 @@ async function setEnabled(agent: Agent, enabled: boolean) {
             </p>
           </div>
           <div v-if="canManage(agent)" class="row-actions">
+            <MbButton
+              variant="secondary"
+              size="sm"
+              :aria-label="t('agents.editLabel', { name: agent.actor.display_name })"
+              @click="startEdit(agent)"
+              >{{ t('agents.edit') }}</MbButton
+            >
             <template v-if="agent.status === 'active'">
               <MbButton
                 variant="secondary"
@@ -353,6 +381,32 @@ async function setEnabled(agent: Agent, enabled: boolean) {
         </li>
       </ul>
     </section>
+
+    <MbDialog
+      v-model:open="confirmingEdit"
+      :title="t('agents.edit.title', { name: editing?.actor.display_name ?? '' })"
+      :description="t('agents.edit.body')"
+      :close-label="t('agents.dialogClose')"
+    >
+      <AgentFields
+        v-if="editing"
+        v-model="editDraft"
+        :admin="isAdmin"
+        :name-error="editNameError"
+        :granted="{
+          autonomy: editing.details.autonomy_level,
+          scopes: editing.details.granted_scopes,
+        }"
+      />
+      <template #actions>
+        <MbButton variant="secondary" @click="editing = undefined">{{
+          t('agents.cancel')
+        }}</MbButton>
+        <MbButton variant="primary" :busy="busy !== undefined" @click="save">{{
+          t('agents.edit.save')
+        }}</MbButton>
+      </template>
+    </MbDialog>
 
     <MbDialog
       v-model:open="showing"
@@ -483,23 +537,10 @@ h2 {
   margin-block-start: var(--mb-space-3);
 }
 
-fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-legend {
-  padding: 0;
-  font-weight: 600;
-}
-
 .choice {
   display: flex;
   align-items: flex-start;
   gap: var(--mb-space-2);
-  min-block-size: 1.5rem;
-  margin-block-start: var(--mb-space-2);
 }
 
 .choice input {
@@ -508,10 +549,6 @@ legend {
   block-size: 1.125rem;
   margin: 0.15rem 0 0;
   accent-color: var(--mb-color-accent);
-}
-
-.choice-name {
-  font-weight: 500;
 }
 
 .rows {
