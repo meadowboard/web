@@ -150,6 +150,7 @@ describe('BoardView', () => {
     await flush();
     expect(wrapper.findAll('.top-bar [role="menuitem"]').map((item) => item.text())).toEqual([
       'Releases',
+      'Insights',
       'Settings',
       'Copy link',
     ]);

@@ -1,0 +1,205 @@
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { addDays, niceTicks } from '../connection/insights.ts';
+import { flush, mountApp } from '../test-utils.ts';
+
+const RECORDS = [
+  { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+  {
+    kind: 'cycle',
+    record: {
+      id: 'c1',
+      project_id: 'p1',
+      name: 'Cycle 7',
+      starts_on: '2026-11-23',
+      ends_on: '2026-12-06',
+    },
+  },
+  {
+    kind: 'release',
+    record: {
+      id: 'r1',
+      project_id: 'p1',
+      name: '1.0',
+      starts_on: null,
+      target_on: null,
+      released_at: null,
+      version: 1,
+    },
+  },
+];
+
+type Query = {
+  chart: string;
+  filter: { all: unknown[] };
+  from: string;
+  to: string;
+  interval: string;
+};
+
+function fakeServer(options: { reject?: string; empty?: boolean } = {}) {
+  const queries: Query[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      if (String(input) !== '/v1/insights/series') return new Response(null, { status: 404 });
+      const query = JSON.parse(init!.body as string) as Query;
+      queries.push(query);
+      if (options.reject)
+        return new Response(JSON.stringify({ reason_key: options.reject }), {
+          status: 422,
+          headers: { 'content-type': 'application/problem+json' },
+        });
+      const points =
+        query.chart === 'burn_up'
+          ? [
+              { date: '2026-12-01', values: { scope: options.empty ? 0 : 4, completed: 0 } },
+              {
+                date: '2026-12-02',
+                values: { scope: options.empty ? 0 : 6, completed: options.empty ? 0 : 3 },
+              },
+            ]
+          : [
+              { date: '2026-12-01', values: { completed: 0, p50_hours: null, p85_hours: null } },
+              { date: '2026-12-02', values: { completed: 2, p50_hours: 20.5, p85_hours: 30 } },
+            ];
+      return new Response(
+        JSON.stringify({
+          chart: query.chart,
+          interval: query.interval,
+          measure: 'count',
+          time_zone: 'UTC',
+          items: 6,
+          points,
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      );
+    }),
+  );
+  return queries;
+}
+
+async function open() {
+  const mounted = await mountApp({
+    path: '/projects/WEB/insights',
+    records: RECORDS as never[],
+    account: { account: { host: 'acme.test', actorId: 'a1' }, signOut: async () => 'signed-out' },
+  });
+  await flush();
+  await flush();
+  return mounted;
+}
+
+describe('InsightsView', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('charts the project burn-up over the last four weeks', async () => {
+    const queries = fakeServer();
+    const { wrapper } = await open();
+    expect(document.title).toBe('Insights · Website · Meadowboard');
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toMatchObject({
+      chart: 'burn_up',
+      filter: { all: [{ field: 'project', op: 'in', value: ['p1'] }] },
+      interval: 'day',
+    });
+    expect(addDays(queries[0]!.from, 27)).toBe(queries[0]!.to);
+    expect(wrapper.get('.summary').text()).toBe('3 of 6 items done.');
+    expect(wrapper.findAll('.legend li').map((li) => li.text())).toEqual(['Completed', 'Scope']);
+    const svg = wrapper.get('svg[role="img"]');
+    expect(svg.findAll('path.line')).toHaveLength(2);
+    expect(wrapper.findAll('tbody tr').map((row) => row.text())).toEqual([
+      'Dec 1, 202604',
+      'Dec 2, 202636',
+    ]);
+    wrapper.unmount();
+  });
+
+  it('charts a cycle over its dates, and cycle time in hours', async () => {
+    const queries = fakeServer();
+    const { wrapper } = await open();
+    await wrapper.get('select').setValue('cycle:c1');
+    await flush();
+    expect(queries.at(-1)).toMatchObject({
+      from: '2026-11-23',
+      to: '2026-12-06',
+      filter: {
+        all: [
+          { field: 'project', op: 'in', value: ['p1'] },
+          { field: 'cycle', op: 'in', value: ['c1'] },
+        ],
+      },
+    });
+    expect(wrapper.findAll('select')).toHaveLength(1);
+    expect(wrapper.text()).toContain('Charted over the cycle, Nov 23, 2026 to Dec 6, 2026.');
+
+    await wrapper.get('input[value="cycle_time"]').setValue(true);
+    await flush();
+    expect(queries.at(-1)?.chart).toBe('cycle_time');
+    expect(wrapper.get('.summary').text()).toBe(
+      '2 items finished in this period after being started.',
+    );
+    expect(
+      wrapper
+        .findAll('tbody tr')[0]!
+        .findAll('td')
+        .map((td) => td.text()),
+    ).toEqual(['None', 'None', '0']);
+    expect(
+      wrapper
+        .findAll('tbody tr')[1]!
+        .findAll('td')
+        .map((td) => td.text()),
+    ).toEqual(['20.5 h', '30 h', '2']);
+    wrapper.unmount();
+  });
+
+  it('charts weekly over twelve weeks, and a release', async () => {
+    const queries = fakeServer();
+    const { wrapper } = await open();
+    await wrapper.findAll('select')[1]!.setValue('12');
+    await flush();
+    expect(queries.at(-1)?.interval).toBe('week');
+    await wrapper.findAll('select')[0]!.setValue('release:r1');
+    await flush();
+    expect(queries.at(-1)?.filter.all[1]).toEqual({ field: 'release', op: 'in', value: ['r1'] });
+    wrapper.unmount();
+  });
+
+  it('says when there is nothing to chart, or too much', async () => {
+    fakeServer({ empty: true });
+    const empty = await open();
+    expect(empty.wrapper.text()).toContain('Nothing to chart in this period yet.');
+    expect(empty.wrapper.find('svg[role="img"]').exists()).toBe(false);
+    empty.wrapper.unmount();
+    vi.unstubAllGlobals();
+
+    fakeServer({ reject: 'insight.too_many_items' });
+    const { wrapper } = await open();
+    expect(wrapper.get('[role="alert"]').text()).toContain('too many items');
+    wrapper.unmount();
+  });
+
+  it('needs a server', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/insights',
+      records: RECORDS as never[],
+    });
+    expect(wrapper.text()).toContain('Connect to a server to see them.');
+    wrapper.unmount();
+  });
+});
+
+describe('niceTicks', () => {
+  it.each([
+    [0, [0, 1]],
+    [3, [0, 1, 2, 3]],
+    [7, [0, 2, 4, 6, 8]],
+    [42, [0, 20, 40, 60]],
+    [100, [0, 25, 50, 75, 100]],
+  ])('%s', (max, ticks) => {
+    expect(niceTicks(max)).toEqual(ticks);
+  });
+});
