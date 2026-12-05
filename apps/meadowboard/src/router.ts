@@ -100,6 +100,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         component: () => import('./views/SearchView.vue'),
       },
       {
+        path: '/members',
+        name: 'members',
+        component: () => import('./views/MembersView.vue'),
+      },
+      {
         path: '/preferences',
         name: 'preferences',
         component: () => import('./views/PreferencesView.vue'),

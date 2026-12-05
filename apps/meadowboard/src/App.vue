@@ -3,6 +3,7 @@ import { FAVORITES } from '@meadowboard/sync-core';
 import { MbIcon, MbLiveRegion, MbToastRegion } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
+import { useAccount } from './connection/account.ts';
 import { loadMessages, useI18n } from './i18n/index.ts';
 import { preferredLocale, syncPreferences, usePreferences } from './preferences.ts';
 import { trackRecent } from './recent.ts';
@@ -40,6 +41,8 @@ const main = ref<HTMLElement>();
 const navId = useId();
 
 const route = useRoute();
+// Members live on the server only, so the page is offered only when signed in to one.
+const account = useAccount();
 trackRecent(route);
 const { unread } = useInbox();
 // The sidebar marks the section and project the current page belongs to, even on nested pages
@@ -245,6 +248,12 @@ useRouter().afterEach(async (to, from) => {
               <RouterLink :to="{ name: 'team' }" :class="{ 'is-current': inPeople }">
                 <MbIcon name="people" />
                 {{ t('team.heading') }}
+              </RouterLink>
+            </li>
+            <li v-if="account">
+              <RouterLink :to="{ name: 'members' }">
+                <MbIcon name="settings" />
+                {{ t('members.heading') }}
               </RouterLink>
             </li>
             <li>
