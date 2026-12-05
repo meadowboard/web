@@ -12,19 +12,27 @@ import {
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
-import { useRecords, type Cycle, type Project } from '../workspace/index.ts';
+import { RouterLink } from 'vue-router';
+import { useRecords, type Cycle, type Project, type Team } from '../workspace/index.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { formatDay, localToday, useProjectReleases } from './releases.ts';
 
-const props = defineProps<{ projectKey: string }>();
+/** Insights for a project, or for every project of a team. */
+const props = defineProps<{ projectKey?: string; teamKey?: string }>();
 const i18n = useI18n();
 const { t } = i18n;
 const id = useId();
 const account = useAccount();
 
 const projects = useRecords<Project>('project');
-const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
+const project = computed(() =>
+  props.projectKey ? projects.value.find((p) => p.key === props.projectKey) : undefined,
+);
+const teams = useRecords<Team>('team');
+const team = computed(() =>
+  props.teamKey ? teams.value.find((x) => x.key === props.teamKey) : undefined,
+);
 const cycleRecords = useRecords<Cycle>('cycle');
 const cycles = computed(() =>
   cycleRecords.value
@@ -34,9 +42,10 @@ const cycles = computed(() =>
 const releases = useProjectReleases(() => project.value?.id);
 const releaseList = computed(() => [...releases.value.unreleased, ...releases.value.released]);
 
-usePageTitle(() =>
-  project.value ? t('insights.pageTitle', { project: project.value.name }) : t('notFound.heading'),
-);
+usePageTitle(() => {
+  const name = project.value?.name ?? team.value?.name;
+  return name ? t('insights.pageTitle', { project: name }) : t('notFound.heading');
+});
 
 const CHARTS = ['burn_up', 'cumulative_flow', 'cycle_time'] as const;
 const PERIODS = [2, 4, 12] as const;
@@ -56,8 +65,10 @@ const scopedCycle = computed(() =>
 );
 
 const query = computed(() => {
-  if (!project.value) return undefined;
-  const conditions: unknown[] = [{ field: 'project', op: 'in', value: [project.value.id] }];
+  const conditions: unknown[] = [];
+  if (project.value) conditions.push({ field: 'project', op: 'in', value: [project.value.id] });
+  else if (team.value) conditions.push({ field: 'team', op: 'in', value: [team.value.id] });
+  else return undefined;
   const [kind, scopeId] = scope.value.split(':');
   if (kind === 'cycle' || kind === 'release')
     conditions.push({ field: kind, op: 'in', value: [scopeId] });
@@ -301,9 +312,19 @@ const tableDateHeading = computed(() =>
 </script>
 
 <template>
-  <div v-if="project">
-    <ProjectHeader :project="project" :page="t('insights.heading')" />
-    <p class="help">{{ t('insights.help') }}</p>
+  <div v-if="project || team">
+    <ProjectHeader v-if="project" :project="project" :page="t('insights.heading')" />
+    <template v-else-if="team">
+      <nav :aria-label="t('nav.breadcrumb')" class="crumbs">
+        <RouterLink :to="{ name: 'teams' }">{{ t('teams.heading') }}</RouterLink>
+        <span aria-hidden="true">/</span>
+        <RouterLink :to="{ name: 'team-page', params: { teamKey: team.key } }" translate="no">{{
+          team.name
+        }}</RouterLink>
+      </nav>
+      <h1 tabindex="-1">{{ t('insights.heading') }}</h1>
+    </template>
+    <p class="help">{{ t(team ? 'insights.help.team' : 'insights.help') }}</p>
     <p v-if="!account" class="help">{{ t('insights.noServer') }}</p>
     <template v-else>
       <div class="controls">
@@ -314,7 +335,7 @@ const tableDateHeading = computed(() =>
             <span>{{ t(`insights.chart.${name}`) }}</span>
           </label>
         </fieldset>
-        <div class="field">
+        <div v-if="project" class="field">
           <label :for="`${id}-scope`">{{ t('insights.items') }}</label>
           <select :id="`${id}-scope`" v-model="scope">
             <option value="all">{{ t('insights.items.all') }}</option>
@@ -506,6 +527,23 @@ const tableDateHeading = computed(() =>
 </template>
 
 <style scoped>
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  margin-block-end: var(--mb-space-2);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.crumbs a {
+  color: var(--mb-color-text-muted);
+}
+
+h1 {
+  margin-block: 0 var(--mb-space-3);
+}
+
 .help {
   margin: 0 0 var(--mb-space-4);
   color: var(--mb-color-text-muted);

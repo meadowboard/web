@@ -96,6 +96,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/teams/:teamKey/insights',
+        name: 'team-insights',
+        component: () => import('./views/InsightsView.vue'),
+        props: true,
+      },
+      {
         path: '/inbox',
         name: 'inbox',
         component: () => import('./views/InboxView.vue'),
