@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { announce, MbButton } from '@meadowboard/ui';
-import { computed, nextTick, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
+import { getChangeSet } from '../connection/change-sets.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -45,6 +46,35 @@ function itemLink(itemId: string | null | undefined) {
     : undefined;
 }
 
+const changeSetId = (notification: Notification) =>
+  notification.event.subject.kind === 'change_set' ? notification.event.subject.id : undefined;
+
+/** Titles of the change sets notifications name, fetched once each while online. */
+const changeSetTitles = ref(new Map<string, string>());
+const requested = new Set<string>();
+watch(
+  () => (account ? notifications.value : []),
+  (list) => {
+    for (const notification of list) {
+      const setId = changeSetId(notification);
+      if (!setId || requested.has(setId)) continue;
+      requested.add(setId);
+      void getChangeSet(setId).then((answer) => {
+        if (answer.kind === 'ok')
+          changeSetTitles.value = new Map(changeSetTitles.value).set(setId, answer.value.title);
+      });
+    }
+  },
+  { immediate: true },
+);
+
+/** Where a notification leads: its change set, or its item when it is on this device. */
+function notificationLink(notification: Notification) {
+  const setId = changeSetId(notification);
+  if (setId) return { name: 'change-set', params: { changeSetId: setId } };
+  return itemLink(notification.item_id);
+}
+
 function changeText(proposal: Proposal): string {
   const args = proposal.mutation.args;
   return t('inbox.review.change', {
@@ -55,6 +85,20 @@ function changeText(proposal: Proposal): string {
 }
 
 function notificationText(notification: Notification): string {
+  const setId = changeSetId(notification);
+  if (setId) {
+    const title = changeSetTitles.value.get(setId);
+    const values = {
+      actor: actorName(notification.event.actor.id),
+      title: title ?? '',
+      named: title ? 'yes' : 'no',
+    };
+    if (notification.reason === 'change_set_waiting') return t('inbox.changeSet.waiting', values);
+    const decision = { 'change_set.applied': 'applied', 'change_set.discarded': 'discarded' }[
+      notification.event.type
+    ];
+    return t('inbox.changeSet.decided', { ...values, decision: decision ?? 'other' });
+  }
   const item = itemTitle(notification.item_id);
   if (notification.reason === 'proposal_decided') {
     return t('inbox.decided', { decision: decision(notification.event.type), item });
@@ -173,8 +217,8 @@ async function markAllRead() {
         <span v-if="!notification.read_at" class="dot" aria-hidden="true"></span>
         <span v-if="!notification.read_at" class="mb-visually-hidden">{{ t('inbox.unread') }}</span>
         <RouterLink
-          v-if="itemLink(notification.item_id)"
-          :to="itemLink(notification.item_id)!"
+          v-if="notificationLink(notification)"
+          :to="notificationLink(notification)!"
           class="text"
           @click="open(notification)"
           >{{ notificationText(notification) }}</RouterLink

@@ -171,7 +171,9 @@ export interface Notification extends LocalRecord {
     | 'review_requested'
     | 'proposal_decided'
     | 'commented'
-    | 'status_changed';
+    | 'status_changed'
+    | 'change_set_waiting'
+    | 'change_set_decided';
   event: {
     type: string;
     actor: { id: string; kind: string };

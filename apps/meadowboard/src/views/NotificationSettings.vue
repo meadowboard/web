@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { announce, MbButton } from '@meadowboard/ui';
-import { nextTick, onMounted, ref, useId } from 'vue';
+import { computed, nextTick, onMounted, ref, useId } from 'vue';
+import { canApplyChanges, useMe } from '../connection/me.ts';
 import {
+  ADMIN_PUSH_REASONS,
   disablePush,
   enablePush,
   getPreferences,
@@ -22,6 +24,13 @@ const { t, d } = useI18n();
 const id = useId();
 
 const supported = pushSupported();
+const me = useMe();
+/** Owners and admins also choose whether change sets waiting for them push. */
+const reasons = computed(() =>
+  canApplyChanges(me.value)
+    ? PUSH_REASONS
+    : PUSH_REASONS.filter((reason) => !ADMIN_PUSH_REASONS.includes(reason)),
+);
 const preferences = ref<PushPreferences>();
 const devices = ref<PushDevice[]>();
 const here = ref(false);
@@ -183,7 +192,7 @@ async function toggle(reason: PushReason, event: Event) {
     <fieldset v-if="preferences">
       <legend>{{ t('push.reasons') }}</legend>
       <p :id="`${id}-reasons-hint`" class="hint">{{ t('push.reasons.hint') }}</p>
-      <label v-for="reason in PUSH_REASONS" :key="reason" class="choice">
+      <label v-for="reason in reasons" :key="reason" class="choice">
         <input
           type="checkbox"
           :checked="preferences[reason]"

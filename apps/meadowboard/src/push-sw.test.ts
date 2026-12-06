@@ -49,6 +49,24 @@ describe('push service worker', () => {
     });
   });
 
+  it('links a change set notification to the change set', async () => {
+    const { listeners, showNotification } = loadWorker();
+    const payload = {
+      notification_id: 'n3',
+      reason: 'change_set_waiting',
+      change_set: { id: 'c1', title: 'Support desk' },
+      title: 'Support desk',
+      body: 'A change set waits for your review',
+    };
+    await dispatch(listeners.push!, { data: { json: () => payload } });
+    expect(showNotification).toHaveBeenCalledWith('Support desk', {
+      body: 'A change set waits for your review',
+      icon: '/icons/icon-192.png',
+      tag: 'c1',
+      data: { url: '/changes/c1' },
+    });
+  });
+
   it('shows a confidential notification without details, opening the inbox', async () => {
     const { listeners, showNotification } = loadWorker();
     await dispatch(listeners.push!, {

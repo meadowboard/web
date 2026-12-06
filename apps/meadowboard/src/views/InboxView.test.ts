@@ -222,3 +222,70 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 });
+
+describe('InboxView change sets', () => {
+  const changeSetNotification = (id: string, reason: string, type: string, setId: string) => ({
+    kind: 'notification',
+    record: {
+      id,
+      reason,
+      event: {
+        type,
+        actor: { id: 'zoe', kind: 'human' },
+        subject: { kind: 'change_set', id: setId },
+        occurred_at: minutesAgo(1),
+      },
+      item_id: null,
+      created_at: minutesAgo(1),
+      read_at: null,
+    },
+  });
+  const records = [
+    { kind: 'actor', record: { id: 'me', kind: 'human', display_name: 'Jana' } },
+    { kind: 'actor', record: { id: 'zoe', kind: 'human', display_name: 'Zoe' } },
+    changeSetNotification('n1', 'change_set_waiting', 'change_set.created', 'cs1'),
+    changeSetNotification('n2', 'change_set_decided', 'change_set.applied', 'cs2'),
+    changeSetNotification('n3', 'change_set_decided', 'change_set.discarded', 'cs3'),
+  ];
+
+  it('names each change set, links it, and marks it read when opened', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const title = { '/v1/change-sets/cs1': 'Support desk', '/v1/change-sets/cs2': 'Labels' }[
+          String(input)
+        ];
+        return title
+          ? new Response(JSON.stringify({ id: String(input).split('/').pop(), title }), {
+              headers: { 'content-type': 'application/json' },
+            })
+          : new Response(null, { status: 404 });
+      }),
+    );
+    const { wrapper, engine, router } = await mountApp({
+      path: '/inbox',
+      records: records as never[],
+      account: ACCOUNT,
+      actorId: 'me',
+    });
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('.notification .text').map((r) => r.text())).toEqual([
+        'Zoe drafted the change set “Support desk” for your review',
+        'Zoe applied your change set “Labels”',
+        'Zoe discarded your change set',
+      ]),
+    );
+    const link = wrapper.get('.notification a');
+    expect(link.attributes('href')).toBe('/changes/cs1');
+    await router.push('/changes/cs3');
+    await flush();
+    expect(engine.pendingMutations).toContainEqual(
+      expect.objectContaining({
+        name: 'markNotificationsRead',
+        args: { notification_ids: ['n3'] },
+      }),
+    );
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+});
