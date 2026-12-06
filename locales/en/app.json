@@ -1748,5 +1748,10 @@
   "activity.line.fieldSet": "{actor} set {field} to {value}",
   "activity.line.fieldCleared": "{actor} cleared {field}",
   "activity.line.fieldUnknown": "{actor} changed a field",
-  "activity.fieldValueUnknown": "an option that no longer exists"
+  "activity.fieldValueUnknown": "an option that no longer exists",
+  "items.filter.fieldsGroup": "Fields",
+  "items.filter.checked": "Ticked",
+  "items.filter.unchecked": "Not ticked",
+  "items.filter.notSet": "No {field}",
+  "items.filter.count.field": "{count, plural, one {# value} other {# values}}"
 }

@@ -20,10 +20,13 @@ import type { Project, Status } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { cycleDates } from './cycles.ts';
 import {
+  isFieldFilter,
   NO_CYCLE,
+  NOT_SET,
   PRIORITY_OPTIONS,
   UNASSIGNED,
   useItemFilters,
+  type FilterField,
   type ListField,
 } from './item-filters.ts';
 import { useFavorites } from './favorites.ts';
@@ -36,6 +39,7 @@ import {
   propertiesFromQuery,
   useOpenView,
   viewLocation,
+  useFieldTypes,
 } from './saved-views.ts';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
@@ -69,6 +73,7 @@ const {
   labels,
   assigneeGroups,
   actorById,
+  customFields,
   filtering,
   clearFilters,
 } = useItemFilters(() => props.project, { withStatus: props.withStatus });
@@ -81,11 +86,46 @@ const FIELD_ICONS: Record<ListField | 'q', MenuItem['icon']> = {
   label: 'label',
   cycle: 'cycle',
 };
-const fieldName = (field: ListField | 'q') =>
-  t(field === 'q' ? 'items.filter.titleField' : `items.filter.field.${field}`);
+const FIELD_TYPE_ICONS: Record<string, MenuItem['icon']> = {
+  select: 'label',
+  multi_select: 'label',
+  actor: 'people',
+  checkbox: 'check',
+};
+const iconOf = (field: FilterField | 'q') =>
+  isFieldFilter(field)
+    ? (FIELD_TYPE_ICONS[customFields.value.get(field)?.type ?? ''] ?? 'layout-list')
+    : FIELD_ICONS[field];
+const fieldName = (field: FilterField | 'q') =>
+  isFieldFilter(field)
+    ? (customFields.value.get(field)?.name ?? field.slice('field:'.length))
+    : t(field === 'q' ? 'items.filter.titleField' : `items.filter.field.${field}`);
 
 /** Fields the person just added from the Filter menu and has not given a value yet. */
-const pending = ref(new Set<ListField | 'q'>());
+const pending = ref(new Set<FilterField | 'q'>());
+
+/** The picker's choices for a custom field filter, "not set" last. */
+function fieldOptions(field: FilterField): PickerOption[] {
+  const definition = isFieldFilter(field) ? customFields.value.get(field) : undefined;
+  if (!definition) return [];
+  if (definition.type === 'checkbox')
+    return [
+      { id: 'true', label: t('items.filter.checked') },
+      { id: 'false', label: t('items.filter.unchecked') },
+    ];
+  const none = { id: NOT_SET, label: t('items.filter.notSet', { field: definition.name }) };
+  if (definition.type === 'actor')
+    return [...options.value.assignee.filter((o) => o.id !== UNASSIGNED), none];
+  return [...definition.options.map((o) => ({ id: o.id, label: o.name })), none];
+}
+const optionsOf = (field: FilterField) =>
+  isFieldFilter(field) ? fieldOptions(field) : options.value[field];
+const optionOf = (field: FilterField, option: PickerOption) => {
+  const definition = isFieldFilter(field) ? customFields.value.get(field) : undefined;
+  return definition?.options.find((o) => o.id === option.id);
+};
+const isActorFilter = (field: FilterField) =>
+  field === 'assignee' || (isFieldFilter(field) && customFields.value.get(field)?.type === 'actor');
 
 const options = computed<Record<ListField, PickerOption[]>>(() => {
   const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
@@ -139,7 +179,8 @@ const filterItems = computed<MenuItem[]>(() => [
   ...offered.value.map((field) => ({
     id: field,
     label: fieldName(field),
-    icon: FIELD_ICONS[field],
+    icon: iconOf(field),
+    ...(isFieldFilter(field) ? { group: t('items.filter.fieldsGroup') } : {}),
   })),
   ...(filtering.value
     ? [{ id: CLEAR, label: t('items.filter.clear'), icon: 'close' as const }]
@@ -147,12 +188,15 @@ const filterItems = computed<MenuItem[]>(() => [
 ]);
 
 /** "In progress", "In progress or In review", or "3 statuses". */
-function summary(field: ListField): string {
+function summary(field: FilterField): string {
   const chosen = values(field);
   if (chosen.length === 0) return t('items.filter.any');
-  if (chosen.length > 2) return t(`items.filter.count.${field}`, { count: chosen.length });
+  if (chosen.length > 2)
+    return isFieldFilter(field)
+      ? t('items.filter.count.field', { count: chosen.length })
+      : t(`items.filter.count.${field}`, { count: chosen.length });
   // In the picker's order (workflow order for statuses), not the order they were picked.
-  const names = options.value[field]
+  const names = optionsOf(field)
     .filter((option) => chosen.includes(option.id))
     .map((option) => option.label);
   return new Intl.ListFormat(formattingLocale(i18n.locale.value), { type: 'disjunction' }).format(
@@ -160,7 +204,7 @@ function summary(field: ListField): string {
   );
 }
 
-const pickers = ref<Partial<Record<ListField, { show(): void }>>>({});
+const pickers = ref<Partial<Record<FilterField, { show(): void }>>>({});
 const bar = ref<HTMLElement>();
 const filterMenu = ref<{ show(at?: 'first' | 'last'): void }>();
 const titleInput = ref<HTMLInputElement>();
@@ -170,14 +214,14 @@ async function addFilter(field: string) {
     await clear();
     return;
   }
-  const key = field as ListField | 'q';
+  const key = field as FilterField | 'q';
   pending.value = new Set(pending.value).add(key);
   await nextTick();
   if (key === 'q') titleInput.value?.focus();
   else pickers.value[key]?.show();
 }
 
-function settle(field: ListField | 'q') {
+function settle(field: FilterField | 'q') {
   if (!pending.value.has(field)) return;
   const next = new Set(pending.value);
   next.delete(field);
@@ -185,18 +229,18 @@ function settle(field: ListField | 'q') {
 }
 
 /** Keeps the chip while its picker is open, even when its last value is taken off. */
-function onPick(field: ListField, next: string | string[] | null) {
+function onPick(field: FilterField, next: string | string[] | null) {
   const list = Array.isArray(next) ? next : next === null ? [] : [next];
   if (list.length === 0) pending.value = new Set(pending.value).add(field);
   void setValues(field, list);
 }
 
-function onPickerClose(field: ListField) {
+function onPickerClose(field: FilterField) {
   settle(field);
 }
 
 /** Removes a filter, says so, and moves focus to the next chip or the Filter button. */
-async function remove(field: ListField | 'q') {
+async function remove(field: FilterField | 'q') {
   const chipsBefore = [...(bar.value?.querySelectorAll<HTMLElement>('.chip') ?? [])];
   const index = chipsBefore.findIndex((chip) => chip.dataset.field === field);
   await (field === 'q' ? setQuery('q', '') : setValues(field, []));
@@ -242,6 +286,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 
 // Saved views: save what the page shows, and change or delete the view that is open.
 const route = useRoute();
+const fieldTypes = useFieldTypes(() => props.project);
 const router = useRouter();
 const engine = useEngine();
 const { view: openView, representable, modified } = useOpenView(() => props.project);
@@ -293,7 +338,7 @@ async function onView(action: string) {
     await engine.mutate('updateView', {
       view_id: view.id,
       fields: {
-        filter: filterFromQuery(route.query),
+        filter: filterFromQuery(route.query, fieldTypes.value),
         order_by: orderFromQuery(route.query),
         ...(view.layout === 'board' || view.layout === 'list'
           ? groupingFromQuery(view.layout, route.query)
@@ -362,7 +407,7 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
             variant="quiet"
             multiple
             :label="fieldName(field)"
-            :options="options[field]"
+            :options="optionsOf(field)"
             :model-value="values(field)"
             :filter-placeholder="t('items.filter.find')"
             :empty-text="t('items.filter.noMatches')"
@@ -371,7 +416,7 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
             @update:model-value="onPick(field, $event)"
             @close="onPickerClose(field)"
           >
-            <MbIcon :name="FIELD_ICONS[field]!" class="chip-icon" />
+            <MbIcon :name="iconOf(field)!" class="chip-icon" />
             <span class="chip-field" aria-hidden="true">{{ fieldName(field) }}</span>
             {{ ' ' }}
             <span class="chip-value">{{ summary(field) }}</span>
@@ -382,15 +427,22 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
               />
               <PriorityMark v-else-if="field === 'priority'" :priority="Number(option.id)" />
               <ActorAvatar
-                v-else-if="field === 'assignee' && actorOf(option)"
+                v-else-if="isActorFilter(field) && actorOf(option)"
                 :actor="actorOf(option)!"
                 size="xs"
               />
-              <span v-else-if="field === 'assignee'" class="unassigned" aria-hidden="true"></span>
+              <span v-else-if="isActorFilter(field)" class="unassigned" aria-hidden="true"></span>
               <span
                 v-else-if="field === 'label' && labelOf(option)"
                 class="swatch"
                 :style="{ backgroundColor: `var(--mb-label-${labelOf(option)!.color})` }"
+              ></span>
+              <span
+                v-else-if="optionOf(field, option)"
+                class="swatch"
+                :style="{
+                  backgroundColor: `var(--mb-label-${optionOf(field, option)!.color})`,
+                }"
               ></span>
             </template>
           </MbPicker>

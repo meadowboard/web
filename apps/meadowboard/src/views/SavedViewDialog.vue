@@ -11,6 +11,7 @@ import {
   layoutOfRoute,
   orderFromQuery,
   propertiesFromQuery,
+  useFieldTypes,
 } from './saved-views.ts';
 
 /**
@@ -23,6 +24,7 @@ const open = defineModel<boolean>('open', { required: true });
 const { t } = useI18n();
 const engine = useEngine();
 const route = useRoute();
+const fieldTypes = useFieldTypes(() => props.project);
 const router = useRouter();
 
 /** The createView and updateView specs allow 1–100 characters. */
@@ -72,7 +74,7 @@ async function submit() {
     name: newName,
     shared: shared.value,
     layout: layoutOfRoute(route.name),
-    filter: filterFromQuery(route.query),
+    filter: filterFromQuery(route.query, fieldTypes.value),
     order_by: orderFromQuery(route.query),
     ...groupingFromQuery(layoutOfRoute(route.name), route.query),
     ...propertiesFromQuery(layoutOfRoute(route.name), route.query),
