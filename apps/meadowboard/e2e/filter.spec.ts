@@ -214,3 +214,50 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: filter by a custom field, keeping it when switching to the board', async ({
+  page,
+}) => {
+  await openApp(page);
+  const options = [
+    { id: 'o-low', name: 'Low', color: 'gray' },
+    { id: 'o-high', name: 'High', color: 'red' },
+  ];
+  await seedLocalData(page, [
+    ...SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item' && row.record.id === 'i2'
+        ? {
+            ...row,
+            record: { ...row.record, custom_fields: { workspace: { severity: 'o-high' } } },
+          }
+        : row,
+    ),
+    {
+      kind: 'field',
+      record: {
+        id: 'f1',
+        project_id: null,
+        key: 'severity',
+        name: 'Severity',
+        type: 'select',
+        options,
+        position: 0,
+        archived_at: null,
+        version: 1,
+      },
+    },
+  ]);
+  await page.goto('/projects/WEB');
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+  await page.keyboard.press('f');
+  await chooseMenuItem(page, 'Severity');
+  await page.keyboard.type('high');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(filterChip(page, 'Severity')).toBeFocused();
+  await expect(itemTitles(page)).toHaveText(['Pick the hero illustration']);
+  await expect(page).toHaveURL(/f\.severity=o-high/);
+  await expectNoAxeViolations(page);
+  await page.getByRole('link', { name: 'Board' }).click();
+  await expect(page).toHaveURL(/board.*f\.severity=o-high/);
+});

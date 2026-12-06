@@ -6,7 +6,10 @@ import {
 } from '@meadowboard/sync-core';
 import { computed, type MaybeRefOrGetter, toValue } from 'vue';
 import { useRoute, type LocationQuery } from 'vue-router';
+import type { LocalRecord } from '@meadowboard/sync-core';
 import { useAccount } from '../connection/account.ts';
+import type { Field } from '../connection/config.ts';
+import { applicableFields } from '../fields/item-fields.ts';
 import {
   useRecords,
   type Item,
@@ -14,7 +17,7 @@ import {
   type SavedView,
   type Status,
 } from '../workspace/index.ts';
-import { NO_CYCLE, UNASSIGNED } from './item-filters.ts';
+import { isFieldParam, NO_CYCLE, NOT_SET, UNASSIGNED } from './item-filters.ts';
 import { localToday } from './releases.ts';
 
 /**
@@ -204,7 +207,7 @@ export function layoutOfRoute(name: unknown): ViewLayout {
 interface Condition {
   field: string;
   op: string;
-  value: (string | number | null)[];
+  value: (string | number | boolean | null)[];
 }
 
 const first = (query: LocationQuery, name: string) => {
@@ -215,7 +218,10 @@ const list = (query: LocationQuery, name: string) =>
   [...new Set(first(query, name).split(','))].filter((value) => value !== '');
 
 /** The filter bar's URL parameters as a filter tree. The title search is not saved. */
-export function filterFromQuery(query: LocationQuery): { all: Condition[] } {
+export function filterFromQuery(
+  query: LocationQuery,
+  fieldTypes?: ReadonlyMap<string, string>,
+): { all: Condition[] } {
   const all: Condition[] = [];
   const status = list(query, 'status');
   if (status.length > 0) all.push({ field: 'status', op: 'in', value: status });
@@ -240,6 +246,27 @@ export function filterFromQuery(query: LocationQuery): { all: Condition[] } {
       op: 'in',
       value: cycle.map((id) => (id === NO_CYCLE ? null : id)),
     });
+  }
+  // Custom fields, in URL order: `f.<key>`. Checkbox values are `true`/`false`; others are ids,
+  // with `none` for no value. The field's type decides the operator, so it is passed in.
+  for (const name of Object.keys(query).filter(isFieldParam).toSorted()) {
+    const key = name.slice(2);
+    const values = list(query, name);
+    if (values.length === 0) continue;
+    const type = fieldTypes?.get(key);
+    if (type === 'checkbox') {
+      // Both ticked and not ticked is no filter at all.
+      if (values.length === 1 && (values[0] === 'true' || values[0] === 'false'))
+        all.push({ field: `field:${key}`, op: 'eq', value: [values[0] === 'true'] });
+    } else if (type === 'multi_select' && !values.includes(NOT_SET)) {
+      all.push({ field: `field:${key}`, op: 'has_any', value: values });
+    } else {
+      all.push({
+        field: `field:${key}`,
+        op: 'in',
+        value: values.map((id) => (id === NOT_SET ? null : id)),
+      });
+    }
   }
   return { all };
 }
@@ -269,6 +296,13 @@ export function queryFromFilter(filter: unknown): Record<string, string> | undef
   for (const node of all) {
     if (!node || typeof node !== 'object') return undefined;
     const { field, op, value } = node as { field?: unknown; op?: unknown; value?: unknown };
+    if (typeof field === 'string' && field.startsWith('field:')) {
+      const param = `f.${field.slice('field:'.length)}`;
+      const values = fieldParamValues(op, value);
+      if (values === undefined || param in query) return undefined;
+      query[param] = values.join(',');
+      continue;
+    }
     const bar = typeof field === 'string' ? fields[field] : undefined;
     if (!bar || op !== bar.op || !Array.isArray(value) || bar.param in query) return undefined;
     const values: string[] = [];
@@ -281,6 +315,24 @@ export function queryFromFilter(filter: unknown): Record<string, string> | undef
     query[bar.param] = values.join(',');
   }
   return query;
+}
+
+/**
+ * A custom field condition as the bar's values, or undefined when the bar can't show it: `in`
+ * of ids and null, `has_any` of ids, or `eq` of one boolean.
+ */
+function fieldParamValues(op: unknown, value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  if (op === 'eq')
+    return value.length === 1 && typeof value[0] === 'boolean' ? [String(value[0])] : undefined;
+  if (op !== 'in' && op !== 'has_any') return undefined;
+  const values: string[] = [];
+  for (const v of value) {
+    if (v === null && op === 'in') values.push(NOT_SET);
+    else if (typeof v === 'string' && v !== NOT_SET && !v.startsWith('@')) values.push(v);
+    else return undefined;
+  }
+  return values;
 }
 
 /** The `sort` URL values of the list and the table that an item order can hold. */
@@ -361,8 +413,18 @@ export function useProjectViews(project: MaybeRefOrGetter<Project | undefined>) 
  * The view open on a project page, from the URL's `view`; whether the bar can show its filter;
  * and whether the bar's filters or order now differ from what the view saved.
  */
+/** The types of the custom fields that apply to the project's items, by key. */
+export function useFieldTypes(project: MaybeRefOrGetter<Project | undefined>) {
+  const fields = useRecords<Field & LocalRecord>('field');
+  return computed(() => {
+    const id = toValue(project)?.id;
+    return new Map(id ? applicableFields(fields.value, id).map((f) => [f.key, f.type]) : []);
+  });
+}
+
 export function useOpenView(project: MaybeRefOrGetter<Project | undefined>) {
   const route = useRoute();
+  const fieldTypes = useFieldTypes(project);
   const views = useProjectViews(project);
   const view = computed(() => {
     const id = first(route.query, 'view');
@@ -373,7 +435,8 @@ export function useOpenView(project: MaybeRefOrGetter<Project | undefined>) {
   const modified = computed(() => {
     if (!view.value || !shown.value) return false;
     return (
-      canonical(filterFromQuery(shown.value)) !== canonical(filterFromQuery(route.query)) ||
+      canonical(filterFromQuery(shown.value, fieldTypes.value)) !==
+        canonical(filterFromQuery(route.query, fieldTypes.value)) ||
       sortFromOrder(view.value.order_by) !== sortFromOrder(orderFromQuery(route.query)) ||
       (view.value.layout === 'board' &&
         (asLane(view.value.sub_group_by) !== lanesFromQuery(route.query) ||
@@ -447,6 +510,7 @@ export function useViewFilter(project: MaybeRefOrGetter<Project | undefined>) {
         created_at: item.created_at ?? '',
         updated_at: item.updated_at ?? '',
         confidential: Boolean((item as { confidential?: boolean }).confidential),
+        custom_fields: (item.custom_fields ?? null) as never,
       },
       context.value,
     );
