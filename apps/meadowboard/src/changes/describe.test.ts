@@ -282,6 +282,20 @@ group('describeChangeSet', () => {
     expect(describeChangeSet(steps, unknownReason, config, schema, ctx).problems[0]!.text).toBe(
       "This step can't be applied (thing.new_reason).",
     );
+    // A reason this client has no message for uses the server's words.
+    const explained = preview([
+      { status: 'rejected', reason_key: 'thing.new_reason', title: 'The thing is new.' },
+    ]);
+    expect(describeChangeSet(steps, explained, config, schema, ctx).problems[0]!.text).toBe(
+      'The thing is new.',
+    );
+    // Our own message still wins for reasons it knows.
+    const known = preview([
+      { status: 'rejected', reason_key: 'label.name_taken', title: 'Server words' },
+    ]);
+    expect(describeChangeSet(steps, known, config, schema, ctx).problems[0]!.text).not.toBe(
+      'Server words',
+    );
   });
 
   it('still renders kinds and properties a newer server adds', () => {

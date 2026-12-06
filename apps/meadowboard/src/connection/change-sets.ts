@@ -57,6 +57,8 @@ export interface ChangeSetStepPreview {
   name: string;
   status: 'ok' | 'rejected';
   reason_key: string | null;
+  /** The rejection in words, in the language asked for; null when the step would succeed. */
+  title?: string | null;
   /** The JSON pointer into the step's args a rejection is about, if any. */
   detail: string | null;
   irreversible: boolean;
@@ -95,8 +97,14 @@ export function listChangeSets(
 export const getChangeSet = (id: string, fetchFn: typeof fetch = fetch) =>
   call<ChangeSet>('GET', path(id), undefined, fetchFn);
 
-export const previewChangeSet = (id: string, fetchFn: typeof fetch = fetch) =>
-  call<ChangeSetPreview>('POST', `${path(id)}/preview`, undefined, fetchFn);
+export const previewChangeSet = (id: string, fetchFn: typeof fetch = fetch, locale?: string) =>
+  call<ChangeSetPreview>(
+    'POST',
+    `${path(id)}/preview`,
+    undefined,
+    fetchFn,
+    locale ? { locale } : {},
+  );
 
 /** Drafts a change set with a new id. Answers the id with `applied`. */
 export async function createChangeSet(

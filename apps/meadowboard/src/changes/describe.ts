@@ -241,10 +241,11 @@ export function describeChangeSet(
       notes.push({ text: t('diff.note.needsAdmin') });
       return { notes };
     }
+    // Our own message first; then the server's, for reasons this client doesn't know yet.
     const key = `reason.${sp.reason_key}`;
     return {
       notes,
-      problem: ctx.has(key) ? t(key) : t('reason.unknown', { key: sp.reason_key }),
+      problem: ctx.has(key) ? t(key) : sp.title || t('reason.unknown', { key: sp.reason_key }),
     };
   };
 
