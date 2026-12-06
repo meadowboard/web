@@ -84,7 +84,7 @@ describe('ModelsView', () => {
     expect(embeddings!.text()).toContain('Sends data to');
     expect(embeddings!.text()).toContain('localhost:11434');
     expect(embeddings!.text()).toContain('120 of 1,500 done');
-    expect(wrapper.get('nav[aria-label="Workspace settings"] a[aria-current="page"]').text()).toBe(
+    expect(wrapper.get('nav[aria-label="Settings"] .wide a[aria-current="page"]').text()).toBe(
       'AI models',
     );
     wrapper.unmount();

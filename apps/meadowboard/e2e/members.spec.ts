@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations, THEMES } from './fixtures.ts';
+import { expectNoAxeViolations, settingsNav, THEMES } from './fixtures.ts';
 
 // These tests fake the server with page.route, which a service worker's own requests bypass.
 test.use({ serviceWorkers: 'block' });
@@ -99,7 +99,7 @@ async function openMembers(page: Page) {
 test('the sidebar leads to members', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/projects');
-  await page.getByRole('link', { name: 'Workspace', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page).toHaveURL(/\/members$/);
   await expect(page.getByText('ada@example.org')).toBeVisible();
 });
@@ -107,11 +107,12 @@ test('the sidebar leads to members', async ({ page }) => {
 test('keyboard only: the workspace pages link to each other', async ({ page }) => {
   await fakeServer(page);
   await openMembers(page);
-  const nav = page.getByRole('navigation', { name: 'Workspace settings' });
+  let nav = await settingsNav(page);
   await expect(nav.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
   await nav.getByRole('link', { name: 'Agents' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/agents$/);
+  nav = await settingsNav(page);
   await expect(nav.getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
 });
 

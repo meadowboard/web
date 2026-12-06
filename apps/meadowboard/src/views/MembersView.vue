@@ -14,7 +14,7 @@ import {
 } from '../connection/members.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import WorkspaceNav from './WorkspaceNav.vue';
+import SettingsLayout from './SettingsLayout.vue';
 
 const { t, d, locale } = useI18n();
 const id = useId();
@@ -172,136 +172,137 @@ const membersHeading = ref<HTMLElement>();
 </script>
 
 <template>
-  <WorkspaceNav v-if="account" />
-  <h1 tabindex="-1">{{ t('members.heading') }}</h1>
-  <p class="intro">{{ t('members.intro') }}</p>
+  <SettingsLayout :show-nav="Boolean(account)">
+    <h1 tabindex="-1">{{ t('members.heading') }}</h1>
+    <p class="intro">{{ t('members.intro') }}</p>
 
-  <p v-if="!account" class="hint">{{ t('members.noServer') }}</p>
-  <template v-else>
-    <p v-if="loadFailed" class="problem">{{ t('members.loadFailed') }}</p>
-    <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
+    <p v-if="!account" class="hint">{{ t('members.noServer') }}</p>
+    <template v-else>
+      <p v-if="loadFailed" class="problem">{{ t('members.loadFailed') }}</p>
+      <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
 
-    <section v-if="canManage" :aria-labelledby="`${id}-invite`">
-      <h2 :id="`${id}-invite`">{{ t('members.invite') }}</h2>
-      <p class="hint">{{ t('members.invite.hint') }}</p>
-      <form class="invite" novalidate @submit.prevent="invite">
-        <MbTextField
-          v-model="email"
-          type="email"
-          :label="t('members.invite.email')"
-          :error="emailError"
-          autocomplete="off"
-          required
-        />
-        <div class="field">
-          <label :for="`${id}-role`">{{ t('members.invite.role') }}</label>
-          <select :id="`${id}-role`" v-model="role">
-            <option v-for="choice in assignable" :key="choice" :value="choice">
-              {{ t(`members.role.${choice}`) }}
-            </option>
-          </select>
-        </div>
-        <MbButton type="submit" :busy="inviting">{{ t('members.invite.send') }}</MbButton>
-      </form>
-    </section>
-
-    <section v-if="canManage && invitations" :aria-labelledby="`${id}-invitations`">
-      <h2 :id="`${id}-invitations`" ref="invitationsHeading" tabindex="-1">
-        {{ t('members.invitations') }}
-      </h2>
-      <p v-if="invitations.length === 0" class="hint">{{ t('members.invitations.none') }}</p>
-      <ul v-else class="rows" :aria-labelledby="`${id}-invitations`">
-        <li v-for="invitation in invitations" :key="invitation.id" class="row">
-          <div class="row-text">
-            <p class="row-title" translate="no">{{ invitation.email }}</p>
-            <p class="hint">
-              {{
-                t('members.invitations.detail', {
-                  role: t(`members.role.${invitation.role}`),
-                  expires: date(invitation.expires_at),
-                })
-              }}
-            </p>
+      <section v-if="canManage" :aria-labelledby="`${id}-invite`">
+        <h2 :id="`${id}-invite`">{{ t('members.invite') }}</h2>
+        <p class="hint">{{ t('members.invite.hint') }}</p>
+        <form class="invite" novalidate @submit.prevent="invite">
+          <MbTextField
+            v-model="email"
+            type="email"
+            :label="t('members.invite.email')"
+            :error="emailError"
+            autocomplete="off"
+            required
+          />
+          <div class="field">
+            <label :for="`${id}-role`">{{ t('members.invite.role') }}</label>
+            <select :id="`${id}-role`" v-model="role">
+              <option v-for="choice in assignable" :key="choice" :value="choice">
+                {{ t(`members.role.${choice}`) }}
+              </option>
+            </select>
           </div>
-          <MbButton
-            variant="secondary"
-            size="sm"
-            :busy="busy === invitation.id"
-            :aria-label="t('members.invitations.revokeLabel', { email: invitation.email })"
-            @click="revoke(invitation)"
-            >{{ t('members.invitations.revoke') }}</MbButton
-          >
-        </li>
-      </ul>
-    </section>
+          <MbButton type="submit" :busy="inviting">{{ t('members.invite.send') }}</MbButton>
+        </form>
+      </section>
 
-    <section v-if="members" :aria-labelledby="`${id}-members`">
-      <h2 :id="`${id}-members`" ref="membersHeading" tabindex="-1">
-        {{ t('members.list', { count: members.length }) }}
-      </h2>
-      <ul class="rows" :aria-labelledby="`${id}-members`">
-        <li v-for="member in sortedMembers" :key="member.actor.id" class="row">
-          <div class="row-text">
-            <p class="row-title">
-              <span translate="no">{{ member.actor.display_name }}</span>{{ ' '
-              }}<span v-if="member.actor.id === me?.actor.id" class="badge">{{
-                t('members.you')
-              }}</span>
-            </p>
-            <p v-if="member.email" class="hint" translate="no">{{ member.email }}</p>
-            <p class="hint">{{ t('members.joined', { date: date(member.joined_at) }) }}</p>
-          </div>
-          <div class="row-actions">
-            <template
-              v-if="
-                canManage &&
-                (isOwner || member.role !== 'owner') &&
-                member.actor.id !== me?.actor.id
-              "
+      <section v-if="canManage && invitations" :aria-labelledby="`${id}-invitations`">
+        <h2 :id="`${id}-invitations`" ref="invitationsHeading" tabindex="-1">
+          {{ t('members.invitations') }}
+        </h2>
+        <p v-if="invitations.length === 0" class="hint">{{ t('members.invitations.none') }}</p>
+        <ul v-else class="rows" :aria-labelledby="`${id}-invitations`">
+          <li v-for="invitation in invitations" :key="invitation.id" class="row">
+            <div class="row-text">
+              <p class="row-title" translate="no">{{ invitation.email }}</p>
+              <p class="hint">
+                {{
+                  t('members.invitations.detail', {
+                    role: t(`members.role.${invitation.role}`),
+                    expires: date(invitation.expires_at),
+                  })
+                }}
+              </p>
+            </div>
+            <MbButton
+              variant="secondary"
+              size="sm"
+              :busy="busy === invitation.id"
+              :aria-label="t('members.invitations.revokeLabel', { email: invitation.email })"
+              @click="revoke(invitation)"
+              >{{ t('members.invitations.revoke') }}</MbButton
             >
-              <label class="mb-visually-hidden" :for="`${id}-role-${member.actor.id}`">{{
-                t('members.roleOf', { name: member.actor.display_name })
-              }}</label>
-              <select
-                :id="`${id}-role-${member.actor.id}`"
-                :value="member.role"
-                :disabled="busy === member.actor.id"
-                @change="changeRole(member, $event)"
-              >
-                <option v-for="choice in assignable" :key="choice" :value="choice">
-                  {{ t(`members.role.${choice}`) }}
-                </option>
-              </select>
-              <MbButton
-                variant="secondary"
-                size="sm"
-                :aria-label="t('members.removeLabel', { name: member.actor.display_name })"
-                @click="removing = member"
-                >{{ t('members.remove') }}</MbButton
-              >
-            </template>
-            <span v-else class="role">{{ t(`members.role.${member.role}`) }}</span>
-          </div>
-        </li>
-      </ul>
-    </section>
+          </li>
+        </ul>
+      </section>
 
-    <MbDialog
-      v-model:open="confirmingRemove"
-      :title="t('members.removeTitle', { name: removing?.actor.display_name ?? '' })"
-      :description="t('members.removeBody')"
-      :close-label="t('members.removeClose')"
-    >
-      <template #actions>
-        <MbButton variant="secondary" autofocus @click="removing = undefined">{{
-          t('members.removeCancel')
-        }}</MbButton>
-        <MbButton variant="danger" :busy="busy !== undefined" @click="remove">{{
-          t('members.removeConfirm')
-        }}</MbButton>
-      </template>
-    </MbDialog>
-  </template>
+      <section v-if="members" :aria-labelledby="`${id}-members`">
+        <h2 :id="`${id}-members`" ref="membersHeading" tabindex="-1">
+          {{ t('members.list', { count: members.length }) }}
+        </h2>
+        <ul class="rows" :aria-labelledby="`${id}-members`">
+          <li v-for="member in sortedMembers" :key="member.actor.id" class="row">
+            <div class="row-text">
+              <p class="row-title">
+                <span translate="no">{{ member.actor.display_name }}</span>{{ ' '
+                }}<span v-if="member.actor.id === me?.actor.id" class="badge">{{
+                  t('members.you')
+                }}</span>
+              </p>
+              <p v-if="member.email" class="hint" translate="no">{{ member.email }}</p>
+              <p class="hint">{{ t('members.joined', { date: date(member.joined_at) }) }}</p>
+            </div>
+            <div class="row-actions">
+              <template
+                v-if="
+                  canManage &&
+                  (isOwner || member.role !== 'owner') &&
+                  member.actor.id !== me?.actor.id
+                "
+              >
+                <label class="mb-visually-hidden" :for="`${id}-role-${member.actor.id}`">{{
+                  t('members.roleOf', { name: member.actor.display_name })
+                }}</label>
+                <select
+                  :id="`${id}-role-${member.actor.id}`"
+                  :value="member.role"
+                  :disabled="busy === member.actor.id"
+                  @change="changeRole(member, $event)"
+                >
+                  <option v-for="choice in assignable" :key="choice" :value="choice">
+                    {{ t(`members.role.${choice}`) }}
+                  </option>
+                </select>
+                <MbButton
+                  variant="secondary"
+                  size="sm"
+                  :aria-label="t('members.removeLabel', { name: member.actor.display_name })"
+                  @click="removing = member"
+                  >{{ t('members.remove') }}</MbButton
+                >
+              </template>
+              <span v-else class="role">{{ t(`members.role.${member.role}`) }}</span>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <MbDialog
+        v-model:open="confirmingRemove"
+        :title="t('members.removeTitle', { name: removing?.actor.display_name ?? '' })"
+        :description="t('members.removeBody')"
+        :close-label="t('members.removeClose')"
+      >
+        <template #actions>
+          <MbButton variant="secondary" autofocus @click="removing = undefined">{{
+            t('members.removeCancel')
+          }}</MbButton>
+          <MbButton variant="danger" :busy="busy !== undefined" @click="remove">{{
+            t('members.removeConfirm')
+          }}</MbButton>
+        </template>
+      </MbDialog>
+    </template>
+  </SettingsLayout>
 </template>
 
 <style scoped>

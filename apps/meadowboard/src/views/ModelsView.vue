@@ -15,7 +15,7 @@ import {
 } from '../connection/models.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import WorkspaceNav from './WorkspaceNav.vue';
+import SettingsLayout from './SettingsLayout.vue';
 
 const { t, d, n } = useI18n();
 const id = useId();
@@ -192,162 +192,165 @@ async function remove() {
 </script>
 
 <template>
-  <WorkspaceNav v-if="account" />
-  <h1 tabindex="-1">{{ t('models.heading') }}</h1>
-  <p class="intro">{{ t('models.intro') }}</p>
+  <SettingsLayout :show-nav="Boolean(account)">
+    <h1 tabindex="-1">{{ t('models.heading') }}</h1>
+    <p class="intro">{{ t('models.intro') }}</p>
 
-  <p v-if="!account" class="hint">{{ t('models.noServer') }}</p>
-  <p v-else-if="loadProblem === 'forbidden'" class="hint">{{ t('models.forbidden') }}</p>
-  <p v-else-if="loadProblem" class="problem">{{ t('models.loadFailed') }}</p>
-  <template v-else-if="slots">
-    <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-    <section v-for="role in MODEL_ROLES" :key="role" :aria-labelledby="`${id}-${role}`">
-      <h2
-        :id="`${id}-${role}`"
-        :ref="(el) => el && (headings[role] = el as HTMLElement)"
-        tabindex="-1"
-      >
-        {{ t(`models.role.${role}`) }}
-      </h2>
-      <p class="hint">{{ t(`models.role.${role}.hint`) }}</p>
-      <template v-if="slots[role]">
-        <dl class="facts">
-          <div>
-            <dt>{{ t('models.form.kind') }}</dt>
-            <dd>{{ t(`models.kind.${slots[role]!.kind}`) }}</dd>
-          </div>
-          <div>
-            <dt>{{ t('models.form.model') }}</dt>
-            <dd translate="no">{{ slots[role]!.model }}</dd>
-          </div>
-          <div>
-            <dt>{{ t('models.sendsTo') }}</dt>
-            <dd translate="no">{{ host(slots[role]!.base_url) }}</dd>
-          </div>
-          <div>
-            <dt>{{ t('models.form.apiKey') }}</dt>
-            <dd>{{ t(slots[role]!.has_api_key ? 'models.key.stored' : 'models.key.none') }}</dd>
-          </div>
-        </dl>
-        <p class="hint">{{ t('models.updated', { date: date(slots[role]!.updated_at) }) }}</p>
-        <p v-if="slots[role]!.reembed" class="notice">
-          {{
-            t('models.reembed', {
-              done: n(slots[role]!.reembed!.done),
-              total: n(slots[role]!.reembed!.total),
-            })
-          }}
-        </p>
-        <div class="buttons">
-          <MbButton
-            variant="secondary"
-            size="sm"
-            :aria-label="t('models.changeLabel', { role: t(`models.role.${role}`) })"
-            @click="edit(role)"
-            >{{ t('models.change') }}</MbButton
-          >
-          <MbButton
-            variant="secondary"
-            size="sm"
-            :aria-label="t('models.removeLabel', { role: t(`models.role.${role}`) })"
-            @click="removing = role"
-            >{{ t('models.remove') }}</MbButton
-          >
-        </div>
-      </template>
-      <template v-else>
-        <p>{{ t('models.notSet') }}</p>
-        <MbButton
-          variant="secondary"
-          size="sm"
-          :aria-label="t('models.setUpLabel', { role: t(`models.role.${role}`) })"
-          @click="edit(role)"
-          >{{ t('models.setUp') }}</MbButton
+    <p v-if="!account" class="hint">{{ t('models.noServer') }}</p>
+    <p v-else-if="loadProblem === 'forbidden'" class="hint">{{ t('models.forbidden') }}</p>
+    <p v-else-if="loadProblem" class="problem">{{ t('models.loadFailed') }}</p>
+    <template v-else-if="slots">
+      <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
+      <section v-for="role in MODEL_ROLES" :key="role" :aria-labelledby="`${id}-${role}`">
+        <h2
+          :id="`${id}-${role}`"
+          :ref="(el) => el && (headings[role] = el as HTMLElement)"
+          tabindex="-1"
         >
-      </template>
-    </section>
-
-    <MbDialog
-      v-model:open="editing"
-      :title="t('models.form.title', { role: draft ? t(`models.role.${draft.role}`) : '' })"
-      :description="t('models.form.body')"
-      :close-label="t('models.close')"
-    >
-      <form v-if="draft" :id="`${id}-form`" class="form" novalidate @submit.prevent="save">
-        <div class="field">
-          <label :for="`${id}-kind`">{{ t('models.form.kind') }}</label>
-          <select
-            :id="`${id}-kind`"
-            :value="draft.kind"
-            @change="setKind(($event.target as HTMLSelectElement).value as ProviderKind)"
+          {{ t(`models.role.${role}`) }}
+        </h2>
+        <p class="hint">{{ t(`models.role.${role}.hint`) }}</p>
+        <template v-if="slots[role]">
+          <dl class="facts">
+            <div>
+              <dt>{{ t('models.form.kind') }}</dt>
+              <dd>{{ t(`models.kind.${slots[role]!.kind}`) }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('models.form.model') }}</dt>
+              <dd translate="no">{{ slots[role]!.model }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('models.sendsTo') }}</dt>
+              <dd translate="no">{{ host(slots[role]!.base_url) }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('models.form.apiKey') }}</dt>
+              <dd>{{ t(slots[role]!.has_api_key ? 'models.key.stored' : 'models.key.none') }}</dd>
+            </div>
+          </dl>
+          <p class="hint">{{ t('models.updated', { date: date(slots[role]!.updated_at) }) }}</p>
+          <p v-if="slots[role]!.reembed" class="notice">
+            {{
+              t('models.reembed', {
+                done: n(slots[role]!.reembed!.done),
+                total: n(slots[role]!.reembed!.total),
+              })
+            }}
+          </p>
+          <div class="buttons">
+            <MbButton
+              variant="secondary"
+              size="sm"
+              :aria-label="t('models.changeLabel', { role: t(`models.role.${role}`) })"
+              @click="edit(role)"
+              >{{ t('models.change') }}</MbButton
+            >
+            <MbButton
+              variant="secondary"
+              size="sm"
+              :aria-label="t('models.removeLabel', { role: t(`models.role.${role}`) })"
+              @click="removing = role"
+              >{{ t('models.remove') }}</MbButton
+            >
+          </div>
+        </template>
+        <template v-else>
+          <p>{{ t('models.notSet') }}</p>
+          <MbButton
+            variant="secondary"
+            size="sm"
+            :aria-label="t('models.setUpLabel', { role: t(`models.role.${role}`) })"
+            @click="edit(role)"
+            >{{ t('models.setUp') }}</MbButton
           >
-            <option v-for="kind in KINDS_FOR[draft.role]" :key="kind" :value="kind">
-              {{ t(`models.kind.${kind}`) }}
-            </option>
-          </select>
-        </div>
-        <MbTextField
-          v-model="draft.baseUrl"
-          type="url"
-          :label="t('models.form.baseUrl')"
-          :description="t(`models.form.baseUrlHint.${draft.kind}`)"
-          :error="errors.baseUrl"
-          autocomplete="off"
-          required
-        />
-        <MbTextField
-          v-model="draft.model"
-          :label="t('models.form.model')"
-          :error="errors.model"
-          autocomplete="off"
-          required
-        />
-        <MbTextField
-          v-if="draft.role === 'embeddings'"
-          v-model="draft.dimensions"
-          inputmode="numeric"
-          :label="t('models.form.dimensions')"
-          :description="t('models.form.dimensionsHint')"
-          :error="errors.dimensions"
-          autocomplete="off"
-        />
-        <label class="choice">
-          <input v-model="draft.noKey" type="checkbox" />
-          <span>{{ t('models.form.noKey') }}</span>
-        </label>
-        <MbTextField
-          v-if="!draft.noKey"
-          v-model="draft.apiKey"
-          type="password"
-          :label="t('models.form.apiKey')"
-          :description="t(draft.hasKey ? 'models.form.apiKeyKeep' : 'models.form.apiKeyHint')"
-          autocomplete="off"
-        />
-      </form>
-      <template #actions>
-        <MbButton variant="secondary" @click="draft = undefined">{{ t('models.cancel') }}</MbButton>
-        <MbButton type="submit" :form="`${id}-form`" :busy="busy !== undefined">{{
-          t(busy ? 'models.form.testing' : 'models.form.save')
-        }}</MbButton>
-      </template>
-    </MbDialog>
+        </template>
+      </section>
 
-    <MbDialog
-      v-model:open="confirmingRemove"
-      :title="t('models.removeTitle', { role: removing ? t(`models.role.${removing}`) : '' })"
-      :description="t(`models.removeBody.${removing ?? 'chat'}`)"
-      :close-label="t('models.close')"
-    >
-      <template #actions>
-        <MbButton variant="secondary" autofocus @click="removing = undefined">{{
-          t('models.cancel')
-        }}</MbButton>
-        <MbButton variant="danger" :busy="busy !== undefined" @click="remove">{{
-          t('models.remove')
-        }}</MbButton>
-      </template>
-    </MbDialog>
-  </template>
+      <MbDialog
+        v-model:open="editing"
+        :title="t('models.form.title', { role: draft ? t(`models.role.${draft.role}`) : '' })"
+        :description="t('models.form.body')"
+        :close-label="t('models.close')"
+      >
+        <form v-if="draft" :id="`${id}-form`" class="form" novalidate @submit.prevent="save">
+          <div class="field">
+            <label :for="`${id}-kind`">{{ t('models.form.kind') }}</label>
+            <select
+              :id="`${id}-kind`"
+              :value="draft.kind"
+              @change="setKind(($event.target as HTMLSelectElement).value as ProviderKind)"
+            >
+              <option v-for="kind in KINDS_FOR[draft.role]" :key="kind" :value="kind">
+                {{ t(`models.kind.${kind}`) }}
+              </option>
+            </select>
+          </div>
+          <MbTextField
+            v-model="draft.baseUrl"
+            type="url"
+            :label="t('models.form.baseUrl')"
+            :description="t(`models.form.baseUrlHint.${draft.kind}`)"
+            :error="errors.baseUrl"
+            autocomplete="off"
+            required
+          />
+          <MbTextField
+            v-model="draft.model"
+            :label="t('models.form.model')"
+            :error="errors.model"
+            autocomplete="off"
+            required
+          />
+          <MbTextField
+            v-if="draft.role === 'embeddings'"
+            v-model="draft.dimensions"
+            inputmode="numeric"
+            :label="t('models.form.dimensions')"
+            :description="t('models.form.dimensionsHint')"
+            :error="errors.dimensions"
+            autocomplete="off"
+          />
+          <label class="choice">
+            <input v-model="draft.noKey" type="checkbox" />
+            <span>{{ t('models.form.noKey') }}</span>
+          </label>
+          <MbTextField
+            v-if="!draft.noKey"
+            v-model="draft.apiKey"
+            type="password"
+            :label="t('models.form.apiKey')"
+            :description="t(draft.hasKey ? 'models.form.apiKeyKeep' : 'models.form.apiKeyHint')"
+            autocomplete="off"
+          />
+        </form>
+        <template #actions>
+          <MbButton variant="secondary" @click="draft = undefined">{{
+            t('models.cancel')
+          }}</MbButton>
+          <MbButton type="submit" :form="`${id}-form`" :busy="busy !== undefined">{{
+            t(busy ? 'models.form.testing' : 'models.form.save')
+          }}</MbButton>
+        </template>
+      </MbDialog>
+
+      <MbDialog
+        v-model:open="confirmingRemove"
+        :title="t('models.removeTitle', { role: removing ? t(`models.role.${removing}`) : '' })"
+        :description="t(`models.removeBody.${removing ?? 'chat'}`)"
+        :close-label="t('models.close')"
+      >
+        <template #actions>
+          <MbButton variant="secondary" autofocus @click="removing = undefined">{{
+            t('models.cancel')
+          }}</MbButton>
+          <MbButton variant="danger" :busy="busy !== undefined" @click="remove">{{
+            t('models.remove')
+          }}</MbButton>
+        </template>
+      </MbDialog>
+    </template>
+  </SettingsLayout>
 </template>
 
 <style scoped>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations, THEMES } from './fixtures.ts';
+import { expectNoAxeViolations, settingsNav, THEMES } from './fixtures.ts';
 
 // These tests fake the server with page.route, which a service worker's own requests bypass.
 test.use({ serviceWorkers: 'block' });
@@ -116,11 +116,8 @@ async function openPage(page: Page) {
 test('the sidebar leads to export and import', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/projects');
-  await page.getByRole('link', { name: 'Workspace', exact: true }).click();
-  await page
-    .getByRole('navigation', { name: 'Workspace settings' })
-    .getByRole('link', { name: 'Export and import' })
-    .click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await (await settingsNav(page)).getByRole('link', { name: 'Export and import' }).click();
   await expect(page).toHaveURL(/\/export$/);
 });
 
