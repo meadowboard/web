@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { BridgeConnection, BridgeRequestError, connect } from './app.ts';
 import { BridgeHost, type BridgeHostOptions } from './host.ts';
 import { envelope, type BridgeContext } from './protocol.ts';
@@ -105,8 +105,9 @@ describe('connect', () => {
     });
     opened.push(bridge);
     bridge.ready();
-    await tick();
-    expect(host.ready).toBe(true);
+    // Ready travels over a real MessageChannel, which a loaded machine can deliver after a short
+    // timer fires, so wait for it rather than for a fixed time.
+    await vi.waitFor(() => expect(host.ready).toBe(true));
     expect(bridge.locale).toBe('de');
     expect(bridge.theme).toEqual({ name: 'light', tokens: { '--mb-color-text': '#111' } });
     expect(bridge.context).toEqual(context);
