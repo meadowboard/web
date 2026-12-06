@@ -1,4 +1,4 @@
-import { API_BASE } from './server.ts';
+import { call } from './http.ts';
 
 /** The OIDC providers people can sign in with on the workspace (specs/auth.md, Workspace providers). */
 
@@ -28,31 +28,7 @@ export interface SsoProviderInput {
   client_secret?: string | null;
 }
 
-export type Answer<T> = { kind: 'ok'; value: T } | { kind: 'problem'; reasonKey: string };
-
-async function call<T>(
-  method: string,
-  path: string,
-  body: unknown,
-  fetchFn: typeof fetch,
-): Promise<Answer<T>> {
-  try {
-    const headers: Record<string, string> = { accept: 'application/json' };
-    if (body !== undefined) headers['content-type'] = 'application/json';
-    const response = await fetchFn(`${API_BASE}${path}`, {
-      method,
-      credentials: 'same-origin',
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (response.status === 204) return { kind: 'ok', value: undefined as T };
-    const json = (await response.json().catch(() => ({}))) as T & { reason_key?: string };
-    if (response.ok) return { kind: 'ok', value: json };
-    return { kind: 'problem', reasonKey: json.reason_key ?? 'problem.unreachable' };
-  } catch {
-    return { kind: 'problem', reasonKey: 'problem.unreachable' };
-  }
-}
+export type { Answer } from './http.ts';
 
 export const listSsoProviders = (fetchFn: typeof fetch = fetch) =>
   call<SsoProviders>('GET', '/oidc-providers', undefined, fetchFn);

@@ -1,5 +1,5 @@
 import type { Scope } from './agents.ts';
-import { API_BASE } from './server.ts';
+import { call } from './http.ts';
 
 /** Installed apps (specs/apps.md). Listing is open to every member; the rest to admins. */
 
@@ -49,41 +49,16 @@ export interface AppInstallation {
 }
 
 /** An answer, or the problem's reason key (`problem.unreachable` without a server). */
-export type Answer<T> = { kind: 'ok'; value: T } | { kind: 'problem'; reasonKey: string };
-
-async function call<T>(
-  method: string,
-  path: string,
-  body: unknown,
-  fetchFn: typeof fetch,
-  locale?: string,
-): Promise<Answer<T>> {
-  try {
-    const response = await fetchFn(`${API_BASE}${path}`, {
-      method,
-      credentials: 'same-origin',
-      headers: {
-        accept: 'application/json',
-        ...(locale ? { 'accept-language': locale } : {}),
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (response.status === 204) return { kind: 'ok', value: undefined as T };
-    const json = (await response.json().catch(() => ({}))) as T & { reason_key?: string };
-    if (response.ok) return { kind: 'ok', value: json };
-    return { kind: 'problem', reasonKey: json.reason_key ?? 'problem.unreachable' };
-  } catch {
-    return { kind: 'problem', reasonKey: 'problem.unreachable' };
-  }
-}
+export type { Answer } from './http.ts';
 
 /** Installed apps, with names and field labels in `locale` where the apps have them. */
 export async function listApps(
   fetchFn: typeof fetch = fetch,
   locale?: string,
 ): Promise<InstalledApp[] | undefined> {
-  const answer = await call<{ apps: InstalledApp[] }>('GET', '/apps', undefined, fetchFn, locale);
+  const answer = await call<{ apps: InstalledApp[] }>('GET', '/apps', undefined, fetchFn, {
+    locale,
+  });
   return answer.kind === 'ok' ? answer.value.apps : undefined;
 }
 
