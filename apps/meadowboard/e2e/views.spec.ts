@@ -95,3 +95,56 @@ test('keyboard only: add a view to favourites and open it from the sidebar', asy
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/projects\/WEB\?status=s4&view=/);
 });
+
+async function saveFinishedView(page: Page) {
+  await openDoneItems(page);
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Finished');
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page).toHaveURL(/view=/);
+}
+
+test('keyboard only: star a view on the Views page, then open it', async ({ page }) => {
+  await saveFinishedView(page);
+  await page.goto('/views');
+  const section = page.getByRole('region', { name: 'WEB Website' });
+  await expect(section.getByRole('listitem')).toHaveText([/^Finished\s*List · only you/]);
+  const star = section.getByRole('button', { name: 'Favourite Finished' });
+  await star.focus();
+  await page.keyboard.press('Space');
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('status')).toHaveText('Added Finished to favourites.');
+  await page.keyboard.press('Shift+Tab');
+  await expect(section.getByRole('link', { name: 'Finished' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\?status=s4&view=/);
+});
+
+for (const theme of THEMES) {
+  test(`the Views page has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await saveFinishedView(page);
+    await page.goto('/views');
+    await expect(page.getByRole('link', { name: 'Finished' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}
+
+test('the Views page is fully translated in the pseudo-locale', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/views?locale=en-XA');
+  await expect(page.locator('main h1')).toBeVisible();
+  const untranslated = await page.locator('main').evaluate((root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const found: string[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent?.trim();
+      if (!text || node.parentElement?.closest('[translate="no"], script, style')) continue;
+      if (!/^⟦.*⟧$/su.test(text)) found.push(text);
+    }
+    return found;
+  });
+  expect(untranslated).toEqual([]);
+});
