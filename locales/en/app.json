@@ -1639,5 +1639,12 @@
   "changes.detail.bylineFor": "Drafted by {author} for {principal} · {when}",
   "changes.detail.why": "Why",
   "changes.detail.changes": "What changes",
-  "nav.waitingChanges": "{count, plural, one {# waiting for review} other {# waiting for review}}"
+  "nav.waitingChanges": "{count, plural, one {# waiting for review} other {# waiting for review}}",
+  "changes.state.checking": "Checking changes…",
+  "changes.state.stale": "The workspace changed. Checking again…",
+  "changes.state.unchecked": "These changes couldn’t be checked against the workspace yet.",
+  "changes.state.problems": "{count, plural, one {# step can’t be applied. Remove it or discard the change set.} other {# steps can’t be applied. Remove them or discard the change set.}}",
+  "changes.state.checked": "Checked against the workspace as it is now.",
+  "changes.state.member": "An owner or admin applies this.",
+  "changes.problems.heading": "{count, plural, one {# step can’t be applied} other {# steps can’t be applied}}"
 }

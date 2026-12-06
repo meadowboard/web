@@ -1,5 +1,6 @@
+import type { SyncEvent } from '@meadowboard/sync-core';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import type { ChangeSet } from '../connection/change-sets.ts';
+import type { ChangeSet, ChangeSetPreview } from '../connection/change-sets.ts';
 import { resetMeForTests } from '../connection/me.ts';
 import { flush, mountApp } from '../test-utils.ts';
 import schema from './config-schema.fixture.json';
@@ -53,7 +54,43 @@ const APPLIED = [
   }),
 ];
 
-function fakeServer(role: 'owner' | 'member' = 'owner') {
+function preview(rejectLabel = false): ChangeSetPreview {
+  return {
+    change_set_id: 'cs1',
+    config_version: 7,
+    ok: !rejectLabel,
+    steps: [
+      {
+        index: 0,
+        name: 'createLabel',
+        status: rejectLabel ? 'rejected' : 'ok',
+        reason_key: rejectLabel ? 'label.name_taken' : null,
+        detail: null,
+        irreversible: false,
+        items_affected: 0,
+        effects: [],
+      },
+      {
+        index: 1,
+        name: 'updateWorkspaceSettings',
+        status: 'ok',
+        reason_key: null,
+        detail: null,
+        irreversible: false,
+        items_affected: 0,
+        effects: [
+          {
+            type: 'settings.updated',
+            subject: { kind: 'settings', id: 'w' },
+            payload: { settings: {}, changes: { timezone: { from: 'UTC', to: 'Europe/Prague' } } },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function fakeServer(role: 'owner' | 'member' = 'owner', previews = [preview()]) {
   const paths: string[] = [];
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -73,6 +110,10 @@ function fakeServer(role: 'owner' | 'member' = 'owner') {
         return json({ change_sets: sets, next_cursor: null });
       }
       if (path === '/v1/change-sets/cs1') return json(OPEN[0]);
+      if (path === '/v1/change-sets/cs1/preview') {
+        paths.push('preview');
+        return json(previews.length > 1 ? previews.shift() : previews[0]);
+      }
       if (path === '/v1/change-sets/gone')
         return json({ reason_key: 'change_set.not_found', status: 404 }, 404);
       if (path === '/v1/config/schema') return json(schema);
@@ -96,6 +137,20 @@ async function open(path: string) {
   });
   for (let i = 0; i < 4; i++) await flush();
   return mounted;
+}
+
+function configEvent(seq: number): SyncEvent {
+  return {
+    seq,
+    id: `e${seq}`,
+    type: 'automation.updated',
+    schema_version: 1,
+    workspace_id: 'w',
+    occurred_at: '2026-12-06T12:00:00Z',
+    actor: { id: 'a1', kind: 'human' },
+    subject: { kind: 'automation', id: 'au1' },
+    payload: {},
+  };
 }
 
 afterEach(() => {
@@ -161,6 +216,47 @@ describe('ChangeSetView', () => {
     expect(wrapper.get('.why').text()).toContain('one place');
     expect(wrapper.get('.summary').text()).toBe('Adds 1 label. Changes 1 workspace setting.');
     expect(wrapper.text()).toContain('Billing');
+    wrapper.unmount();
+  });
+
+  it('previews the set and shows the old and new values', async () => {
+    fakeServer();
+    const { wrapper } = await open('/changes/cs1');
+    expect(wrapper.find('.mb-diff').text()).toContain('UTC');
+    expect(wrapper.find('.problems').exists()).toBe(false);
+    expect(wrapper.get('.state').text()).toBe('Checked against the workspace as it is now.');
+    wrapper.unmount();
+  });
+
+  it('lists steps that cannot be applied first, and each one leads to its entry', async () => {
+    fakeServer('owner', [preview(true)]);
+    const { wrapper } = await open('/changes/cs1');
+    const problems = wrapper.get('[role="group"].problems');
+    expect(problems.get('h2').text()).toBe('1 step can’t be applied');
+    expect(problems.get('li').text()).toContain(
+      'Billing The project already has a label with this name.',
+    );
+    await problems.get('a').trigger('click');
+    expect(document.activeElement?.textContent).toBe('Billing');
+    expect(wrapper.get('.state').text()).toBe(
+      '1 step can’t be applied. Remove it or discard the change set.',
+    );
+    wrapper.unmount();
+  });
+
+  it('previews again a second after the workspace configuration changes', async () => {
+    const paths = fakeServer('owner', [preview(), preview(true)]);
+    const { wrapper, engine } = await open('/changes/cs1');
+    expect(paths.filter((p) => p === 'preview')).toHaveLength(1);
+    vi.useFakeTimers();
+    await engine.applyEvents([configEvent(2)]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wrapper.get('.state').text()).toBe('The workspace changed. Checking again…');
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    await flush();
+    expect(paths.filter((p) => p === 'preview')).toHaveLength(2);
+    expect(wrapper.find('.problems').exists()).toBe(true);
     wrapper.unmount();
   });
 

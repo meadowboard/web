@@ -76,6 +76,40 @@ const SCHEMA = {
   ],
 };
 
+const PREVIEW = {
+  change_set_id: SUPPORT.id,
+  config_version: 7,
+  ok: false,
+  steps: [
+    {
+      index: 0,
+      name: 'createLabel',
+      status: 'rejected',
+      reason_key: 'label.name_taken',
+      detail: null,
+      irreversible: false,
+      items_affected: 0,
+      effects: [],
+    },
+    {
+      index: 1,
+      name: 'updateWorkspaceSettings',
+      status: 'ok',
+      reason_key: null,
+      detail: null,
+      irreversible: false,
+      items_affected: 0,
+      effects: [
+        {
+          type: 'settings.updated',
+          subject: { kind: 'settings', id: 'w' },
+          payload: { settings: {}, changes: { timezone: { from: 'UTC', to: 'Europe/Prague' } } },
+        },
+      ],
+    },
+  ],
+};
+
 async function fakeServer(page: Page) {
   const json = (status: number, body?: unknown) => ({
     status,
@@ -89,6 +123,8 @@ async function fakeServer(page: Page) {
       const sets = status === 'open' ? [SUPPORT] : status === 'applied' ? [PRIORITY] : [];
       return route.fulfill(json(200, { change_sets: sets, next_cursor: null }));
     }
+    if (url.pathname === `/v1/change-sets/${SUPPORT.id}/preview`)
+      return route.fulfill(json(200, PREVIEW));
     for (const set of [SUPPORT, PRIORITY])
       if (url.pathname === `/v1/change-sets/${set.id}`) return route.fulfill(json(200, set));
     switch (url.pathname) {
@@ -148,10 +184,24 @@ test('keyboard only: switch tabs and open a change set', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText('Waiting for review', { exact: true })).toBeVisible();
   await expect(page.getByText('Adds 1 label. Changes 1 workspace setting.')).toBeVisible();
+  await expect(page.locator('del', { hasText: 'UTC' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Labels, 1 change' })).toBeVisible();
   await page.getByRole('link', { name: 'Changes', exact: true }).last().focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Changes' })).toBeVisible();
+});
+
+test('keyboard only: jump to a step that cannot be applied', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto(`/changes/${SUPPORT.id}`);
+  const problems = page.getByRole('group', { name: '1 step can’t be applied' });
+  await expect(problems).toContainText('The project already has a label with this name.');
+  await expect(page.locator('.decision').getByRole('status')).toHaveText(
+    '1 step can’t be applied. Remove it or discard the change set.',
+  );
+  await problems.getByRole('link', { name: 'Billing' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.mb-diff__subject :focus')).toHaveText('Billing');
 });
 
 for (const theme of THEMES) {
@@ -162,7 +212,7 @@ for (const theme of THEMES) {
     await expect(page.getByText('Set up a support desk')).toBeVisible();
     await expectNoAxeViolations(page);
     await page.goto(`/changes/${SUPPORT.id}`);
-    await expect(page.getByText('Billing')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Labels, 1 change' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }
@@ -190,6 +240,6 @@ test('changes are fully translated in the pseudo-locale', async ({ page }) => {
   await expect(page.getByText('Set up a support desk')).toBeVisible();
   expect(await untranslated(page)).toEqual([]);
   await page.goto(`/changes/${SUPPORT.id}?locale=en-XA`);
-  await expect(page.getByText('Billing')).toBeVisible();
+  await expect(page.locator('.mb-diff')).toBeVisible();
   expect(await untranslated(page)).toEqual([]);
 });
