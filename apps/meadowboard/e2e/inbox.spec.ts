@@ -77,7 +77,38 @@ const NOTIFICATIONS = [
     created_at: ago(5),
     read_at: null,
   },
+  {
+    id: 'n2',
+    reason: 'change_set_decided',
+    event: {
+      type: 'change_set.applied',
+      actor: { id: 'bot', kind: 'agent' },
+      subject: { kind: 'change_set', id: 'cs1' },
+      occurred_at: ago(7),
+    },
+    item_id: null,
+    created_at: ago(7),
+    read_at: null,
+  },
 ];
+const CHANGE_SET = {
+  id: 'cs1',
+  title: 'Support labels',
+  rationale_md: null,
+  author_actor_id: 'me',
+  on_behalf_of_actor_id: null,
+  status: 'applied',
+  steps: [{ name: 'createLabel', version: 1, args: { label_id: 'l1', name: 'Billing' } }],
+  aliases: {},
+  applied_by_actor_id: 'bot',
+  applied_at: ago(7),
+  applied_config_version: 2,
+  reverts_change_set_id: null,
+  inverse_steps: null,
+  created_at: ago(20),
+  updated_at: ago(7),
+  version: 2,
+};
 
 async function signedIn(page: Page) {
   const json = (body: unknown) => ({
@@ -93,6 +124,7 @@ async function signedIn(page: Page) {
     if (path === '/v1/sync/snapshot') return route.fulfill(json(SNAPSHOT));
     if (path === '/v1/notifications')
       return route.fulfill(json({ notifications: NOTIFICATIONS, next_cursor: null }));
+    if (path === '/v1/change-sets/cs1') return route.fulfill(json(CHANGE_SET));
     if (path === '/v1/proposals')
       return route.fulfill(json({ proposals: PROPOSALS, next_cursor: null }));
     return route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{}' });
@@ -125,6 +157,27 @@ test('keyboard only: approve a proposed change, then mark notifications read', a
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Marked all notifications as read.');
   await expect(page.getByRole('button', { name: 'Mark all as read' })).toBeHidden();
+});
+
+test('keyboard only: open a decided change set from the inbox, which marks it read', async ({
+  page,
+}) => {
+  const sent = await signedIn(page);
+  const link = page.getByRole('link', {
+    name: 'Triage bot applied your change set “Support labels”',
+  });
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/changes\/cs1$/);
+  await expect(page.getByRole('heading', { level: 1, name: /Support labels/ })).toBeVisible();
+  await expect
+    .poll(() =>
+      sent
+        .map((m) => (m as { mutation?: { name: string; args: unknown } }).mutation)
+        .filter((m) => m?.name === 'markNotificationsRead')
+        .map((m) => m!.args),
+    )
+    .toEqual([{ notification_ids: ['n2'] }]);
 });
 
 for (const theme of THEMES) {

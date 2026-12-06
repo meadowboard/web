@@ -2,8 +2,15 @@
 // worker imports this file. The server sends ready-to-show, localised text; for confidential
 // items it sends only a generic title, so nothing private reaches a lock screen.
 
-/** Where opening a notification leads: its item when the payload names one, else the inbox. */
+/**
+ * Where opening a notification leads: its item or change set when the payload names one, else
+ * the inbox.
+ */
 function targetUrl(data) {
+  const changeSet = data && data.change_set && data.change_set.id;
+  if (typeof changeSet === 'string' && changeSet) {
+    return `/changes/${encodeURIComponent(changeSet)}`;
+  }
   const ref = data && data.item && data.item.ref;
   const id = data && data.item && data.item.id;
   const key = typeof ref === 'string' ? ref.slice(0, ref.lastIndexOf('-')) : '';
@@ -25,8 +32,13 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(title, {
       body: typeof data.body === 'string' ? data.body : undefined,
       icon: '/icons/icon-192.png',
-      // One notification per item, like the server's Topic header, so a burst shows once.
-      tag: (data.item && data.item.id) || data.notification_id || undefined,
+      // One notification per item or change set, like the server's Topic header, so a burst
+      // shows once.
+      tag:
+        (data.item && data.item.id) ||
+        (data.change_set && data.change_set.id) ||
+        data.notification_id ||
+        undefined,
       data: { url: targetUrl(data) },
     }),
   );

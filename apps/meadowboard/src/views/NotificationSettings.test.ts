@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
+import { resetMeForTests } from '../connection/me.ts';
 import { flush, mountApp } from '../test-utils.ts';
 
 const DEVICE = {
@@ -15,11 +16,13 @@ const PREFERENCES = {
   proposal_decided: false,
   commented: false,
   status_changed: false,
+  change_set_waiting: true,
+  change_set_decided: true,
 };
 
 type Call = { path: string; method: string; body?: unknown };
 
-function fakeServer() {
+function fakeServer(role?: string) {
   const calls: Call[] = [];
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -37,6 +40,7 @@ function fakeServer() {
       if (path === '/v1/push/vapid-public-key') return json({ key: 'BAAA' });
       if (path === '/v1/mutations') return json({ status: 'applied', seq: 3 });
       if (method === 'DELETE') return new Response(null, { status: 204 });
+      if (path === '/v1/me' && role) return json({ actor: { id: 'me', kind: 'human' }, role });
       if (path.startsWith('/v1/me/')) return json({ sessions: [], connections: [] });
       return new Response(null, { status: 404 });
     }),
@@ -85,19 +89,38 @@ describe('NotificationSettings', () => {
     localStorage.clear();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    resetMeForTests();
   });
 
   it('shows the push reasons and saves a change at once', async () => {
     const calls = fakeServer();
     const { wrapper, section } = await open();
     const boxes = section.findAll<HTMLInputElement>('input[type="checkbox"]');
-    expect(boxes.map((b) => b.element.checked)).toEqual([true, true, true, false, false, false]);
+    expect(boxes.map((b) => b.element.checked)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(section.text()).toContain('A change set I drafted is applied or discarded');
+    expect(section.text()).not.toContain('A change set waits for my review');
     await boxes[4]!.setValue(true);
     await flush();
     expect(calls.at(-1)).toMatchObject({
       path: '/v1/mutations',
       body: { name: 'setNotificationPreferences', args: { push: { commented: true } } },
     });
+    wrapper.unmount();
+  });
+
+  it('offers owners and admins push for change sets waiting for them', async () => {
+    fakeServer('admin');
+    const { wrapper, section } = await open();
+    await vi.waitFor(() => expect(section.text()).toContain('A change set waits for my review'));
+    expect(section.findAll('input[type="checkbox"]')).toHaveLength(8);
     wrapper.unmount();
   });
 

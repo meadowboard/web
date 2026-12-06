@@ -10,7 +10,11 @@ export const PUSH_REASONS = [
   'proposal_decided',
   'commented',
   'status_changed',
+  'change_set_waiting',
+  'change_set_decided',
 ] as const;
+/** Reasons that only owners and admins, who apply change sets, can get. */
+export const ADMIN_PUSH_REASONS: readonly PushReason[] = ['change_set_waiting'];
 export type PushReason = (typeof PUSH_REASONS)[number];
 export type PushPreferences = Record<PushReason, boolean>;
 

@@ -34,6 +34,7 @@ import { formattingLocale } from '../i18n/locales.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
 import NotFoundView from '../views/NotFoundView.vue';
+import { useMarkSubjectRead } from '../views/inbox.ts';
 import { useRecords, useServerEvents, type Actor, type Project } from '../workspace/index.ts';
 import { listPlaybooks } from '../connection/playbooks.ts';
 import { describeChangeSet } from './describe.ts';
@@ -41,6 +42,7 @@ import { stepOfEntry, stepsWithout } from './remove-step.ts';
 import { ago } from './when.ts';
 
 const props = defineProps<{ changeSetId: string }>();
+useMarkSubjectRead(() => props.changeSetId);
 const router = useRouter();
 const projects = useRecords<Project>('project');
 
