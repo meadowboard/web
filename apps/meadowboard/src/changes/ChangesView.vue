@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MbButton, MbTabs } from '@meadowboard/ui';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { listChangeSets, type ChangeSet, type ChangeSetStatus } from '../connection/change-sets.ts';
 import { canApplyChanges, useMe } from '../connection/me.ts';
@@ -105,6 +105,29 @@ function byline(set: ChangeSet): string {
 const intro = computed(() =>
   canApplyChanges(me.value) ? t('changes.intro') : t('changes.introMember'),
 );
+
+/** J and K move between change sets, from anywhere on the page but a field; Enter opens one. */
+function onKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  const key = event.key.toLowerCase();
+  if (key !== 'j' && key !== 'k') return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
+    return;
+  const links = [...document.querySelectorAll<HTMLElement>('.sets a.set')];
+  if (links.length === 0) return;
+  const current = links.indexOf(document.activeElement as HTMLElement);
+  const next =
+    current === -1
+      ? key === 'j'
+        ? 0
+        : links.length - 1
+      : Math.max(0, Math.min(links.length - 1, current + (key === 'j' ? 1 : -1)));
+  event.preventDefault();
+  links[next]!.focus();
+}
+onMounted(() => document.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>

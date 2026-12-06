@@ -292,6 +292,27 @@ test('keyboard only: apply a change set after confirming, then revert it', async
   });
 });
 
+test('keyboard only: single-key shortcuts move between changes and apply after asking', async ({
+  page,
+}) => {
+  const mutations = await fakeServer(page, { checked: true });
+  await page.goto(`/changes/${SUPPORT.id}`);
+  await expect(page.locator('.decision').getByRole('status')).toHaveText(
+    'Checked against the workspace as it is now.',
+  );
+  const subjects = page.locator('.subject');
+  await page.keyboard.press('j');
+  await expect(subjects.first()).toBeFocused();
+  await page.keyboard.press('j');
+  await expect(subjects.nth(1)).toBeFocused();
+  await page.keyboard.press('a');
+  const dialog = page.getByRole('dialog', { name: 'Apply 2 changes?' });
+  await expect(dialog.getByRole('button', { name: 'Keep reviewing' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(mutations).toEqual([]);
+});
+
 test('keyboard only: discard a change set', async ({ page }) => {
   const mutations = await fakeServer(page, { checked: true });
   await page.goto(`/changes/${SUPPORT.id}`);
