@@ -14,7 +14,9 @@ it('seeds listed records, keeping ones already known, and persists them', async 
   const storage = new MemoryStorage();
   const engine = await engineWith(storage);
   let changes = 0;
-  engine.subscribe(() => (changes += 1));
+  engine.subscribe((change) => {
+    if (change.type === 'view') changes += 1;
+  });
   await engine.applyEvents([
     {
       seq: 6,

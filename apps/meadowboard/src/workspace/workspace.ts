@@ -1,5 +1,14 @@
-import type { LocalRecord, SyncEngine } from '@meadowboard/sync-core';
-import { computed, inject, shallowRef, type App, type ComputedRef, type InjectionKey } from 'vue';
+import type { AppliedEvent, LocalRecord, SyncEngine } from '@meadowboard/sync-core';
+import {
+  computed,
+  getCurrentScope,
+  inject,
+  onScopeDispose,
+  shallowRef,
+  type App,
+  type ComputedRef,
+  type InjectionKey,
+} from 'vue';
 
 export interface Workspace {
   readonly engine: SyncEngine;
@@ -17,8 +26,9 @@ const WORKSPACE_KEY: InjectionKey<WorkspaceState> = Symbol('workspace');
 /** Makes the engine's local data available to components as reactive views. */
 export function createWorkspace(engine: SyncEngine): Workspace {
   const revision = shallowRef(0);
-  engine.subscribe(() => {
-    revision.value += 1;
+  engine.subscribe((change) => {
+    // `events` only reports what a `view` change already showed.
+    if (change.type !== 'events') revision.value += 1;
   });
   return {
     engine,
@@ -54,4 +64,30 @@ export function usePendingCount(): ComputedRef<number> {
     void revision.value;
     return engine.pendingMutations.length;
   });
+}
+
+/**
+ * Calls `callback` with the server events of each applied batch that `match` accepts, as a
+ * hint to refetch what isn't synced (change sets, automations). A string matches event
+ * types that start with it, so `'change_set.'` matches every change set event. Stops when
+ * the calling component or effect scope is disposed.
+ */
+export function useServerEvents(
+  match: string | readonly string[] | ((event: AppliedEvent) => boolean),
+  callback: (events: AppliedEvent[]) => void,
+): () => void {
+  const test =
+    typeof match === 'function'
+      ? match
+      : (event: AppliedEvent) =>
+          (typeof match === 'string' ? [match] : match).some((prefix) =>
+            event.type.startsWith(prefix),
+          );
+  const stop = useState().engine.subscribe((change) => {
+    if (change.type !== 'events') return;
+    const matched = change.events.filter(test);
+    if (matched.length > 0) callback(matched);
+  });
+  if (getCurrentScope()) onScopeDispose(stop);
+  return stop;
 }

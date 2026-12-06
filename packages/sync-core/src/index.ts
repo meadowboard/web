@@ -49,6 +49,7 @@ export {
   type MutationOutcome,
   type OptimisticEffect,
   type SyncChange,
+  type AppliedEvent,
   type SyncEngineOptions,
 } from './engine.ts';
 export { createUuidV7, timestampOf, uuidv7, type UuidV7Options } from './id/uuidv7.ts';

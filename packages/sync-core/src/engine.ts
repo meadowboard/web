@@ -56,7 +56,18 @@ export interface MutationOutcome {
 export type SyncChange =
   | { type: 'view' }
   | { type: 'outcome'; outcome: MutationOutcome }
-  | { type: 'reset' };
+  | { type: 'reset' }
+  /**
+   * The events one `applyEvents` call applied, in `seq` order, after their `view` change.
+   * Use it as a hint to refetch what isn't synced, such as change sets or automations.
+   */
+  | { type: 'events'; events: readonly AppliedEvent[] };
+
+/** An applied event, as `SyncChange` `events` reports it. */
+export interface AppliedEvent {
+  type: string;
+  subject: SyncEvent['subject'];
+}
 
 /** Turns a `Snapshot` into stored records, one per row. */
 export function snapshotRecords(snapshot: Snapshot): StoredRecord[] {
@@ -208,6 +219,7 @@ export class SyncEngine {
     const removed = new Map<string, RecordKey>();
     const deletePending: string[] = [];
     const discarded: Mutation[] = [];
+    const applied: AppliedEvent[] = [];
 
     for (const event of [...events].sort((a, b) => a.seq - b.seq)) {
       if (this.cursor !== null && event.seq <= this.cursor) continue;
@@ -238,6 +250,7 @@ export class SyncEngine {
         deletePending.push(...this.leaveQueue(refersToGone));
       }
       this.cursor = event.seq;
+      applied.push({ type: event.type, subject: event.subject });
     }
     if (options.caughtUp) deletePending.push(...this.closeOpen());
     deletePending.push(...this.confirmReached());
@@ -258,6 +271,7 @@ export class SyncEngine {
     for (const mutation of discarded) {
       this.emit({ type: 'outcome', outcome: { mutation, status: 'discarded' } });
     }
+    if (applied.length > 0) this.emit({ type: 'events', events: applied });
   }
 
   /**
