@@ -13,6 +13,16 @@ export interface InstalledApp {
   manifest_url: string;
   available_update: { version: string; added_scopes: Scope[] } | null;
   manifest_problem: string | null;
+  /** The custom fields the installed manifest declares, in manifest order. */
+  custom_fields: AppCustomField[];
+}
+
+/** A custom field an app declares; its values live on `Item.custom_fields`. */
+export interface AppCustomField {
+  key: string;
+  type: 'string' | 'number' | 'boolean' | 'date' | 'url' | 'enum';
+  label_key: string;
+  options?: { value: string; label_key: string }[];
 }
 
 /** The parts of a manifest (the `AppManifest` schema) the install form shows. */

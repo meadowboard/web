@@ -112,6 +112,8 @@ export interface Item extends LocalRecord {
    */
   confidential?: boolean;
   embargo_until?: string | null;
+  /** Values of app-defined fields, by the app's manifest id, then field key. */
+  custom_fields?: Record<string, Record<string, string | number | boolean | null>>;
   created_at?: string;
   updated_at?: string;
   created_by_actor_id?: string | null;
