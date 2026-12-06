@@ -15,6 +15,7 @@ import {
   MbPicker,
   type MenuItem,
   type PickerOption,
+  MbSwitch,
   MbTabs,
   MbLiveRegion,
   MbTextField,
@@ -198,6 +199,9 @@ const tabs = [
   { id: 'settings', label: 'Settings' },
 ];
 const rtlTab = ref('overview');
+const automationOn = ref(true);
+const digestOn = ref(false);
+const rtlSwitch = ref(false);
 const renameOpen = ref(false);
 const projectName = ref('Meadow');
 const renamed = ref('Meadow');
@@ -286,6 +290,21 @@ function saveRename() {
           <template #activity><p>Activity</p></template>
           <template #settings><p>Settings</p></template>
         </MbTabs>
+      </div>
+    </section>
+
+    <section id="switch" aria-labelledby="switch-heading">
+      <h2 id="switch-heading">Switch</h2>
+      <MbSwitch
+        v-model="automationOn"
+        label="Reopen on reply"
+        description="Moves a request back to Waiting on us when the customer answers."
+        :state-labels="{ on: 'On', off: 'Off' }"
+      />
+      <MbSwitch v-model="digestOn" label="Daily digest" />
+      <MbSwitch :model-value="true" label="Locked setting" disabled />
+      <div dir="rtl">
+        <MbSwitch v-model="rtlSwitch" label="Right to left" />
       </div>
     </section>
 

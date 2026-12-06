@@ -19,6 +19,7 @@ export { MbIconButton } from './IconButton/index.ts';
 export { MbKbd } from './Kbd/index.ts';
 export { MbMenuButton, type MenuItem } from './MenuButton/index.ts';
 export { MbPicker, type PickerOption } from './Picker/index.ts';
+export { MbSwitch } from './Switch/index.ts';
 export { MbTabs, type TabItem } from './Tabs/index.ts';
 export { MbTextField } from './TextField/index.ts';
 export {
