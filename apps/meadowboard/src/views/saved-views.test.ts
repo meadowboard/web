@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { Project, SavedView } from '../workspace/records.ts';
-import { groupingFromQuery, lanesFromQuery, viewLocation } from './saved-views.ts';
+import { groupFromQuery, groupingFromQuery, lanesFromQuery, viewLocation } from './saved-views.ts';
 
 const project = { id: 'p1', key: 'WEB', name: 'Website', version: 1 } as Project;
 const view = (fields: Partial<SavedView>) =>
@@ -37,6 +37,10 @@ describe('swimlanes in saved views', () => {
       group_by: null,
       sub_group_by: null,
     });
+    expect(groupingFromQuery('table', { group: 'priority' })).toEqual({
+      group_by: null,
+      sub_group_by: null,
+    });
   });
 
   it('opens a board view with its swimlanes', () => {
@@ -48,5 +52,33 @@ describe('swimlanes in saved views', () => {
     expect(viewLocation(view({ layout: 'list', sub_group_by: 'assignee' }), project).query).toEqual(
       { view: 'v1' },
     );
+  });
+});
+
+describe('list grouping in saved views', () => {
+  it('reads only known groupings from the URL', () => {
+    expect(groupFromQuery({ group: 'priority' })).toBe('priority');
+    expect(groupFromQuery({ group: 'status' })).toBeUndefined();
+    expect(groupFromQuery({})).toBeUndefined();
+  });
+
+  it('saves a list grouping that is not by status', () => {
+    expect(groupingFromQuery('list', { group: 'assignee' })).toEqual({
+      group_by: 'assignee',
+      sub_group_by: null,
+    });
+  });
+
+  it('opens a list view with its grouping', () => {
+    expect(viewLocation(view({ layout: 'list', group_by: 'priority' }), project).query).toEqual({
+      group: 'priority',
+      view: 'v1',
+    });
+    expect(viewLocation(view({ layout: 'list', group_by: 'status' }), project).query).toEqual({
+      view: 'v1',
+    });
+    expect(viewLocation(view({ layout: 'board', group_by: 'priority' }), project).query).toEqual({
+      view: 'v1',
+    });
   });
 });

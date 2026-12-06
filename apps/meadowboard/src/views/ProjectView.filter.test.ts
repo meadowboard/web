@@ -193,6 +193,7 @@ describe('list filters', () => {
           g.findAll('.mb-menu-button__label').map((l) => l.text()),
         ]),
     ).toEqual([
+      ['Group by', ['By status', 'By assignee', 'By priority']],
       ['Order by', ['Manual order', 'ID', 'Title', 'Assignee', 'Priority']],
       ['Direction', ['Ascending', 'Descending']],
     ]);
@@ -210,6 +211,21 @@ describe('list filters', () => {
     await display(wrapper, 'Manual order');
     expect(router.currentRoute.value.query).toEqual({});
     expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
+    wrapper.unmount();
+  });
+
+  it('groups by assignee or priority from the Display menu, and back by status', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB', records });
+    const headings = () => wrapper.findAll('.item-list h2 .group-name').map((h) => h.text());
+    await display(wrapper, 'By priority');
+    expect(router.currentRoute.value.query).toEqual({ group: 'priority' });
+    expect(headings()).toContain('No priority');
+    await display(wrapper, 'By assignee');
+    expect(router.currentRoute.value.query).toEqual({ group: 'assignee' });
+    expect(headings()).toContain('Unassigned');
+    await display(wrapper, 'By status');
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(headings()).not.toContain('Unassigned');
     wrapper.unmount();
   });
 

@@ -52,14 +52,29 @@ export function lanesFromQuery(query: LocationQuery): Lane | undefined {
   return LANES.includes(lanes as Lane) ? (lanes as Lane) : undefined;
 }
 
-/** The grouping a view saves: status columns on a board, split into swimlanes when asked. */
+/** The grouping of a list asked for in the URL (`group`), if not the default by status. */
+export function groupFromQuery(query: LocationQuery): Lane | undefined {
+  const value = query.group;
+  const group = Array.isArray(value) ? value[0] : value;
+  return LANES.includes(group as Lane) ? (group as Lane) : undefined;
+}
+
+/**
+ * The grouping a view saves: status columns on a board, split into swimlanes when asked; a
+ * list's grouping when it isn't the default by status.
+ */
 export function groupingFromQuery(
   layout: ViewLayout,
   query: LocationQuery,
 ): { group_by: string | null; sub_group_by: string | null } {
+  if (layout === 'list') return { group_by: groupFromQuery(query) ?? null, sub_group_by: null };
   if (layout !== 'board') return { group_by: null, sub_group_by: null };
   return { group_by: 'status', sub_group_by: lanesFromQuery(query) ?? null };
 }
+
+/** A saved field name as a known lane, if it is one. */
+const asLane = (field: string | null | undefined) =>
+  LANES.includes(field as Lane) ? (field as Lane) : undefined;
 
 /** The layout of a project page; the Backlog is a list. */
 export function layoutOfRoute(name: unknown): ViewLayout {
@@ -184,8 +199,10 @@ export function viewLocation(view: SavedView, project: Project) {
   const query: Record<string, string> = { ...queryFromFilter(view.filter) };
   const sort = sortFromOrder(view.order_by);
   if (sort) query.sort = sort;
-  if (view.layout === 'board' && LANES.includes(view.sub_group_by as Lane))
-    query.lanes = view.sub_group_by!;
+  const lanes = view.layout === 'board' ? asLane(view.sub_group_by) : undefined;
+  if (lanes) query.lanes = lanes;
+  const group = view.layout === 'list' ? asLane(view.group_by) : undefined;
+  if (group) query.group = group;
   query.view = view.id;
   return { name: LAYOUT_ROUTES[view.layout], params: { projectKey: project.key }, query };
 }
@@ -233,8 +250,8 @@ export function useOpenView(project: MaybeRefOrGetter<Project | undefined>) {
       canonical(filterFromQuery(shown.value)) !== canonical(filterFromQuery(route.query)) ||
       sortFromOrder(view.value.order_by) !== sortFromOrder(orderFromQuery(route.query)) ||
       (view.value.layout === 'board' &&
-        (LANES.includes(view.value.sub_group_by as Lane) ? view.value.sub_group_by : undefined) !==
-          lanesFromQuery(route.query))
+        asLane(view.value.sub_group_by) !== lanesFromQuery(route.query)) ||
+      (view.value.layout === 'list' && asLane(view.value.group_by) !== groupFromQuery(route.query))
     );
   });
   return { view, views, representable, modified };

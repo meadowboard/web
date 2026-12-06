@@ -14,6 +14,8 @@ import LabelChips from './LabelChips.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
+import { laneKeys, laneName, laneOf, NO_LANE } from './lanes.ts';
+import type { Lane } from './saved-views.ts';
 
 /**
  * Items as a list grouped by status, in workflow order: a `<section>` with a heading and a
@@ -51,6 +53,12 @@ const props = defineProps<{
    * the neighbouring section.
    */
   cycles?: Cycle[];
+  /**
+   * Groups by assignee or priority instead of status: one section per value shown, then the
+   * section for items without one. Moving a row into another section, by keyboard past a
+   * section's edge or by dropping it there, gives it that section's assignee or priority.
+   */
+  groupBy?: Lane;
 }>();
 const emit = defineEmits<{ toggle: [item: Item, checked: boolean] }>();
 
@@ -67,13 +75,30 @@ interface Group {
   status?: Status;
   /** In a list grouped by cycle: the cycle, or null for "No cycle". */
   cycle?: Cycle | null;
+  /** In a list grouped by assignee or priority: the group's name. */
+  lane?: string;
   items: Item[];
 }
 
 /** The key of the "No cycle" section. */
 const NO_CYCLE = 'no-cycle';
+/** The key of the section for items without an assignee or priority. */
+const NO_LANE_KEY = 'none';
+/** The assignee or priority a lane section stands for, as an item holds it. */
+const laneValue = (group: Group) => (group.key === NO_LANE_KEY ? NO_LANE : group.key);
+
+const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivity: 'base' }));
 
 const groups = computed<Group[]>(() => {
+  const by = props.groupBy;
+  if (by) {
+    const name = (key: string) => laneName(t, by, key, props.actorById);
+    return laneKeys(props.items, by, name, collator.value).map((key) => ({
+      key: key || NO_LANE_KEY,
+      lane: name(key),
+      items: props.items.filter((item) => laneOf(item, by) === key),
+    }));
+  }
   if (props.cycles) {
     const byCycle = new Map<string, Item[]>();
     const known = new Set(props.cycles.map((cycle) => cycle.id));
@@ -106,6 +131,7 @@ const groups = computed<Group[]>(() => {
 
 /** A group's name, as its heading says it and announcements use it. */
 function groupName(group: Group | undefined): string {
+  if (group?.lane !== undefined) return group.lane;
   if (group?.cycle !== undefined) return group.cycle ? group.cycle.name : t('items.group.noCycle');
   return statusName(i18n, group?.status);
 }
@@ -174,7 +200,12 @@ async function moveBy(item: Item, step: MoveStep) {
     return;
   }
   const group = groupOf(item);
-  const move = (group && stepMove(group.items, item, step)) ?? crossMove(group, item, step);
+  const within = group && stepMove(group.items, item, step);
+  // A move within a lane section keeps the item in it.
+  const move =
+    within && group.lane !== undefined
+      ? { ...within, lane: laneValue(group) }
+      : (within ?? crossMove(group, item, step));
   if (!move) {
     announce(
       t(step === 'up' || step === 'top' ? 'items.move.atTop' : 'items.move.atBottom', {
@@ -195,12 +226,15 @@ async function moveBy(item: Item, step: MoveStep) {
  * bottom at the start of the section below. Undefined at the list's ends, or by status.
  */
 function crossMove(group: Group | undefined, item: Item, step: MoveStep): ItemMove | undefined {
-  if (!group || group.cycle === undefined || (step !== 'up' && step !== 'down')) return undefined;
+  if (!group || (step !== 'up' && step !== 'down')) return undefined;
+  if (group.cycle === undefined && group.lane === undefined) return undefined;
   const index = groups.value.indexOf(group);
   const next = groups.value[index + (step === 'up' ? -1 : 1)];
   if (!next) return undefined;
   // Ranks are the project's one order, so "first" in the project is first in any section.
   const after = step === 'up' ? (next.items.at(-1) ?? null) : null;
+  if (next.lane !== undefined)
+    return { item, statusId: item.status_id, lane: laneValue(next), after };
   return { item, statusId: item.status_id, cycleId: next.cycle?.id ?? null, after };
 }
 
@@ -217,7 +251,7 @@ function onDrop(id: string, drop: DropTarget) {
   const item = props.items.find((i) => i.id === id);
   const group = groups.value.find((g) => g.key === drop.groupKey);
   if (!item || !group || !props.move) return;
-  if (group.cycle === undefined && !group.status) return;
+  if (group.cycle === undefined && group.lane === undefined && !group.status) return;
   const others = group.items.filter((i) => i.id !== id);
   const index = drop.beforeId ? others.findIndex((i) => i.id === drop.beforeId) : others.length;
   const after = others[index - 1] ?? null;
@@ -227,9 +261,11 @@ function onDrop(id: string, drop: DropTarget) {
     if ((group.items[current - 1]?.id ?? null) === (after?.id ?? null)) return;
   }
   void props.move(
-    group.cycle === undefined
-      ? { item, statusId: group.status!.id, after }
-      : { item, statusId: item.status_id, cycleId: group.cycle?.id ?? null, after },
+    group.lane !== undefined
+      ? { item, statusId: item.status_id, lane: laneValue(group), after }
+      : group.cycle === undefined
+        ? { item, statusId: group.status!.id, after }
+        : { item, statusId: item.status_id, cycleId: group.cycle?.id ?? null, after },
   );
 }
 
@@ -338,7 +374,20 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           @click="toggleGroup(group.key)"
         >
           <MbIcon name="chevron-end" class="group-chevron" />
-          <MbIcon v-if="group.cycle" name="cycle" class="group-icon" />
+          <template v-if="group.lane !== undefined">
+            <PriorityMark
+              v-if="groupBy === 'priority'"
+              class="group-icon"
+              :priority="Number(laneValue(group)) || 0"
+            />
+            <ActorAvatar
+              v-else-if="laneValue(group) && actorById.get(laneValue(group))"
+              :actor="actorById.get(laneValue(group))!"
+              size="sm"
+            />
+            <span v-else class="group-icon unassigned" aria-hidden="true"></span>
+          </template>
+          <MbIcon v-else-if="group.cycle" name="cycle" class="group-icon" />
           <span
             v-else-if="group.cycle === null"
             class="group-icon no-cycle"
@@ -820,6 +869,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 .more-labels {
   color: var(--mb-color-text-subtle);
   font-size: var(--mb-font-size-xs);
+}
+
+.group-icon.unassigned {
+  display: inline-block;
+  box-sizing: border-box;
 }
 
 .unassigned {
