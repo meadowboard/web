@@ -20,7 +20,10 @@ const GROUPS: { id: string; label: string; pages: Page[] }[] = [
   {
     id: 'workspace',
     label: 'workspace.group.workspace',
-    pages: [{ name: 'fields', label: 'fields.heading' }],
+    pages: [
+      { name: 'fields', label: 'fields.heading' },
+      { name: 'general', label: 'general.heading' },
+    ],
   },
   {
     id: 'people',
