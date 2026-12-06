@@ -106,6 +106,12 @@ export interface Item extends LocalRecord {
   due_on?: string | null;
   /** Estimated size in the project's own units (0–1000). */
   estimate?: number | null;
+  /**
+   * A confidential item, or one under an embargo that has not passed, is restricted: only
+   * owners, admins, its creator, its assignee and people given access see it.
+   */
+  confidential?: boolean;
+  embargo_until?: string | null;
   created_at?: string;
   updated_at?: string;
   created_by_actor_id?: string | null;

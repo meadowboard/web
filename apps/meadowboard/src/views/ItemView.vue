@@ -286,6 +286,57 @@ async function setEstimate(event: Event) {
   announce(estimate === null ? t('item.estimateCleared') : t('item.estimateSet', { estimate }));
 }
 
+/** The embargo as a `datetime-local` value, in the device's time zone. */
+const embargoInput = computed(() => {
+  const at = item.value?.embargo_until;
+  if (!at) return '';
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+});
+/** An embargo that has not passed yet, by this device's clock. */
+const embargoed = computed(() => {
+  const at = item.value?.embargo_until;
+  return Boolean(at && new Date(at).getTime() > Date.now());
+});
+
+async function setConfidentiality(confidential: boolean, embargoUntil: string | null) {
+  const current = item.value;
+  if (!current) return;
+  if (
+    Boolean(current.confidential) === confidential &&
+    (current.embargo_until ?? null) === embargoUntil
+  )
+    return;
+  await engine.mutate(
+    'setConfidential',
+    { item_id: current.id, confidential, embargo_until: embargoUntil },
+    base(),
+  );
+}
+
+async function toggleConfidential(event: Event) {
+  const confidential = (event.target as HTMLInputElement).checked;
+  await setConfidentiality(confidential, item.value?.embargo_until ?? null);
+  announce(t(confidential ? 'item.confidentialSet' : 'item.confidentialCleared'));
+}
+
+async function setEmbargo(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const value = input.value;
+  const date = value ? new Date(value) : null;
+  if (date && Number.isNaN(date.getTime())) return;
+  const embargoUntil = date ? date.toISOString() : null;
+  if (embargoUntil && item.value?.embargo_until && embargoInput.value === value) return;
+  await setConfidentiality(Boolean(item.value?.confidential), embargoUntil);
+  announce(
+    embargoUntil
+      ? t('item.embargoSet', { date: formatTime(embargoUntil) })
+      : t('item.embargoCleared'),
+  );
+}
+
 async function setPriority(event: Event) {
   const priority = Number((event.target as HTMLSelectElement).value);
   if (!item.value || priority === (item.value.priority ?? 0)) return;
@@ -317,6 +368,13 @@ async function setPriority(event: Event) {
     <h1 tabindex="-1">{{ item.title }}</h1>
     <BlockedNote class="blocked-note" :blockers="blockersOf(item)" />
     <p v-if="archived" class="archived-note">{{ t('item.archivedNote') }}</p>
+    <p v-if="item.confidential || embargoed" class="restricted-note">
+      {{
+        item.confidential
+          ? t('item.restrictedNote.confidential')
+          : t('item.restrictedNote.embargoed', { date: formatTime(item.embargo_until!) })
+      }}
+    </p>
 
     <div class="layout">
       <div class="main-column">
@@ -522,6 +580,33 @@ async function setPriority(event: Event) {
             </label>
           </div>
         </fieldset>
+        <fieldset class="visibility">
+          <legend>{{ t('item.field.visibility') }}</legend>
+          <div class="choice">
+            <input
+              :id="`${id}-confidential`"
+              type="checkbox"
+              :checked="Boolean(item.confidential)"
+              :disabled="archived"
+              :aria-describedby="`${id}-confidential-help`"
+              @change="toggleConfidential"
+            />
+            <label :for="`${id}-confidential`">{{ t('item.field.confidential') }}</label>
+          </div>
+          <p :id="`${id}-confidential-help`" class="help">{{ t('item.confidentialHelp') }}</p>
+          <div class="field">
+            <label :for="`${id}-embargo`">{{ t('item.field.embargo') }}</label>
+            <p :id="`${id}-embargo-help`" class="help">{{ t('item.embargoHelp') }}</p>
+            <input
+              :id="`${id}-embargo`"
+              type="datetime-local"
+              :value="embargoInput"
+              :disabled="archived"
+              :aria-describedby="`${id}-embargo-help`"
+              @change="setEmbargo"
+            />
+          </div>
+        </fieldset>
         <dl v-if="history" class="history">
           <div>
             <dt>{{ t('item.history.created') }}</dt>
@@ -574,7 +659,8 @@ async function setPriority(event: Event) {
   margin-block: calc(-1 * var(--mb-space-2)) var(--mb-space-4);
 }
 
-.archived-note {
+.archived-note,
+.restricted-note {
   margin-block: 0 var(--mb-space-4);
   color: var(--mb-color-text-muted);
 }
@@ -716,7 +802,8 @@ h1 {
   line-height: 1.6;
 }
 
-.label-choices {
+.label-choices,
+.visibility {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -724,7 +811,8 @@ h1 {
   border: 0;
 }
 
-.label-choices legend {
+.label-choices legend,
+.visibility legend {
   margin-block-end: var(--mb-space-1);
   padding: 0;
   font-size: var(--mb-font-size-sm);

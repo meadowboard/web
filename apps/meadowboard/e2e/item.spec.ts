@@ -507,3 +507,26 @@ test('the sub-items show how many are done', async ({ page }) => {
   await expect(hierarchy).toContainText('1 of 2 done');
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: make an item confidential and put it under embargo', async ({ page }) => {
+  await openItem(page);
+  const confidential = page.getByRole('checkbox', { name: 'Confidential' });
+  await confidential.focus();
+  await page.keyboard.press('Space');
+  await expect(confidential).toBeChecked();
+  await expect(page.getByRole('status')).toHaveText('The item is now confidential.');
+  await expect(page.getByText('This item is confidential.')).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('status')).toHaveText('The item is no longer confidential.');
+  const embargo = page.getByLabel('Embargo until');
+  await embargo.fill('2099-03-01T09:30');
+  await embargo.press('Tab');
+  await expect(page.getByRole('status')).toHaveText(/^The item is under embargo until /);
+  await expect(page.getByText(/This item is under embargo until/)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByLabel('Embargo until')).toHaveValue('2099-03-01T09:30');
+  await expect(page.getByRole('checkbox', { name: 'Confidential' })).not.toBeChecked();
+});
