@@ -136,6 +136,8 @@ describe('BridgeHost', () => {
       port.postMessage(envelope({ type: 'ready' }));
     }
     await tick();
+    // A port delivers its messages asynchronously, later than a fixed delay on a busy machine.
+    for (let waited = 0; port && !host.ready && waited < 100; waited++) await tick();
   }
 
   let nextId = 0;
@@ -143,6 +145,8 @@ describe('BridgeHost', () => {
     const id = `r${++nextId}`;
     port!.postMessage(envelope({ type: 'request', id, method, ...(params ? { params } : {}) }));
     await tick();
+    for (let waited = 0; !received.some((m) => m.reply_to === id) && waited < 100; waited++)
+      await tick();
     return received.find((m) => m.reply_to === id);
   }
 
