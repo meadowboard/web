@@ -115,12 +115,55 @@ export function hideFromColumns(shown: readonly string[]): string {
   return TABLE_PROPERTIES.filter((p) => !known.includes(p)).join(',');
 }
 
-/** The properties a view saves: the table's shown columns, and none for other layouts. */
+/** The item properties a list row can show besides its title (a view's `properties`). */
+export const LIST_PROPERTIES = [
+  'priority',
+  'key',
+  'status',
+  'labels',
+  'due_on',
+  'estimate',
+  'assignee',
+] as const;
+export type ListProperty = (typeof LIST_PROPERTIES)[number];
+/** What a list row shows unless the URL or the view says otherwise. */
+export const DEFAULT_LIST_PROPERTIES: readonly ListProperty[] = [
+  'priority',
+  'key',
+  'status',
+  'labels',
+  'assignee',
+];
+
+const knownList = (values: readonly string[]) =>
+  LIST_PROPERTIES.filter((property) => values.includes(property));
+
+/** The properties list rows show: the URL's `show`, or the default ones. At least one stays. */
+export function listPropertiesFromQuery(query: LocationQuery): ListProperty[] {
+  const value = query.show;
+  const show = Array.isArray(value) ? value[0] : value;
+  if (typeof show !== 'string') return [...DEFAULT_LIST_PROPERTIES];
+  const shown = knownList(show.split(','));
+  return shown.length > 0 ? shown : [...DEFAULT_LIST_PROPERTIES];
+}
+
+/** The URL's `show` for the properties list rows show: empty for the default ones. */
+export function showFromProperties(properties: readonly string[]): string {
+  const shown = knownList(properties);
+  const isDefault =
+    shown.length === DEFAULT_LIST_PROPERTIES.length &&
+    DEFAULT_LIST_PROPERTIES.every((property) => shown.includes(property));
+  return shown.length === 0 || isDefault || isServerDefault(properties) ? '' : shown.join(',');
+}
+
+/** The properties a view saves: the table's columns or the list's row properties. */
 export function propertiesFromQuery(
   layout: ViewLayout,
   query: LocationQuery,
-): { properties?: TableProperty[] } {
-  return layout === 'table' ? { properties: tableColumnsFromQuery(query) } : {};
+): { properties?: string[] } {
+  if (layout === 'table') return { properties: tableColumnsFromQuery(query) };
+  if (layout === 'list') return { properties: listPropertiesFromQuery(query) };
+  return {};
 }
 
 /** A saved field name as a known lane, if it is one. */
@@ -256,6 +299,8 @@ export function viewLocation(view: SavedView, project: Project) {
   if (group) query.group = group;
   const hide = view.layout === 'table' ? hideFromColumns(view.properties ?? []) : '';
   if (hide) query.hide = hide;
+  const show = view.layout === 'list' ? showFromProperties(view.properties ?? []) : '';
+  if (show) query.show = show;
   query.view = view.id;
   return { name: LAYOUT_ROUTES[view.layout], params: { projectKey: project.key }, query };
 }
@@ -305,7 +350,9 @@ export function useOpenView(project: MaybeRefOrGetter<Project | undefined>) {
       (view.value.layout === 'board' &&
         asLane(view.value.sub_group_by) !== lanesFromQuery(route.query)) ||
       (view.value.layout === 'list' &&
-        asLane(view.value.group_by) !== groupFromQuery(route.query)) ||
+        (asLane(view.value.group_by) !== groupFromQuery(route.query) ||
+          showFromProperties(view.value.properties ?? []) !==
+            showFromProperties(listPropertiesFromQuery(route.query)))) ||
       (view.value.layout === 'table' &&
         hideFromColumns(view.value.properties ?? []) !==
           hideFromColumns(tableColumnsFromQuery(route.query)))

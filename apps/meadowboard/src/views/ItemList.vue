@@ -15,7 +15,9 @@ import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
 import { laneKeys, laneName, laneOf, NO_LANE } from './lanes.ts';
-import type { Lane } from './saved-views.ts';
+import { DEFAULT_LIST_PROPERTIES, type Lane, type ListProperty } from './saved-views.ts';
+import { formatDay } from './releases.ts';
+import { formattingLocale } from '../i18n/locales.ts';
 
 /**
  * Items as a list grouped by status, in workflow order: a `<section>` with a heading and a
@@ -59,6 +61,8 @@ const props = defineProps<{
    * section's edge or by dropping it there, gives it that section's assignee or priority.
    */
   groupBy?: Lane;
+  /** The properties each row shows besides its title; the default ones when not given. */
+  properties?: readonly ListProperty[];
 }>();
 const emit = defineEmits<{ toggle: [item: Item, checked: boolean] }>();
 
@@ -88,6 +92,16 @@ const NO_LANE_KEY = 'none';
 const laneValue = (group: Group) => (group.key === NO_LANE_KEY ? NO_LANE : group.key);
 
 const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivity: 'base' }));
+const shown = computed(() => new Set(props.properties ?? DEFAULT_LIST_PROPERTIES));
+const shows = (property: ListProperty) => shown.value.has(property);
+
+/** Today's date on this device, to mark open items that are past their due date. */
+const today = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+const overdue = (item: Item) => Boolean(item.due_on && item.due_on < today() && !closed(item));
+const numberFormat = computed(() => new Intl.NumberFormat(formattingLocale(i18n.locale.value)));
 
 const groups = computed<Group[]>(() => {
   const by = props.groupBy;
@@ -442,15 +456,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
               @change="emit('toggle', item, ($event.target as HTMLInputElement).checked)"
             />
           </span>
-          <span class="slot priority">
+          <span v-if="shows('priority')" class="slot priority">
             <PriorityMark :priority="item.priority ?? 0" />
             <span class="mb-visually-hidden">{{
               t('items.priority', { priority: String(item.priority ?? 0) })
             }}</span>
           </span>
-          <span v-if="reference(item)" class="reference" translate="no">{{ reference(item) }}</span>
-          <span v-else class="reference pending">{{ t('items.numberPending') }}</span>
-          <span class="slot status">
+          <template v-if="shows('key')">
+            <span v-if="reference(item)" class="reference" translate="no">{{
+              reference(item)
+            }}</span>
+            <span v-else class="reference pending">{{ t('items.numberPending') }}</span>
+          </template>
+          <span v-if="shows('status')" class="slot status">
             <StatusGlyph :category="statusOf(item)?.category ?? ''" />
             <span class="mb-visually-hidden">{{ statusName(i18n, statusOf(item)) }}</span>
           </span>
@@ -462,10 +480,31 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           >
           <span class="trailing">
             <BlockedNote :blockers="blockersOf(item)" />
-            <span v-if="labelsOf(item).length > 0" class="labels">
+            <span v-if="shows('labels') && labelsOf(item).length > 0" class="labels">
               <LabelChips :labels="labelsOf(item)" />
               <span v-if="labelsOf(item).length > 2" class="more-labels" aria-hidden="true">{{
                 t('items.labels.more', { count: labelsOf(item).length - 2 })
+              }}</span>
+            </span>
+            <span
+              v-if="shows('due_on') && item.due_on"
+              class="due"
+              :class="{ overdue: overdue(item) }"
+            >
+              <MbIcon v-if="overdue(item)" name="alert" />
+              <span class="mb-visually-hidden">{{
+                t(overdue(item) ? 'items.row.overdue' : 'items.row.due', {
+                  date: formatDay(i18n, item.due_on),
+                })
+              }}</span>
+              <time :datetime="item.due_on" aria-hidden="true">{{
+                formatDay(i18n, item.due_on)
+              }}</time>
+            </span>
+            <span v-if="shows('estimate') && item.estimate != null" class="estimate">
+              <span aria-hidden="true">{{ numberFormat.format(item.estimate) }}</span>
+              <span class="mb-visually-hidden">{{
+                t('items.row.estimate', { estimate: item.estimate })
               }}</span>
             </span>
             <MbMenuButton
@@ -481,7 +520,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
                 t('items.row.more', { item: reference(item) ?? item.title })
               }}</span>
             </MbMenuButton>
-            <span class="slot assignee">
+            <span v-if="shows('assignee')" class="slot assignee">
               <ActorAvatar v-if="assignee(item)" :actor="assignee(item)!" size="sm" />
               <span v-else class="unassigned" aria-hidden="true"></span>
               <span class="mb-visually-hidden">{{
@@ -869,6 +908,34 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 .more-labels {
   color: var(--mb-color-text-subtle);
   font-size: var(--mb-font-size-xs);
+}
+
+.due,
+.estimate {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mb-space-1);
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  --mb-icon-size: 0.875rem;
+}
+
+.estimate {
+  min-inline-size: 1.5rem;
+  justify-content: center;
+  padding-inline: var(--mb-space-1);
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-pill);
+}
+
+/* Overdue shows as an icon and its words, not colour alone. */
+.due.overdue {
+  color: var(--mb-color-danger);
+  font-weight: 600;
 }
 
 .group-icon.unassigned {

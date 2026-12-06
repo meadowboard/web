@@ -196,6 +196,7 @@ describe('list filters', () => {
       ['Group by', ['By status', 'By assignee', 'By priority']],
       ['Order by', ['Manual order', 'ID', 'Title', 'Assignee', 'Priority']],
       ['Direction', ['Ascending', 'Descending']],
+      ['Show', ['Priority', 'ID', 'Status', 'Labels', 'Due', 'Estimate', 'Assignee']],
     ]);
     await wrapper.get('.display-menu button').trigger('click');
 
