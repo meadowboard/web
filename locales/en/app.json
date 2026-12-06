@@ -2042,5 +2042,13 @@
   "setup.preview": "Preview changes",
   "setup.sendForReview": "Send for review",
   "setup.submitFailed": "The draft couldn’t be created. Check your connection and try again.",
-  "setup.changeAnswers": "Change answers"
+  "setup.changeAnswers": "Change answers",
+  "automations.menu.runAsMe": "Run as me",
+  "automations.turnedOn": "Turned on {name}.",
+  "automations.turnedOff": "Turned off {name}.",
+  "automations.turnedOnTakenOver": "Turned on {name}. It now runs for you.",
+  "automations.turnedOffTakenOver": "Turned off {name}. It now runs for you.",
+  "automations.tookOver": "{name} now runs for you.",
+  "automations.updateFailed": "The automation couldn’t be changed.",
+  "automations.failure.turnOn": "Turn on"
 }

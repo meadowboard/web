@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbIcon, MbMenuButton, toast } from '@meadowboard/ui';
+import {
+  announce,
+  MbButton,
+  MbDialog,
+  MbIcon,
+  MbMenuButton,
+  MbSwitch,
+  toast,
+} from '@meadowboard/ui';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
@@ -167,10 +175,62 @@ function onSaved(name: string) {
   announce(t(editing.value ? 'automations.saved' : 'automations.created', { name }));
   void load();
 }
-const menu = () => [
+const myId = computed(() => me.value?.actor.id);
+const menu = (automation: Automation) => [
   { id: 'edit', label: t('automations.menu.edit') },
+  ...(automation.run_as_actor_id !== myId.value
+    ? [{ id: 'runAsMe', label: t('automations.menu.runAsMe') }]
+    : []),
   { id: 'delete', label: t('automations.menu.delete') },
 ];
+
+/** Switches waiting for the server, by automation id, with the state asked for. */
+const switching = ref(new Map<string, boolean>());
+const enabledOf = (automation: Automation) =>
+  switching.value.get(automation.id) ?? automation.enabled;
+
+function failedText(answer: Awaited<ReturnType<typeof submitMutation>>, fallback: string) {
+  const reason = answer.kind === 'rejected' || answer.kind === 'conflict' ? answer.reasonKey : '';
+  return (
+    (answer.kind === 'rejected' && answer.title) ||
+    (i18n.has(`reason.${reason}`) ? t(`reason.${reason}`) : t(fallback))
+  );
+}
+
+/**
+ * Every applied update makes the rule run for whoever applied it, so changing someone else's
+ * rule says so.
+ */
+async function update(automation: Automation, fields: { enabled?: boolean }) {
+  if (switching.value.has(automation.id)) return;
+  const takesOver = automation.run_as_actor_id !== myId.value;
+  if (fields.enabled !== undefined) switching.value.set(automation.id, fields.enabled);
+  const answer = await submitMutation('updateAutomation', {
+    automation_id: automation.id,
+    fields,
+  });
+  switching.value.delete(automation.id);
+  if (answer.kind === 'applied' || answer.kind === 'proposed') {
+    if (fields.enabled !== undefined) automation.enabled = fields.enabled;
+    if (takesOver && myId.value) automation.run_as_actor_id = myId.value;
+    if (fields.enabled) automation.disabled_reason = null;
+    const key =
+      fields.enabled === undefined
+        ? 'automations.tookOver'
+        : fields.enabled
+          ? takesOver
+            ? 'automations.turnedOnTakenOver'
+            : 'automations.turnedOn'
+          : takesOver
+            ? 'automations.turnedOffTakenOver'
+            : 'automations.turnedOff';
+    announce(t(key, { name: automation.name }));
+    void load();
+    return;
+  }
+  toast(failedText(answer, 'automations.updateFailed'), { kind: 'error' });
+}
+const toggle = (automation: Automation, enabled: boolean) => void update(automation, { enabled });
 const deleting = ref<Automation>();
 const deleteOpen = ref(false);
 const deleteBusy = ref(false);
@@ -178,6 +238,8 @@ function onMenu(automation: Automation, action: string) {
   if (action === 'edit') {
     editing.value = automation;
     dialogOpen.value = true;
+  } else if (action === 'runAsMe') {
+    void update(automation, {});
   } else if (action === 'delete') {
     deleting.value = automation;
     deleteOpen.value = true;
@@ -195,13 +257,9 @@ async function confirmDelete() {
     void load();
     return;
   }
-  const reason = answer.kind === 'rejected' || answer.kind === 'conflict' ? answer.reasonKey : '';
-  toast(
-    (answer.kind === 'rejected' && answer.title) ||
-      (i18n.has(`reason.${reason}`) ? t(`reason.${reason}`) : t('automations.deleteFailed')),
-    { kind: 'error' },
-  );
+  toast(failedText(answer, 'automations.deleteFailed'), { kind: 'error' });
 }
+
 /** New automations start in the project the page is narrowed to. */
 const newScope = computed(() => onlyProject.value?.id ?? null);
 </script>
@@ -244,7 +302,16 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
         >
           <div class="top">
             <h3 class="name" translate="no">{{ automation.name }}</h3>
-            <span class="state" :class="{ on: automation.enabled }">{{
+            <MbSwitch
+              v-if="canEdit"
+              class="state"
+              :model-value="enabledOf(automation)"
+              :label="automation.name"
+              label-hidden
+              :state-labels="{ on: t('automations.state.on'), off: t('automations.state.off') }"
+              @update:model-value="toggle(automation, $event)"
+            />
+            <span v-else class="state" :class="{ on: automation.enabled }">{{
               t(automation.enabled ? 'automations.state.on' : 'automations.state.off')
             }}</span>
             <MbMenuButton
@@ -252,7 +319,7 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
               class="menu"
               variant="quiet"
               align="end"
-              :items="menu()"
+              :items="menu(automation)"
               @select="onMenu(automation, $event)"
             >
               <MbIcon name="more" />
@@ -292,6 +359,17 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
                 when(automation.last_failure.at)
               }}</time>
             </p>
+            <MbButton
+              v-if="canEdit && automation.disabled_reason === 'failing' && !automation.enabled"
+              variant="secondary"
+              size="sm"
+              class="turn-on"
+              @click="toggle(automation, true)"
+              >{{ t('automations.failure.turnOn')
+              }}<span class="mb-visually-hidden" translate="no">{{
+                ` ${automation.name}`
+              }}</span></MbButton
+            >
           </div>
         </li>
       </ul>
@@ -467,6 +545,10 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
 
 .failure p {
   margin: 0;
+}
+
+.turn-on {
+  margin-block-start: var(--mb-space-2);
 }
 
 .turned-off {

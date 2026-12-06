@@ -5,6 +5,7 @@ import { expectNoAxeViolations, THEMES } from './fixtures.ts';
 test.use({ serviceWorkers: 'block' });
 
 const JANA = { id: '01938a00-0000-7000-8000-0000000000a1', kind: 'human', display_name: 'Jana' };
+const PETR = { id: '01938a00-0000-7000-8000-0000000000a2', kind: 'human', display_name: 'Petr' };
 const PROJECT = { id: '01938a00-0000-7000-8000-000000000201', key: 'SUP', name: 'Support' };
 const WAITING = '01938a00-0000-7000-8000-000000000301';
 const CUSTOMER = '01938a00-0000-7000-8000-000000000302';
@@ -35,6 +36,7 @@ const AUTOMATIONS = [
     project_id: null,
     name: 'Flag old work',
     enabled: false,
+    run_as_actor_id: PETR.id,
     trigger: {
       event: 'item.updated',
       filter: { not: { field: 'due_on', op: 'is_set' } },
@@ -100,6 +102,12 @@ async function fakeServer(
             id: automation_id as string,
           } as (typeof config.automations)[number]);
         }
+        if (body.name === 'updateAutomation') {
+          const automation = config.automations.find((a) => a.id === body.args.automation_id)!;
+          Object.assign(automation, body.args.fields, { run_as_actor_id: JANA.id });
+          if ((body.args.fields as { enabled?: boolean }).enabled)
+            Object.assign(automation, { disabled_reason: null });
+        }
         if (body.name === 'deleteAutomation')
           config.automations = config.automations.filter((a) => a.id !== body.args.automation_id);
         return route.fulfill(json(200, { status: 'applied', seq: 2 }));
@@ -125,7 +133,7 @@ async function fakeServer(
             item_links: [],
             comments: [],
             attachments: [],
-            actors: [JANA],
+            actors: [JANA, PETR],
             fields: [],
           }),
         );
@@ -245,7 +253,7 @@ test('keyboard only: delete a rule', async ({ page }) => {
   await openAutomations(page);
   await page.getByRole('button', { name: 'Options for Flag old work' }).focus();
   await page.keyboard.press('Enter');
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
   await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeFocused();
   await page.keyboard.press('Enter');
   const confirm = page.getByRole('dialog', { name: 'Delete automation ‘Flag old work’?' });
@@ -254,6 +262,57 @@ test('keyboard only: delete a rule', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 3, name: 'Flag old work' })).toHaveCount(0);
   expect(mutations.map((m) => m.name)).toEqual(['deleteAutomation']);
+});
+
+test('keyboard only: switch a rule off and on', async ({ page }) => {
+  const mutations = await fakeServer(page, { role: 'admin' });
+  await openAutomations(page);
+  const reopen = page.getByRole('switch', { name: 'Reopen on reply' });
+  await expect(reopen).toBeChecked();
+  await reopen.focus();
+  await page.keyboard.press('Space');
+  await expect(reopen).not.toBeChecked();
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText('Turned off Reopen on reply.');
+  await expect(reopen).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(reopen).toBeChecked();
+  expect(mutations.map((m) => m.args)).toEqual([
+    { automation_id: AUTOMATIONS[0]!.id, fields: { enabled: false } },
+    { automation_id: AUTOMATIONS[0]!.id, fields: { enabled: true } },
+  ]);
+});
+
+test('turning on someone else’s failing rule makes it run for you', async ({ page }) => {
+  const mutations = await fakeServer(page, { role: 'admin' });
+  await openAutomations(page);
+  const failing = page.locator('.rule', { hasText: 'Flag old work' });
+  await expect(failing).toContainText('Runs for Petr');
+  await failing.getByRole('button', { name: 'Turn on Flag old work' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText(
+    'Turned on Flag old work. It now runs for you.',
+  );
+  await expect(failing).toContainText('Runs for Jana');
+  await expect(page.getByRole('switch', { name: 'Flag old work' })).toBeChecked();
+  expect(mutations[0]!.args).toEqual({
+    automation_id: AUTOMATIONS[1]!.id,
+    fields: { enabled: true },
+  });
+});
+
+test('keyboard only: take over a rule with Run as me', async ({ page }) => {
+  const mutations = await fakeServer(page, { role: 'owner' });
+  await openAutomations(page);
+  await expect(page.getByRole('button', { name: 'Options for Reopen on reply' })).toBeVisible();
+  await page.getByRole('button', { name: 'Options for Flag old work' }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: 'Run as me' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText(
+    'Flag old work now runs for you.',
+  );
+  expect(mutations[0]!.args).toEqual({ automation_id: AUTOMATIONS[1]!.id, fields: {} });
 });
 
 test('a server error about an action lands on its row', async ({ page }) => {
