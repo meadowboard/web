@@ -9,6 +9,7 @@ import {
 } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
+import { useOpenChanges } from './changes/open-changes.ts';
 import { useAccount } from './connection/account.ts';
 import { loadMessages, useI18n } from './i18n/index.ts';
 import { preferredLocale, syncPreferences, usePreferences } from './preferences.ts';
@@ -59,11 +60,13 @@ const route = useRoute();
 const account = useAccount();
 trackRecent(route);
 const { unread } = useInbox();
+const openChanges = useOpenChanges(() => Boolean(account));
 // The sidebar marks the section and project the current page belongs to, even on nested pages
 // such as an item or the board.
 const currentProject = computed(() => route.params.projectKey);
 const inProjects = computed(() => route.path.startsWith('/projects'));
 const inTeams = computed(() => route.path.startsWith('/teams'));
+const inChanges = computed(() => route.path.startsWith('/changes'));
 const inPeople = computed(() => /^\/team(\/|$)/.test(route.path));
 const WORKSPACE_PAGES = new Set([
   'members',
@@ -370,6 +373,18 @@ useRouter().afterEach(async (to, from) => {
               <RouterLink :to="{ name: 'team' }" :class="{ 'is-current': inPeople }">
                 <MbIcon name="people" />
                 {{ t('team.heading') }}
+              </RouterLink>
+            </li>
+            <li v-if="openChanges.visible.value">
+              <RouterLink :to="{ name: 'changes' }" :class="{ 'is-current': inChanges }">
+                <MbIcon name="review" />
+                {{ t('changes.heading') }}
+                <template v-if="openChanges.waiting.value > 0">
+                  <span class="nav-count" aria-hidden="true">{{ openChanges.waiting.value }}</span>
+                  <span class="mb-visually-hidden">{{
+                    t('nav.waitingChanges', { count: openChanges.waiting.value })
+                  }}</span>
+                </template>
               </RouterLink>
             </li>
             <li v-if="account">
