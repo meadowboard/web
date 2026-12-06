@@ -16,6 +16,13 @@ const field = (id: string, key: string, name: string, position: number) => ({
   archived_at: null,
   version: 1,
 });
+const PROJECT = {
+  id: '01938a00-0000-7000-8000-000000000201',
+  key: 'WEB',
+  name: 'Website',
+  visibility: 'workspace',
+  archived_at: null,
+};
 const CUSTOMER = field('01938a00-0000-7000-8000-000000000f01', 'customer', 'Customer', 0);
 const BUDGET = {
   ...field('01938a00-0000-7000-8000-000000000f02', 'budget', 'Budget', 10),
@@ -98,7 +105,7 @@ async function fakeServer(page: Page, role: 'owner' | 'member' = 'owner') {
         return route.fulfill(
           json(200, {
             seq: 1,
-            projects: [],
+            projects: [PROJECT],
             statuses: [],
             labels: [],
             cycles: [],
@@ -127,6 +134,9 @@ async function fakeServer(page: Page, role: 'owner' | 'member' = 'owner') {
   });
   return mutations;
 }
+
+const projectRows = (page: Page) =>
+  page.getByRole('list', { name: 'Project fields' }).getByRole('listitem');
 
 const rows = (page: Page) => page.getByRole('list', { name: 'Fields' }).getByRole('listitem');
 
@@ -204,6 +214,31 @@ test('keyboard only: reorder with Alt+Down, then archive and undo', async ({ pag
   await expect(page.getByText('Archived fields (1)')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(rows(page)).toHaveCount(2);
+});
+
+test("keyboard only: add a field to a project's settings", async ({ page }) => {
+  const mutations = await fakeServer(page, 'member');
+  await page.goto('/projects/WEB/settings');
+  const section = page.getByRole('region', { name: 'Fields' });
+  await expect(
+    section.getByRole('list', { name: 'From the workspace' }).getByRole('listitem'),
+  ).toHaveCount(2);
+  await expect(section.getByText('No fields yet')).toBeVisible();
+  await section.getByRole('button', { name: 'New field' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New field' });
+  await page.keyboard.type('Customer');
+  await expect(dialog.getByText('Another field already uses the key customer.')).toBeVisible();
+  await dialog.getByLabel('Name').fill('Contract');
+  await dialog.getByRole('button', { name: 'Create field' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(projectRows(page)).toHaveCount(1);
+  expect(mutations[0]).toMatchObject({
+    name: 'createField',
+    args: { project_id: PROJECT.id, key: 'contract', name: 'Contract', type: 'text' },
+  });
+  await expectNoAxeViolations(page);
 });
 
 test('members see the fields without changing them', async ({ page }) => {

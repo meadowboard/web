@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId, watch } from 'vue';
+import ProjectFields from '../fields/ProjectFields.vue';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Label, type Project, type Team } from '../workspace/index.ts';
@@ -219,6 +220,7 @@ async function deleteLabel() {
         </li>
       </ul>
     </section>
+    <ProjectFields :project="project" :read-only="archived" />
     <ProjectCycles :project="project" :read-only="archived" />
     <section ref="archiveSection" class="archive" aria-labelledby="settings-archive">
       <h2 id="settings-archive">{{ t('settings.archive.heading') }}</h2>

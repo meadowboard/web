@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { announce, MbButton, MbIcon, MbMenuButton, toast, type MenuItem } from '@meadowboard/ui';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 import type { Field } from '../connection/config.ts';
 import { submitMutation } from '../connection/mutation.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -26,6 +26,17 @@ const active = computed(() => scope.value.filter((f) => !f.archived_at));
 const archived = computed(() => scope.value.filter((f) => f.archived_at));
 const full = computed(() => scope.value.length >= SCOPE_MAX);
 const canChange = computed(() => props.canEdit && online.value);
+const unavailableId = useId();
+/** Message keys that differ between the workspace's fields and a project's. */
+const text = computed(() =>
+  props.projectId === null
+    ? { readOnly: 'fields.readOnly', empty: 'fields.empty.body', list: 'fields.listLabel' }
+    : {
+        readOnly: 'fields.project.readOnly',
+        empty: 'fields.project.empty',
+        list: 'fields.project.listLabel',
+      },
+);
 
 /** Items per option id, so options in use can't be removed. */
 const usage = computed(() => {
@@ -160,22 +171,22 @@ const TYPE_ICONS: Record<
         v-if="canEdit"
         variant="secondary"
         :unavailable="full || !online"
-        :aria-describedby="full || !online ? 'fields-unavailable' : undefined"
+        :aria-describedby="full || !online ? unavailableId : undefined"
         @click="create"
       >
         {{ t('fields.new') }}
       </MbButton>
-      <p v-if="canEdit && (full || !online)" id="fields-unavailable" class="hint">
+      <p v-if="canEdit && (full || !online)" :id="unavailableId" class="hint">
         {{ full ? t('fields.full', { max: SCOPE_MAX }) : t('fields.offline') }}
       </p>
-      <p v-if="!canEdit" class="hint">{{ t('fields.readOnly') }}</p>
+      <p v-if="!canEdit" class="hint">{{ t(text.readOnly) }}</p>
     </div>
 
     <div v-if="active.length === 0" class="empty">
       <p class="empty-title">{{ t('fields.empty.title') }}</p>
-      <p>{{ t('fields.empty.body') }}</p>
+      <p>{{ t(text.empty) }}</p>
     </div>
-    <ul v-else ref="list" class="rows" :aria-label="t('fields.listLabel')">
+    <ul v-else ref="list" class="rows" :aria-label="t(text.list)">
       <li
         v-for="(field, index) in active"
         :key="field.id"
