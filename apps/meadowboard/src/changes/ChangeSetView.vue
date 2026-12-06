@@ -7,7 +7,7 @@ import {
   toast,
   type DiffListLabels,
 } from '@meadowboard/ui';
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import {
   applyChangeSet,
@@ -232,6 +232,48 @@ const risks = computed(() => {
 });
 const confirmingApply = ref(false);
 const confirmingDiscard = ref(false);
+
+/**
+ * Single-key shortcuts on the page: J and K move between changes, R checks again, and A and D
+ * apply and discard. A key pressed by accident must not change the workspace, so A and D
+ * always ask first.
+ */
+function onKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
+    return;
+  if (confirmingApply.value || confirmingDiscard.value) return;
+  const s = set.value;
+  if (!s) return;
+  const key = event.key.toLowerCase();
+  if (key === 'j' || key === 'k') {
+    const subjects = [...document.querySelectorAll<HTMLElement>('.change-set .subject')];
+    if (subjects.length === 0) return;
+    const current = subjects.findIndex((el) =>
+      el.closest('.mb-diff__entry')?.contains(document.activeElement),
+    );
+    const next =
+      current === -1
+        ? key === 'j'
+          ? 0
+          : subjects.length - 1
+        : Math.max(0, Math.min(subjects.length - 1, current + (key === 'j' ? 1 : -1)));
+    event.preventDefault();
+    subjects[next]!.focus();
+  } else if (key === 'r' && s.status === 'open' && !previewing.value) {
+    event.preventDefault();
+    void runPreview();
+  } else if (key === 'a' && s.status === 'open' && canApply.value && ready.value) {
+    event.preventDefault();
+    confirmingApply.value = true;
+  } else if (key === 'd' && canDiscard.value && !busy.value) {
+    event.preventDefault();
+    confirmingDiscard.value = true;
+  }
+}
+onMounted(() => document.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 
 function requestApply() {
   if (!ready.value) return;
@@ -488,6 +530,7 @@ const byline = computed(() => {
           <MbButton
             v-if="canDiscard"
             variant="secondary"
+            aria-keyshortcuts="D"
             :busy="busy === 'discard'"
             @click="requestDiscard"
           >
@@ -497,6 +540,7 @@ const byline = computed(() => {
             v-if="canApply"
             variant="highlight"
             class="apply"
+            aria-keyshortcuts="A"
             :unavailable="!ready"
             :busy="busy === 'apply' || previewing"
             :aria-describedby="ready ? undefined : `state-${set.id}`"
@@ -512,7 +556,7 @@ const byline = computed(() => {
         :description="t('changes.confirm.body')"
         :close-label="t('changes.close')"
       >
-        <ul class="risks">
+        <ul v-if="risks.length > 0" class="risks">
           <li v-for="risk in risks" :key="risk">{{ risk }}</li>
         </ul>
         <template #actions>

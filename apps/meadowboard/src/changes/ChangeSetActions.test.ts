@@ -196,6 +196,41 @@ describe('applying a change set', () => {
     wrapper.unmount();
   });
 
+  it('moves between changes with J and K, and asks first on A and D', async () => {
+    const mutations = fakeServer();
+    const { wrapper } = await open();
+    const press = async (key: string, target: EventTarget = document.body) => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      await flush();
+    };
+    const subjects = wrapper.findAll('.subject').map((s) => s.element);
+    expect(subjects.length).toBeGreaterThan(1);
+    await press('j');
+    expect(document.activeElement).toBe(subjects[0]);
+    await press('j', document.activeElement!);
+    expect(document.activeElement).toBe(subjects[1]);
+    await press('k', document.activeElement!);
+    expect(document.activeElement).toBe(subjects[0]);
+
+    await press('a');
+    const apply = wrapper.get('dialog[open]');
+    expect(apply.text()).toContain('Apply 2 changes?');
+    expect(apply.find('.risks').exists()).toBe(false);
+    // Keys typed while a dialog is open do nothing else.
+    await press('d', apply.element);
+    expect(wrapper.findAll('dialog[open]')).toHaveLength(1);
+    await apply
+      .findAll('button')
+      .find((b) => b.text() === 'Keep reviewing')!
+      .trigger('click');
+    await flush();
+
+    await press('d');
+    expect(wrapper.get('dialog[open]').text()).toContain('Discard “Set up a support desk”?');
+    expect(mutations).toEqual([]);
+    wrapper.unmount();
+  });
+
   it('explains when the author may no longer draft changes', async () => {
     fakeServer({
       answers: [

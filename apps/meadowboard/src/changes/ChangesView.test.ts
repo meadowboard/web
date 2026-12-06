@@ -182,6 +182,27 @@ describe('ChangesView', () => {
     wrapper.unmount();
   });
 
+  it('moves between change sets with J and K', async () => {
+    fakeServer();
+    const { wrapper } = await open('/changes');
+    const rows = wrapper.findAll('.sets a').map((r) => r.element);
+    const press = async (key: string) => {
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+      await flush();
+    };
+    await press('j');
+    expect(document.activeElement).toBe(rows[0]);
+    await press('j');
+    expect(document.activeElement).toBe(rows[1]);
+    await press('j');
+    expect(document.activeElement).toBe(rows[1]);
+    await press('k');
+    expect(document.activeElement).toBe(rows[0]);
+    wrapper.unmount();
+  });
+
   it('shows applied change sets on their own tab', async () => {
     fakeServer();
     const { wrapper } = await open('/changes?status=applied');
