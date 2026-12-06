@@ -21,6 +21,8 @@ function fakeServer(
     risky?: boolean;
     answers?: Answer[];
     applied?: boolean;
+    /** Change sets the list answers, newest first. */
+    listed?: Partial<ChangeSet>[];
   } = {},
 ) {
   const mutations: Mutation[] = [];
@@ -42,7 +44,7 @@ function fakeServer(
       { name: 'deleteStatus', version: 1, args: { status_id: 's1', replacement_status_id: 's2' } },
     ],
     aliases: {},
-    applied_at: null,
+    applied_at: options.applied ? '2026-12-01T08:00:00Z' : null,
     applied_config_version: null,
     reverts_change_set_id: null,
     inverse_steps: null,
@@ -81,7 +83,8 @@ function fakeServer(
           scopes: [],
           role: options.role ?? 'owner',
         });
-      if (path.startsWith('/v1/change-sets?')) return json({ change_sets: [], next_cursor: null });
+      if (path.startsWith('/v1/change-sets?'))
+        return json({ change_sets: options.listed ?? [], next_cursor: null });
       if (path === '/v1/change-sets/cs1') return json(set);
       if (path === '/v1/change-sets/cs1/preview') return json(preview());
       if (path.startsWith('/v1/change-sets/') && !path.endsWith('/preview'))
@@ -228,6 +231,28 @@ describe('reverting a change set', () => {
     expect(wrapper.get('h1').text()).toBe('Revert: Set up a support desk');
     expect(wrapper.get('.reverts a').text()).toBe('Undoes “Set up a support desk”');
     wrapper.unmount();
+  });
+
+  it('links an applied change set to the one that reverts it', async () => {
+    const revert = {
+      id: 'cs9',
+      title: 'Revert: Set up a support desk',
+      reverts_change_set_id: 'cs1',
+      created_at: '2026-12-01T09:00:00Z',
+    };
+    fakeServer({ applied: true, listed: [{ ...revert, status: 'applied' }] });
+    const { wrapper } = await open();
+    const link = wrapper.findAll('.reverts a').at(-1)!;
+    expect(link.text()).toBe('Reverted by “Revert: Set up a support desk”');
+    expect(link.attributes('href')).toBe('/changes/cs9');
+    wrapper.unmount();
+
+    fakeServer({ applied: true, listed: [{ ...revert, status: 'open' }] });
+    const drafted = await open();
+    expect(drafted.wrapper.get('.reverts a').text()).toBe(
+      'A revert is drafted: “Revert: Set up a support desk”',
+    );
+    drafted.wrapper.unmount();
   });
 
   it('says when nothing can be undone', async () => {

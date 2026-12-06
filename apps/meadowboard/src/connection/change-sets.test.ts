@@ -4,6 +4,7 @@ import {
   createChangeSet,
   discardChangeSet,
   getChangeSet,
+  findRevertOf,
   listChangeSets,
   previewChangeSet,
   revertChangeSet,
@@ -71,6 +72,55 @@ describe('reading change sets', () => {
       reasonKey: 'change_set.not_found',
       title: 'Not found',
     });
+  });
+});
+
+describe('finding the revert of a change set', () => {
+  const at = (minute: number) => `2026-12-01T08:${String(minute).padStart(2, '0')}:00Z`;
+  const set = (id: string, minute: number, extra: Record<string, unknown> = {}) => ({
+    id,
+    created_at: at(minute),
+    reverts_change_set_id: null,
+    status: 'open',
+    ...extra,
+  });
+  let pages: { change_sets: unknown[]; next_cursor: string | null }[];
+  const paged = (async (url: string, init: RequestInit) => {
+    sent.push({ method: init.method ?? 'GET', url });
+    return new Response(JSON.stringify(pages.shift()), { status: 200 });
+  }) as unknown as typeof fetch;
+
+  it('finds a revert on a later page, skipping discarded ones', async () => {
+    pages = [
+      {
+        change_sets: [
+          set('a', 50),
+          set('d', 40, { reverts_change_set_id: 'cs1', status: 'discarded' }),
+        ],
+        next_cursor: 'c2',
+      },
+      {
+        change_sets: [set('r', 30, { reverts_change_set_id: 'cs1', status: 'applied' })],
+        next_cursor: null,
+      },
+    ];
+    const found = await findRevertOf({ id: 'cs1', applied_at: at(10) }, paged);
+    expect(found?.id).toBe('r');
+    expect(sent.map((s) => s.url)).toEqual([
+      '/v1/change-sets?limit=100',
+      '/v1/change-sets?cursor=c2&limit=100',
+    ]);
+  });
+
+  it('stops at change sets older than the apply', async () => {
+    pages = [{ change_sets: [set('a', 20), set('old', 5)], next_cursor: 'c2' }];
+    expect(await findRevertOf({ id: 'cs1', applied_at: at(10) }, paged)).toBeUndefined();
+    expect(sent).toHaveLength(1);
+  });
+
+  it('does not look for a set that was never applied', async () => {
+    expect(await findRevertOf({ id: 'cs1', applied_at: null }, paged)).toBeUndefined();
+    expect(sent).toEqual([]);
   });
 });
 

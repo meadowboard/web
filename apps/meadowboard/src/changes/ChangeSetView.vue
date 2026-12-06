@@ -12,6 +12,7 @@ import { RouterLink, useRouter } from 'vue-router';
 import {
   applyChangeSet,
   discardChangeSet,
+  findRevertOf,
   getChangeSet,
   previewChangeSet,
   revertChangeSet,
@@ -332,6 +333,18 @@ watch(
   },
 );
 
+/** The change set that undoes this one, once it has been applied and someone reverted it. */
+const revertedBy = ref<ChangeSet>();
+watch(
+  () => (set.value?.status === 'applied' ? set.value.id : undefined),
+  async (id) => {
+    revertedBy.value = undefined;
+    if (!id || !set.value) return;
+    const found = await findRevertOf(set.value);
+    if (set.value?.id === id) revertedBy.value = found;
+  },
+);
+
 function requestDiscard() {
   if (busy.value) return;
   if (mine.value) void discard();
@@ -395,6 +408,15 @@ const byline = computed(() => {
             reverts
               ? t('changes.revert.of', { title: reverts.title })
               : t('changes.revert.ofUnknown')
+          }}
+        </RouterLink>
+      </p>
+      <p v-if="revertedBy" class="reverts">
+        <RouterLink :to="{ name: 'change-set', params: { changeSetId: revertedBy.id } }">
+          {{
+            t(revertedBy.status === 'applied' ? 'changes.revert.by' : 'changes.revert.drafted', {
+              title: revertedBy.title,
+            })
           }}
         </RouterLink>
       </p>

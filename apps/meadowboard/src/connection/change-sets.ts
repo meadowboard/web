@@ -127,6 +127,35 @@ export const applyChangeSet = (
     { fetchFn },
   );
 
+/** Pages read at most when looking for the change set that reverts another. */
+const REVERT_SEARCH_PAGES = 5;
+
+/**
+ * The newest change set, not discarded, that reverts the applied `set`, if the caller may see
+ * one. The list is newest first and a revert is drafted after the set was applied, so the
+ * search stops at the first change set older than that.
+ */
+export async function findRevertOf(
+  set: Pick<ChangeSet, 'id' | 'applied_at'>,
+  fetchFn: typeof fetch = fetch,
+): Promise<ChangeSet | undefined> {
+  if (!set.applied_at) return undefined;
+  const appliedAt = Date.parse(set.applied_at);
+  let cursor: string | undefined;
+  for (let page = 0; page < REVERT_SEARCH_PAGES; page++) {
+    const answer = await listChangeSets({ cursor, limit: 100 }, fetchFn);
+    if (answer.kind !== 'ok') return undefined;
+    for (const candidate of answer.value.change_sets) {
+      if (Date.parse(candidate.created_at) < appliedAt) return undefined;
+      if (candidate.reverts_change_set_id === set.id && candidate.status !== 'discarded')
+        return candidate;
+    }
+    if (!answer.value.next_cursor) return undefined;
+    cursor = answer.value.next_cursor;
+  }
+  return undefined;
+}
+
 /** Drafts a change set that undoes an applied one. Answers the new change set's id. */
 export async function revertChangeSet(
   id: string,
