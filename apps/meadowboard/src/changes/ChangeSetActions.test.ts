@@ -105,7 +105,13 @@ function fakeServer(
           set =
             body.name === 'applyChangeSet'
               ? { ...set, status: 'applied', applied_by_actor_id: 'a1', applied_at: set.updated_at }
-              : { ...set, status: 'discarded' };
+              : body.name === 'updateChangeSet'
+                ? {
+                    ...set,
+                    steps: (body.args.fields as Pick<ChangeSet, 'steps'>).steps,
+                    version: set.version + 1,
+                  }
+                : { ...set, status: 'discarded' };
         }
         return json(answer.body, answer.status);
       }
@@ -331,6 +337,57 @@ describe('discarding a change set', () => {
     expect(dialog.text()).toContain('Discard “Set up a support desk”?');
     expect(dialog.text()).toContain('Setup agent drafted it. This can’t be undone.');
     expect(mutations).toEqual([]);
+    wrapper.unmount();
+  });
+});
+
+describe('removing a step', () => {
+  const menuFor = (wrapper: Awaited<ReturnType<typeof open>>['wrapper'], title: string) =>
+    wrapper.findAll('.mb-diff__actions button').find((b) => b.text() === `More for ${title}`);
+
+  it('removes a step, previews again and says how many changes are left', async () => {
+    const mutations = fakeServer();
+    const { wrapper } = await open();
+    const menu = menuFor(wrapper, 'Billing')!;
+    await menu.trigger('click');
+    await flush();
+    await wrapper
+      .findAll('[role="menuitem"]')
+      .find((i) => i.text() === 'Remove this step')!
+      .trigger('click');
+    for (let i = 0; i < 4; i++) await flush();
+    expect(mutations).toEqual([
+      expect.objectContaining({
+        name: 'updateChangeSet',
+        args: {
+          change_set_id: 'cs1',
+          fields: {
+            steps: [
+              {
+                name: 'deleteStatus',
+                version: 1,
+                args: { status_id: 's1', replacement_status_id: 's2' },
+              },
+            ],
+          },
+        },
+      }),
+    ]);
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Removed “Billing”. 1 change left.',
+      ),
+    );
+    expect(menuFor(wrapper, 'Billing')).toBeUndefined();
+    // The last step can't be removed; discarding the set does that.
+    expect(wrapper.find('.mb-diff__actions button').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('is not offered to someone who may not change the set', async () => {
+    fakeServer({ role: 'member', caller: 'a3' });
+    const { wrapper } = await open();
+    expect(wrapper.find('.mb-diff__actions button').exists()).toBe(false);
     wrapper.unmount();
   });
 });

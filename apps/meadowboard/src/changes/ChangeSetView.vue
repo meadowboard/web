@@ -4,6 +4,8 @@ import {
   MbButton,
   MbDialog,
   MbDiffList,
+  MbIcon,
+  MbMenuButton,
   toast,
   type DiffListLabels,
 } from '@meadowboard/ui';
@@ -16,6 +18,7 @@ import {
   getChangeSet,
   previewChangeSet,
   revertChangeSet,
+  updateChangeSet,
   type ChangeSet,
   type ChangeSetPreview,
 } from '../connection/change-sets.ts';
@@ -33,6 +36,7 @@ import { usePageTitle } from '../page-title.ts';
 import NotFoundView from '../views/NotFoundView.vue';
 import { useRecords, useServerEvents, type Actor, type Project } from '../workspace/index.ts';
 import { describeChangeSet } from './describe.ts';
+import { stepOfEntry, stepsWithout } from './remove-step.ts';
 import { ago } from './when.ts';
 
 const props = defineProps<{ changeSetId: string }>();
@@ -179,7 +183,7 @@ const canDiscard = computed(() => set.value?.status === 'open' && (canApply.valu
 const ready = computed(
   () => Boolean(preview.value?.ok) && !previewing.value && !stale.value && !busy.value,
 );
-const busy = ref<'apply' | 'discard' | 'revert'>();
+const busy = ref<'apply' | 'discard' | 'revert' | 'remove'>();
 /** Says what happened to the last apply, when it did not go through. */
 const notice = ref<string>();
 const stateElement = ref<HTMLElement>();
@@ -400,6 +404,50 @@ watch(
   },
 );
 
+/**
+ * Steps can be removed from an open set by its author, the person it was drafted for, and owners
+ * and admins. The last step can't go; discarding the set does that.
+ */
+const canRemoveSteps = computed(
+  () =>
+    set.value?.status === 'open' &&
+    set.value.steps.length > 1 &&
+    (mine.value || canApplyChanges(me.value)),
+);
+
+/** Removes the step an entry describes, previews again and says how many changes are left. */
+async function removeStep(entryId: string, title: string) {
+  const s = set.value;
+  if (!s || busy.value) return;
+  const index = stepOfEntry(entryId);
+  if (!(index >= 0 && index < s.steps.length)) return;
+  busy.value = 'remove';
+  const answer = await updateChangeSet(s.id, { steps: stepsWithout(s, index) });
+  busy.value = undefined;
+  if (answer.kind === 'applied' || answer.kind === 'proposed') {
+    await load();
+    announce(t('changes.stepRemoved', { title, count: described.value?.count ?? 0 }));
+    await focusState();
+    return;
+  }
+  const reason = answer.kind === 'rejected' ? answer.reasonKey : undefined;
+  if (reason === 'change_set.not_open') {
+    await load();
+    await focusState();
+    return;
+  }
+  toast(
+    t('changes.removeFailed', {
+      reason:
+        (answer.kind === 'rejected' && answer.title) ||
+        (reason && i18n.has(`reason.${reason}`)
+          ? t(`reason.${reason}`)
+          : t('reason.unknown', { key: reason ?? '' })),
+    }),
+    { kind: 'error' },
+  );
+}
+
 function requestDiscard() {
   if (busy.value) return;
   if (mine.value) void discard();
@@ -523,6 +571,19 @@ const byline = computed(() => {
           <span :id="entryDomId(entry.id)" class="subject" tabindex="-1" translate="no">{{
             entry.title
           }}</span>
+        </template>
+        <template v-if="canRemoveSteps" #actions="{ entry }">
+          <MbMenuButton
+            :items="[{ id: 'remove', label: t('changes.removeStep') }]"
+            variant="quiet"
+            align="end"
+            @select="removeStep(entry.id, entry.title)"
+          >
+            <MbIcon name="more" />
+            <span class="mb-visually-hidden">{{
+              t('changes.entryMenu', { title: entry.title })
+            }}</span>
+          </MbMenuButton>
         </template>
       </MbDiffList>
       <div v-if="stateText" class="decision">
