@@ -2050,5 +2050,13 @@
   "automations.turnedOffTakenOver": "Turned off {name}. It now runs for you.",
   "automations.tookOver": "{name} now runs for you.",
   "automations.updateFailed": "The automation couldn’t be changed.",
-  "automations.failure.turnOn": "Turn on"
+  "automations.failure.turnOn": "Turn on",
+  "firstRun.heading": "Set up your workspace",
+  "firstRun.body": "Pick the kind of work you do. You answer a few questions, review the result, and apply it. Nothing changes until you apply it.",
+  "firstRun.continue": "Continue: {title} · {count, plural, one {# change} other {# changes}}",
+  "firstRun.empty": "Or start with an empty project.",
+  "firstRun.offline": "Setup needs a connection. You can still create a project.",
+  "firstRun.memberHeading": "No projects yet",
+  "firstRun.memberBody": "An owner or admin sets up the workspace. You can draft a setup for them to review.",
+  "firstRun.draft": "Draft a setup"
 }

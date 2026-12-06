@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { MbIcon } from '@meadowboard/ui';
 import { RouterLink } from 'vue-router';
+import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -17,6 +18,7 @@ import {
   type Proposal,
   type Status,
 } from '../workspace/index.ts';
+import FirstRun from '../setup/FirstRun.vue';
 import ActorAvatar from './ActorAvatar.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
@@ -34,6 +36,7 @@ usePageTitle(() => t('home.heading'));
 const me = useEngine().actorId;
 const items = useRecords<Item>('item');
 const projects = useRecords<Project>('project');
+const account = useAccount();
 const statuses = useRecords<Status>('status');
 const actors = useRecords<Actor>('actor');
 
@@ -144,6 +147,8 @@ function ago(iso: string): string {
     <p class="summary">
       {{ meActor ? t('home.summary', { count: openCount }) : t('home.signedOut') }}
     </p>
+
+    <FirstRun v-if="account && projects.length === 0" />
 
     <section v-if="proposals.length > 0" class="block" aria-labelledby="home-review">
       <h2 id="home-review">{{ t('home.review') }}</h2>
