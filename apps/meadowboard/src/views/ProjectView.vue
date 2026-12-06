@@ -22,13 +22,16 @@ import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { useProjectReleases } from './releases.ts';
 import { statusName } from './status-name.ts';
-import { laneName, laneOf } from './lanes.ts';
+import type { FieldValue } from '../fields/item-fields.ts';
+import { laneName, lanesOf, movedFieldValue } from './lanes.ts';
 import {
+  asLane,
   groupFromQuery,
   LANES,
   LIST_PROPERTIES,
   listPropertiesFromQuery,
   showFromProperties,
+  useGroupableFields,
   type Lane,
   type ListProperty,
 } from './saved-views.ts';
@@ -117,8 +120,15 @@ const sortValue = computed({
 // Grouping lives in the URL too: `group=assignee` or `group=priority`, by status without it.
 // The Backlog is always grouped by cycle.
 const route = useRoute();
-const groupBy = computed<Lane | undefined>(() =>
-  props.backlog ? undefined : groupFromQuery(route.query),
+const groupableFields = useGroupableFields(project);
+const groupBy = computed<Lane | undefined>(() => {
+  if (props.backlog) return undefined;
+  const lane = groupFromQuery(route.query);
+  // A grouping by a field the project's items don't have shows by status.
+  return lane?.startsWith('field:') && !groupableFields.value.has(lane) ? undefined : lane;
+});
+const laneField = computed(() =>
+  groupBy.value ? groupableFields.value.get(groupBy.value) : undefined,
 );
 
 // What each row shows lives in the URL too (`show`), with a default set without it.
@@ -149,6 +159,13 @@ const displayItems = computed<MenuItem[]>(() => {
     ...LANES.map((lane) => ({
       id: `group:${lane}`,
       label: t(`items.groupBy.${lane}`),
+      group: grouping,
+      type: 'radio' as const,
+      checked: groupBy.value === lane,
+    })),
+    ...[...groupableFields.value].map(([lane, field]) => ({
+      id: `group:${lane}`,
+      label: t('items.groupBy.field', { field: field.name }),
       group: grouping,
       type: 'radio' as const,
       checked: groupBy.value === lane,
@@ -204,7 +221,7 @@ function onDisplay(choice: string) {
     );
   } else if (choice.startsWith('group:')) {
     const lane = choice.slice('group:'.length);
-    void setQuery('group', LANES.includes(lane as Lane) ? lane : '');
+    void setQuery('group', asLane(lane) ?? '');
   } else if (choice === 'manual') sortValue.value = '';
   else if (choice === 'ascending' || choice === 'descending') {
     if (sort.value) sortValue.value = `${choice === 'descending' ? '-' : ''}${sort.value.column}`;
@@ -367,24 +384,50 @@ async function moveInBacklog({ item, cycleId = null, after }: ItemMove) {
 }
 
 /**
- * Moves an item in a list grouped by assignee or priority: into another section first with
- * `assign` or `updateItemFields` (`priority`), then to its slot with `moveItem`. Undo puts back
- * both.
+ * Moves an item in a list grouped by assignee, priority or a custom field: into another section
+ * first with `assign`, `updateItemFields` (`priority`) or `setCustomFieldValue`, then to its slot
+ * with `moveItem`. Undo puts back both.
  */
-async function moveInLane({ item, lane = '', after }: ItemMove, by: Lane) {
-  const section = laneOf(item, by);
-  const sameSection = items.value.filter((other) => laneOf(other, by) === section);
+async function moveInLane({ item, lane = '', fromLane, after }: ItemMove, by: Lane) {
+  const section = fromLane ?? lanesOf(item, by)[0]!;
+  const sameSection = items.value.filter((other) => lanesOf(other, by).includes(section));
   const index = sameSection.findIndex((other) => other.id === item.id);
   const before = sameSection[index - 1]?.id ?? null;
   const changes = lane !== section;
+  const field = laneField.value;
+  const fieldValue = () =>
+    (item.custom_fields as Record<string, Record<string, unknown>> | undefined)?.workspace?.[
+      field!.key
+    ];
+  const oldValue = field ? fieldValue() : undefined;
   const setLane = (value: string, base = {}) =>
-    by === 'assignee'
-      ? engine.mutate('assign', { item_id: item.id, assignee_actor_id: value || null }, base)
-      : engine.mutate(
-          'updateItemFields',
-          { item_id: item.id, fields: { priority: Number(value) || 0 } },
+    field
+      ? engine.mutate(
+          'setCustomFieldValue',
+          {
+            item_id: item.id,
+            app: 'workspace',
+            key: field.key,
+            value: movedFieldValue(field, oldValue, section, value),
+          },
           base,
-        );
+        )
+      : by === 'assignee'
+        ? engine.mutate('assign', { item_id: item.id, assignee_actor_id: value || null }, base)
+        : engine.mutate(
+            'updateItemFields',
+            { item_id: item.id, fields: { priority: Number(value) || 0 } },
+            base,
+          );
+  const restore = () =>
+    field
+      ? engine.mutate('setCustomFieldValue', {
+          item_id: item.id,
+          app: 'workspace',
+          key: field.key,
+          value: (oldValue ?? null) as FieldValue,
+        })
+      : setLane(section);
   if (changes) {
     const confirmed = engine.getConfirmed('item', item.id);
     await setLane(
@@ -393,8 +436,8 @@ async function moveInLane({ item, lane = '', after }: ItemMove, by: Lane) {
     );
   }
   await engine.mutate('moveItem', { item_id: item.id, after_item_id: after?.id ?? null });
-  announceMove(item, after, laneName(t, by, lane, actorById.value), async () => {
-    if (changes) await setLane(section);
+  announceMove(item, after, laneName(t, by, lane, actorById.value, field), async () => {
+    if (changes) await restore();
     await engine.mutate('moveItem', { item_id: item.id, after_item_id: before });
   });
 }
@@ -708,6 +751,7 @@ async function applyRelease() {
       :sorted-by="sortedBy"
       :cycles="openCycles"
       :group-by="groupBy"
+      :lane-field="laneField"
       :properties="listProperties"
       @toggle="toggle"
     />

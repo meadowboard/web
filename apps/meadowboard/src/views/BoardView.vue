@@ -22,14 +22,15 @@ import NotFoundView from './NotFoundView.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import ProjectHeader from './ProjectHeader.vue';
-import { laneKeys, laneName, laneOf, NO_LANE } from './lanes.ts';
+import { laneKeys, laneName, laneOf, lanesOf, NO_LANE } from './lanes.ts';
 import {
+  asLane,
   BOARD_PROPERTIES,
   LANES,
   lanesFromQuery,
   listPropertiesFromQuery,
   showFromProperties,
-  type Lane,
+  useGroupableFields,
   type ListProperty,
 } from './saved-views.ts';
 import { formatDay } from './releases.ts';
@@ -59,8 +60,18 @@ const projectItems = computed(() =>
   allItems.value.filter((item) => item.project_id === project.value?.id),
 );
 const route = useRoute();
-/** Swimlanes split the board into rows, by assignee or priority (a view's `sub_group_by`). */
-const lanesBy = computed(() => lanesFromQuery(route.query));
+/**
+ * Swimlanes split the board into rows, by assignee, priority or a custom field (a view's
+ * `sub_group_by`). Lanes by a field the project's items don't have are left out.
+ */
+const groupableFields = useGroupableFields(project);
+const lanesBy = computed(() => {
+  const lane = lanesFromQuery(route.query);
+  return lane?.startsWith('field:') && !groupableFields.value.has(lane) ? undefined : lane;
+});
+const laneField = computed(() =>
+  lanesBy.value ? groupableFields.value.get(lanesBy.value) : undefined,
+);
 
 function columnsOf(items: Item[]) {
   return statuses.value.map((status) => ({
@@ -80,9 +91,11 @@ const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivi
 const lanes = computed(() => {
   const by = lanesBy.value;
   if (!by) return [];
-  const name = (key: string) => laneName(t, by, key, actorById.value);
-  return laneKeys(shown.value, by, name, collator.value).map((key) => {
-    const items = shown.value.filter((item) => laneOf(item, by) === key);
+  const field = laneField.value;
+  const name = (key: string) => laneName(t, by, key, actorById.value, field);
+  return laneKeys(shown.value, by, name, collator.value, field).map((key) => {
+    // A card with several options of a multiple choice field shows in the lane of each.
+    const items = shown.value.filter((item) => lanesOf(item, by).includes(key));
     return { key, name: name(key), count: items.length, columns: columnsOf(items) };
   });
 });
@@ -140,6 +153,13 @@ const displayItems = computed<MenuItem[]>(() => {
       type: 'radio' as const,
       checked: lanesBy.value === lane,
     })),
+    ...[...groupableFields.value].map(([lane, field]) => ({
+      id: `lanes:${lane}`,
+      label: t('board.lanes.field', { field: field.name }),
+      group,
+      type: 'radio' as const,
+      checked: lanesBy.value === lane,
+    })),
     ...BOARD_PROPERTIES.map((property) => {
       const on = shows(property);
       return {
@@ -170,7 +190,7 @@ function onDisplay(choice: string) {
     return;
   }
   const lane = choice.replace(/^lanes:/, '');
-  void setQuery('lanes', LANES.includes(lane as Lane) ? lane : '');
+  void setQuery('lanes', asLane(lane) ?? '');
 }
 
 // Tell screen reader users how many cards match, once typing pauses.

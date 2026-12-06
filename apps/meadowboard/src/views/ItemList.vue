@@ -2,6 +2,7 @@
 import { announce, MbIcon, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
+import type { Field } from '../connection/config.ts';
 import { useI18n } from '../i18n/index.ts';
 import type { Actor, Cycle, Item, Label, Project, Status } from '../workspace/index.ts';
 import { cycleDates } from './cycles.ts';
@@ -14,7 +15,7 @@ import LabelChips from './LabelChips.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
-import { laneKeys, laneName, laneOf, NO_LANE } from './lanes.ts';
+import { laneKeys, laneName, lanesOf, NO_LANE } from './lanes.ts';
 import { DEFAULT_LIST_PROPERTIES, type Lane, type ListProperty } from './saved-views.ts';
 import { formatDay } from './releases.ts';
 import { formattingLocale } from '../i18n/locales.ts';
@@ -61,6 +62,8 @@ const props = defineProps<{
    * section's edge or by dropping it there, gives it that section's assignee or priority.
    */
   groupBy?: Lane;
+  /** The custom field `groupBy` names, when it names one. */
+  laneField?: Field;
   /** The properties each row shows besides its title; the default ones when not given. */
   properties?: readonly ListProperty[];
 }>();
@@ -90,6 +93,8 @@ const NO_CYCLE = 'no-cycle';
 const NO_LANE_KEY = 'none';
 /** The assignee or priority a lane section stands for, as an item holds it. */
 const laneValue = (group: Group) => (group.key === NO_LANE_KEY ? NO_LANE : group.key);
+const laneColor = (key: string) =>
+  props.laneField?.options.find((o) => o.id === key)?.color ?? 'gray';
 
 const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivity: 'base' }));
 const shown = computed(() => new Set(props.properties ?? DEFAULT_LIST_PROPERTIES));
@@ -106,11 +111,11 @@ const numberFormat = computed(() => new Intl.NumberFormat(formattingLocale(i18n.
 const groups = computed<Group[]>(() => {
   const by = props.groupBy;
   if (by) {
-    const name = (key: string) => laneName(t, by, key, props.actorById);
-    return laneKeys(props.items, by, name, collator.value).map((key) => ({
+    const name = (key: string) => laneName(t, by, key, props.actorById, props.laneField);
+    return laneKeys(props.items, by, name, collator.value, props.laneField).map((key) => ({
       key: key || NO_LANE_KEY,
       lane: name(key),
-      items: props.items.filter((item) => laneOf(item, by) === key),
+      items: props.items.filter((item) => lanesOf(item, by).includes(key)),
     }));
   }
   if (props.cycles) {
@@ -191,11 +196,14 @@ const STEP_KEYS: Record<MoveStep, { keys: string[][]; ariaKeys: string }> = {
   down: { keys: [[ALT, '↓']], ariaKeys: 'Alt+ArrowDown' },
   bottom: { keys: [[ALT, SHIFT, '↓']], ariaKeys: 'Alt+Shift+ArrowDown' },
 };
-const groupOf = (item: Item) => groups.value.find((g) => g.items.some((i) => i.id === item.id));
+/** The group the item is listed in: the given one when it is listed in several. */
+const groupOf = (item: Item, key?: string) =>
+  (key === undefined ? undefined : groups.value.find((g) => g.key === key)) ??
+  groups.value.find((g) => g.items.some((i) => i.id === item.id));
 
 /** The row's menu: moves that can't go further are unavailable, and all are while sorted. */
-function menuItems(item: Item) {
-  const group = groupOf(item);
+function menuItems(item: Item, groupKey?: string) {
+  const group = groupOf(item, groupKey);
   return STEPS.map((step) => ({
     id: step,
     label: t(`items.move.${step}`),
@@ -207,19 +215,21 @@ function menuItems(item: Item) {
 }
 
 /** Runs a move, then puts focus back on the moved item's title, wherever its row went. */
-async function moveBy(item: Item, step: MoveStep) {
+async function moveBy(item: Item, step: MoveStep, groupKey?: string) {
   if (!props.move) return;
   if (props.sortedBy) {
     announce(t('items.move.sorted', { column: props.sortedBy }));
     return;
   }
-  const group = groupOf(item);
+  const group = groupOf(item, groupKey);
   const within = group && stepMove(group.items, item, step);
   // A move within a lane section keeps the item in it.
-  const move =
+  const found =
     within && group.lane !== undefined
       ? { ...within, lane: laneValue(group) }
       : (within ?? crossMove(group, item, step));
+  const move =
+    found && group?.lane !== undefined ? { ...found, fromLane: laneValue(group) } : found;
   if (!move) {
     announce(
       t(step === 'up' || step === 'top' ? 'items.move.atTop' : 'items.move.atBottom', {
@@ -246,7 +256,9 @@ function crossMove(group: Group | undefined, item: Item, step: MoveStep): ItemMo
   const next = groups.value[index + (step === 'up' ? -1 : 1)];
   if (!next) return undefined;
   // Ranks are the project's one order, so "first" in the project is first in any section.
-  const after = step === 'up' ? (next.items.at(-1) ?? null) : null;
+  // An item with several choices may already be listed there; it never goes after itself.
+  const after =
+    step === 'up' ? (next.items.filter((other) => other.id !== item.id).at(-1) ?? null) : null;
   if (next.lane !== undefined)
     return { item, statusId: item.status_id, lane: laneValue(next), after };
   return { item, statusId: item.status_id, cycleId: next.cycle?.id ?? null, after };
@@ -256,27 +268,34 @@ function titleOf(id: string) {
   return root.value?.querySelector<HTMLAnchorElement>(`li.row[data-item-id="${id}"] a.title`);
 }
 
-function onMenu(item: Item, step: string) {
-  void moveBy(item, step as MoveStep);
+function onMenu(item: Item, step: string, groupKey: string) {
+  void moveBy(item, step as MoveStep, groupKey);
 }
 
 /** A pointer drop: the item goes before `beforeId` in the group, or to its end. */
-function onDrop(id: string, drop: DropTarget) {
+function onDrop(id: string, drop: DropTarget, fromGroupKey: string) {
   const item = props.items.find((i) => i.id === id);
   const group = groups.value.find((g) => g.key === drop.groupKey);
+  const from = groups.value.find((g) => g.key === fromGroupKey);
   if (!item || !group || !props.move) return;
   if (group.cycle === undefined && group.lane === undefined && !group.status) return;
   const others = group.items.filter((i) => i.id !== id);
   const index = drop.beforeId ? others.findIndex((i) => i.id === drop.beforeId) : others.length;
   const after = others[index - 1] ?? null;
-  const sameGroup = group.items.some((i) => i.id === id);
+  const sameGroup = group === from || (!from && group.items.some((i) => i.id === id));
   if (sameGroup) {
     const current = group.items.findIndex((i) => i.id === id);
     if ((group.items[current - 1]?.id ?? null) === (after?.id ?? null)) return;
   }
   void props.move(
     group.lane !== undefined
-      ? { item, statusId: item.status_id, lane: laneValue(group), after }
+      ? {
+          item,
+          statusId: item.status_id,
+          lane: laneValue(group),
+          ...(from?.lane !== undefined ? { fromLane: laneValue(from) } : {}),
+          after,
+        }
       : group.cycle === undefined
         ? { item, statusId: group.status!.id, after }
         : { item, statusId: item.status_id, cycleId: group.cycle?.id ?? null, after },
@@ -322,7 +341,8 @@ function onKeydown(event: KeyboardEvent) {
     if (!item || !props.move) return;
     event.preventDefault();
     const up = event.key === 'ArrowUp';
-    void moveBy(item, event.shiftKey ? (up ? 'top' : 'bottom') : up ? 'up' : 'down');
+    const groupKey = row.closest<HTMLElement>('[data-group-key]')?.dataset.groupKey;
+    void moveBy(item, event.shiftKey ? (up ? 'top' : 'bottom') : up ? 'up' : 'down', groupKey);
     return;
   }
   if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -394,6 +414,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
               class="group-icon"
               :priority="Number(laneValue(group)) || 0"
             />
+            <span
+              v-else-if="laneField && laneField.type !== 'actor' && laneValue(group)"
+              class="group-icon swatch"
+              :style="{ backgroundColor: `var(--mb-label-${laneColor(laneValue(group))})` }"
+              aria-hidden="true"
+            ></span>
             <ActorAvatar
               v-else-if="laneValue(group) && actorById.get(laneValue(group))"
               :actor="actorById.get(laneValue(group))!"
@@ -510,10 +536,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             <MbMenuButton
               v-if="move"
               class="row-menu"
-              :items="menuItems(item)"
+              :items="menuItems(item, group.key)"
               variant="quiet"
               align="end"
-              @select="onMenu(item, $event)"
+              @select="onMenu(item, $event, group.key)"
             >
               <MbIcon name="more" />
               <span class="mb-visually-hidden">{{
@@ -614,6 +640,20 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 .group-icon,
 .group-dates {
   color: var(--mb-color-text-subtle);
+}
+
+.group-icon.swatch {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  margin-inline: 0.1875rem;
+  border-radius: 50%;
+}
+
+@media (forced-colors: active) {
+  .group-icon.swatch {
+    forced-color-adjust: none;
+    outline: 1px solid CanvasText;
+  }
 }
 
 .group-icon.no-cycle {

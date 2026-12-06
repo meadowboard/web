@@ -46,20 +46,26 @@ export const LAYOUT_ICONS = {
 
 /** The fields a board can split into swimlanes (`sub_group_by`), as the `lanes` URL parameter. */
 export const LANES = ['assignee', 'priority'] as const;
-export type Lane = (typeof LANES)[number];
+/** A built-in grouping, or a custom field's: `field:<key>`. */
+export type Lane = (typeof LANES)[number] | `field:${string}`;
+
+/** A field name as a lane, if it is one: built in, or `field:` and a valid key. */
+export const asLane = (field: unknown): Lane | undefined =>
+  LANES.includes(field as (typeof LANES)[number]) ||
+  (typeof field === 'string' && /^field:[a-z][a-z0-9_]{0,31}$/u.test(field))
+    ? (field as Lane)
+    : undefined;
 
 /** The swimlanes asked for in the URL, if any. */
 export function lanesFromQuery(query: LocationQuery): Lane | undefined {
   const value = query.lanes;
-  const lanes = Array.isArray(value) ? value[0] : value;
-  return LANES.includes(lanes as Lane) ? (lanes as Lane) : undefined;
+  return asLane(Array.isArray(value) ? value[0] : value);
 }
 
 /** The grouping of a list asked for in the URL (`group`), if not the default by status. */
 export function groupFromQuery(query: LocationQuery): Lane | undefined {
   const value = query.group;
-  const group = Array.isArray(value) ? value[0] : value;
-  return LANES.includes(group as Lane) ? (group as Lane) : undefined;
+  return asLane(Array.isArray(value) ? value[0] : value);
 }
 
 /**
@@ -193,10 +199,6 @@ export function propertiesFromQuery(
     return { properties: listPropertiesFromQuery(query, layout) };
   return {};
 }
-
-/** A saved field name as a known lane, if it is one. */
-const asLane = (field: string | null | undefined) =>
-  LANES.includes(field as Lane) ? (field as Lane) : undefined;
 
 /** The layout of a project page; the Backlog is a list. */
 export function layoutOfRoute(name: unknown): ViewLayout {
@@ -413,6 +415,27 @@ export function useProjectViews(project: MaybeRefOrGetter<Project | undefined>) 
  * The view open on a project page, from the URL's `view`; whether the bar can show its filter;
  * and whether the bar's filters or order now differ from what the view saved.
  */
+/** Custom field types that items can be grouped by. */
+export const GROUPABLE_TYPES = new Set(['select', 'multi_select', 'actor']);
+
+/**
+ * The custom fields a project's items can be grouped by, by lane (`field:<key>`). A grouping by
+ * any other key shows ungrouped (specs/views.md).
+ */
+export function useGroupableFields(project: MaybeRefOrGetter<Project | undefined>) {
+  const fields = useRecords<Field & LocalRecord>('field');
+  return computed(() => {
+    const id = toValue(project)?.id;
+    return new Map<Lane, Field>(
+      id
+        ? applicableFields(fields.value, id)
+            .filter((f) => GROUPABLE_TYPES.has(f.type))
+            .map((f) => [`field:${f.key}` as Lane, f])
+        : [],
+    );
+  });
+}
+
 /** The types of the custom fields that apply to the project's items, by key. */
 export function useFieldTypes(project: MaybeRefOrGetter<Project | undefined>) {
   const fields = useRecords<Field & LocalRecord>('field');

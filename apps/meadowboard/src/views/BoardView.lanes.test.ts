@@ -134,3 +134,66 @@ describe('board swimlanes', () => {
     wrapper.unmount();
   });
 });
+
+describe('board swimlanes by a custom field', () => {
+  const values: Record<string, Record<string, unknown>> = {
+    i1: { tags: ['o-web', 'o-api'] },
+    i2: { tags: ['o-api'] },
+    i3: {},
+    i4: { tags: ['o-web'] },
+  };
+  const withFields = [
+    ...records.map((r) =>
+      r.kind === 'item'
+        ? { ...r, record: { ...r.record, custom_fields: { workspace: values[r.record.id] } } }
+        : r,
+    ),
+    {
+      kind: 'field',
+      record: {
+        id: 'f-tags',
+        project_id: null,
+        key: 'tags',
+        name: 'Tags',
+        type: 'multi_select',
+        options: [
+          { id: 'o-web', name: 'Web', color: 'blue' },
+          { id: 'o-api', name: 'API', color: 'green' },
+        ],
+        position: 0,
+        archived_at: null,
+        version: 1,
+      },
+    },
+  ];
+
+  it('puts a card with several choices in the lane of each', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/board?lanes=field:tags',
+      records: withFields,
+    });
+    expect(lanesOf(wrapper).map((lane) => [lane.heading, lane.columns[0]!.cards])).toEqual([
+      ['Web 2 items', ['Write copy', 'Fix logo']],
+      ['API 2 items', ['Write copy', 'Pick font']],
+      ['No Tags 1 item', []],
+    ]);
+    wrapper.unmount();
+  });
+
+  it('chooses a field from the Display menu', async () => {
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB/board',
+      records: withFields,
+    });
+    await wrapper.get('.display-menu [aria-haspopup="menu"]').trigger('click');
+    await flush();
+    await wrapper
+      .findAll('[role="menuitemradio"]')
+      .find((o) => o.text() === 'By Tags')!
+      .trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query.lanes).toBe('field:tags');
+    expect(wrapper.findAll('section.lane')).toHaveLength(3);
+    wrapper.unmount();
+  });
+});
