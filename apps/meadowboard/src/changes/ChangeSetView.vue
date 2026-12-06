@@ -8,12 +8,13 @@ import {
   type DiffListLabels,
 } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import {
   applyChangeSet,
   discardChangeSet,
   getChangeSet,
   previewChangeSet,
+  revertChangeSet,
   type ChangeSet,
   type ChangeSetPreview,
 } from '../connection/change-sets.ts';
@@ -29,11 +30,13 @@ import { formattingLocale } from '../i18n/locales.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
 import NotFoundView from '../views/NotFoundView.vue';
-import { useRecords, useServerEvents, type Actor } from '../workspace/index.ts';
+import { useRecords, useServerEvents, type Actor, type Project } from '../workspace/index.ts';
 import { describeChangeSet } from './describe.ts';
 import { ago } from './when.ts';
 
 const props = defineProps<{ changeSetId: string }>();
+const router = useRouter();
+const projects = useRecords<Project>('project');
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -175,7 +178,7 @@ const canDiscard = computed(() => set.value?.status === 'open' && (canApply.valu
 const ready = computed(
   () => Boolean(preview.value?.ok) && !previewing.value && !stale.value && !busy.value,
 );
-const busy = ref<'apply' | 'discard'>();
+const busy = ref<'apply' | 'discard' | 'revert'>();
 /** Says what happened to the last apply, when it did not go through. */
 const notice = ref<string>();
 const stateElement = ref<HTMLElement>();
@@ -183,6 +186,7 @@ const stateElement = ref<HTMLElement>();
 const stateText = computed(() => {
   const s = set.value;
   if (!s) return '';
+  if (s.status === 'applied' && notice.value) return notice.value;
   if (s.status === 'applied')
     return t('changes.state.applied', {
       actor: name(s.applied_by_actor_id),
@@ -246,7 +250,9 @@ async function apply() {
   busy.value = undefined;
   if (answer.kind === 'applied' || answer.kind === 'proposed') {
     await load();
-    toast(t('changes.applied', { count }));
+    toast(t('changes.applied', { count }), {
+      action: { label: t('changes.action.revert'), run: () => revert() },
+    });
     await focusState();
     return;
   }
@@ -276,6 +282,55 @@ async function apply() {
   announce(notice.value, { politeness: 'assertive' });
   await focusState();
 }
+
+/** Drafts a change set that undoes this one, and opens it. */
+async function revert() {
+  const s = set.value;
+  if (!s || busy.value) return;
+  notice.value = undefined;
+  busy.value = 'revert';
+  const { id, answer } = await revertChangeSet(s.id, t('changes.revert.title', { title: s.title }));
+  busy.value = undefined;
+  if (answer.kind === 'applied' || answer.kind === 'proposed') {
+    await router.push({ name: 'change-set', params: { changeSetId: id } });
+    return;
+  }
+  const reason = answer.kind === 'rejected' ? answer.reasonKey : undefined;
+  notice.value =
+    reason === 'change_set.nothing_to_revert'
+      ? t('changes.revert.nothing')
+      : t('changes.revert.failed', {
+          reason:
+            (answer.kind === 'rejected' && answer.title) ||
+            (reason && i18n.has(`reason.${reason}`)
+              ? t(`reason.${reason}`)
+              : t('reason.unknown', { key: reason ?? '' })),
+        });
+  announce(notice.value, { politeness: 'assertive' });
+  await focusState();
+}
+
+/** Projects the set created that exist now, for "Open {project}". */
+const createdProjects = computed(() => {
+  const s = set.value;
+  if (s?.status !== 'applied') return [];
+  const ids = new Set(
+    s.steps.filter((step) => step.name === 'createProject').map((step) => step.args.project_id),
+  );
+  return projects.value.filter((p) => ids.has(p.id) && !p.archived_at);
+});
+
+/** The change set this one undoes, for the link to it. */
+const reverts = ref<ChangeSet>();
+watch(
+  () => set.value?.reverts_change_set_id,
+  async (id) => {
+    reverts.value = undefined;
+    if (!id) return;
+    const answer = await getChangeSet(id);
+    if (answer.kind === 'ok') reverts.value = answer.value;
+  },
+);
 
 function requestDiscard() {
   if (busy.value) return;
@@ -332,6 +387,17 @@ const byline = computed(() => {
         <span class="status">{{ t(`changes.status.${set.status}`) }}</span>
       </div>
       <p class="byline">{{ byline }}</p>
+      <p v-if="set.reverts_change_set_id" class="reverts">
+        <RouterLink
+          :to="{ name: 'change-set', params: { changeSetId: set.reverts_change_set_id } }"
+        >
+          {{
+            reverts
+              ? t('changes.revert.of', { title: reverts.title })
+              : t('changes.revert.ofUnknown')
+          }}
+        </RouterLink>
+      </p>
       <section
         v-if="set.rationale_md"
         class="why"
@@ -383,6 +449,19 @@ const byline = computed(() => {
         <p :id="`state-${set.id}`" ref="stateElement" class="state" role="status" tabindex="-1">
           {{ stateText }}
         </p>
+        <div v-if="set.status === 'applied' && canApply" class="actions">
+          <MbButton variant="secondary" :busy="busy === 'revert'" @click="revert">
+            {{ t('changes.action.revert') }}
+          </MbButton>
+          <RouterLink
+            v-for="(project, index) in createdProjects"
+            :key="project.id"
+            :class="['open-project', index === 0 ? 'mb-button--highlight' : 'mb-button--secondary']"
+            :to="{ name: 'project', params: { projectKey: project.key } }"
+          >
+            {{ t('changes.openProject', { project: project.name }) }}
+          </RouterLink>
+        </div>
         <div v-if="set.status === 'open'" class="actions">
           <MbButton
             v-if="canDiscard"
@@ -577,6 +656,30 @@ const byline = computed(() => {
   .actions .apply {
     flex: 1 1 60%;
   }
+}
+
+.open-project {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: var(--mb-space-4);
+  border-radius: var(--mb-radius-md);
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.open-project.mb-button--highlight {
+  background: var(--mb-color-highlight);
+  color: var(--mb-color-on-highlight);
+}
+
+.open-project.mb-button--secondary {
+  border: 1px solid var(--mb-color-border);
+  color: var(--mb-color-text);
+}
+
+.reverts {
+  margin-block: 0 var(--mb-space-2);
 }
 
 .risks {
