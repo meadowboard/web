@@ -5,7 +5,12 @@ import { ref, useId, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, type Project, type SavedView } from '../workspace/index.ts';
-import { filterFromQuery, layoutOfRoute, orderFromQuery } from './saved-views.ts';
+import {
+  filterFromQuery,
+  groupingFromQuery,
+  layoutOfRoute,
+  orderFromQuery,
+} from './saved-views.ts';
 
 /**
  * Saves what the page shows (its layout, the bar's filters and the order) as a new view of
@@ -68,6 +73,7 @@ async function submit() {
     layout: layoutOfRoute(route.name),
     filter: filterFromQuery(route.query),
     order_by: orderFromQuery(route.query),
+    ...groupingFromQuery(layoutOfRoute(route.name), route.query),
   });
   open.value = false;
   // The title search is not part of a view, so it is left behind.

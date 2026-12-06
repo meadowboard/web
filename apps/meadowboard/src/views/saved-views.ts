@@ -41,6 +41,26 @@ export const LAYOUT_ICONS = {
   timeline: 'layout-timeline',
 } as const;
 
+/** The fields a board can split into swimlanes (`sub_group_by`), as the `lanes` URL parameter. */
+export const LANES = ['assignee', 'priority'] as const;
+export type Lane = (typeof LANES)[number];
+
+/** The swimlanes asked for in the URL, if any. */
+export function lanesFromQuery(query: LocationQuery): Lane | undefined {
+  const value = query.lanes;
+  const lanes = Array.isArray(value) ? value[0] : value;
+  return LANES.includes(lanes as Lane) ? (lanes as Lane) : undefined;
+}
+
+/** The grouping a view saves: status columns on a board, split into swimlanes when asked. */
+export function groupingFromQuery(
+  layout: ViewLayout,
+  query: LocationQuery,
+): { group_by: string | null; sub_group_by: string | null } {
+  if (layout !== 'board') return { group_by: null, sub_group_by: null };
+  return { group_by: 'status', sub_group_by: lanesFromQuery(query) ?? null };
+}
+
 /** The layout of a project page; the Backlog is a list. */
 export function layoutOfRoute(name: unknown): ViewLayout {
   if (name === 'board' || name === 'table' || name === 'timeline') return name;
@@ -164,6 +184,8 @@ export function viewLocation(view: SavedView, project: Project) {
   const query: Record<string, string> = { ...queryFromFilter(view.filter) };
   const sort = sortFromOrder(view.order_by);
   if (sort) query.sort = sort;
+  if (view.layout === 'board' && LANES.includes(view.sub_group_by as Lane))
+    query.lanes = view.sub_group_by!;
   query.view = view.id;
   return { name: LAYOUT_ROUTES[view.layout], params: { projectKey: project.key }, query };
 }
@@ -209,7 +231,10 @@ export function useOpenView(project: MaybeRefOrGetter<Project | undefined>) {
     if (!view.value || !shown.value) return false;
     return (
       canonical(filterFromQuery(shown.value)) !== canonical(filterFromQuery(route.query)) ||
-      sortFromOrder(view.value.order_by) !== sortFromOrder(orderFromQuery(route.query))
+      sortFromOrder(view.value.order_by) !== sortFromOrder(orderFromQuery(route.query)) ||
+      (view.value.layout === 'board' &&
+        (LANES.includes(view.value.sub_group_by as Lane) ? view.value.sub_group_by : undefined) !==
+          lanesFromQuery(route.query))
     );
   });
   return { view, views, representable, modified };

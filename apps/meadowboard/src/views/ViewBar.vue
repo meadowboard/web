@@ -29,7 +29,13 @@ import {
 import { useFavorites } from './favorites.ts';
 import PriorityMark from './PriorityMark.vue';
 import SavedViewDialog from './SavedViewDialog.vue';
-import { filterFromQuery, orderFromQuery, useOpenView, viewLocation } from './saved-views.ts';
+import {
+  filterFromQuery,
+  groupingFromQuery,
+  orderFromQuery,
+  useOpenView,
+  viewLocation,
+} from './saved-views.ts';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
 
@@ -285,7 +291,11 @@ async function onView(action: string) {
   } else if (action === 'save') {
     await engine.mutate('updateView', {
       view_id: view.id,
-      fields: { filter: filterFromQuery(route.query), order_by: orderFromQuery(route.query) },
+      fields: {
+        filter: filterFromQuery(route.query),
+        order_by: orderFromQuery(route.query),
+        ...(view.layout === 'board' ? groupingFromQuery('board', route.query) : {}),
+      },
     });
     announce(t('savedViews.saved', { name: view.name }));
   }

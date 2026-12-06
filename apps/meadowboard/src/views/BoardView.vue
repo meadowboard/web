@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { announce, MbIcon, MbMenuButton } from '@meadowboard/ui';
+import { announce, MbIcon, MbMenuButton, type MenuItem } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
@@ -22,6 +22,7 @@ import NotFoundView from './NotFoundView.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import ProjectHeader from './ProjectHeader.vue';
+import { LANES, lanesFromQuery, type Lane } from './saved-views.ts';
 import { statusName } from './status-name.ts';
 import ViewBar from './ViewBar.vue';
 
@@ -42,21 +43,94 @@ const statuses = computed(() =>
     .filter((s) => s.project_id === project.value?.id)
     .toSorted((a, b) => a.position - b.position),
 );
-const { matches, filtering, actorById } = useItemFilters(project);
+const { matches, filtering, actorById, setQuery } = useItemFilters(project);
 const projectItems = computed(() =>
   allItems.value.filter((item) => item.project_id === project.value?.id),
 );
-// Cards hidden by a filter are left out, so moving up or down is relative to what is shown.
-const columns = computed(() =>
-  statuses.value.map((status) => ({
+const route = useRoute();
+/** Swimlanes split the board into rows, by assignee or priority (a view's `sub_group_by`). */
+const lanesBy = computed(() => lanesFromQuery(route.query));
+
+function columnsOf(items: Item[]) {
+  return statuses.value.map((status) => ({
     status,
     name: statusName(i18n, status),
-    items: projectItems.value
-      .filter((item) => item.status_id === status.id && matches(item))
-      .toSorted(compareRank),
-  })),
+    items: items.filter((item) => item.status_id === status.id).toSorted(compareRank),
+  }));
+}
+
+// Cards hidden by a filter are left out, so moving up or down is relative to what is shown.
+const shown = computed(() => projectItems.value.filter((item) => matches(item)));
+const columns = computed(() => columnsOf(shown.value));
+const shownCount = computed(() => shown.value.length);
+
+const NO_LANE = '';
+/** The lane of an item: its assignee or priority, or none. */
+function laneOf(item: Item, by: Lane): string {
+  if (by === 'assignee') return item.assignee_actor_id ?? NO_LANE;
+  return item.priority ? String(item.priority) : NO_LANE;
+}
+
+const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivity: 'base' }));
+/**
+ * The swimlanes that hold a shown card: people by name, or priorities from Urgent to Low, then
+ * the lane for cards without one. Each lane has its own status columns.
+ */
+const lanes = computed(() => {
+  const by = lanesBy.value;
+  if (!by) return [];
+  const keys = [...new Set(shown.value.map((item) => laneOf(item, by)))];
+  const name = (key: string) =>
+    by === 'assignee'
+      ? key === NO_LANE
+        ? t('board.lanes.unassigned')
+        : (actorById.value.get(key)?.display_name ?? t('board.lanes.unknownAssignee'))
+      : key === NO_LANE
+        ? t('board.lanes.noPriority')
+        : t('items.priority', { priority: key });
+  const sorted = keys
+    .filter((key) => key !== NO_LANE)
+    .toSorted((a, b) =>
+      by === 'assignee' ? collator.value.compare(name(a), name(b)) : Number(a) - Number(b),
+    );
+  if (keys.includes(NO_LANE)) sorted.push(NO_LANE);
+  return sorted.map((key) => {
+    const items = shown.value.filter((item) => laneOf(item, by) === key);
+    return { key, name: name(key), count: items.length, columns: columnsOf(items) };
+  });
+});
+
+/** What the board shows: one row per swimlane, or a single row of columns without them. */
+const groups = computed(() =>
+  lanesBy.value
+    ? lanes.value.map((lane) => ({ ...lane, id: lane.key || 'none' }))
+    : [{ id: 'all', key: NO_LANE, name: '', count: shownCount.value, columns: columns.value }],
 );
-const shownCount = computed(() => columns.value.reduce((sum, c) => sum + c.items.length, 0));
+
+/** The Display menu: swimlanes, none by default. */
+const displayItems = computed<MenuItem[]>(() => {
+  const group = t('board.lanes.label');
+  return [
+    {
+      id: 'lanes:none',
+      label: t('board.lanes.none'),
+      group,
+      type: 'radio',
+      checked: !lanesBy.value,
+    },
+    ...LANES.map((lane) => ({
+      id: `lanes:${lane}`,
+      label: t(`board.lanes.${lane}`),
+      group,
+      type: 'radio' as const,
+      checked: lanesBy.value === lane,
+    })),
+  ];
+});
+function onDisplay(choice: string) {
+  const lane = choice.replace(/^lanes:/, '');
+  void setQuery('lanes', LANES.includes(lane as Lane) ? lane : '');
+}
 
 // Tell screen reader users how many cards match, once typing pauses.
 let announceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -87,9 +161,13 @@ const board = ref<HTMLElement>();
 const UP = 'order:up';
 const DOWN = 'order:down';
 
-/** The item's column, in board order. */
+/** The item's column, in board order, within its swimlane when the board has them. */
 function columnOf(item: Item): Item[] {
-  return columns.value.find((c) => c.status.id === item.status_id)?.items ?? [];
+  const by = lanesBy.value;
+  const source = by
+    ? (lanes.value.find((lane) => lane.key === laneOf(item, by))?.columns ?? [])
+    : columns.value;
+  return source.find((c) => c.status.id === item.status_id)?.items ?? [];
 }
 
 function moveTargets(item: Item) {
@@ -154,69 +232,92 @@ const blockersOf = useOpenBlockers();
       v-if="columns.length > 0 && projectItems.length > 0"
       :project="project"
       :statuses="statuses"
+      :display="displayItems"
       @cleared="onCleared"
+      @display="onDisplay"
     />
-    <div v-if="columns.length > 0" ref="board" class="board">
-      <section
-        v-for="column in columns"
-        :key="column.status.id"
-        class="column"
-        :aria-labelledby="`column-${column.status.id}`"
+    <div v-if="columns.length > 0" ref="board" :class="{ lanes: lanesBy }">
+      <component
+        :is="lanesBy ? 'section' : 'div'"
+        v-for="group in groups"
+        :key="group.id"
+        :class="{ lane: lanesBy }"
+        :aria-labelledby="lanesBy ? `lane-${group.id}` : undefined"
       >
-        <h2 :id="`column-${column.status.id}`" class="column-heading">
-          <StatusGlyph :category="column.status.category" />{{ column.name }}
-          <span class="count">{{ t('board.column.count', { count: column.items.length }) }}</span>
+        <h2 v-if="lanesBy" :id="`lane-${group.id}`" class="lane-heading">
+          {{ group.name }}
+          <span class="count">{{ t('board.column.count', { count: group.count }) }}</span>
         </h2>
-        <p v-if="column.items.length === 0" class="empty">{{ t('board.column.empty') }}</p>
-        <ul v-else class="cards">
-          <li v-for="item in column.items" :key="item.id" class="card" :data-item-id="item.id">
-            <div class="card-top">
-              <h3 class="card-title">
-                <RouterLink
-                  :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
-                  >{{ item.title }}</RouterLink
-                >
-              </h3>
-              <MbMenuButton
-                v-if="!archived"
-                class="card-menu"
-                variant="quiet"
-                align="end"
-                :items="moveTargets(item)"
-                @select="move(item, $event)"
-              >
-                <MbIcon name="more" />
-                <span class="mb-visually-hidden">{{
-                  t('board.move.label', { title: item.title })
-                }}</span>
-              </MbMenuButton>
-            </div>
-            <BlockedNote :blockers="blockersOf(item)" />
-            <LabelChips :labels="ofItem(item)" />
-            <p class="card-meta">
-              <span v-if="item.number != null" class="id" translate="no">
-                {{ project.key }}-{{ item.number }}
-              </span>
-              <span v-else>{{ t('items.numberPending') }}</span>
-              <span class="priority">
-                <PriorityMark :priority="item.priority ?? 0" />
-                {{ t('items.priority', { priority: String(item.priority ?? 0) }) }}
-              </span>
-              <span
-                v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)"
-                class="assignee"
-              >
-                <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" />
-                <span class="mb-visually-hidden">{{
-                  t('board.card.assignee', {
-                    name: actorById.get(item.assignee_actor_id)!.display_name,
-                  })
-                }}</span>
-              </span>
-            </p>
-          </li>
-        </ul>
-      </section>
+        <div class="board">
+          <section
+            v-for="column in group.columns"
+            :key="`${group.id}-${column.status.id}`"
+            class="column"
+            :aria-labelledby="`column-${group.id}-${column.status.id}`"
+          >
+            <component
+              :is="lanesBy ? 'h3' : 'h2'"
+              :id="`column-${group.id}-${column.status.id}`"
+              class="column-heading"
+            >
+              <StatusGlyph :category="column.status.category" />{{ column.name }}
+              <span class="count">{{
+                t('board.column.count', { count: column.items.length })
+              }}</span>
+            </component>
+            <p v-if="column.items.length === 0" class="empty">{{ t('board.column.empty') }}</p>
+            <ul v-else class="cards">
+              <li v-for="item in column.items" :key="item.id" class="card" :data-item-id="item.id">
+                <div class="card-top">
+                  <component :is="lanesBy ? 'h4' : 'h3'" class="card-title">
+                    <RouterLink
+                      :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
+                      >{{ item.title }}</RouterLink
+                    >
+                  </component>
+                  <MbMenuButton
+                    v-if="!archived"
+                    class="card-menu"
+                    variant="quiet"
+                    align="end"
+                    :items="moveTargets(item)"
+                    @select="move(item, $event)"
+                  >
+                    <MbIcon name="more" />
+                    <span class="mb-visually-hidden">{{
+                      t('board.move.label', { title: item.title })
+                    }}</span>
+                  </MbMenuButton>
+                </div>
+                <BlockedNote :blockers="blockersOf(item)" />
+                <LabelChips :labels="ofItem(item)" />
+                <p class="card-meta">
+                  <span v-if="item.number != null" class="id" translate="no">
+                    {{ project.key }}-{{ item.number }}
+                  </span>
+                  <span v-else>{{ t('items.numberPending') }}</span>
+                  <span class="priority">
+                    <PriorityMark :priority="item.priority ?? 0" />
+                    {{ t('items.priority', { priority: String(item.priority ?? 0) }) }}
+                  </span>
+                  <span
+                    v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)"
+                    class="assignee"
+                  >
+                    <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" />
+                    <span class="mb-visually-hidden">{{
+                      t('board.card.assignee', {
+                        name: actorById.get(item.assignee_actor_id)!.display_name,
+                      })
+                    }}</span>
+                  </span>
+                </p>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </component>
+      <p v-if="lanesBy && groups.length === 0" class="empty">{{ t('items.filter.none') }}</p>
     </div>
   </template>
   <NotFoundView v-else />
@@ -357,6 +458,25 @@ const blockersOf = useOpenBlockers();
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
   text-align: center;
+}
+
+.lanes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-5);
+}
+
+.lane-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mb-space-2);
+  margin: 0 0 var(--mb-space-2);
+  font-size: var(--mb-font-size-md);
+  font-weight: 650;
+}
+
+.lane-heading .count {
+  margin-inline-start: 0;
 }
 
 @media (forced-colors: active) {
