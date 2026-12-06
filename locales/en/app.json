@@ -1651,7 +1651,7 @@
   "fields.heading": "Fields",
   "fields.intro": "Fields record what your work needs beyond the built-in properties. Workspace fields apply to every project.",
   "fields.new": "New field",
-  "fields.full": "A scope can have at most {max, number} fields, archived ones included.",
+  "fields.full": "There can be at most {max, number} fields here, archived ones included.",
   "fields.offline": "Available when you’re online.",
   "fields.readOnly": "Only owners and admins can change workspace fields.",
   "fields.empty.title": "No fields yet",
@@ -1719,5 +1719,12 @@
   "fields.option.unnamed": "unnamed option",
   "fields.option.moved": "{name} moved to position {position, number} of {count, number}.",
   "fields.option.removed": "Removed {name}.",
-  "fields.option.inUse": "{count, plural, one {Used by # item. Rename it instead.} other {Used by # items. Rename it instead.}}"
+  "fields.option.inUse": "{count, plural, one {Used by # item. Rename it instead.} other {Used by # items. Rename it instead.}}",
+  "fields.project.intro": "These apply to items in {project}, next to the workspace fields.",
+  "fields.project.fromWorkspace": "From the workspace",
+  "fields.project.manageWorkspace": "Manage workspace fields",
+  "fields.project.own": "Only in {project}",
+  "fields.project.readOnly": "Only people who manage this project can change its fields.",
+  "fields.project.empty": "Add one for what only this project tracks, such as a customer or a contract.",
+  "fields.project.listLabel": "Project fields"
 }
