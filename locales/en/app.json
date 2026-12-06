@@ -1645,7 +1645,6 @@
   "assistant.examples.1": "We are a support team of five. Tickets come in by email and need a first answer within a day.",
   "assistant.examples.2": "We build a mobile app with two-week sprints, a design review and a QA step before release.",
   "assistant.examples.3": "We are an agency with a project per client. Track the client, the budget and the deadline.",
-  "assistant.reviewDraft": "Review the draft",
   "assistant.message.label": "Message",
   "assistant.message.hint": "Enter sends. Shift+Enter starts a new line.",
   "assistant.message.count": "{count, number} of {max, number} characters",
@@ -1923,5 +1922,15 @@
   "changes.revert.of": "Undoes “{title}”",
   "changes.revert.ofUnknown": "Undoes an earlier change set",
   "changes.row.reverts": "Undoes an earlier change set",
-  "changes.openProject": "Open {project}"
+  "changes.openProject": "Open {project}",
+  "assistant.arrangement": "Conversation and draft",
+  "assistant.conversation.tab": "Conversation",
+  "assistant.draft.label": "Draft",
+  "assistant.draft.heading": "Draft: {title}",
+  "assistant.draft.tab": "Draft · {count, plural, one {# change} other {# changes}}",
+  "assistant.draft.review": "Review and apply",
+  "assistant.draft.open": "Open the change set",
+  "assistant.draft.none": "Nothing drafted yet.",
+  "assistant.draft.loading": "Loading the draft…",
+  "assistant.draft.updated": "Draft updated: {count, plural, one {# change} other {# changes}}."
 }

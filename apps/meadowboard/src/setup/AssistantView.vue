@@ -29,6 +29,9 @@ import {
   withFailure,
   type Conversation,
 } from './conversation.ts';
+import AssistantDraft from './AssistantDraft.vue';
+import AssistantLayout from './AssistantLayout.vue';
+import { useAssistantDraft } from './draft.ts';
 
 /**
  * A conversation with the setup assistant, which drafts a configuration change set from what
@@ -188,6 +191,23 @@ async function doStartOver(keepDraft: boolean) {
   composer.value?.focus();
 }
 
+const draftState = useAssistantDraft(
+  () => conversation.value.changeSetId ?? undefined,
+  () => conversation.value.messages.length,
+);
+const { set: draftSet, described: draftDescribed, loading: draftLoading } = draftState;
+const draftCount = computed(() => draftDescribed.value?.count ?? 0);
+const draftTabLabel = computed(() =>
+  draftSet.value
+    ? t('assistant.draft.tab', { count: draftCount.value })
+    : t('assistant.draft.label'),
+);
+const tab = ref<'conversation' | 'draft'>('conversation');
+// A turn that changes the draft says so, without moving focus.
+watch(draftCount, (count, before) => {
+  if (count !== before && count > 0) announce(t('assistant.draft.updated', { count }));
+});
+
 const time = (iso: string) => i18n.d(new Date(iso), { timeStyle: 'short' });
 const assistantActor = computed(() => ({
   kind: 'agent' as const,
@@ -212,128 +232,133 @@ const assistantActor = computed(() => ({
       <p class="intro">{{ t('assistant.intro') }}</p>
       <p v-if="!me" class="hint" aria-busy="true">{{ t('assistant.loading') }}</p>
       <template v-else>
-        <section class="conversation" :aria-label="t('assistant.log.label')">
-          <div role="log" aria-live="polite" aria-relevant="additions" class="log">
-            <article
-              v-for="(message, index) in conversation.messages"
-              :key="index"
-              class="message"
-              :class="message.role"
-              :aria-labelledby="`${id}-message-${index}`"
-            >
-              <header class="meta">
-                <ActorAvatar
-                  v-if="message.role === 'assistant'"
-                  :actor="assistantActor"
-                  size="xs"
-                />
-                <h2 :id="`${id}-message-${index}`" class="author">
-                  {{
-                    t(
-                      message.role === 'user'
-                        ? 'assistant.author.you'
-                        : 'assistant.author.assistant',
-                    )
-                  }}
-                </h2>
-                <time :datetime="message.at">{{ time(message.at) }}</time>
-              </header>
-              <MarkdownView
-                v-if="message.role === 'assistant'"
-                :source="message.content"
-                :lang="locale"
-                :heading-level="3"
-              />
-              <p v-else class="text">{{ message.content }}</p>
-              <p v-if="message.role === 'assistant' && message.toolCalls" class="steps">
-                {{ t('assistant.steps', { count: message.toolCalls }) }}
-              </p>
-              <p v-if="message.truncated" class="steps">{{ t('assistant.truncated') }}</p>
-            </article>
-            <p v-if="waiting" class="working">
-              <ActorAvatar :actor="assistantActor" size="xs" />
-              <span>{{ t('assistant.working') }}</span>
-              <span class="elapsed" aria-hidden="true">{{
-                t('assistant.elapsed', { seconds: elapsed })
-              }}</span>
-            </p>
-            <div
-              v-if="failure"
-              class="failure"
-              role="group"
-              :aria-label="t('assistant.error.label')"
-            >
-              <p>{{ failureText }}</p>
-              <p v-if="draftKept">{{ t('assistant.error.draftKept') }}</p>
-              <p v-if="failure.kind === 'unavailable'" class="links">
-                <RouterLink :to="{ name: 'models' }">{{
-                  t('assistant.error.setUpModel')
-                }}</RouterLink>
-              </p>
-              <p v-if="failure.kind === 'disabled'" class="links">
-                <RouterLink :to="{ name: 'agents' }">{{
-                  t('assistant.error.openAgents')
-                }}</RouterLink>
-              </p>
-              <MbButton
-                v-if="canRetry"
-                variant="secondary"
-                size="sm"
-                :unavailable="!canSend"
-                @click="send"
-                >{{ t('assistant.error.retry') }}</MbButton
-              >
+        <AssistantLayout
+          v-model:tab="tab"
+          :label="t('assistant.arrangement')"
+          :conversation-label="t('assistant.conversation.tab')"
+          :draft-label="draftTabLabel"
+        >
+          <template #conversation>
+            <section class="conversation" :aria-label="t('assistant.log.label')">
+              <div role="log" aria-live="polite" aria-relevant="additions" class="log">
+                <article
+                  v-for="(message, index) in conversation.messages"
+                  :key="index"
+                  class="message"
+                  :class="message.role"
+                  :aria-labelledby="`${id}-message-${index}`"
+                >
+                  <header class="meta">
+                    <ActorAvatar
+                      v-if="message.role === 'assistant'"
+                      :actor="assistantActor"
+                      size="xs"
+                    />
+                    <h2 :id="`${id}-message-${index}`" class="author">
+                      {{
+                        t(
+                          message.role === 'user'
+                            ? 'assistant.author.you'
+                            : 'assistant.author.assistant',
+                        )
+                      }}
+                    </h2>
+                    <time :datetime="message.at">{{ time(message.at) }}</time>
+                  </header>
+                  <MarkdownView
+                    v-if="message.role === 'assistant'"
+                    :source="message.content"
+                    :lang="locale"
+                    :heading-level="3"
+                  />
+                  <p v-else class="text">{{ message.content }}</p>
+                  <p v-if="message.role === 'assistant' && message.toolCalls" class="steps">
+                    {{ t('assistant.steps', { count: message.toolCalls }) }}
+                  </p>
+                  <p v-if="message.truncated" class="steps">{{ t('assistant.truncated') }}</p>
+                </article>
+                <p v-if="waiting" class="working">
+                  <ActorAvatar :actor="assistantActor" size="xs" />
+                  <span>{{ t('assistant.working') }}</span>
+                  <span class="elapsed" aria-hidden="true">{{
+                    t('assistant.elapsed', { seconds: elapsed })
+                  }}</span>
+                </p>
+                <div
+                  v-if="failure"
+                  class="failure"
+                  role="group"
+                  :aria-label="t('assistant.error.label')"
+                >
+                  <p>{{ failureText }}</p>
+                  <p v-if="draftKept">{{ t('assistant.error.draftKept') }}</p>
+                  <p v-if="failure.kind === 'unavailable'" class="links">
+                    <RouterLink :to="{ name: 'models' }">{{
+                      t('assistant.error.setUpModel')
+                    }}</RouterLink>
+                  </p>
+                  <p v-if="failure.kind === 'disabled'" class="links">
+                    <RouterLink :to="{ name: 'agents' }">{{
+                      t('assistant.error.openAgents')
+                    }}</RouterLink>
+                  </p>
+                  <MbButton
+                    v-if="canRetry"
+                    variant="secondary"
+                    size="sm"
+                    :unavailable="!canSend"
+                    @click="send"
+                    >{{ t('assistant.error.retry') }}</MbButton
+                  >
+                </div>
+              </div>
+              <div v-if="conversation.messages.length === 0 && !waiting" class="examples">
+                <p :id="`${id}-examples`" class="hint">{{ t('assistant.examples.heading') }}</p>
+                <ul :aria-labelledby="`${id}-examples`">
+                  <li v-for="example in EXAMPLES" :key="example">
+                    <MbButton variant="quiet" size="sm" @click="fillExample(example)">{{
+                      t(example)
+                    }}</MbButton>
+                  </li>
+                </ul>
+              </div>
+            </section>
+
+            <p v-if="limit === 'near'" class="hint">{{ t('assistant.limit.near') }}</p>
+            <div v-if="limit === 'full'" class="full">
+              <p>{{ t('assistant.limit.reached') }}</p>
+              <MbButton variant="primary" @click="doStartOver(true)">{{
+                t('assistant.limit.continue')
+              }}</MbButton>
             </div>
-          </div>
-          <div v-if="conversation.messages.length === 0 && !waiting" class="examples">
-            <p :id="`${id}-examples`" class="hint">{{ t('assistant.examples.heading') }}</p>
-            <ul :aria-labelledby="`${id}-examples`">
-              <li v-for="example in EXAMPLES" :key="example">
-                <MbButton variant="quiet" size="sm" @click="fillExample(example)">{{
-                  t(example)
+            <form v-else class="composer" @submit.prevent="send">
+              <label :for="`${id}-message`" class="label">{{ t('assistant.message.label') }}</label>
+              <p :id="`${id}-message-hint`" class="hint">{{ t('assistant.message.hint') }}</p>
+              <textarea
+                :id="`${id}-message`"
+                ref="composer"
+                v-model="draft"
+                rows="3"
+                :aria-describedby="`${id}-message-hint${showCount ? ` ${id}-count` : ''}`"
+                :aria-invalid="tooLong || undefined"
+                aria-keyshortcuts="Enter"
+                @keydown="onKeydown"
+              ></textarea>
+              <p v-if="showCount" :id="`${id}-count`" class="count" :class="{ over: tooLong }">
+                {{ t('assistant.message.count', { count: draft.length, max: MAX_MESSAGE_LENGTH }) }}
+              </p>
+              <div class="send">
+                <MbButton type="submit" :busy="waiting" :unavailable="!canSend">{{
+                  t('assistant.send')
                 }}</MbButton>
-              </li>
-            </ul>
-          </div>
-        </section>
-
-        <p v-if="conversation.changeSetId" class="draft-link">
-          <RouterLink
-            :to="{ name: 'change-set', params: { changeSetId: conversation.changeSetId } }"
-            >{{ t('assistant.reviewDraft') }}</RouterLink
-          >
-        </p>
-
-        <p v-if="limit === 'near'" class="hint">{{ t('assistant.limit.near') }}</p>
-        <div v-if="limit === 'full'" class="full">
-          <p>{{ t('assistant.limit.reached') }}</p>
-          <MbButton variant="primary" @click="doStartOver(true)">{{
-            t('assistant.limit.continue')
-          }}</MbButton>
-        </div>
-        <form v-else class="composer" @submit.prevent="send">
-          <label :for="`${id}-message`" class="label">{{ t('assistant.message.label') }}</label>
-          <p :id="`${id}-message-hint`" class="hint">{{ t('assistant.message.hint') }}</p>
-          <textarea
-            :id="`${id}-message`"
-            ref="composer"
-            v-model="draft"
-            rows="3"
-            :aria-describedby="`${id}-message-hint${showCount ? ` ${id}-count` : ''}`"
-            :aria-invalid="tooLong || undefined"
-            aria-keyshortcuts="Enter"
-            @keydown="onKeydown"
-          ></textarea>
-          <p v-if="showCount" :id="`${id}-count`" class="count" :class="{ over: tooLong }">
-            {{ t('assistant.message.count', { count: draft.length, max: MAX_MESSAGE_LENGTH }) }}
-          </p>
-          <div class="send">
-            <MbButton type="submit" :busy="waiting" :unavailable="!canSend">{{
-              t('assistant.send')
-            }}</MbButton>
-          </div>
-          <p v-if="disclosure" class="disclosure">{{ disclosure }}</p>
-        </form>
+              </div>
+              <p v-if="disclosure" class="disclosure">{{ disclosure }}</p>
+            </form>
+          </template>
+          <template #draft>
+            <AssistantDraft :set="draftSet" :described="draftDescribed" :loading="draftLoading" />
+          </template>
+        </AssistantLayout>
       </template>
 
       <MbDialog
@@ -357,6 +382,12 @@ const assistantActor = computed(() => ({
 
 <style scoped>
 .assistant {
+  max-inline-size: 80rem;
+}
+
+.conversation,
+.composer,
+.full {
   max-inline-size: 40rem;
 }
 
@@ -458,11 +489,6 @@ const assistantActor = computed(() => ({
   margin: var(--mb-space-2) 0 0;
   padding: 0;
   list-style: none;
-}
-
-.draft-link {
-  margin-block: var(--mb-space-4) 0;
-  font-weight: 600;
 }
 
 .composer,

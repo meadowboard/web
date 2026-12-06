@@ -37,6 +37,7 @@ function fakeServer(role: string, turns: Turn[]) {
         const turn = turns.length > 1 ? turns.shift()! : turns[0]!;
         return json(turn.body, turn.status, turn.headers);
       }
+      if (path === `/v1/change-sets/${DRAFT.id}`) return json(DRAFT);
       return new Response(null, { status: 404 });
     }),
   );
@@ -52,6 +53,25 @@ async function open() {
   await flush();
   return mounted;
 }
+
+const DRAFT = {
+  id: '0193c9e2-0000-7000-8000-00000000c501',
+  title: 'Support desk',
+  rationale_md: null,
+  author_actor_id: ME,
+  on_behalf_of_actor_id: null,
+  status: 'open',
+  steps: [{ name: 'createLabel', version: 1, args: { label_id: 'l1', name: 'Billing' } }],
+  aliases: {},
+  applied_by_actor_id: null,
+  applied_at: null,
+  applied_config_version: null,
+  reverts_change_set_id: null,
+  inverse_steps: null,
+  created_at: '2026-12-06T10:00:00Z',
+  updated_at: '2026-12-06T10:00:00Z',
+  version: 1,
+};
 
 type Wrapper = Awaited<ReturnType<typeof open>>['wrapper'];
 async function say(wrapper: Wrapper, text: string) {
@@ -93,7 +113,10 @@ describe('AssistantView', () => {
     expect(entries[1]![1]).toContain('I drafted two projects.');
     expect(entries[1]![1]).toContain('Read the workspace and updated the draft in 3 steps');
     expect(wrapper.get<HTMLTextAreaElement>('main textarea').element.value).toBe('');
-    expect(wrapper.get('.draft-link a').attributes('href')).toBe(
+    const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text());
+    expect(tabs).toEqual(['Conversation', 'Draft · 1 change']);
+    expect(wrapper.get('.draft h2').text()).toBe('Draft: Support desk');
+    expect(wrapper.get('.draft .review-link').attributes('href')).toBe(
       '/changes/0193c9e2-0000-7000-8000-00000000c501',
     );
 
