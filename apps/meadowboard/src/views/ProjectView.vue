@@ -12,7 +12,7 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
-import { useProjectCycles } from './cycles.ts';
+import { cycleDates, useProjectCycles } from './cycles.ts';
 import ItemList from './ItemList.vue';
 import type { ItemMove } from './list-moves.ts';
 import { useOpenBlockers } from './blockers.ts';
@@ -20,6 +20,7 @@ import { PRIORITY_OPTIONS, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
+import { useProjectReleases } from './releases.ts';
 import { statusName } from './status-name.ts';
 import ViewBar from './ViewBar.vue';
 
@@ -45,6 +46,7 @@ const projectItems = computed(() =>
   allItems.value.filter((item) => item.project_id === project.value?.id).toSorted(compareRank),
 );
 const projectCycles = useProjectCycles(() => project.value?.id);
+const projectReleases = useProjectReleases(() => project.value?.id);
 /** A cycle is open until the end of its last day: today's date, read on the device. */
 const today = () => {
   const now = new Date();
@@ -401,6 +403,56 @@ async function applyAssignee() {
         : t('items.bulk.unassigned', { count }),
   );
 }
+
+const bulkCycle = ref('');
+async function applyCycle() {
+  const cycle = bulkCycle.value
+    ? projectCycles.value.find((c) => c.id === bulkCycle.value)
+    : undefined;
+  if (bulkCycle.value && !cycle) return;
+  const id = cycle?.id ?? null;
+  await applyToSelected(
+    (item) => (item.cycle_id ?? null) !== id,
+    (item, base) =>
+      engine.mutate('updateItemFields', { item_id: item.id, fields: { cycle_id: id } }, base),
+    ({ id: itemId, cycle_id: before }) =>
+      () =>
+        engine.mutate('updateItemFields', {
+          item_id: itemId,
+          fields: { cycle_id: before ?? null },
+        }),
+    (count) =>
+      cycle
+        ? t('items.bulk.cycleSet', { count, name: cycle.name })
+        : t('items.bulk.cycleCleared', { count }),
+  );
+}
+
+const hasReleases = computed(
+  () => projectReleases.value.unreleased.length + projectReleases.value.released.length > 0,
+);
+const bulkRelease = ref('');
+async function applyRelease() {
+  const all = [...projectReleases.value.unreleased, ...projectReleases.value.released];
+  const release = bulkRelease.value ? all.find((r) => r.id === bulkRelease.value) : undefined;
+  if (bulkRelease.value && !release) return;
+  const id = release?.id ?? null;
+  await applyToSelected(
+    (item) => (item.release_id ?? null) !== id,
+    (item, base) =>
+      engine.mutate('updateItemFields', { item_id: item.id, fields: { release_id: id } }, base),
+    ({ id: itemId, release_id: before }) =>
+      () =>
+        engine.mutate('updateItemFields', {
+          item_id: itemId,
+          fields: { release_id: before ?? null },
+        }),
+    (count) =>
+      release
+        ? t('items.bulk.releaseSet', { count, name: release.name })
+        : t('items.bulk.releaseCleared', { count }),
+  );
+}
 </script>
 
 <template>
@@ -480,6 +532,48 @@ async function applyAssignee() {
             t('items.bulk.assign')
           }}</MbButton>
         </div>
+        <div v-if="projectCycles.length > 0" class="bulk-action">
+          <label :for="`${bulkId}-cycle`">{{ t('items.bulk.cycle') }}</label>
+          <select :id="`${bulkId}-cycle`" v-model="bulkCycle">
+            <option value="">{{ t('item.noCycle') }}</option>
+            <option v-for="cycle in projectCycles" :key="cycle.id" :value="cycle.id">
+              {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
+            </option>
+          </select>
+          <MbButton variant="secondary" @click="applyCycle">{{
+            t('items.bulk.applyCycle')
+          }}</MbButton>
+        </div>
+        <div v-if="hasReleases" class="bulk-action">
+          <label :for="`${bulkId}-release`">{{ t('items.bulk.release') }}</label>
+          <select :id="`${bulkId}-release`" v-model="bulkRelease">
+            <option value="">{{ t('item.noRelease') }}</option>
+            <optgroup
+              v-if="projectReleases.unreleased.length > 0"
+              :label="t('releases.unreleased')"
+            >
+              <option
+                v-for="release in projectReleases.unreleased"
+                :key="release.id"
+                :value="release.id"
+              >
+                {{ release.name }}
+              </option>
+            </optgroup>
+            <optgroup v-if="projectReleases.released.length > 0" :label="t('releases.released')">
+              <option
+                v-for="release in projectReleases.released"
+                :key="release.id"
+                :value="release.id"
+              >
+                {{ release.name }}
+              </option>
+            </optgroup>
+          </select>
+          <MbButton variant="secondary" @click="applyRelease">{{
+            t('items.bulk.applyRelease')
+          }}</MbButton>
+        </div>
         <MbButton variant="secondary" @click="clearSelection">{{ t('items.bulk.clear') }}</MbButton>
       </template>
     </div>
@@ -545,6 +639,23 @@ async function applyAssignee() {
 .bulk-action label {
   font-size: var(--mb-font-size-sm);
   font-weight: 600;
+}
+
+/* Long options, such as a cycle with its dates, shrink the select rather than its button. */
+.bulk-action {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.bulk-action select {
+  min-inline-size: 0;
+  max-inline-size: 16rem;
+  flex: 0 1 auto;
+}
+
+.bulk-action :deep(button) {
+  flex: none;
+  white-space: nowrap;
 }
 
 .bulk-action select:focus-visible,
