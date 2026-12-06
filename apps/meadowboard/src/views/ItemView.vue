@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
+import ItemActivity from './ItemActivity.vue';
 import ItemAttachments from './ItemAttachments.vue';
 import ItemComments from './ItemComments.vue';
 import ItemLinks from './ItemLinks.vue';
@@ -421,6 +422,7 @@ async function setPriority(event: Event) {
         <ItemHierarchy :item="item" :project="project" :read-only="archived" />
         <ItemAttachments :item-id="item.id" :read-only="archived" />
         <ItemComments :item-id="item.id" :read-only="archived" />
+        <ItemActivity v-if="account" :item="item" />
       </div>
 
       <section class="properties" :aria-labelledby="`${id}-properties`">

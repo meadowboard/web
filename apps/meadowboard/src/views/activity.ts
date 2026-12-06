@@ -1,0 +1,177 @@
+import type { TimelineEvent } from '../connection/timeline.ts';
+
+/** How the activity names the things an event refers to. Each returns undefined when unknown. */
+export interface ActivityNames {
+  actor(id: string): string | undefined;
+  status(id: string): string | undefined;
+  cycle(id: string): string | undefined;
+  release(id: string): string | undefined;
+  label(id: string): string | undefined;
+  item(id: string): string | undefined;
+  priority(value: number): string;
+  day(value: string): string;
+  time(value: string): string;
+  list(values: string[]): string;
+}
+
+/** One line of the activity: a message key under `activity.` and its arguments. */
+export interface ActivityLine {
+  key: string;
+  params: Record<string, string | number>;
+}
+
+type Change = { from?: unknown; to?: unknown };
+
+const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+
+/** A line for one changed field of `item.updated`, or none for changes not worth showing. */
+function fieldLine(field: string, change: Change, names: ActivityNames): ActivityLine | undefined {
+  const to = change.to;
+  switch (field) {
+    case 'title':
+      return {
+        key: 'renamed',
+        params: { from: str(change.from) ?? '', to: str(to) ?? '' },
+      };
+    case 'body_md':
+      return { key: 'description', params: {} };
+    case 'priority':
+      return typeof to === 'number'
+        ? { key: 'priority', params: { priority: names.priority(to) } }
+        : undefined;
+    case 'status_id': {
+      const status = str(to) && names.status(str(to)!);
+      return status ? { key: 'status', params: { status } } : { key: 'statusUnknown', params: {} };
+    }
+    case 'assignee_actor_id': {
+      if (!str(to)) return { key: 'unassigned', params: {} };
+      const name = names.actor(str(to)!);
+      return name ? { key: 'assigned', params: { name } } : { key: 'assignedUnknown', params: {} };
+    }
+    case 'cycle_id': {
+      if (!str(to)) return { key: 'cycleCleared', params: {} };
+      const name = names.cycle(str(to)!);
+      return name ? { key: 'cycle', params: { name } } : { key: 'cycleUnknown', params: {} };
+    }
+    case 'release_id': {
+      if (!str(to)) return { key: 'releaseCleared', params: {} };
+      const name = names.release(str(to)!);
+      return name ? { key: 'release', params: { name } } : { key: 'releaseUnknown', params: {} };
+    }
+    case 'parent_item_id':
+      return { key: str(to) ? 'parent' : 'parentCleared', params: {} };
+    case 'start_on':
+    case 'due_on': {
+      const which = field === 'start_on' ? 'start' : 'due';
+      return str(to)
+        ? { key: which, params: { date: names.day(str(to)!) } }
+        : { key: `${which}Cleared`, params: {} };
+    }
+    case 'estimate':
+      return typeof to === 'number'
+        ? { key: 'estimate', params: { estimate: to } }
+        : { key: 'estimateCleared', params: {} };
+    case 'project_id':
+      return { key: 'moved', params: {} };
+    default:
+      // The number follows a move, the rank a reorder: neither says anything new.
+      return undefined;
+  }
+}
+
+function labelLines(change: { added?: unknown; removed?: unknown }, names: ActivityNames) {
+  const lines: ActivityLine[] = [];
+  for (const [field, key] of [
+    ['added', 'labelsAdded'],
+    ['removed', 'labelsRemoved'],
+  ] as const) {
+    const ids = Array.isArray(change[field]) ? (change[field] as unknown[]).filter(str) : [];
+    if (ids.length === 0) continue;
+    const known = ids.map((id) => names.label(id as string)).filter((n): n is string => !!n);
+    lines.push(
+      known.length === ids.length
+        ? { key, params: { count: ids.length, labels: names.list(known) } }
+        : { key: `${key}Unknown`, params: { count: ids.length } },
+    );
+  }
+  return lines;
+}
+
+/**
+ * The lines an event adds to an item's activity, in a stable field order. Events the page does
+ * not describe give none, so a newer server's events are skipped rather than shown wrongly.
+ */
+export function activityLines(event: TimelineEvent, names: ActivityNames): ActivityLine[] {
+  const payload = event.payload ?? {};
+  const changes = (payload.changes ?? {}) as Record<string, unknown>;
+  switch (event.type) {
+    case 'item.created':
+      return [{ key: 'created', params: {} }];
+    case 'item.updated': {
+      const lines: ActivityLine[] = [];
+      for (const [field, change] of Object.entries(changes)) {
+        if (field === 'label_ids') lines.push(...labelLines(change as never, names));
+        else if (field === 'custom_fields') lines.push({ key: 'customFields', params: {} });
+        else {
+          const line = fieldLine(field, (change ?? {}) as Change, names);
+          if (line) lines.push(line);
+        }
+      }
+      return lines;
+    }
+    case 'item.confidentiality_changed': {
+      const lines: ActivityLine[] = [];
+      const confidential = changes.confidential as Change | undefined;
+      if (confidential)
+        lines.push({ key: confidential.to ? 'confidential' : 'notConfidential', params: {} });
+      const embargo = changes.embargo_until as Change | undefined;
+      if (embargo)
+        lines.push(
+          str(embargo.to)
+            ? { key: 'embargo', params: { date: names.time(str(embargo.to)!) } }
+            : { key: 'embargoLifted', params: {} },
+        );
+      return lines;
+    }
+    case 'item.access_granted':
+    case 'item.access_revoked': {
+      const name = str(payload.actor_id) && names.actor(str(payload.actor_id)!);
+      const key = event.type === 'item.access_granted' ? 'accessGranted' : 'accessRevoked';
+      return [name ? { key, params: { name } } : { key: `${key}Unknown`, params: {} }];
+    }
+    case 'item.link_added': {
+      const kind = str(payload.kind);
+      if (kind !== 'blocks' && kind !== 'relates' && kind !== 'duplicates') return [];
+      const item = str(payload.to_item_id) && names.item(str(payload.to_item_id)!);
+      return [
+        item
+          ? { key: `link.${kind}`, params: { item } }
+          : { key: `link.${kind}Unknown`, params: {} },
+      ];
+    }
+    case 'item.link_removed':
+      return [{ key: 'linkRemoved', params: {} }];
+    case 'comment.created':
+      return [{ key: 'commented', params: {} }];
+    case 'comment.edited':
+      return [{ key: 'commentEdited', params: {} }];
+    case 'comment.deleted':
+      return [{ key: 'commentDeleted', params: {} }];
+    case 'attachment.added': {
+      const name = str((payload.attachment as Record<string, unknown> | undefined)?.name);
+      return [
+        name ? { key: 'attached', params: { name } } : { key: 'attachedUnknown', params: {} },
+      ];
+    }
+    case 'attachment.removed':
+      return [{ key: 'attachmentRemoved', params: {} }];
+    case 'proposal.created':
+      return [{ key: 'proposed', params: {} }];
+    case 'proposal.approved':
+      return [{ key: 'proposalApproved', params: {} }];
+    case 'proposal.rejected':
+      return [{ key: 'proposalRejected', params: {} }];
+    default:
+      return [];
+  }
+}
