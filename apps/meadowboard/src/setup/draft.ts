@@ -66,7 +66,7 @@ export function useAssistantDraft(
     if (set.value?.id !== s.value.id) preview.value = undefined;
     set.value = s.value;
     if (s.value.status === 'open') {
-      const p = await previewChangeSet(id);
+      const p = await previewChangeSet(id, fetch, i18n.locale.value);
       if (current !== run) return;
       // A failed preview keeps the last one; the steps alone still describe the set.
       if (p.kind === 'ok') preview.value = p.value;

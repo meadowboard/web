@@ -72,7 +72,10 @@ async function runPreview() {
   }
   const run = ++previewRun;
   previewing.value = true;
-  const [answer, c] = await Promise.all([previewChangeSet(props.changeSetId), getConfig()]);
+  const [answer, c] = await Promise.all([
+    previewChangeSet(props.changeSetId, fetch, i18n.locale.value),
+    getConfig(),
+  ]);
   if (run !== previewRun) return;
   previewing.value = false;
   stale.value = false;
