@@ -1590,5 +1590,21 @@
   "reason.team.not_found": "The team doesn't exist any more.",
   "reason.view.not_found": "The view doesn't exist any more.",
   "reason.permission.denied": "You may not make this change.",
-  "reason.unknown": "This step can't be applied ({key})."
+  "reason.unknown": "This step can't be applied ({key}).",
+  "setup.error.required": "Answer this question.",
+  "setup.error.tooLong": "Use at most {max, number} characters.",
+  "setup.error.pattern": "This doesn’t fit the format the question asks for.",
+  "setup.error.tooMany": "Add at most {max, number} entries.",
+  "setup.error.entryEmpty": "Type an entry first.",
+  "setup.error.entryTooLong": "Each entry can have at most {max, number} characters.",
+  "setup.error.entryRepeated": "“{entry}” is already in the list.",
+  "setup.list.limits": "Up to {max, number} entries of at most {length, number} characters. Paste several separated by commas or lines.",
+  "setup.list.add": "Add",
+  "setup.list.remove": "Remove {entry}",
+  "setup.list.added": "Added {entries}. {count, plural, one {# entry} other {# entries}}.",
+  "setup.list.removed": "Removed {entry}. {count, plural, one {# entry} other {# entries}} left.",
+  "setup.question.required": "{label} (required)",
+  "setup.question.yes": "Yes",
+  "setup.question.no": "No",
+  "setup.question.choose": "Choose an answer"
 }
