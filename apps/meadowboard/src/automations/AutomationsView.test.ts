@@ -84,7 +84,7 @@ describe('AutomationsView', () => {
   it('lists automations by scope, each as a sentence', async () => {
     fakeServer('member', [REOPEN, TRIAGE]);
     const { wrapper } = await open();
-    expect(wrapper.findAll('main h2').map((h) => h.text())).toEqual(['Every project', 'Support']);
+    expect(wrapper.findAll('.scope h2').map((h) => h.text())).toEqual(['Every project', 'Support']);
     const rows = wrapper.findAll('.rule');
     expect(rows.map((row) => row.get('h3').text())).toEqual(['Triage', 'Reopen on reply']);
     expect(rows[1]!.get('.sentence').text()).toBe(
