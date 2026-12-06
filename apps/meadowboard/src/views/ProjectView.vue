@@ -23,7 +23,15 @@ import ProjectHeader from './ProjectHeader.vue';
 import { useProjectReleases } from './releases.ts';
 import { statusName } from './status-name.ts';
 import { laneName, laneOf } from './lanes.ts';
-import { groupFromQuery, LANES, type Lane } from './saved-views.ts';
+import {
+  groupFromQuery,
+  LANES,
+  LIST_PROPERTIES,
+  listPropertiesFromQuery,
+  showFromProperties,
+  type Lane,
+  type ListProperty,
+} from './saved-views.ts';
 import { useRoute } from 'vue-router';
 import ViewBar from './ViewBar.vue';
 
@@ -113,7 +121,19 @@ const groupBy = computed<Lane | undefined>(() =>
   props.backlog ? undefined : groupFromQuery(route.query),
 );
 
-/** The Display menu: the grouping, the order, then its direction. */
+// What each row shows lives in the URL too (`show`), with a default set without it.
+const listProperties = computed(() => listPropertiesFromQuery(route.query));
+const PROPERTY_LABELS: Record<ListProperty, string> = {
+  priority: 'items.column.priority',
+  key: 'items.column.id',
+  status: 'item.field.status',
+  labels: 'items.column.labels',
+  due_on: 'item.field.due',
+  estimate: 'item.field.estimate',
+  assignee: 'items.column.assignee',
+};
+
+/** The Display menu: the grouping, the order, its direction, then what rows show. */
 const displayItems = computed<MenuItem[]>(() => {
   const grouping = t('items.groupBy.label');
   const order = t('items.sort.label');
@@ -155,10 +175,34 @@ const displayItems = computed<MenuItem[]>(() => {
       checked: Boolean(sort.value) && sort.value?.descending === (way === 'descending'),
       disabled: !sort.value,
     })),
+    ...LIST_PROPERTIES.map((property) => {
+      const on = listProperties.value.includes(property);
+      return {
+        id: `show:${property}`,
+        label: t(PROPERTY_LABELS[property]),
+        group: t('items.show.label'),
+        type: 'checkbox' as const,
+        checked: on,
+        // The last property shown can't be hidden.
+        disabled: on && listProperties.value.length === 1,
+      };
+    }),
   ];
 });
 function onDisplay(choice: string) {
-  if (choice.startsWith('group:')) {
+  if (choice.startsWith('show:')) {
+    const property = choice.slice('show:'.length) as ListProperty;
+    if (!LIST_PROPERTIES.includes(property)) return;
+    const on = listProperties.value.includes(property);
+    if (on && listProperties.value.length === 1) return;
+    const next = on
+      ? listProperties.value.filter((p) => p !== property)
+      : [...listProperties.value, property];
+    void setQuery('show', showFromProperties(next));
+    announce(
+      t(on ? 'items.show.hidden' : 'items.show.shown', { property: t(PROPERTY_LABELS[property]) }),
+    );
+  } else if (choice.startsWith('group:')) {
     const lane = choice.slice('group:'.length);
     void setQuery('group', LANES.includes(lane as Lane) ? lane : '');
   } else if (choice === 'manual') sortValue.value = '';
@@ -664,6 +708,7 @@ async function applyRelease() {
       :sorted-by="sortedBy"
       :cycles="openCycles"
       :group-by="groupBy"
+      :properties="listProperties"
       @toggle="toggle"
     />
   </template>

@@ -109,7 +109,7 @@ test('keyboard only: order the list by priority and back to the manual order', a
   const display = page.getByRole('button', { name: 'Display' });
   await display.focus();
   await page.keyboard.press('Enter');
-  await chooseMenuItem(page, 'Priority');
+  await chooseMenuItem(page, 'Priority', 'menuitemradio');
   await expect(display).toBeFocused();
   await expect(page).toHaveURL(/sort=priority/);
   // Within To do, high (WEB-3) comes before medium (WEB-2).
@@ -430,4 +430,46 @@ test('drag a row into another priority section of a list grouped by priority', a
   );
   await page.keyboard.press('ControlOrMeta+z');
   await expect(urgent.getByRole('link')).toHaveText([title]);
+});
+
+test('keyboard only: show due dates and estimates in the list, and save them as a view', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(
+    page,
+    SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item' && row.record.title === 'Set up the contact form'
+        ? { ...row, record: { ...row.record, due_on: '2020-01-10', estimate: 5 } }
+        : row,
+    ),
+  );
+  await page.goto('/projects/WEB');
+  const contact = itemRow(page, 'Set up the contact form');
+  await expect(contact).not.toContainText('Overdue');
+  const display = page.getByRole('button', { name: 'Display' });
+  await display.focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Due');
+  await expect(page).toHaveURL(/show=/);
+  await expect(page.getByRole('status')).toHaveText('Rows now show Due.');
+  await expect(contact).toContainText('Overdue, due Jan 10, 2020');
+  await display.focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Estimate');
+  await expect(contact).toContainText('Estimate 5');
+  await expectNoAxeViolations(page);
+
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('With dates');
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page).toHaveURL(/view=/);
+  await page.goto('/projects/WEB');
+  await expect(itemRow(page, 'Set up the contact form')).not.toContainText('Estimate 5');
+  await page
+    .getByRole('navigation', { name: 'Views' })
+    .getByRole('link', { name: 'With dates' })
+    .click();
+  await expect(itemRow(page, 'Set up the contact form')).toContainText('Estimate 5');
 });

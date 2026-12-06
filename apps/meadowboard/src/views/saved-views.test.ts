@@ -4,6 +4,8 @@ import {
   groupFromQuery,
   groupingFromQuery,
   hideFromColumns,
+  listPropertiesFromQuery,
+  showFromProperties,
   lanesFromQuery,
   propertiesFromQuery,
   tableColumnsFromQuery,
@@ -102,9 +104,9 @@ describe('table columns in saved views', () => {
     ).toHaveLength(11);
   });
 
-  it('saves the shown columns of a table only', () => {
+  it('saves the shown columns of a table, and no properties for a board', () => {
     expect(propertiesFromQuery('table', { hide: 'labels' }).properties).not.toContain('labels');
-    expect(propertiesFromQuery('list', { hide: 'labels' })).toEqual({});
+    expect(propertiesFromQuery('board', { hide: 'labels' })).toEqual({});
   });
 
   it('opens a table view with its columns', () => {
@@ -135,5 +137,35 @@ describe('table columns in saved views', () => {
     expect(
       viewLocation(view({ layout: 'list', properties: ['status'] }), project).query.hide,
     ).toBeUndefined();
+  });
+});
+
+describe('list row properties in saved views', () => {
+  it('shows the default properties unless the URL names others', () => {
+    expect(listPropertiesFromQuery({})).toEqual([
+      'priority',
+      'key',
+      'status',
+      'labels',
+      'assignee',
+    ]);
+    expect(listPropertiesFromQuery({ show: 'due_on,title,key' })).toEqual(['key', 'due_on']);
+    expect(listPropertiesFromQuery({ show: 'nope' })).toHaveLength(5);
+  });
+
+  it('writes the default and the server default as no parameter', () => {
+    expect(showFromProperties(['assignee', 'labels', 'status', 'key', 'priority'])).toBe('');
+    expect(showFromProperties(['key', 'status', 'priority', 'assignee'])).toBe('');
+    expect(showFromProperties([])).toBe('');
+    expect(showFromProperties(['estimate', 'key'])).toBe('key,estimate');
+  });
+
+  it('saves and opens a list view with its row properties', () => {
+    expect(propertiesFromQuery('list', { show: 'key,due_on' })).toEqual({
+      properties: ['key', 'due_on'],
+    });
+    expect(
+      viewLocation(view({ layout: 'list', properties: ['key', 'due_on'] }), project).query,
+    ).toEqual({ show: 'key,due_on', view: 'v1' });
   });
 });

@@ -162,14 +162,21 @@ export async function openAllGroups(page: Page): Promise<void> {
   while ((await folded.count()) > 0) await folded.first().click();
 }
 
-/** With a menu open, moves the highlight with the arrow keys to an item and activates it. */
-export async function chooseMenuItem(page: Page, name: string): Promise<void> {
+/**
+ * With a menu open, moves the highlight with the arrow keys to an item and activates it. `role`
+ * picks between items of different kinds with the same name, such as an order and a property.
+ */
+export async function chooseMenuItem(
+  page: Page,
+  name: string,
+  role?: 'menuitem' | 'menuitemradio' | 'menuitemcheckbox',
+): Promise<void> {
   const item = page
     .getByRole('menu')
-    .locator('[role^="menuitem"]')
+    .locator(role ? `[role="${role}"]` : '[role^="menuitem"]')
     .filter({ has: page.locator('.mb-menu-button__label', { hasText: new RegExp(`^${name}$`) }) });
   await expect(item).toBeVisible();
-  for (let step = 0; step < 12; step++) {
+  for (let step = 0; step < 24; step++) {
     if (await item.evaluate((element) => element === document.activeElement)) break;
     await page.keyboard.press('ArrowDown');
   }
