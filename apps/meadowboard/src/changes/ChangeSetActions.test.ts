@@ -230,6 +230,10 @@ describe('reverting a change set', () => {
     expect(router.currentRoute.value.params.changeSetId).toBe(id);
     expect(wrapper.get('h1').text()).toBe('Revert: Set up a support desk');
     expect(wrapper.get('.reverts a').text()).toBe('Undoes “Set up a support desk”');
+    // Deleting a status moved its items; bringing the status back does not.
+    expect(wrapper.get('.items-note').text()).toBe(
+      '“Set up a support desk” made 1 change that a revert can’t fully undo. Items it moved or changed stay as they are.',
+    );
     wrapper.unmount();
   });
 
