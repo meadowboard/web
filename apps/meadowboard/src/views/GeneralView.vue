@@ -8,10 +8,12 @@ import { submitMutation } from '../connection/mutation.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
+import { setWorkspaceName } from '../workspace-name.ts';
 import { useServerEvents } from '../workspace/index.ts';
 import {
   changedSettings,
   languageChoices,
+  NAME_MAX_LENGTH,
   rebaseDraft,
   SETTING_KEYS,
   timeZoneChoices,
@@ -40,7 +42,11 @@ const failed = ref(false);
 const saving = ref(false);
 
 const pick = (s: WorkspaceSettings): EditableSettings =>
-  Object.fromEntries(SETTING_KEYS.map((key) => [key, s[key]])) as unknown as EditableSettings;
+  Object.fromEntries(
+    // An older server sends no name: the workspace has none.
+    SETTING_KEYS.map((key) => [key, s[key] ?? null]),
+  ) as unknown as EditableSettings;
+const host = location.host;
 
 async function load() {
   const answer = await getConfig();
@@ -82,7 +88,10 @@ async function save() {
   const answer = await submitMutation('updateWorkspaceSettings', { fields: changes.value });
   saving.value = false;
   if (answer.kind === 'applied') {
-    saved.value = { ...saved.value!, ...changes.value };
+    const sent = changes.value;
+    saved.value = { ...saved.value!, ...sent };
+    draft.value = { ...draft.value!, name: saved.value.name };
+    if ('name' in sent) setWorkspaceName(sent.name ?? null);
     announce(t('general.saved'));
     return;
   }
@@ -103,6 +112,11 @@ async function save() {
       <p class="hint">{{ t('general.readOnly') }}</p>
       <dl class="read-only">
         <div class="setting">
+          <dt>{{ t('general.name') }}</dt>
+          <dd v-if="draft.name" translate="no">{{ draft.name }}</dd>
+          <dd v-else>{{ t('general.name.none', { host }) }}</dd>
+        </div>
+        <div class="setting">
           <dt>{{ t('general.language') }}</dt>
           <dd>{{ languageName(draft.default_locale) }}</dd>
         </div>
@@ -117,6 +131,20 @@ async function save() {
       </dl>
     </template>
     <form v-else @submit.prevent="save">
+      <div class="setting">
+        <label :for="`${id}-name`" class="setting-label">{{ t('general.name') }}</label>
+        <p :id="`${id}-name-hint`" class="hint">{{ t('general.name.hint', { host }) }}</p>
+        <input
+          :id="`${id}-name`"
+          type="text"
+          :value="draft.name ?? ''"
+          :maxlength="NAME_MAX_LENGTH"
+          :aria-describedby="`${id}-name-hint`"
+          autocomplete="organization"
+          translate="no"
+          @input="draft.name = ($event.target as HTMLInputElement).value"
+        />
+      </div>
       <div class="setting">
         <label :for="`${id}-language`" class="setting-label">{{ t('general.language') }}</label>
         <p :id="`${id}-language-hint`" class="hint">{{ t('general.language.hint') }}</p>
@@ -204,7 +232,8 @@ dd {
   margin: var(--mb-space-1) 0 0;
 }
 
-select {
+select,
+input {
   display: block;
   min-inline-size: min(18rem, 100%);
   max-inline-size: 100%;

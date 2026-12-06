@@ -3,9 +3,14 @@ import { SUPPORTED_LOCALES } from '../i18n/locales.ts';
 
 export type EditableSettings = Pick<
   WorkspaceSettings,
-  'default_locale' | 'timezone' | 'week_starts_on'
+  'name' | 'default_locale' | 'timezone' | 'week_starts_on'
 >;
-export const SETTING_KEYS = ['default_locale', 'timezone', 'week_starts_on'] as const;
+export const SETTING_KEYS = ['name', 'default_locale', 'timezone', 'week_starts_on'] as const;
+/** The longest workspace name the server takes. */
+export const NAME_MAX_LENGTH = 100;
+
+/** A typed workspace name as the server stores it: trimmed, and `null` when empty. */
+export const normalizeName = (name: string | null): string | null => name?.trim() || null;
 export const WEEK_STARTS = ['monday', 'sunday', 'saturday'] as const;
 
 /** The settings that differ between `draft` and `saved`, as `updateWorkspaceSettings` takes them. */
@@ -13,8 +18,9 @@ export function changedSettings(
   draft: EditableSettings,
   saved: EditableSettings,
 ): Partial<EditableSettings> {
+  const next = { ...draft, name: normalizeName(draft.name) };
   return Object.fromEntries(
-    SETTING_KEYS.filter((key) => draft[key] !== saved[key]).map((key) => [key, draft[key]]),
+    SETTING_KEYS.filter((key) => next[key] !== saved[key]).map((key) => [key, next[key]]),
   );
 }
 

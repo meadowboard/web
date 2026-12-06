@@ -25,6 +25,7 @@ const NEW_PROJECT = '0193c9e2-0000-7000-8000-000000000209';
 const config: WorkspaceConfig = {
   config_version: 4,
   settings: {
+    name: null,
     default_locale: 'en',
     timezone: 'UTC',
     week_starts_on: 'monday',

@@ -21,6 +21,7 @@ import { onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
 import SyncState from './SyncState.vue';
 import UpdatePrompt from './UpdatePrompt.vue';
+import { useWorkspaceName } from './workspace-name.ts';
 import {
   useEngine,
   useRecords,
@@ -61,6 +62,8 @@ const account = useAccount();
 trackRecent(route);
 const { unread } = useInbox();
 const openChanges = useOpenChanges(() => Boolean(account));
+// The workspace's name lives on the server, so only a signed-in client shows it.
+const workspaceName = account ? useWorkspaceName().label : undefined;
 // The sidebar marks the section and project the current page belongs to, even on nested pages
 // such as an item or the board.
 const currentProject = computed(() => route.params.projectKey);
@@ -196,14 +199,19 @@ useRouter().afterEach(async (to, from) => {
   <UpdatePrompt />
   <div class="app-shell">
     <header class="app-header">
-      <span class="brand" translate="no">
-        <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" width="26" height="26">
-          <path class="blade" d="M4 29V20Q4 14 10 14V29Z" />
-          <path class="blade" d="M13 29V10Q13 3 19 3V29Z" />
-          <path class="blade blade--light" d="M22 29V15Q22 9 28 9V29Z" />
-        </svg>
-        <span>meadowboard</span>
-      </span>
+      <div class="identity">
+        <span class="brand" translate="no">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" width="26" height="26">
+            <path class="blade" d="M4 29V20Q4 14 10 14V29Z" />
+            <path class="blade" d="M13 29V10Q13 3 19 3V29Z" />
+            <path class="blade blade--light" d="M22 29V15Q22 9 28 9V29Z" />
+          </svg>
+          <span>meadowboard</span>
+        </span>
+        <p v-if="workspaceName" class="workspace-name" translate="no" data-workspace-name>
+          {{ workspaceName }}
+        </p>
+      </div>
       <CommandPalette />
       <nav :aria-label="t('nav.main')" class="app-nav">
         <ul class="nav-list">
@@ -498,6 +506,25 @@ useRouter().afterEach(async (to, from) => {
   font-weight: 650;
   letter-spacing: -0.03em;
   text-decoration: none;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+
+.workspace-name {
+  overflow: hidden;
+  max-inline-size: 100%;
+  margin: 0;
+  padding-inline: var(--mb-space-2);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .blade {

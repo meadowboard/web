@@ -10,6 +10,7 @@ const JANA = { id: '01938a00-0000-7000-8000-0000000000a1', kind: 'human', displa
 async function fakeServer(page: Page, role: 'owner' | 'member' = 'owner') {
   const mutations: { name: string; args: Record<string, unknown> }[] = [];
   let settings = {
+    name: null as string | null,
     default_locale: 'en',
     timezone: 'UTC',
     week_starts_on: 'monday',
@@ -107,12 +108,32 @@ test('keyboard only: change the time zone and the first day of the week', async 
   await expect(save).toHaveAttribute('aria-disabled', 'true');
 });
 
+test('keyboard only: name the workspace', async ({ page }) => {
+  const mutations = await fakeServer(page);
+  await openGeneral(page);
+  await expect(page.locator('[data-workspace-name]')).toHaveText(new URL(page.url()).host);
+  const name = page.getByRole('textbox', { name: 'Workspace name' });
+  await name.focus();
+  await page.keyboard.type('Acme support');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText('Settings saved.');
+  expect(mutations.map((m) => m.args)).toEqual([{ fields: { name: 'Acme support' } }]);
+  await expect(page.locator('[data-workspace-name]')).toHaveText('Acme support');
+  await expect(page).toHaveTitle('General · Acme support');
+  await expect(name).toBeFocused();
+});
+
 test('members see the settings without changing them', async ({ page }) => {
   await fakeServer(page, 'member');
   await openGeneral(page);
   await expect(page.getByText('Only owners and admins can change these settings.')).toBeVisible();
   await expect(page.getByRole('combobox')).toHaveCount(0);
-  await expect(page.getByRole('definition')).toHaveText(['English', 'UTC', 'Monday']);
+  await expect(page.getByRole('definition')).toHaveText([
+    /^Not named yet\. The address .+ is shown instead\.$/,
+    'English',
+    'UTC',
+    'Monday',
+  ]);
 });
 
 for (const theme of THEMES) {
