@@ -294,7 +294,9 @@ async function onView(action: string) {
       fields: {
         filter: filterFromQuery(route.query),
         order_by: orderFromQuery(route.query),
-        ...(view.layout === 'board' ? groupingFromQuery('board', route.query) : {}),
+        ...(view.layout === 'board' || view.layout === 'list'
+          ? groupingFromQuery(view.layout, route.query)
+          : {}),
       },
     });
     announce(t('savedViews.saved', { name: view.name }));

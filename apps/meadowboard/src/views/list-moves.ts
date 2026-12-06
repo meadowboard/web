@@ -13,6 +13,11 @@ export interface ItemMove {
    * Undefined in a list grouped by status.
    */
   cycleId?: string | null;
+  /**
+   * In a list grouped by assignee or priority, the value of the group it goes to: an actor id
+   * or a priority, or '' for none. Undefined otherwise.
+   */
+  lane?: string;
   /** The item it goes after, or null for the top of the group. */
   after: Item | null;
 }

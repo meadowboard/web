@@ -22,6 +22,7 @@ import NotFoundView from './NotFoundView.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import ProjectHeader from './ProjectHeader.vue';
+import { laneKeys, laneName, laneOf, NO_LANE } from './lanes.ts';
 import { LANES, lanesFromQuery, type Lane } from './saved-views.ts';
 import { statusName } from './status-name.ts';
 import ViewBar from './ViewBar.vue';
@@ -64,37 +65,13 @@ const shown = computed(() => projectItems.value.filter((item) => matches(item)))
 const columns = computed(() => columnsOf(shown.value));
 const shownCount = computed(() => shown.value.length);
 
-const NO_LANE = '';
-/** The lane of an item: its assignee or priority, or none. */
-function laneOf(item: Item, by: Lane): string {
-  if (by === 'assignee') return item.assignee_actor_id ?? NO_LANE;
-  return item.priority ? String(item.priority) : NO_LANE;
-}
-
 const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivity: 'base' }));
-/**
- * The swimlanes that hold a shown card: people by name, or priorities from Urgent to Low, then
- * the lane for cards without one. Each lane has its own status columns.
- */
+/** The swimlanes that hold a shown card, each with its own status columns. */
 const lanes = computed(() => {
   const by = lanesBy.value;
   if (!by) return [];
-  const keys = [...new Set(shown.value.map((item) => laneOf(item, by)))];
-  const name = (key: string) =>
-    by === 'assignee'
-      ? key === NO_LANE
-        ? t('board.lanes.unassigned')
-        : (actorById.value.get(key)?.display_name ?? t('board.lanes.unknownAssignee'))
-      : key === NO_LANE
-        ? t('board.lanes.noPriority')
-        : t('items.priority', { priority: key });
-  const sorted = keys
-    .filter((key) => key !== NO_LANE)
-    .toSorted((a, b) =>
-      by === 'assignee' ? collator.value.compare(name(a), name(b)) : Number(a) - Number(b),
-    );
-  if (keys.includes(NO_LANE)) sorted.push(NO_LANE);
-  return sorted.map((key) => {
+  const name = (key: string) => laneName(t, by, key, actorById.value);
+  return laneKeys(shown.value, by, name, collator.value).map((key) => {
     const items = shown.value.filter((item) => laneOf(item, by) === key);
     return { key, name: name(key), count: items.length, columns: columnsOf(items) };
   });

@@ -22,6 +22,9 @@ import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { useProjectReleases } from './releases.ts';
 import { statusName } from './status-name.ts';
+import { laneName, laneOf } from './lanes.ts';
+import { groupFromQuery, LANES, type Lane } from './saved-views.ts';
+import { useRoute } from 'vue-router';
 import ViewBar from './ViewBar.vue';
 
 const props = defineProps<{
@@ -103,11 +106,33 @@ const sortValue = computed({
   set: (value) => setQuery('sort', value),
 });
 
-/** The Display menu: the order, then its direction. */
+// Grouping lives in the URL too: `group=assignee` or `group=priority`, by status without it.
+// The Backlog is always grouped by cycle.
+const route = useRoute();
+const groupBy = computed<Lane | undefined>(() =>
+  props.backlog ? undefined : groupFromQuery(route.query),
+);
+
+/** The Display menu: the grouping, the order, then its direction. */
 const displayItems = computed<MenuItem[]>(() => {
+  const grouping = t('items.groupBy.label');
   const order = t('items.sort.label');
   const direction = t('items.sort.direction');
   return [
+    {
+      id: 'group:status',
+      label: t('items.groupBy.status'),
+      group: grouping,
+      type: 'radio',
+      checked: !groupBy.value,
+    },
+    ...LANES.map((lane) => ({
+      id: `group:${lane}`,
+      label: t(`items.groupBy.${lane}`),
+      group: grouping,
+      type: 'radio' as const,
+      checked: groupBy.value === lane,
+    })),
     {
       id: 'manual',
       label: t('items.sort.manual'),
@@ -133,7 +158,10 @@ const displayItems = computed<MenuItem[]>(() => {
   ];
 });
 function onDisplay(choice: string) {
-  if (choice === 'manual') sortValue.value = '';
+  if (choice.startsWith('group:')) {
+    const lane = choice.slice('group:'.length);
+    void setQuery('group', LANES.includes(lane as Lane) ? lane : '');
+  } else if (choice === 'manual') sortValue.value = '';
   else if (choice === 'ascending' || choice === 'descending') {
     if (sort.value) sortValue.value = `${choice === 'descending' ? '-' : ''}${sort.value.column}`;
   } else sortValue.value = `${sort.value?.descending ? '-' : ''}${choice}`;
@@ -234,6 +262,7 @@ const sortedBy = computed(() => (sort.value ? t(`items.column.${sort.value.colum
  */
 async function moveItem(move: ItemMove) {
   if (move.cycleId !== undefined) return moveInBacklog(move);
+  if (move.lane !== undefined && groupBy.value) return moveInLane(move, groupBy.value);
   const { item, statusId, after } = move;
   const sameStatus = items.value.filter((other) => other.status_id === item.status_id);
   const index = sameStatus.findIndex((other) => other.id === item.id);
@@ -289,6 +318,39 @@ async function moveInBacklog({ item, cycleId = null, after }: ItemMove) {
   announceMove(item, after, group, async () => {
     if (changesCycle)
       await engine.mutate('updateItemFields', { item_id: item.id, fields: { cycle_id: oldCycle } });
+    await engine.mutate('moveItem', { item_id: item.id, after_item_id: before });
+  });
+}
+
+/**
+ * Moves an item in a list grouped by assignee or priority: into another section first with
+ * `assign` or `updateItemFields` (`priority`), then to its slot with `moveItem`. Undo puts back
+ * both.
+ */
+async function moveInLane({ item, lane = '', after }: ItemMove, by: Lane) {
+  const section = laneOf(item, by);
+  const sameSection = items.value.filter((other) => laneOf(other, by) === section);
+  const index = sameSection.findIndex((other) => other.id === item.id);
+  const before = sameSection[index - 1]?.id ?? null;
+  const changes = lane !== section;
+  const setLane = (value: string, base = {}) =>
+    by === 'assignee'
+      ? engine.mutate('assign', { item_id: item.id, assignee_actor_id: value || null }, base)
+      : engine.mutate(
+          'updateItemFields',
+          { item_id: item.id, fields: { priority: Number(value) || 0 } },
+          base,
+        );
+  if (changes) {
+    const confirmed = engine.getConfirmed('item', item.id);
+    await setLane(
+      lane,
+      typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
+    );
+  }
+  await engine.mutate('moveItem', { item_id: item.id, after_item_id: after?.id ?? null });
+  announceMove(item, after, laneName(t, by, lane, actorById.value), async () => {
+    if (changes) await setLane(section);
     await engine.mutate('moveItem', { item_id: item.id, after_item_id: before });
   });
 }
@@ -601,6 +663,7 @@ async function applyRelease() {
       :move="archived ? undefined : moveItem"
       :sorted-by="sortedBy"
       :cycles="openCycles"
+      :group-by="groupBy"
       @toggle="toggle"
     />
   </template>

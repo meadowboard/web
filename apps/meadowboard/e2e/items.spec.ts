@@ -149,7 +149,7 @@ test('keyboard only: the list shows assignees and orders by them', async ({ page
   await expect(itemRow(page, 'Set up the contact form')).toContainText('Alex Novak');
   await expect(itemRow(page, 'Write the landing page copy')).toContainText('Unassigned');
   await page.getByRole('button', { name: 'Display' }).click();
-  await page.getByRole('menuitemradio', { name: 'Assignee' }).click();
+  await page.getByRole('menuitemradio', { name: 'Assignee', exact: true }).click();
   await expect(itemTitles(page).nth(1)).toHaveText('Set up the contact form');
   await expect(itemTitles(page).nth(2)).toHaveText('Pick the hero illustration');
   await expectNoAxeViolations(page);
@@ -356,4 +356,78 @@ test('Escape cancels a drag, and a sorted list does not drag', async ({ page }) 
     'Sorted by Title. Switch to manual order to reorder.',
   );
   await expect(itemTitles(page).nth(1)).toHaveText('Pick the hero illustration');
+});
+
+test('keyboard only: group the list by priority, move an item to another priority, and save it as a view', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const display = page.getByRole('button', { name: 'Display' });
+  await display.focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'By priority');
+  await expect(page).toHaveURL(/group=priority/);
+  const sections = itemList(page).getByRole('heading', { level: 2 });
+  await expect(sections).toHaveText([
+    /^Urgent1$/,
+    /^High1$/,
+    /^Medium1$/,
+    /^Low1$/,
+    /^No priority1$/,
+  ]);
+  await expectNoAxeViolations(page);
+
+  // Alt+Down past the end of Urgent moves the item into High.
+  const urgent = itemList(page).getByRole('region', { name: /^Urgent/ });
+  const moved = urgent.getByRole('link').first();
+  const title = (await moved.textContent())!;
+  await moved.focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  const high = itemList(page).getByRole('region', { name: /^High/ });
+  await expect(high.getByRole('link').first()).toHaveText(title);
+  await expect(high.getByRole('link', { name: title })).toBeFocused();
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText(/to the top of High\.$/);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(
+    itemList(page)
+      .getByRole('region', { name: /^Urgent/ })
+      .getByRole('link')
+      .first(),
+  ).toHaveText(title);
+
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('By priority');
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page).toHaveURL(/view=/);
+  await page.goto('/projects/WEB');
+  await expect(itemList(page).getByRole('region', { name: /^Urgent/ })).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Views' })
+    .getByRole('link', { name: 'By priority' })
+    .click();
+  await expect(page).toHaveURL(/group=priority/);
+  await expect(sections).toHaveCount(5);
+});
+
+test('drag a row into another priority section of a list grouped by priority', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB?group=priority');
+  const urgent = itemList(page).getByRole('region', { name: /^Urgent/ });
+  const high = itemList(page).getByRole('region', { name: /^High/ });
+  const title = (await urgent.getByRole('link').first().textContent())!;
+  const target = (await high.getByRole('link').first().textContent())!;
+  const box = await centre(page, target);
+  await dragRow(page, title, { x: box.x + 200, y: box.y + 4 });
+  await page.mouse.up();
+  await expect(high.getByRole('link')).toHaveText([title, target]);
+  await expect(urgent).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Notifications' })).toContainText(
+    /to the top of High\./,
+  );
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(urgent.getByRole('link')).toHaveText([title]);
 });
