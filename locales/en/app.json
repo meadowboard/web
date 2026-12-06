@@ -1923,6 +1923,7 @@
   "changes.revert.ofUnknown": "Undoes an earlier change set",
   "changes.revert.by": "Reverted by “{title}”",
   "changes.revert.drafted": "A revert is drafted: “{title}”",
+  "changes.revert.itemsNote": "{count, plural, one {“{title}” made # change that a revert can’t fully undo. Items it moved or changed stay as they are.} other {“{title}” made # changes that a revert can’t fully undo. Items they moved or changed stay as they are.}}",
   "changes.row.reverts": "Undoes an earlier change set",
   "changes.openProject": "Open {project}",
   "assistant.arrangement": "Conversation and draft",

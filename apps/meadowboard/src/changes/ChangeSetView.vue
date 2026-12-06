@@ -333,6 +333,19 @@ watch(
   },
 );
 
+/**
+ * Steps of the reverted change set that a revert can't fully undo: they moved items or changed
+ * them, and bringing the configuration back leaves the items as they are.
+ */
+const irreversibleInOriginal = computed(() => {
+  const original = reverts.value;
+  if (!original || !schema.value) return 0;
+  const reversible = new Map(
+    schema.value.kinds.flatMap((k) => k.mutations).map((m) => [m.name, m.reversible] as const),
+  );
+  return original.steps.filter((step) => reversible.get(step.name) === false).length;
+});
+
 /** The change set that undoes this one, once it has been applied and someone reverted it. */
 const revertedBy = ref<ChangeSet>();
 watch(
@@ -410,6 +423,9 @@ const byline = computed(() => {
               : t('changes.revert.ofUnknown')
           }}
         </RouterLink>
+      </p>
+      <p v-if="reverts && irreversibleInOriginal > 0" class="items-note">
+        {{ t('changes.revert.itemsNote', { title: reverts.title, count: irreversibleInOriginal }) }}
       </p>
       <p v-if="revertedBy" class="reverts">
         <RouterLink :to="{ name: 'change-set', params: { changeSetId: revertedBy.id } }">
@@ -702,6 +718,15 @@ const byline = computed(() => {
 
 .reverts {
   margin-block: 0 var(--mb-space-2);
+}
+
+.items-note {
+  max-inline-size: 44rem;
+  margin-block: var(--mb-space-2) var(--mb-space-4);
+  padding: var(--mb-space-3) var(--mb-space-4);
+  border-inline-start: 3px solid var(--mb-color-danger);
+  border-radius: var(--mb-radius-sm);
+  background: var(--mb-color-danger-surface);
 }
 
 .risks {
