@@ -122,6 +122,17 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         component: () => import('./views/SearchView.vue'),
       },
       {
+        path: '/changes',
+        name: 'changes',
+        component: () => import('./changes/ChangesView.vue'),
+      },
+      {
+        path: '/changes/:changeSetId',
+        name: 'change-set',
+        component: () => import('./changes/ChangeSetView.vue'),
+        props: true,
+      },
+      {
         path: '/members',
         name: 'members',
         component: () => import('./views/MembersView.vue'),

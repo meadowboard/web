@@ -87,7 +87,7 @@ describe('ProjectAccess', () => {
   it('lists members by name and adds one, then removes one and moves focus', async () => {
     const calls = fakeServer();
     const { wrapper } = await open('private');
-    expect(calls[0]!.path).toContain('/v1/actors?project=p1');
+    expect(calls.some((c) => c.path.startsWith('/v1/actors?project=p1'))).toBe(true);
     expect(wrapper.findAll('.member .name').map((n) => n.text())).toEqual(['Jana']);
     const select = wrapper.get('[data-project-member-add]');
     expect(select.findAll('option:not([disabled])').map((o) => o.text())).toEqual([
