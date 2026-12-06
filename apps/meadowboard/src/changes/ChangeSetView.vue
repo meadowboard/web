@@ -35,7 +35,7 @@ import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
 import NotFoundView from '../views/NotFoundView.vue';
 import { useRecords, useServerEvents, type Actor, type Project } from '../workspace/index.ts';
-import { loadDraft } from '../setup/drafts.ts';
+import { listPlaybooks } from '../connection/playbooks.ts';
 import { describeChangeSet } from './describe.ts';
 import { stepOfEntry, stepsWithout } from './remove-step.ts';
 import { ago } from './when.ts';
@@ -368,9 +368,20 @@ const createdProjects = computed(() => {
   return projects.value.filter((p) => ids.has(p.id) && !p.archived_at);
 });
 
-/** The playbook answers this browser drafted the set from, for "Change answers". */
-const playbookDraft = computed(() =>
-  set.value?.status === 'open' ? loadDraft(set.value.id) : undefined,
+/** The playbook the set was rendered from, as its author recorded it. */
+const source = computed(() => set.value?.source ?? undefined);
+/** That playbook's name in the reader's language; unknown while loading or once it is gone. */
+const sourceName = ref<string>();
+watch(
+  [() => source.value?.playbook_id, i18n.locale],
+  async ([id, locale]) => {
+    sourceName.value = undefined;
+    if (!id) return;
+    const answer = await listPlaybooks(fetch, locale);
+    if (id !== source.value?.playbook_id || answer.kind !== 'ok') return;
+    sourceName.value = answer.value.playbooks.find((p) => p.id === id)?.name;
+  },
+  { immediate: true },
 );
 
 /** The change set this one undoes, for the link to it. */
@@ -509,11 +520,13 @@ const byline = computed(() => {
         <span class="status">{{ t(`changes.status.${set.status}`) }}</span>
       </div>
       <p class="byline">{{ byline }}</p>
-      <p v-if="playbookDraft" class="change-answers">
+      <p v-if="source && sourceName" class="source">
+        {{ t('changes.source', { playbook: sourceName }) }}
         <RouterLink
+          v-if="set.status === 'open'"
           :to="{
             name: 'playbook',
-            params: { playbookId: playbookDraft.playbookId },
+            params: { playbookId: source.playbook_id },
             query: { changeSet: set.id },
           }"
           >{{ t('setup.changeAnswers') }}</RouterLink
@@ -837,7 +850,7 @@ const byline = computed(() => {
   color: var(--mb-color-text);
 }
 
-.change-answers,
+.source,
 .reverts {
   margin-block: 0 var(--mb-space-2);
 }

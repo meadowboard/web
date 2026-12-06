@@ -3,7 +3,7 @@ import { MbButton, MbDiffList, type DiffListLabels } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
-import { createChangeSet, updateChangeSet } from '../connection/change-sets.ts';
+import { createChangeSet, getChangeSet, updateChangeSet } from '../connection/change-sets.ts';
 import {
   getConfig,
   getConfigSchema,
@@ -19,6 +19,7 @@ import NotFoundView from '../views/NotFoundView.vue';
 import SettingsLayout from '../views/SettingsLayout.vue';
 import { useRecords, type Actor } from '../workspace/index.ts';
 import {
+  answersFromSource,
   checkAnswers,
   initialAnswers,
   pointedQuestion,
@@ -26,7 +27,6 @@ import {
   type AnswerError,
   type FormAnswers,
 } from './answers.ts';
-import { loadDraft, saveDraft } from './drafts.ts';
 import PlaybookQuestion from './PlaybookQuestion.vue';
 
 /** How long after the last change the outline is drawn again. */
@@ -62,15 +62,20 @@ async function load() {
   const found = answer.value.playbooks.find((p) => p.id === props.playbookId);
   notFound.value = !found;
   if (!found) return;
-  const first = !playbook.value;
-  playbook.value = found;
-  if (first) {
-    const draft = changeSetId.value ? loadDraft(changeSetId.value) : undefined;
+  if (!playbook.value) {
+    const source = changeSetId.value ? await recordedSource(changeSetId.value) : undefined;
     answers.value =
-      draft?.playbookId === found.id
-        ? { ...initialAnswers(found.questions), ...draft.answers }
+      source?.playbook_id === found.id
+        ? answersFromSource(found.questions, source.answers)
         : initialAnswers(found.questions);
   }
+  playbook.value = found;
+}
+
+/** The playbook and answers a change set recorded, to start "Change answers" from. */
+async function recordedSource(id: string) {
+  const answer = await getChangeSet(id);
+  return answer.kind === 'ok' ? (answer.value.source ?? undefined) : undefined;
 }
 watch([() => props.playbookId, locale], load, { immediate: true });
 
@@ -179,7 +184,8 @@ async function submit() {
   }
   busy.value = true;
   try {
-    const rendered = await renderPlaybook(p.id, toRequest(p.questions, answers.value));
+    const request = toRequest(p.questions, answers.value);
+    const rendered = await renderPlaybook(p.id, request);
     if (rendered.kind !== 'ok') {
       const id = pointedQuestion(rendered.detail);
       if (rendered.reasonKey === 'playbook.answers_invalid' && id) {
@@ -195,7 +201,15 @@ async function submit() {
       }
       return;
     }
-    const draft = { title: rendered.value.title, steps: rendered.value.steps };
+    const draft = {
+      title: rendered.value.title,
+      steps: rendered.value.steps,
+      source: {
+        playbook_id: rendered.value.playbook_id,
+        playbook_version: rendered.value.playbook_version,
+        answers: request,
+      },
+    };
     let id = changeSetId.value;
     const answer = id
       ? await updateChangeSet(id, draft)
@@ -207,7 +221,6 @@ async function submit() {
       submitFailed.value = (answer.kind === 'rejected' && answer.title) || t('setup.submitFailed');
       return;
     }
-    saveDraft(id, { playbookId: p.id, answers: answers.value });
     await router.push({ name: 'change-set', params: { changeSetId: id } });
   } finally {
     busy.value = false;

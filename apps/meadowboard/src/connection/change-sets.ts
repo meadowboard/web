@@ -13,6 +13,14 @@ export interface ChangeSetStep {
 
 export type ChangeSetStatus = 'open' | 'applied' | 'discarded';
 
+/** The playbook and answers a change set was rendered from, as its author recorded them. */
+export interface ChangeSetSource {
+  playbook_id: string;
+  playbook_version: string;
+  /** By question id, as renderPlaybook took them. */
+  answers: Record<string, unknown>;
+}
+
 export interface ChangeSet {
   id: string;
   title: string;
@@ -25,6 +33,8 @@ export interface ChangeSet {
   /** The id the server chose for each alias. */
   aliases: Record<string, string>;
   evidence?: Record<string, unknown>;
+  /** Null when the author recorded none. */
+  source?: ChangeSetSource | null;
   applied_by_actor_id: string | null;
   applied_at: string | null;
   applied_config_version: number | null;
@@ -90,7 +100,7 @@ export const previewChangeSet = (id: string, fetchFn: typeof fetch = fetch) =>
 
 /** Drafts a change set with a new id. Answers the id with `applied`. */
 export async function createChangeSet(
-  draft: { title: string; rationale_md?: string; steps: ChangeSetStep[] },
+  draft: { title: string; rationale_md?: string; steps: ChangeSetStep[]; source?: ChangeSetSource },
   fetchFn: typeof fetch = fetch,
 ): Promise<{ id: string; answer: MutationAnswer }> {
   const id = uuidv7();
@@ -104,7 +114,12 @@ export async function createChangeSet(
 
 export const updateChangeSet = (
   id: string,
-  fields: { title?: string; rationale_md?: string | null; steps?: ChangeSetStep[] },
+  fields: {
+    title?: string;
+    rationale_md?: string | null;
+    steps?: ChangeSetStep[];
+    source?: ChangeSetSource | null;
+  },
   fetchFn: typeof fetch = fetch,
 ) => submitMutation('updateChangeSet', { change_set_id: id, fields }, { fetchFn });
 

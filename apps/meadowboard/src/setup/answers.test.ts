@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import type { PlaybookQuestion } from '../connection/playbooks.ts';
 import {
   addEntries,
+  answersFromSource,
   checkAnswer,
   checkAnswers,
   initialAnswers,
@@ -45,6 +46,19 @@ describe('initialAnswers', () => {
       size: null,
     });
     expect(initialAnswers([{ ...SIZE, default: 'nope' }])).toEqual({ size: null });
+  });
+});
+
+describe('answersFromSource', () => {
+  it('fills in recorded answers, keeps defaults for the rest and drops ones that no longer fit', () => {
+    expect(
+      answersFromSource(QUESTIONS, {
+        project_key: 'HELP',
+        areas: ['Billing', 3],
+        size: 'gone',
+        removed: 'x',
+      }),
+    ).toEqual({ project_key: 'HELP', areas: ['Billing'], sla: false, size: null });
   });
 });
 
