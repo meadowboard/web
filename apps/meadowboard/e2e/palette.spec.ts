@@ -77,7 +77,7 @@ test('search all items from the palette', async ({ page }) => {
   await page.getByRole('button', { name: 'Go to…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Go to' });
   await dialog.getByRole('combobox').fill('the');
-  await expect(dialog.getByRole('status').filter({ hasText: 'results' })).toHaveText('6 results');
+  await expect(dialog.getByRole('status').filter({ hasText: 'results' })).toHaveText('7 results');
   await dialog.getByRole('option', { name: 'Search all items for “the”' }).click();
   await expect(page).toHaveURL(/\/search\?q=the$/);
 });

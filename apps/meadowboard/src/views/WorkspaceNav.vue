@@ -21,6 +21,7 @@ const GROUPS: { id: string; label: string; pages: Page[] }[] = [
     id: 'workspace',
     label: 'workspace.group.workspace',
     pages: [
+      { name: 'setup', label: 'setup.heading' },
       { name: 'fields', label: 'fields.heading' },
       { name: 'automations', label: 'automations.heading' },
       { name: 'general', label: 'general.heading' },

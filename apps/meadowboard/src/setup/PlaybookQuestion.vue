@@ -15,7 +15,6 @@ const props = defineProps<{
   error?: string;
 }>();
 const model = defineModel<FormAnswers[string]>({ required: true });
-const emit = defineEmits<{ blur: [] }>();
 
 const { t } = useI18n();
 const id = useId();
@@ -64,7 +63,6 @@ defineExpose({ focus });
       :required="question.required"
       :maxlength="TEXT_MAX"
       autocomplete="off"
-      @blur="emit('blur')"
     />
     <TextListField
       v-else-if="question.type === 'text_list'"

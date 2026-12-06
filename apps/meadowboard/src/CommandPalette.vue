@@ -18,6 +18,7 @@ import { statusName } from './views/status-name.ts';
 /** Route names and heading keys of the setup and settings pages. */
 const SETTINGS_PAGES: [string, string][] = [
   ['changes', 'changes.heading'],
+  ['setup', 'setup.heading'],
   ['fields', 'fields.heading'],
   ['automations', 'automations.heading'],
   ['general', 'general.heading'],
