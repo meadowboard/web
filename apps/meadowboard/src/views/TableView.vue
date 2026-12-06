@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { announce, MbIcon } from '@meadowboard/ui';
+import { announce, MbIcon, type MenuItem } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, useId, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -22,6 +22,12 @@ import NotFoundView from './NotFoundView.vue';
 import PriorityMark from './PriorityMark.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { formatDay } from './releases.ts';
+import {
+  hideFromColumns,
+  tableColumnsFromQuery,
+  TABLE_PROPERTIES,
+  type TableProperty,
+} from './saved-views.ts';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
 import {
@@ -92,20 +98,54 @@ const rows = computed(() =>
   ),
 );
 
-const COLUMNS: { key: TableSortColumn | 'labels'; label: string }[] = [
-  { key: 'id', label: 'items.column.id' },
+/** Every column, with the view property that shows it; the title has none and always shows. */
+const COLUMNS: { key: TableSortColumn | 'labels'; label: string; property?: TableProperty }[] = [
+  { key: 'id', label: 'items.column.id', property: 'key' },
   { key: 'title', label: 'items.column.title' },
-  { key: 'status', label: 'item.field.status' },
-  { key: 'priority', label: 'items.column.priority' },
-  { key: 'assignee', label: 'items.column.assignee' },
-  { key: 'labels', label: 'items.column.labels' },
-  { key: 'cycle', label: 'item.field.cycle' },
-  { key: 'release', label: 'item.field.release' },
-  { key: 'start', label: 'item.field.start' },
-  { key: 'due', label: 'item.field.due' },
-  { key: 'estimate', label: 'item.field.estimate' },
-  { key: 'updated', label: 'table.column.updated' },
+  { key: 'status', label: 'item.field.status', property: 'status' },
+  { key: 'priority', label: 'items.column.priority', property: 'priority' },
+  { key: 'assignee', label: 'items.column.assignee', property: 'assignee' },
+  { key: 'labels', label: 'items.column.labels', property: 'labels' },
+  { key: 'cycle', label: 'item.field.cycle', property: 'cycle' },
+  { key: 'release', label: 'item.field.release', property: 'release' },
+  { key: 'start', label: 'item.field.start', property: 'start_on' },
+  { key: 'due', label: 'item.field.due', property: 'due_on' },
+  { key: 'estimate', label: 'item.field.estimate', property: 'estimate' },
+  { key: 'updated', label: 'table.column.updated', property: 'updated_at' },
 ];
+
+// The columns shown live in the URL (`hide` lists the hidden ones) and in saved views.
+const route = useRoute();
+const shownProperties = computed(() => new Set(tableColumnsFromQuery(route.query)));
+const shows = (property: TableProperty) => shownProperties.value.has(property);
+const columns = computed(() =>
+  COLUMNS.filter((column) => !column.property || shows(column.property)),
+);
+
+/** The Display menu: a checkbox per column. The last one shown can't be hidden. */
+const displayItems = computed<MenuItem[]>(() => {
+  const group = t('table.columns.label');
+  return COLUMNS.filter((column) => column.property).map((column) => ({
+    id: `column:${column.property}`,
+    label: t(column.label),
+    group,
+    type: 'checkbox' as const,
+    checked: shows(column.property!),
+    disabled: shows(column.property!) && shownProperties.value.size === 1,
+  }));
+});
+async function onDisplay(choice: string) {
+  const property = choice.replace(/^column:/, '') as TableProperty;
+  if (!TABLE_PROPERTIES.includes(property)) return;
+  const next = new Set(shownProperties.value);
+  const showing = !next.has(property);
+  if (showing) next.add(property);
+  else if (next.size > 1) next.delete(property);
+  else return;
+  await setQuery('hide', hideFromColumns([...next]));
+  const label = t(COLUMNS.find((column) => column.property === property)!.label);
+  announce(t(showing ? 'table.columns.shown' : 'table.columns.hidden', { column: label }));
+}
 
 function ariaSort(column: string): 'ascending' | 'descending' | undefined {
   if (sort.value?.column !== column) return undefined;
@@ -155,7 +195,14 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
     <ProjectHeader :project="project" />
     <p v-if="projectItems.length === 0" class="empty">{{ t('items.empty') }}</p>
     <template v-else>
-      <ViewBar :project="project" :statuses="statuses" with-status @cleared="cleared = true" />
+      <ViewBar
+        :project="project"
+        :statuses="statuses"
+        with-status
+        :display="displayItems"
+        @cleared="cleared = true"
+        @display="onDisplay"
+      />
       <p v-if="rows.length === 0" class="empty">{{ t('items.filter.none') }}</p>
       <!-- A wide table scrolls inside its own region, which keyboard users can focus to scroll. -->
       <div v-else class="scroller" role="region" :aria-labelledby="`${id}-caption`" tabindex="0">
@@ -166,7 +213,7 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
           <thead>
             <tr>
               <th
-                v-for="column in COLUMNS"
+                v-for="column in columns"
                 :key="column.key"
                 scope="col"
                 :class="`col-${column.key}`"
@@ -190,7 +237,7 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
           </thead>
           <tbody>
             <tr v-for="item in rows" :key="item.id" :data-item-id="item.id">
-              <td class="col-id">
+              <td v-if="shows('key')" class="col-id">
                 <span v-if="item.number != null" translate="no"
                   >{{ project.key }}-{{ item.number }}</span
                 >
@@ -202,19 +249,19 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
                   >{{ item.title }}</RouterLink
                 >
               </th>
-              <td class="col-status">
+              <td v-if="shows('status')" class="col-status">
                 <span v-if="statusById.get(item.status_id)" class="with-glyph">
                   <StatusGlyph :category="statusById.get(item.status_id)!.category" />
                   {{ statusName(i18n, statusById.get(item.status_id)!) }}
                 </span>
               </td>
-              <td class="col-priority">
+              <td v-if="shows('priority')" class="col-priority">
                 <span class="with-glyph">
                   <PriorityMark :priority="item.priority ?? 0" />
                   {{ t('items.priority', { priority: String(item.priority ?? 0) }) }}
                 </span>
               </td>
-              <td class="col-assignee">
+              <td v-if="shows('assignee')" class="col-assignee">
                 <span
                   v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)"
                   class="with-glyph"
@@ -223,27 +270,29 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
                   {{ actorById.get(item.assignee_actor_id)!.display_name }}
                 </span>
               </td>
-              <td class="col-labels"><LabelChips :labels="ofItem(item)" /></td>
-              <td class="col-cycle">
+              <td v-if="shows('labels')" class="col-labels">
+                <LabelChips :labels="ofItem(item)" />
+              </td>
+              <td v-if="shows('cycle')" class="col-cycle">
                 {{ item.cycle_id ? cycleById.get(item.cycle_id)?.name : '' }}
               </td>
-              <td class="col-release">
+              <td v-if="shows('release')" class="col-release">
                 {{ item.release_id ? releaseById.get(item.release_id)?.name : '' }}
               </td>
-              <td class="col-start">
+              <td v-if="shows('start_on')" class="col-start">
                 <time v-if="item.start_on" :datetime="item.start_on">{{
                   formatDay(i18n, item.start_on)
                 }}</time>
               </td>
-              <td class="col-due">
+              <td v-if="shows('due_on')" class="col-due">
                 <time v-if="item.due_on" :datetime="item.due_on">{{
                   formatDay(i18n, item.due_on)
                 }}</time>
               </td>
-              <td class="col-estimate">
+              <td v-if="shows('estimate')" class="col-estimate">
                 {{ item.estimate != null ? numberFormat.format(item.estimate) : '' }}
               </td>
-              <td class="col-updated">
+              <td v-if="shows('updated_at')" class="col-updated">
                 <time v-if="item.updated_at" :datetime="item.updated_at">{{
                   formatUpdated(item.updated_at)
                 }}</time>

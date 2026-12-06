@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { Project, SavedView } from '../workspace/records.ts';
-import { groupFromQuery, groupingFromQuery, lanesFromQuery, viewLocation } from './saved-views.ts';
+import {
+  groupFromQuery,
+  groupingFromQuery,
+  hideFromColumns,
+  lanesFromQuery,
+  propertiesFromQuery,
+  tableColumnsFromQuery,
+  viewLocation,
+} from './saved-views.ts';
 
 const project = { id: 'p1', key: 'WEB', name: 'Website', version: 1 } as Project;
 const view = (fields: Partial<SavedView>) =>
@@ -80,5 +88,52 @@ describe('list grouping in saved views', () => {
     expect(viewLocation(view({ layout: 'board', group_by: 'priority' }), project).query).toEqual({
       view: 'v1',
     });
+  });
+});
+
+describe('table columns in saved views', () => {
+  it('shows every column but the hidden ones, and never none', () => {
+    expect(tableColumnsFromQuery({})).toHaveLength(11);
+    expect(tableColumnsFromQuery({ hide: 'labels,nope' })).not.toContain('labels');
+    expect(
+      tableColumnsFromQuery({
+        hide: 'key,status,priority,assignee,labels,cycle,release,start_on,due_on,estimate,updated_at',
+      }),
+    ).toHaveLength(11);
+  });
+
+  it('saves the shown columns of a table only', () => {
+    expect(propertiesFromQuery('table', { hide: 'labels' }).properties).not.toContain('labels');
+    expect(propertiesFromQuery('list', { hide: 'labels' })).toEqual({});
+  });
+
+  it('opens a table view with its columns', () => {
+    expect(
+      hideFromColumns([
+        'key',
+        'status',
+        'priority',
+        'assignee',
+        'labels',
+        'cycle',
+        'release',
+        'start_on',
+        'due_on',
+        'estimate',
+      ]),
+    ).toBe('updated_at');
+    expect(hideFromColumns([])).toBe('');
+    // A view created without properties gets the server's default ones: every column shows.
+    expect(hideFromColumns(['key', 'status', 'priority', 'assignee'])).toBe('');
+    expect(
+      viewLocation(view({ layout: 'table', properties: ['status', 'priority'] }), project).query
+        .hide,
+    ).toBe('key,assignee,labels,cycle,release,start_on,due_on,estimate,updated_at');
+    expect(
+      viewLocation(view({ layout: 'table', properties: [] }), project).query.hide,
+    ).toBeUndefined();
+    expect(
+      viewLocation(view({ layout: 'list', properties: ['status'] }), project).query.hide,
+    ).toBeUndefined();
   });
 });

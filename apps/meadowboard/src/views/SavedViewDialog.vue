@@ -10,6 +10,7 @@ import {
   groupingFromQuery,
   layoutOfRoute,
   orderFromQuery,
+  propertiesFromQuery,
 } from './saved-views.ts';
 
 /**
@@ -74,6 +75,7 @@ async function submit() {
     filter: filterFromQuery(route.query),
     order_by: orderFromQuery(route.query),
     ...groupingFromQuery(layoutOfRoute(route.name), route.query),
+    ...propertiesFromQuery(layoutOfRoute(route.name), route.query),
   });
   open.value = false;
   // The title search is not part of a view, so it is left behind.

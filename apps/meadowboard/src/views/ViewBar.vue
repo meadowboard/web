@@ -33,6 +33,7 @@ import {
   filterFromQuery,
   groupingFromQuery,
   orderFromQuery,
+  propertiesFromQuery,
   useOpenView,
   viewLocation,
 } from './saved-views.ts';
@@ -297,6 +298,7 @@ async function onView(action: string) {
         ...(view.layout === 'board' || view.layout === 'list'
           ? groupingFromQuery(view.layout, route.query)
           : {}),
+        ...propertiesFromQuery(view.layout, route.query),
       },
     });
     announce(t('savedViews.saved', { name: view.name }));

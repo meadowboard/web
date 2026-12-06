@@ -72,6 +72,57 @@ export function groupingFromQuery(
   return { group_by: 'status', sub_group_by: lanesFromQuery(query) ?? null };
 }
 
+/**
+ * The item properties the table can show as columns (a view's `properties`), in their order.
+ * The title is always shown.
+ */
+export const TABLE_PROPERTIES = [
+  'key',
+  'status',
+  'priority',
+  'assignee',
+  'labels',
+  'cycle',
+  'release',
+  'start_on',
+  'due_on',
+  'estimate',
+  'updated_at',
+] as const;
+export type TableProperty = (typeof TABLE_PROPERTIES)[number];
+
+/** The table columns shown: all but those the URL's `hide` lists. At least one stays. */
+export function tableColumnsFromQuery(query: LocationQuery): TableProperty[] {
+  const value = query.hide;
+  const hide = new Set(String((Array.isArray(value) ? value[0] : value) ?? '').split(','));
+  const shown = TABLE_PROPERTIES.filter((property) => !hide.has(property));
+  return shown.length > 0 ? shown : [...TABLE_PROPERTIES];
+}
+
+/**
+ * The properties the server gives a view created without any. Views made before the client
+ * chose properties have them, so they mean "the layout's default" rather than a choice.
+ */
+const SERVER_DEFAULT_PROPERTIES = ['key', 'status', 'priority', 'assignee'];
+export const isServerDefault = (properties: readonly string[]) =>
+  properties.length === SERVER_DEFAULT_PROPERTIES.length &&
+  SERVER_DEFAULT_PROPERTIES.every((property) => properties.includes(property));
+
+/** The URL's `hide` for a list of shown table columns: empty when all are shown. */
+export function hideFromColumns(shown: readonly string[]): string {
+  const known = shown.filter((p) => TABLE_PROPERTIES.includes(p as TableProperty));
+  if (known.length === 0 || isServerDefault(shown)) return '';
+  return TABLE_PROPERTIES.filter((p) => !known.includes(p)).join(',');
+}
+
+/** The properties a view saves: the table's shown columns, and none for other layouts. */
+export function propertiesFromQuery(
+  layout: ViewLayout,
+  query: LocationQuery,
+): { properties?: TableProperty[] } {
+  return layout === 'table' ? { properties: tableColumnsFromQuery(query) } : {};
+}
+
 /** A saved field name as a known lane, if it is one. */
 const asLane = (field: string | null | undefined) =>
   LANES.includes(field as Lane) ? (field as Lane) : undefined;
@@ -203,6 +254,8 @@ export function viewLocation(view: SavedView, project: Project) {
   if (lanes) query.lanes = lanes;
   const group = view.layout === 'list' ? asLane(view.group_by) : undefined;
   if (group) query.group = group;
+  const hide = view.layout === 'table' ? hideFromColumns(view.properties ?? []) : '';
+  if (hide) query.hide = hide;
   query.view = view.id;
   return { name: LAYOUT_ROUTES[view.layout], params: { projectKey: project.key }, query };
 }
@@ -251,7 +304,11 @@ export function useOpenView(project: MaybeRefOrGetter<Project | undefined>) {
       sortFromOrder(view.value.order_by) !== sortFromOrder(orderFromQuery(route.query)) ||
       (view.value.layout === 'board' &&
         asLane(view.value.sub_group_by) !== lanesFromQuery(route.query)) ||
-      (view.value.layout === 'list' && asLane(view.value.group_by) !== groupFromQuery(route.query))
+      (view.value.layout === 'list' &&
+        asLane(view.value.group_by) !== groupFromQuery(route.query)) ||
+      (view.value.layout === 'table' &&
+        hideFromColumns(view.value.properties ?? []) !==
+          hideFromColumns(tableColumnsFromQuery(route.query)))
     );
   });
   return { view, views, representable, modified };
