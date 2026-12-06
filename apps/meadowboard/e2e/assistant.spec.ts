@@ -56,7 +56,8 @@ async function fakeServer(page: Page, turns: Turn[] = [ANSWER]) {
         requests.push(route.request().postDataJSON() as Record<string, unknown>);
         const turn = turns.length > 1 ? turns.shift()! : turns[0]!;
         if (turn.delay) await new Promise((resolve) => setTimeout(resolve, turn.delay));
-        return route.fulfill(json(turn.status, turn.body));
+        // A stopped request is gone by the time a slow turn answers.
+        return route.fulfill(json(turn.status, turn.body)).catch(() => undefined);
       }
       case `/v1/change-sets/${DRAFT}`:
         return route.fulfill(json(200, DRAFT_SET));
@@ -172,6 +173,27 @@ test('a provider failure keeps the message, and Try again sends it', async ({ pa
   ).toBeVisible();
   await expect(message).toHaveValue('Hello');
   await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(log(page).getByRole('article')).toHaveCount(2);
+  expect(requests).toHaveLength(2);
+});
+
+test('keyboard only: Escape stops a message and keeps it', async ({ page }) => {
+  const requests = await fakeServer(page, [{ ...ANSWER, delay: 20_000 }, ANSWER]);
+  await openAssistant(page);
+  const message = page.getByRole('textbox', { name: 'Message' });
+  await message.focus();
+  await page.keyboard.type('We are a support team of five.');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Setup assistant is working', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText(/^Stopped\./)).toBeVisible();
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText(/^Stopped\./);
+  await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
+  await expect(message).toBeFocused();
+  await expect(message).toHaveValue('We are a support team of five.');
+  await expect(log(page).getByRole('article')).toHaveCount(0);
+  await page.keyboard.press('Enter');
   await expect(log(page).getByRole('article')).toHaveCount(2);
   expect(requests).toHaveLength(2);
 });

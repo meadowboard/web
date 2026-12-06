@@ -72,9 +72,16 @@ const failure = ref<AssistantFailure>();
 /** While the server is still busy with an earlier message, Send waits until then. */
 const busyUntil = ref(0);
 let busyTimer: ReturnType<typeof setTimeout> | undefined;
+/** Cancels the message being answered; the server stops working on it too. */
+let controller: AbortController | undefined;
+/** The person stopped the last message, which stays in the composer. */
+const stopped = ref(false);
+/** How many times a message was stopped, so the draft is read again: steps done so far stay. */
+const stops = ref(0);
 onBeforeUnmount(() => {
   clearInterval(ticker);
   clearTimeout(busyTimer);
+  controller?.abort();
 });
 
 const limit = computed(() => limitOf(conversation.value));
@@ -110,6 +117,7 @@ async function send() {
   const text = draft.value.trim();
   if (!canSend.value || limit.value === 'full') return;
   failure.value = undefined;
+  stopped.value = false;
   waiting.value = true;
   started.value = Date.now();
   elapsed.value = 0;
@@ -118,9 +126,22 @@ async function send() {
   }, 1000);
   announce(t('assistant.working.announce'));
   const before = conversation.value;
-  const answer = await askAssistant(requestFor(before, text, locale.value));
+  controller = new AbortController();
+  const { signal } = controller;
+  const answer = await askAssistant(requestFor(before, text, locale.value), (input, init) =>
+    fetch(input, { ...init, signal }),
+  );
   clearInterval(ticker);
   waiting.value = false;
+  controller = undefined;
+  if (signal.aborted) {
+    stopped.value = true;
+    stops.value += 1;
+    announce(t('assistant.stopped'));
+    await nextTick();
+    composer.value?.focus();
+    return;
+  }
   if (answer.kind === 'ok') {
     conversation.value = withAnswer(before, text, answer.value, new Date().toISOString());
     draft.value = '';
@@ -156,7 +177,17 @@ if (handedOver) {
   );
 }
 
+/** Stops the message being answered. */
+function stop() {
+  controller?.abort();
+}
+
 function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && waiting.value) {
+    event.preventDefault();
+    stop();
+    return;
+  }
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
   event.preventDefault();
   void send();
@@ -212,7 +243,7 @@ async function doStartOver(keepDraft: boolean) {
 
 const draftState = useAssistantDraft(
   () => conversation.value.changeSetId ?? undefined,
-  () => conversation.value.messages.length,
+  () => `${conversation.value.messages.length}:${stops.value}`,
 );
 const { set: draftSet, described: draftDescribed, loading: draftLoading } = draftState;
 const draftCount = computed(() => draftDescribed.value?.count ?? 0);
@@ -303,6 +334,7 @@ const assistantActor = computed(() => ({
                     t('assistant.elapsed', { seconds: elapsed })
                   }}</span>
                 </p>
+                <p v-if="stopped" class="stopped">{{ t('assistant.stopped') }}</p>
                 <div
                   v-if="failure"
                   class="failure"
@@ -360,13 +392,20 @@ const assistantActor = computed(() => ({
                 rows="3"
                 :aria-describedby="`${id}-message-hint${showCount ? ` ${id}-count` : ''}`"
                 :aria-invalid="tooLong || undefined"
-                aria-keyshortcuts="Enter"
+                :aria-keyshortcuts="waiting ? 'Enter Escape' : 'Enter'"
                 @keydown="onKeydown"
               ></textarea>
               <p v-if="showCount" :id="`${id}-count`" class="count" :class="{ over: tooLong }">
                 {{ t('assistant.message.count', { count: draft.length, max: MAX_MESSAGE_LENGTH }) }}
               </p>
               <div class="send">
+                <MbButton
+                  v-if="waiting"
+                  variant="secondary"
+                  aria-keyshortcuts="Escape"
+                  @click="stop"
+                  >{{ t('assistant.stop') }}</MbButton
+                >
                 <MbButton type="submit" :busy="waiting" :unavailable="!canSend">{{
                   t('assistant.send')
                 }}</MbButton>
@@ -539,7 +578,15 @@ textarea {
 }
 
 .send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
   margin-block-start: var(--mb-space-3);
+}
+
+.stopped {
+  margin: 0;
+  color: var(--mb-color-text-muted);
 }
 
 .disclosure {
