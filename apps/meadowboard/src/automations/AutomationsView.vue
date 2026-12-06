@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { announce, MbButton, MbDialog, MbIcon, MbMenuButton, toast } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { getConfig, type Automation, type WorkspaceConfig } from '../connection/config.ts';
-import { useMe } from '../connection/me.ts';
+import { canApplyChanges, useMe } from '../connection/me.ts';
+import { submitMutation } from '../connection/mutation.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -12,12 +14,13 @@ import NotFoundView from '../views/NotFoundView.vue';
 import SettingsLayout from '../views/SettingsLayout.vue';
 import StatusGlyph from '../views/StatusGlyph.vue';
 import { useRecords, useServerEvents, type Actor } from '../workspace/index.ts';
+import AutomationDialog from './AutomationDialog.vue';
 import { describeAutomation, failedActionName } from './automation-words.ts';
 import type { Named, WordsContext } from './words-context.ts';
 
 /**
- * The workspace's automations, grouped by scope, each said as one sentence. Read-only here;
- * guests get the not-found page.
+ * The workspace's automations, grouped by scope, each said as one sentence. Owners and admins
+ * create, edit and delete them; members read them; guests get the not-found page.
  */
 const i18n = useI18n();
 const { t } = i18n;
@@ -152,12 +155,66 @@ function failedStep(automation: Automation) {
     : t('automations.failure.step', { step: index + 1, action });
 }
 const json = (value: unknown) => JSON.stringify(value, null, 2);
+
+const canEdit = computed(() => canApplyChanges(me.value));
+const editing = ref<Automation>();
+const dialogOpen = ref(false);
+function newAutomation() {
+  editing.value = undefined;
+  dialogOpen.value = true;
+}
+function onSaved(name: string) {
+  announce(t(editing.value ? 'automations.saved' : 'automations.created', { name }));
+  void load();
+}
+const menu = () => [
+  { id: 'edit', label: t('automations.menu.edit') },
+  { id: 'delete', label: t('automations.menu.delete') },
+];
+const deleting = ref<Automation>();
+const deleteOpen = ref(false);
+const deleteBusy = ref(false);
+function onMenu(automation: Automation, action: string) {
+  if (action === 'edit') {
+    editing.value = automation;
+    dialogOpen.value = true;
+  } else if (action === 'delete') {
+    deleting.value = automation;
+    deleteOpen.value = true;
+  }
+}
+async function confirmDelete() {
+  const automation = deleting.value;
+  if (!automation) return;
+  deleteBusy.value = true;
+  const answer = await submitMutation('deleteAutomation', { automation_id: automation.id });
+  deleteBusy.value = false;
+  deleteOpen.value = false;
+  if (answer.kind === 'applied' || answer.kind === 'proposed') {
+    toast(t('automations.deleted', { name: automation.name }));
+    void load();
+    return;
+  }
+  const reason = answer.kind === 'rejected' || answer.kind === 'conflict' ? answer.reasonKey : '';
+  toast(
+    (answer.kind === 'rejected' && answer.title) ||
+      (i18n.has(`reason.${reason}`) ? t(`reason.${reason}`) : t('automations.deleteFailed')),
+    { kind: 'error' },
+  );
+}
+/** New automations start in the project the page is narrowed to. */
+const newScope = computed(() => onlyProject.value?.id ?? null);
 </script>
 
 <template>
   <NotFoundView v-if="me?.role === 'guest'" />
   <SettingsLayout v-else :show-nav="Boolean(account)">
-    <h1 tabindex="-1">{{ t('automations.heading') }}</h1>
+    <div class="heading">
+      <h1 tabindex="-1">{{ t('automations.heading') }}</h1>
+      <MbButton v-if="canEdit && config" variant="primary" @click="newAutomation">{{
+        t('automations.new')
+      }}</MbButton>
+    </div>
     <p class="intro">{{ t('automations.intro') }}</p>
     <p v-if="onlyProject" class="scope-link">
       <RouterLink :to="{ name: 'automations' }">{{ t('automations.scope.all') }}</RouterLink>
@@ -190,6 +247,19 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
             <span class="state" :class="{ on: automation.enabled }">{{
               t(automation.enabled ? 'automations.state.on' : 'automations.state.off')
             }}</span>
+            <MbMenuButton
+              v-if="canEdit"
+              class="menu"
+              variant="quiet"
+              align="end"
+              :items="menu()"
+              @select="onMenu(automation, $event)"
+            >
+              <MbIcon name="more" />
+              <span class="mb-visually-hidden">{{
+                t('automations.menu.label', { name: automation.name })
+              }}</span>
+            </MbMenuButton>
           </div>
           <p class="sentence">
             <template v-for="(part, index) in describe(automation).sentence" :key="index">
@@ -226,10 +296,48 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
         </li>
       </ul>
     </section>
+    <AutomationDialog
+      v-if="config && canEdit"
+      v-model:open="dialogOpen"
+      :config="config"
+      :context="context"
+      :automation="editing"
+      :project-id="newScope"
+      @saved="onSaved"
+    />
+    <MbDialog
+      v-if="canEdit"
+      v-model:open="deleteOpen"
+      :title="t('automations.delete.title', { name: deleting?.name ?? '' })"
+      :description="t('automations.delete.body')"
+      :close-label="t('automations.delete.cancel')"
+    >
+      <template #actions>
+        <MbButton variant="secondary" autofocus @click="deleteOpen = false">{{
+          t('automations.delete.cancel')
+        }}</MbButton>
+        <MbButton variant="danger" :busy="deleteBusy" @click="confirmDelete">{{
+          t('automations.delete.confirm')
+        }}</MbButton>
+      </template>
+    </MbDialog>
   </SettingsLayout>
 </template>
 
 <style scoped>
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2) var(--mb-space-3);
+  max-inline-size: 48rem;
+}
+
+.heading h1 {
+  margin: 0;
+}
+
 .intro {
   max-inline-size: 44rem;
   margin-block: 0 var(--mb-space-6);
@@ -289,7 +397,12 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
   overflow-wrap: anywhere;
 }
 
+.menu {
+  margin-inline-start: var(--mb-space-1);
+}
+
 .state {
+  margin-inline-start: auto;
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
 }
