@@ -286,6 +286,12 @@ useRouter().afterEach(async (to, from) => {
               </RouterLink>
             </li>
             <li>
+              <RouterLink :to="{ name: 'views' }">
+                <MbIcon name="views" />
+                {{ t('viewsPage.heading') }}
+              </RouterLink>
+            </li>
+            <li>
               <RouterLink :to="{ name: 'teams' }" :class="{ 'is-current': inTeams }">
                 <MbIcon name="team" />
                 {{ t('teams.heading') }}

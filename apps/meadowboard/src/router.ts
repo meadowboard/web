@@ -107,6 +107,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         component: () => import('./views/TimelineView.vue'),
       },
       {
+        path: '/views',
+        name: 'views',
+        component: () => import('./views/SavedViewsView.vue'),
+      },
+      {
         path: '/inbox',
         name: 'inbox',
         component: () => import('./views/InboxView.vue'),
