@@ -1,0 +1,297 @@
+{
+  "specs_version": "0.1.0",
+  "kinds": [
+    {
+      "kind": "project",
+      "mutations": [
+        {
+          "name": "createProject",
+          "op": "create",
+          "reversible": true,
+          "reasons": ["project.key_taken", "project.lead_invalid", "team.not_found"]
+        },
+        {
+          "name": "archiveProject",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["project.not_found"]
+        },
+        {
+          "name": "unarchiveProject",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["project.not_found"]
+        },
+        {
+          "name": "updateProject",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["project.lead_invalid", "project.not_found", "team.not_found"]
+        },
+        {
+          "name": "addProjectMember",
+          "op": "member",
+          "reversible": true,
+          "reasons": ["actor.not_found", "project.not_found"]
+        },
+        {
+          "name": "removeProjectMember",
+          "op": "member",
+          "reversible": true,
+          "reasons": ["project.last_member", "project.not_found"]
+        }
+      ]
+    },
+    {
+      "kind": "team",
+      "mutations": [
+        {
+          "name": "createTeam",
+          "op": "create",
+          "reversible": true,
+          "reasons": ["team.key_taken"]
+        },
+        {
+          "name": "updateTeam",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["team.not_found"]
+        },
+        {
+          "name": "addTeamMember",
+          "op": "member",
+          "reversible": true,
+          "reasons": ["actor.not_found", "team.not_found"]
+        },
+        {
+          "name": "removeTeamMember",
+          "op": "member",
+          "reversible": true,
+          "reasons": ["team.not_found"]
+        },
+        {
+          "name": "deleteTeam",
+          "op": "delete",
+          "reversible": false,
+          "reasons": ["team.has_projects", "team.not_found"]
+        }
+      ]
+    },
+    {
+      "kind": "status",
+      "mutations": [
+        {
+          "name": "createStatus",
+          "op": "create",
+          "reversible": true,
+          "reasons": [
+            "project.archived",
+            "project.not_found",
+            "status.anchor_not_found",
+            "status.name_taken"
+          ]
+        },
+        {
+          "name": "updateStatus",
+          "op": "update",
+          "reversible": true,
+          "reasons": [
+            "status.anchor_not_found",
+            "status.last_in_category",
+            "status.name_taken",
+            "status.not_found"
+          ]
+        },
+        {
+          "name": "deleteStatus",
+          "op": "delete",
+          "reversible": false,
+          "reasons": ["status.last_in_category", "status.not_found", "status.not_in_project"]
+        }
+      ]
+    },
+    {
+      "kind": "label",
+      "mutations": [
+        {
+          "name": "createLabel",
+          "op": "create",
+          "reversible": true,
+          "reasons": ["label.name_taken", "project.archived", "project.not_found"]
+        },
+        {
+          "name": "updateLabel",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["label.name_taken", "label.not_found"]
+        },
+        {
+          "name": "deleteLabel",
+          "op": "delete",
+          "reversible": false,
+          "reasons": ["label.not_found"]
+        }
+      ]
+    },
+    {
+      "kind": "cycle",
+      "mutations": [
+        {
+          "name": "createCycle",
+          "op": "create",
+          "reversible": true,
+          "reasons": ["cycle.dates_invalid", "project.archived", "project.not_found"]
+        },
+        {
+          "name": "updateCycle",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["cycle.dates_invalid", "cycle.not_found"]
+        },
+        {
+          "name": "deleteCycle",
+          "op": "delete",
+          "reversible": false,
+          "reasons": ["cycle.not_found"]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "mutations": [
+        {
+          "name": "createRelease",
+          "op": "create",
+          "reversible": true,
+          "reasons": [
+            "project.archived",
+            "project.not_found",
+            "release.dates_invalid",
+            "release.name_taken"
+          ]
+        },
+        {
+          "name": "reopenRelease",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["release.not_found"]
+        },
+        {
+          "name": "shipRelease",
+          "op": "update",
+          "reversible": false,
+          "reasons": ["release.not_found", "release.target_invalid"]
+        },
+        {
+          "name": "updateRelease",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["release.dates_invalid", "release.name_taken", "release.not_found"]
+        },
+        {
+          "name": "deleteRelease",
+          "op": "delete",
+          "reversible": false,
+          "reasons": ["release.not_found"]
+        }
+      ]
+    },
+    {
+      "kind": "field",
+      "mutations": [
+        {
+          "name": "createField",
+          "op": "create",
+          "reversible": true,
+          "reasons": [
+            "field.key_taken",
+            "field.limit_reached",
+            "project.archived",
+            "project.not_found"
+          ]
+        },
+        {
+          "name": "archiveField",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["field.not_found", "project.archived"]
+        },
+        {
+          "name": "unarchiveField",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["field.not_found", "project.archived"]
+        },
+        {
+          "name": "updateField",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["field.not_found", "field.option_in_use", "project.archived"]
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "mutations": [
+        {
+          "name": "createView",
+          "op": "create",
+          "reversible": true,
+          "reasons": ["filter.invalid", "project.not_found", "team.not_found"]
+        },
+        {
+          "name": "updateView",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["filter.invalid", "view.not_found"]
+        },
+        {
+          "name": "deleteView",
+          "op": "delete",
+          "reversible": true,
+          "reasons": ["view.not_found"]
+        }
+      ]
+    },
+    {
+      "kind": "automation",
+      "mutations": [
+        {
+          "name": "createAutomation",
+          "op": "create",
+          "reversible": true,
+          "reasons": [
+            "automation.action_invalid",
+            "automation.limit_reached",
+            "filter.invalid",
+            "project.archived",
+            "project.not_found"
+          ]
+        },
+        {
+          "name": "updateAutomation",
+          "op": "update",
+          "reversible": true,
+          "reasons": ["automation.action_invalid", "automation.not_found", "filter.invalid"]
+        },
+        {
+          "name": "deleteAutomation",
+          "op": "delete",
+          "reversible": true,
+          "reasons": ["automation.not_found"]
+        }
+      ]
+    },
+    {
+      "kind": "settings",
+      "mutations": [
+        {
+          "name": "updateWorkspaceSettings",
+          "op": "update",
+          "reversible": true,
+          "reasons": []
+        }
+      ]
+    }
+  ]
+}
