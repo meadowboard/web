@@ -37,5 +37,18 @@ export function useFavorites() {
     announce(i18n.t(on ? 'project.favoriteAdded' : 'project.favoriteRemoved', { project: name }));
   }
 
-  return { list, isFavorite, setFavorite };
+  /**
+   * Swaps two favourites, such as one and the favourite shown before it. Favourites that are
+   * hidden (their target is gone or out of sight) keep their places in between.
+   */
+  async function swap(a: Favorite, b: Favorite) {
+    const next = [...list.value];
+    const i = next.findIndex((f) => f.kind === a.kind && f.id === a.id);
+    const j = next.findIndex((f) => f.kind === b.kind && f.id === b.id);
+    if (i < 0 || j < 0) return;
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    await engine.mutate('setFavorites', { favorites: next });
+  }
+
+  return { list, isFavorite, setFavorite, swap };
 }

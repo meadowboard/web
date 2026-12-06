@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { MbIcon, MbLiveRegion, MbToastRegion } from '@meadowboard/ui';
+import {
+  announce,
+  MbIcon,
+  MbLiveRegion,
+  MbMenuButton,
+  MbToastRegion,
+  type MenuItem,
+} from '@meadowboard/ui';
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAccount } from './connection/account.ts';
@@ -71,8 +78,46 @@ const projects = computed(() => {
 });
 
 // Favourites in the person's own order: projects, teams and saved views they can see.
-const { list: favoriteList } = useFavorites();
+const { list: favoriteList, setFavorite, swap } = useFavorites();
 const savedViews = useRecords<SavedView>('view');
+/** Move up, Move down and Remove, in each favourite's menu: reordering without dragging. */
+const favoriteName = (entry: FavoriteEntry) =>
+  entry.kind === 'project'
+    ? entry.project.name
+    : entry.kind === 'team'
+      ? entry.team.name
+      : entry.view.name;
+function favoriteMenu(index: number): MenuItem[] {
+  return [
+    { id: 'up', label: t('favorites.moveUp'), icon: 'arrow-up', disabled: index === 0 },
+    {
+      id: 'down',
+      label: t('favorites.moveDown'),
+      icon: 'arrow-down',
+      disabled: index === favorites.value.length - 1,
+    },
+    { id: 'remove', label: t('favorites.remove'), icon: 'close' },
+  ];
+}
+async function onFavoriteMenu(index: number, action: string) {
+  const entry = favorites.value[index];
+  if (!entry) return;
+  const name = favoriteName(entry);
+  if (action === 'remove') {
+    await setFavorite(entry.kind, entry.id, false, name);
+    return;
+  }
+  const other = favorites.value[action === 'up' ? index - 1 : index + 1];
+  if (!other) return;
+  await swap(entry, other);
+  announce(t(action === 'up' ? 'favorites.movedUp' : 'favorites.movedDown', { name }));
+  // Moving the row in the page drops focus; keep it on the moved favourite's menu button.
+  await nextTick();
+  document
+    .querySelector<HTMLElement>(`[data-favorite="${entry.kind}:${entry.id}"] .favorite-menu button`)
+    ?.focus();
+}
+
 type FavoriteEntry =
   | { kind: 'project'; id: string; project: Project }
   | { kind: 'team'; id: string; team: Team }
@@ -184,7 +229,12 @@ useRouter().afterEach(async (to, from) => {
         >
           <h2 :id="`${navId}-favorites`" class="section-label">{{ t('nav.favorites') }}</h2>
           <ul class="nav-list">
-            <li v-for="favorite in favorites" :key="`${favorite.kind}:${favorite.id}`">
+            <li
+              v-for="(favorite, index) in favorites"
+              :key="`${favorite.kind}:${favorite.id}`"
+              class="favorite"
+              :data-favorite="`${favorite.kind}:${favorite.id}`"
+            >
               <RouterLink
                 v-if="favorite.kind === 'project'"
                 :to="{ name: 'project', params: { projectKey: favorite.project.key } }"
@@ -210,6 +260,18 @@ useRouter().afterEach(async (to, from) => {
                 <MbIcon :name="LAYOUT_ICONS[favorite.view.layout]" />
                 <span class="project-name" translate="no">{{ favorite.view.name }}</span>
               </RouterLink>
+              <MbMenuButton
+                class="favorite-menu"
+                variant="quiet"
+                align="end"
+                :items="favoriteMenu(index)"
+                @select="onFavoriteMenu(index, $event)"
+              >
+                <MbIcon name="more" />
+                <span class="mb-visually-hidden">{{
+                  t('favorites.options', { name: favoriteName(favorite) })
+                }}</span>
+              </MbMenuButton>
             </li>
           </ul>
         </section>
@@ -431,6 +493,43 @@ useRouter().afterEach(async (to, from) => {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/*
+ * A favourite's menu sits at the row's end. With a pointer it shows on hover or focus, so the
+ * list stays calm; on touch screens it is always there.
+ */
+.favorite {
+  position: relative;
+}
+
+.favorite-menu {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.125rem;
+  translate: 0 -50%;
+}
+
+.favorite :deep(.mb-menu-button__trigger) {
+  min-block-size: 1.5rem;
+  min-inline-size: 1.5rem;
+  padding: 0;
+}
+
+.favorite a {
+  padding-inline-end: 1.75rem;
+}
+
+@media (hover: hover) {
+  .favorite-menu {
+    opacity: 0;
+  }
+
+  .favorite:hover .favorite-menu,
+  .favorite:focus-within .favorite-menu,
+  .favorite-menu:has([aria-expanded='true']) {
+    opacity: 1;
+  }
 }
 
 .nav-list.nested {
