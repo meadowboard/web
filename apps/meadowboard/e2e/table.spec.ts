@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  chooseMenuItem,
   expectNoAxeViolations,
   openApp,
   SAMPLE_WORKSPACE,
@@ -79,3 +80,32 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: hide table columns, and save them as a view', async ({ page }) => {
+  await openTable(page);
+  const headers = page.getByRole('table').getByRole('columnheader');
+  await expect(headers.filter({ hasText: 'Labels' })).toHaveCount(1);
+  const display = page.getByRole('button', { name: 'Display' });
+  await display.focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Labels');
+  await expect(page).toHaveURL(/hide=labels/);
+  await expect(page.getByRole('status')).toHaveText('Hiding the Labels column.');
+  await expect(headers.filter({ hasText: 'Labels' })).toHaveCount(0);
+  await expect(headers.first()).toHaveText('ID');
+  await expectNoAxeViolations(page);
+
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Lean table');
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page).toHaveURL(/view=/);
+  await page.goto('/projects/WEB/table');
+  await expect(headers.filter({ hasText: 'Labels' })).toHaveCount(1);
+  await page
+    .getByRole('navigation', { name: 'Views' })
+    .getByRole('link', { name: 'Lean table' })
+    .click();
+  await expect(page).toHaveURL(/hide=labels/);
+  await expect(headers.filter({ hasText: 'Labels' })).toHaveCount(0);
+});

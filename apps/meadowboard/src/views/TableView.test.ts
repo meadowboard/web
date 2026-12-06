@@ -136,6 +136,54 @@ describe('TableView', () => {
     wrapper.unmount();
   });
 
+  it('hides and shows columns from the Display menu, keeping at least one', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB/table', records });
+    const headings = () => wrapper.findAll('thead th').map((th) => th.text());
+    const toggle = async (label: string) => {
+      await wrapper.get('.display-menu button').trigger('click');
+      await flush();
+      await wrapper
+        .findAll('.display-menu [role="menuitemcheckbox"]')
+        .find((i) => i.get('.mb-menu-button__label').text() === label)!
+        .trigger('click');
+      await flush();
+    };
+    await toggle('Labels');
+    await toggle('Updated');
+    expect(router.currentRoute.value.query.hide).toBe('labels,updated_at');
+    expect(headings()).not.toContain('Labels');
+    expect(headings()).not.toContain('Updated');
+    // Each row has the same cells as the header.
+    expect(wrapper.findAll('tbody tr')[1]!.findAll('td, th')).toHaveLength(headings().length);
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Hiding the Updated column.',
+      ),
+    );
+    await toggle('Labels');
+    expect(router.currentRoute.value.query.hide).toBe('updated_at');
+    expect(headings()).toContain('Labels');
+    wrapper.unmount();
+  });
+
+  it('keeps the last shown column and the title', async () => {
+    const hideAllBut =
+      'key,status,priority,assignee,labels,cycle,release,start_on,due_on,updated_at';
+    const { wrapper } = await mountApp({
+      path: `/projects/WEB/table?hide=${hideAllBut}`,
+      records,
+    });
+    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual(['Title', 'Estimate']);
+    await wrapper.get('.display-menu button').trigger('click');
+    await flush();
+    const estimate = wrapper
+      .findAll('.display-menu [role="menuitemcheckbox"]')
+      .find((i) => i.get('.mb-menu-button__label').text() === 'Estimate')!;
+    expect(estimate.attributes('aria-checked')).toBe('true');
+    expect(estimate.attributes('aria-disabled') ?? estimate.attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
+
   it('filters rows from the URL, status included', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/table?status=s2', records });
     expect(rowTitles(wrapper)).toEqual(['Ship it']);
