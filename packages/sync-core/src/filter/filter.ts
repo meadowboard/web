@@ -39,6 +39,8 @@ export interface FilterableItem {
   created_at: string;
   updated_at: string;
   confidential: boolean;
+  /** Custom field values by namespace and key; `field:<key>` reads `workspace`. */
+  custom_fields?: Record<string, Record<string, unknown> | undefined> | null;
 }
 
 /** What evaluation needs to know beyond the item itself. */
@@ -63,8 +65,13 @@ export interface FilterCondition {
   values: (string | number)[];
   /** The list holds `null`. */
   null: boolean;
-  /** A comparison value: a date (`YYYY-MM-DD`), an instant (ms), an estimate or a boolean. */
+  /**
+   * A comparison value: a date (`YYYY-MM-DD`), an instant (ms), an estimate or a boolean, or
+   * for a custom field the string, number or boolean `eq` compares with.
+   */
   value?: string | number | boolean;
+  /** The key of a `field:<key>` condition. */
+  key?: string;
 }
 
 /** An invalid filter. `pointer` is the JSON pointer of the node at fault. */
@@ -103,6 +110,33 @@ const FIELDS: Record<string, FieldSpec> = {
   created_at: { ops: ['before', 'after'], kind: 'instant' },
   updated_at: { ops: ['before', 'after'], kind: 'instant' },
   confidential: { ops: ['eq'], kind: 'bool' },
+};
+
+/** `field:<key>` conditions: operators don't depend on the field's type (`specs/filters.md`). */
+const CUSTOM_PREFIX = 'field:';
+const CUSTOM_KEY = /^[a-z][a-z0-9_]{0,31}$/;
+const CUSTOM: FieldSpec = {
+  ops: [
+    'in',
+    'not_in',
+    'has_any',
+    'has_all',
+    'has_none',
+    'eq',
+    'lt',
+    'lte',
+    'gt',
+    'gte',
+    'before',
+    'on_or_before',
+    'after',
+    'on_or_after',
+    'is_set',
+    'is_not_set',
+  ],
+  kind: 'id',
+  nullable: true,
+  me: true,
 };
 
 const CATEGORIES = ['backlog', 'todo', 'in_progress', 'done', 'cancelled'];
@@ -144,14 +178,19 @@ export function parseFilter(raw: unknown, moment: FilterMoment): FilterNode {
 function condition(obj: Record<string, unknown>, m: FilterMoment): FilterCondition | undefined {
   const { field, op } = obj;
   if (typeof field !== 'string' || typeof op !== 'string') return undefined;
-  const spec = Object.hasOwn(FIELDS, field) ? FIELDS[field] : undefined;
+  const key = field.startsWith(CUSTOM_PREFIX) ? field.slice(CUSTOM_PREFIX.length) : undefined;
+  if (key !== undefined && !CUSTOM_KEY.test(key)) return undefined;
+  const spec =
+    key !== undefined ? CUSTOM : Object.hasOwn(FIELDS, field) ? FIELDS[field] : undefined;
   if (!spec || !spec.ops.includes(op)) return undefined;
   const hasValue = 'value' in obj;
   if (Object.keys(obj).length !== (hasValue ? 3 : 2)) return undefined;
   const c: FilterCondition = { kind: 'condition', field, op, values: [], null: false };
+  if (key !== undefined) c.key = key;
   if (op === 'is_set' || op === 'is_not_set') return hasValue ? undefined : c;
   if (!hasValue) return undefined;
   const value = obj.value;
+  if (key !== undefined) return custom(c, value, m);
   switch (spec.kind) {
     case 'id':
     case 'category':
@@ -175,6 +214,29 @@ function condition(obj: Record<string, unknown>, m: FilterMoment): FilterConditi
       return { ...c, value };
   }
   return undefined;
+}
+
+function custom(c: FilterCondition, value: unknown, m: FilterMoment): FilterCondition | undefined {
+  switch (c.op) {
+    case 'in':
+    case 'not_in':
+      return list(c, CUSTOM, value, m);
+    case 'has_any':
+    case 'has_all':
+    case 'has_none':
+      return list(c, { ...CUSTOM, nullable: false, me: false }, value, m);
+    case 'eq':
+      if (typeof value === 'string' || typeof value === 'boolean') return { ...c, value };
+      return typeof value === 'number' && Number.isFinite(value) ? { ...c, value } : undefined;
+    case 'lt':
+    case 'lte':
+    case 'gt':
+    case 'gte':
+      return typeof value === 'number' && Number.isFinite(value) ? { ...c, value } : undefined;
+  }
+  // before, on_or_before, after, on_or_after
+  const d = typeof value === 'string' ? parseDate(value, m.today) : undefined;
+  return d === undefined ? undefined : { ...c, value: d };
 }
 
 function isInteger(v: unknown): v is number {
@@ -295,6 +357,7 @@ export function matchesFilter(node: FilterNode, item: FilterableItem, ctx: Filte
 }
 
 function matchesCondition(c: FilterCondition, item: FilterableItem, ctx: FilterContext): boolean {
+  if (c.key !== undefined) return matchesCustom(c, item.custom_fields?.workspace?.[c.key]);
   const idOf = ID_FIELDS[c.field];
   if (idOf) {
     const v = idOf(item, ctx);
@@ -328,6 +391,45 @@ function matchesCondition(c: FilterCondition, item: FilterableItem, ctx: FilterC
       return item.confidential === c.value;
   }
   return false;
+}
+
+/** A custom field condition against the item's value (`undefined` or `null`: not set). */
+function matchesCustom(c: FilterCondition, v: unknown): boolean {
+  const set = v !== undefined && v !== null;
+  switch (c.op) {
+    case 'is_set':
+      return set;
+    case 'is_not_set':
+      return !set;
+    case 'in':
+    case 'not_in': {
+      const inList = set ? typeof v === 'string' && c.values.includes(v.toLowerCase()) : c.null;
+      return c.op === 'not_in' ? !inList : inList;
+    }
+    case 'has_any':
+    case 'has_all':
+    case 'has_none': {
+      const have = new Set(
+        Array.isArray(v) ? v.filter((e) => typeof e === 'string').map((e) => e.toLowerCase()) : [],
+      );
+      if (c.op === 'has_all') return c.values.every((id) => have.has(String(id)));
+      const any = c.values.some((id) => have.has(String(id)));
+      return c.op === 'has_none' ? !any : any;
+    }
+    case 'eq':
+      return typeof v === typeof c.value && v === c.value;
+    case 'lt':
+    case 'lte':
+    case 'gt':
+    case 'gte':
+      return typeof v === 'number' && typeof c.value === 'number' && COMPARE[c.op]!(v, c.value);
+  }
+  return (
+    typeof v === 'string' &&
+    ABS_DATE.test(v) &&
+    typeof c.value === 'string' &&
+    (COMPARE[c.op]?.(v, c.value) ?? false)
+  );
 }
 
 function compare(v: number | string | null, c: FilterCondition): boolean {
