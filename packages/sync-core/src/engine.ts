@@ -93,7 +93,8 @@ function stringsIn(value: unknown, into = new Set<string>()): Set<string> {
  * It keeps two layers: the **confirmed** state, built only from server snapshots and events,
  * and the **queue** of local mutations. The visible **view** is the confirmed state with every
  * queued mutation's optimistic effect replayed on top, in order. A mutation leaves the queue
- * when its own event is applied, when its `applied` result's `seq` has been reached, or with
+ * once the last of its own events is applied, when its `applied` result's `seq` has been
+ * reached, or with
  * an outcome (rejected, conflict, proposed, or discarded after a purge); leaving the queue
  * removes its effect from the view without any undo logic.
  */
@@ -102,6 +103,11 @@ export class SyncEngine {
   private pending: Mutation[] = [];
   /** `applied` results whose `seq` the cursor has not reached yet, by client_mutation_id. */
   private appliedAt = new Map<string, number>();
+  /**
+   * The queued mutation whose events are being applied. A mutation's events are consecutive,
+   * so it is confirmed once something that is not one of its events follows.
+   */
+  private open: string | null = null;
   private cursor: number | null = null;
   private view: Tables = new Map();
   private listeners = new Set<(change: SyncChange) => void>();
@@ -172,7 +178,8 @@ export class SyncEngine {
         if (!getRecord(this.confirmed, kind, id)) removed.push({ kind, id });
     }
     this.cursor = snapshot.seq;
-    const confirmedIds = this.confirmReached();
+    // A snapshot holds all of a mutation's events or none, and it holds the open one's.
+    const confirmedIds = [...this.closeOpen(), ...this.confirmReached()];
     await this.options.storage.write({
       put: records,
       delete: removed,
@@ -185,13 +192,18 @@ export class SyncEngine {
 
   /**
    * Applies server events in `seq` order. Events at or below the cursor were applied already
-   * and are skipped, so replays are harmless. An event that carries one of our
-   * `client_mutation_id`s confirms that mutation, except `proposal.*` events: they carry the
-   * id of the mutation behind the proposal, but only the mutation's result settles it.
+   * and are skipped, so replays are harmless. A mutation's events are consecutive and may be
+   * several (a move also detaches the item's children), with the event about its own subject
+   * last. So one of our mutations is confirmed by its event about a subject its args name,
+   * when an event that isn't one of its own follows its events, when its result's `seq` is reached,
+   * or, with `caughtUp` (a pull-feed page that reached the head of the log), at the end of the
+   * batch. Until then its optimistic effect stays, so the item doesn't flicker back between
+   * its events. `proposal.*` events never confirm: they carry the id of the mutation behind
+   * the proposal, but only the mutation's result settles it.
    * `access.revoked` also discards queued mutations that refer to anything it purged, so
    * nothing is sent about data the user can no longer see.
    */
-  async applyEvents(events: SyncEvent[]): Promise<void> {
+  async applyEvents(events: SyncEvent[], options: { caughtUp?: boolean } = {}): Promise<void> {
     const touched = new Map<string, RecordKey>();
     const removed = new Map<string, RecordKey>();
     const deletePending: string[] = [];
@@ -208,10 +220,17 @@ export class SyncEngine {
         removed.set(`${key.kind}/${key.id}`, key);
         touched.delete(`${key.kind}/${key.id}`);
       }
-      const own = event.type.startsWith('proposal.')
+      const id = event.mutation?.client_mutation_id;
+      if (this.open !== null && id !== this.open) deletePending.push(...this.closeOpen());
+      const mutation = event.type.startsWith('proposal.')
         ? undefined
-        : event.mutation?.client_mutation_id;
-      if (own) deletePending.push(...this.leaveQueue((m) => m.client_mutation_id === own));
+        : this.pending.find((m) => m.client_mutation_id === id);
+      // The event about the mutation's own subject, one its args name, is its last.
+      if (mutation && stringsIn(mutation.args).has(event.subject.id)) {
+        deletePending.push(...this.leaveQueue((m) => m === mutation));
+      } else if (mutation) {
+        this.open = mutation.client_mutation_id;
+      }
       if (event.type === 'access.revoked' && result.removed.length > 0) {
         const gone = new Set(result.removed.map((key) => key.id));
         const refersToGone = (m: Mutation) => [...stringsIn(m.args)].some((id) => gone.has(id));
@@ -220,6 +239,7 @@ export class SyncEngine {
       }
       this.cursor = event.seq;
     }
+    if (options.caughtUp) deletePending.push(...this.closeOpen());
     deletePending.push(...this.confirmReached());
 
     const batch: StorageBatch = {
@@ -320,6 +340,7 @@ export class SyncEngine {
     this.confirmed = new Map();
     this.pending = [];
     this.appliedAt.clear();
+    this.open = null;
     this.cursor = null;
     this.rebuildView();
     this.emit({ type: 'reset' });
@@ -330,8 +351,19 @@ export class SyncEngine {
     const leaving = this.pending.filter(match).map((m) => m.client_mutation_id);
     if (leaving.length === 0) return leaving;
     this.pending = this.pending.filter((m) => !match(m));
-    for (const id of leaving) this.appliedAt.delete(id);
+    for (const id of leaving) {
+      this.appliedAt.delete(id);
+      if (id === this.open) this.open = null;
+    }
     return leaving;
+  }
+
+  /** Confirms the mutation whose events were being applied, now that they are all in. */
+  private closeOpen(): string[] {
+    const open = this.open;
+    if (open === null) return [];
+    this.open = null;
+    return this.leaveQueue((m) => m.client_mutation_id === open);
   }
 
   /** Confirms `applied` mutations whose result `seq` the cursor has reached. */

@@ -240,4 +240,54 @@ describe('SyncEngine', () => {
     expect(await storage.load()).toEqual({ records: [], pending: [], cursor: null });
     expect(changes.at(-1)).toEqual({ type: 'reset' });
   });
+
+  describe('a mutation with events about other subjects', () => {
+    // Its events about other subjects come first; the one about its own subject comes last.
+    beforeEach(async () => {
+      await engine.applySnapshot(
+        itemSnapshot(
+          [
+            { id: 'i1', project_id: 'p1', title: 'Draft' },
+            { id: 'i2', project_id: 'p1', title: 'Child' },
+          ],
+          10,
+        ),
+      );
+      await engine.mutate('setTitle', { item_id: 'i1', title: 'Final' });
+    });
+
+    it('stays pending after an event about another subject', async () => {
+      await engine.applyEvents([updated(11, 'i2', 'Child')], {});
+      expect(engine.pendingMutations.map((m) => m.client_mutation_id)).toEqual(['m1']);
+      expect(engine.get('item', 'i1')?.title).toBe('Final');
+    });
+
+    it('is confirmed by its event about its own subject', async () => {
+      await engine.applyEvents([updated(11, 'i2', 'Child', 'm1')]);
+      expect(engine.pendingMutations).toHaveLength(1);
+      await engine.applyEvents([updated(12, 'i1', 'Final', 'm1')]);
+      expect(engine.pendingMutations).toEqual([]);
+    });
+
+    it('is confirmed when an event that is not its own follows', async () => {
+      await engine.applyEvents([updated(11, 'i2', 'Child', 'm1')]);
+      await engine.applyEvents([updated(12, 'i2', 'Other')]);
+      expect(engine.pendingMutations).toEqual([]);
+    });
+
+    it('is confirmed at the end of a page that caught up', async () => {
+      await engine.applyEvents([updated(11, 'i2', 'Child', 'm1')], { caughtUp: false });
+      expect(engine.pendingMutations).toHaveLength(1);
+      await engine.applyEvents([], { caughtUp: true });
+      expect(engine.pendingMutations).toEqual([]);
+    });
+
+    it('is confirmed by a snapshot, which holds all of its events', async () => {
+      await engine.applyEvents([updated(11, 'i2', 'Child', 'm1')]);
+      await engine.applySnapshot(
+        itemSnapshot([{ id: 'i1', project_id: 'p1', title: 'Final' }], 12),
+      );
+      expect(engine.pendingMutations).toEqual([]);
+    });
+  });
 });
