@@ -2058,5 +2058,15 @@
   "firstRun.offline": "Setup needs a connection. You can still create a project.",
   "firstRun.memberHeading": "No projects yet",
   "firstRun.memberBody": "An owner or admin sets up the workspace. You can draft a setup for them to review.",
-  "firstRun.draft": "Draft a setup"
+  "firstRun.draft": "Draft a setup",
+  "firstRun.describe.body": "Describe how your team works. The setup assistant drafts projects, statuses, fields and views for you to review. Nothing changes until you apply it.",
+  "firstRun.describe.label": "How does your team work?",
+  "firstRun.describe.example": "For example: We are a six-person agency. Each client is a project.",
+  "firstRun.describe.missing": "Describe how your team works, or start from a playbook below.",
+  "firstRun.describe.start": "Start setup",
+  "firstRun.describe.or": "Or start from a playbook",
+  "firstRun.addModel": "Add a chat model to set up by describing your work",
+  "setup.describe": "Describe your work",
+  "setup.language": "Names are created in {language}, the workspace’s language.",
+  "setup.languageChange": "Change the workspace language"
 }

@@ -3,10 +3,13 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { listChangeSets, type ChangeSet } from '../connection/change-sets.ts';
 import { canApplyChanges, useMe } from '../connection/me.ts';
+import { listProviders, type ModelProvider } from '../connection/models.ts';
 import { listPlaybooks, type PlaybookSummary } from '../connection/playbooks.ts';
 import { useI18n } from '../i18n/index.ts';
 import { useOnline } from '../online.ts';
 import NewProjectButton from '../views/NewProjectButton.vue';
+import DescribeWork from './DescribeWork.vue';
+import LanguageNote from './LanguageNote.vue';
 import PlaybookCards from './PlaybookCards.vue';
 
 /**
@@ -17,6 +20,12 @@ const { t, locale } = useI18n();
 const me = useMe();
 const online = useOnline();
 const admin = computed(() => canApplyChanges(me.value));
+
+/**
+ * The workspace's chat model, once known. While the answer is pending the page shows the
+ * playbooks, and adds the description field when there is a model, so nothing moves up.
+ */
+const chat = ref<ModelProvider | null>();
 
 const playbooks = ref<PlaybookSummary[]>();
 const drafts = ref<ChangeSet[]>([]);
@@ -29,6 +38,10 @@ watch(
       listChangeSets({ status: 'open', limit: 100 }),
     ]);
     if (list.kind === 'ok') playbooks.value = list.value.playbooks;
+    if (chat.value === undefined) {
+      const providers = await listProviders();
+      if (providers.kind === 'ok') chat.value = providers.value.chat;
+    }
     const id = me.value?.actor.id;
     if (open.kind === 'ok' && id)
       drafts.value = open.value.change_sets.filter(
@@ -59,8 +72,17 @@ watch(
           </RouterLink>
         </li>
       </ul>
-      <p class="body">{{ t('firstRun.body') }}</p>
+      <template v-if="chat">
+        <p class="body">{{ t('firstRun.describe.body') }}</p>
+        <DescribeWork :chat="chat" :primary="drafts.length === 0" />
+        <h3 class="or">{{ t('firstRun.describe.or') }}</h3>
+      </template>
+      <p v-else class="body">{{ t('firstRun.body') }}</p>
+      <LanguageNote />
       <PlaybookCards v-if="playbooks" :playbooks="playbooks" :heading-level="3" />
+      <p v-if="chat === null" class="hint add-model">
+        <RouterLink :to="{ name: 'models' }">{{ t('firstRun.addModel') }}</RouterLink>
+      </p>
       <p v-else class="hint" aria-busy="true">{{ t('setup.loading') }}</p>
       <div class="empty-project">
         <p class="hint">{{ t('firstRun.empty') }}</p>
@@ -121,6 +143,15 @@ h2 {
 .draft {
   border: 1px solid var(--mb-color-border);
   color: var(--mb-color-text);
+}
+
+.or {
+  margin-block: 0 var(--mb-space-3);
+  font-size: var(--mb-font-size-base);
+}
+
+.add-model {
+  margin-block-start: var(--mb-space-3);
 }
 
 .empty-project {
