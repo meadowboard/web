@@ -25,6 +25,17 @@ export async function openPlayground(page: Page, query = ''): Promise<void> {
 }
 
 export async function expectNoAxeViolations(page: Page, include?: string): Promise<void> {
+  // Contrast is measured on what is painted, so an element still fading in reads as faint.
+  // Check once every transition and finite animation has finished (a spinner never does).
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== 'running' ||
+          animation.effect?.getTiming().iterations === Infinity,
+      ),
+  );
   let builder = new AxeBuilder({ page }).withTags([
     'wcag2a',
     'wcag2aa',
