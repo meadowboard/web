@@ -149,8 +149,17 @@ async function fakeServer(page: Page, options: { checked?: boolean } = {}) {
       const sets = [support, PRIORITY].filter((set) => set.status === status);
       return route.fulfill(json(200, { change_sets: sets, next_cursor: null }));
     }
-    if (url.pathname === `/v1/change-sets/${SUPPORT.id}/preview`)
-      return route.fulfill(json(200, options.checked ? checked : PREVIEW));
+    if (url.pathname === `/v1/change-sets/${SUPPORT.id}/preview`) {
+      // The preview follows the set's steps, so a removed step leaves it too.
+      const base = options.checked ? checked : PREVIEW;
+      const steps = support.steps.map((step, index) => ({
+        ...base.steps.find((s) => s.name === step.name)!,
+        index,
+      }));
+      return route.fulfill(
+        json(200, { ...base, ok: steps.every((s) => s.status === 'ok'), steps }),
+      );
+    }
     if (url.pathname === '/v1/mutations') {
       const body = route.request().postDataJSON() as (typeof mutations)[number];
       mutations.push(body);
@@ -165,6 +174,11 @@ async function fakeServer(page: Page, options: { checked?: boolean } = {}) {
           reverts_change_set_id: SUPPORT.id,
         };
         return route.fulfill(json(200, { status: 'applied', seq: 3 }));
+      }
+      if (body.name === 'updateChangeSet') {
+        const fields = body.args.fields as Pick<SetRecord, 'steps'>;
+        support = { ...support, steps: fields.steps, version: support.version + 1 };
+        return route.fulfill(json(200, { status: 'applied', seq: 2 }));
       }
       support =
         body.name === 'applyChangeSet'
@@ -324,6 +338,25 @@ test('keyboard only: discard a change set', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.locator('.decision').getByRole('status')).toHaveText(/^Discarded /);
   expect(mutations.map((m) => m.name)).toEqual(['discardChangeSet']);
+});
+
+test('keyboard only: remove a step that cannot be applied', async ({ page }) => {
+  const mutations = await fakeServer(page);
+  await page.goto(`/changes/${SUPPORT.id}`);
+  await expect(page.getByRole('heading', { name: '1 step can’t be applied' })).toBeVisible();
+  await page.getByRole('button', { name: 'More for Billing' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Remove this step' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText(
+    'Removed “Billing”. 1 change left.',
+  );
+  await expect(page.getByRole('heading', { name: '1 step can’t be applied' })).toHaveCount(0);
+  await expect(page.locator('.decision').getByRole('status')).toBeFocused();
+  expect(mutations.map((m) => m.name)).toEqual(['updateChangeSet']);
+  // The last step stays; discarding the set removes it.
+  await expect(page.getByRole('button', { name: /^More for / })).toHaveCount(0);
+  await expectNoAxeViolations(page);
 });
 
 test('apply waits for steps that cannot be applied', async ({ page }) => {
