@@ -157,9 +157,10 @@ export class SyncClient {
         await this.bootstrap();
         continue;
       }
-      if (page.events.length > 0) await this.engine.applyEvents(page.events);
+      const caughtUp = page.events.length < limit;
+      if (page.events.length > 0) await this.engine.applyEvents(page.events, { caughtUp });
       this.after = Math.max(page.next_after, this.engine.lastSeq ?? 0);
-      if (page.events.length < limit) return;
+      if (caughtUp) return;
     }
   }
 
