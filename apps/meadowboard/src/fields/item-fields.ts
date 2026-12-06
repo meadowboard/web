@@ -127,3 +127,10 @@ export function valueInWords(field: Field, value: unknown, words: ValueWords): s
     }
   }
 }
+
+/** An item's value of the workspace custom field `key`, if it has one. */
+export const workspaceValue = (
+  item: { custom_fields?: unknown },
+  key: string,
+): FieldValue | undefined =>
+  (item.custom_fields as Record<string, Record<string, FieldValue>> | undefined)?.workspace?.[key];

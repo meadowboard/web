@@ -117,3 +117,56 @@ describe('item list row properties', () => {
     wrapper.unmount();
   });
 });
+
+describe('custom fields on list rows', () => {
+  const withFields = [
+    ...records.map((r) =>
+      r.kind === 'item' && r.record.id === 'i1'
+        ? { ...r, record: { ...r.record, custom_fields: { workspace: { area: 'o-web' } } } }
+        : r,
+    ),
+    {
+      kind: 'field',
+      record: {
+        id: 'f-area',
+        project_id: null,
+        key: 'area',
+        name: 'Area',
+        type: 'select',
+        options: [{ id: 'o-web', name: 'Web', color: 'blue' }],
+        position: 0,
+        archived_at: null,
+        version: 1,
+      },
+    },
+  ];
+
+  it('shows a field chosen in the Display menu, named for screen readers', async () => {
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB?show=key',
+      records: withFields,
+    });
+    await wrapper.get('.display-menu button').trigger('click');
+    await flush();
+    await wrapper
+      .findAll('.display-menu [role="menuitemcheckbox"]')
+      .find((i) => i.get('.mb-menu-button__label').text() === 'Area')!
+      .trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query.show).toBe('key,field:area');
+    const value = row(wrapper, 'Write copy').get('.field-value');
+    expect(value.get('.mb-visually-hidden').text()).toBe('Area: Web');
+    expect(value.get('.shown').text()).toBe('Web');
+    expect(row(wrapper, 'Ship it').find('.field-value').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('ignores a field that does not apply to the project', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?show=key,field:other',
+      records: withFields,
+    });
+    expect(wrapper.find('.field-value').exists()).toBe(false);
+    wrapper.unmount();
+  });
+});

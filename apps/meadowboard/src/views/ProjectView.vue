@@ -30,8 +30,10 @@ import {
   LANES,
   LIST_PROPERTIES,
   listPropertiesFromQuery,
+  isFieldProperty,
   showFromProperties,
   useGroupableFields,
+  useProjectFields,
   type Lane,
   type ListProperty,
 } from './saved-views.ts';
@@ -121,6 +123,7 @@ const sortValue = computed({
 // The Backlog is always grouped by cycle.
 const route = useRoute();
 const groupableFields = useGroupableFields(project);
+const projectFields = useProjectFields(project);
 const groupBy = computed<Lane | undefined>(() => {
   if (props.backlog) return undefined;
   const lane = groupFromQuery(route.query);
@@ -204,21 +207,32 @@ const displayItems = computed<MenuItem[]>(() => {
         disabled: on && listProperties.value.length === 1,
       };
     }),
+    ...[...projectFields.value].map(([property, field]) => {
+      const on = listProperties.value.includes(property);
+      return {
+        id: `show:${property}`,
+        label: field.name,
+        group: t('items.show.label'),
+        type: 'checkbox' as const,
+        checked: on,
+        disabled: on && listProperties.value.length === 1,
+      };
+    }),
   ];
 });
 function onDisplay(choice: string) {
   if (choice.startsWith('show:')) {
-    const property = choice.slice('show:'.length) as ListProperty;
-    if (!LIST_PROPERTIES.includes(property)) return;
-    const on = listProperties.value.includes(property);
+    const property = choice.slice('show:'.length);
+    const field = isFieldProperty(property) ? projectFields.value.get(property) : undefined;
+    if (!field && !LIST_PROPERTIES.includes(property as ListProperty)) return;
+    const on = (listProperties.value as readonly string[]).includes(property);
     if (on && listProperties.value.length === 1) return;
     const next = on
       ? listProperties.value.filter((p) => p !== property)
       : [...listProperties.value, property];
     void setQuery('show', showFromProperties(next));
-    announce(
-      t(on ? 'items.show.hidden' : 'items.show.shown', { property: t(PROPERTY_LABELS[property]) }),
-    );
+    const name = field?.name ?? t(PROPERTY_LABELS[property as ListProperty]);
+    announce(t(on ? 'items.show.hidden' : 'items.show.shown', { property: name }));
   } else if (choice.startsWith('group:')) {
     const lane = choice.slice('group:'.length);
     void setQuery('group', asLane(lane) ?? '');
@@ -752,6 +766,7 @@ async function applyRelease() {
       :cycles="openCycles"
       :group-by="groupBy"
       :lane-field="laneField"
+      :fields="projectFields"
       :properties="listProperties"
       @toggle="toggle"
     />

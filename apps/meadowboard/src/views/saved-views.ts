@@ -49,10 +49,18 @@ export const LANES = ['assignee', 'priority'] as const;
 /** A built-in grouping, or a custom field's: `field:<key>`. */
 export type Lane = (typeof LANES)[number] | `field:${string}`;
 
+/** A custom field as a lane or a property: `field:` and the field's key. */
+export type FieldProperty = `field:${string}`;
+export const isFieldProperty = (value: unknown): value is FieldProperty =>
+  typeof value === 'string' && /^field:[a-z][a-z0-9_]{0,31}$/u.test(value);
+/** The custom field properties among `values`, once each, in their order. */
+const fieldProperties = (values: readonly unknown[]): FieldProperty[] => [
+  ...new Set(values.filter(isFieldProperty)),
+];
+
 /** A field name as a lane, if it is one: built in, or `field:` and a valid key. */
 export const asLane = (field: unknown): Lane | undefined =>
-  LANES.includes(field as (typeof LANES)[number]) ||
-  (typeof field === 'string' && /^field:[a-z][a-z0-9_]{0,31}$/u.test(field))
+  LANES.includes(field as (typeof LANES)[number]) || isFieldProperty(field)
     ? (field as Lane)
     : undefined;
 
@@ -100,6 +108,13 @@ export const TABLE_PROPERTIES = [
 ] as const;
 export type TableProperty = (typeof TABLE_PROPERTIES)[number];
 
+/** The custom field columns the table shows, from the URL's `show`, in their order. */
+export function tableFieldColumnsFromQuery(query: LocationQuery): FieldProperty[] {
+  const value = query.show;
+  const show = Array.isArray(value) ? value[0] : value;
+  return typeof show === 'string' ? fieldProperties(show.split(',')) : [];
+}
+
 /** The table columns shown: all but those the URL's `hide` lists. At least one stays. */
 export function tableColumnsFromQuery(query: LocationQuery): TableProperty[] {
   const value = query.hide;
@@ -135,6 +150,8 @@ export const LIST_PROPERTIES = [
   'assignee',
 ] as const;
 export type ListProperty = (typeof LIST_PROPERTIES)[number];
+/** What a row or card can show: a built-in property or a custom field. */
+export type RowProperty = ListProperty | FieldProperty;
 /** What a list row shows unless the URL or the view says otherwise. */
 export const DEFAULT_LIST_PROPERTIES: readonly ListProperty[] = [
   'priority',
@@ -158,8 +175,11 @@ const ROW_PROPERTIES = {
 } as const;
 type RowLayout = keyof typeof ROW_PROPERTIES;
 
-const known = (layout: RowLayout, values: readonly string[]): ListProperty[] =>
-  ROW_PROPERTIES[layout].all.filter((property) => values.includes(property));
+/** The properties among `values` that rows of `layout` can show: built-ins in order, then fields. */
+const known = (layout: RowLayout, values: readonly string[]): RowProperty[] => [
+  ...ROW_PROPERTIES[layout].all.filter((property) => values.includes(property)),
+  ...fieldProperties(values),
+];
 
 /**
  * The properties list rows (or board cards) show: the URL's `show`, or the default ones. At
@@ -168,7 +188,7 @@ const known = (layout: RowLayout, values: readonly string[]): ListProperty[] =>
 export function listPropertiesFromQuery(
   query: LocationQuery,
   layout: RowLayout = 'list',
-): ListProperty[] {
+): RowProperty[] {
   const value = query.show;
   const show = Array.isArray(value) ? value[0] : value;
   const defaults = [...ROW_PROPERTIES[layout].defaults];
@@ -194,7 +214,8 @@ export function propertiesFromQuery(
   layout: ViewLayout,
   query: LocationQuery,
 ): { properties?: string[] } {
-  if (layout === 'table') return { properties: tableColumnsFromQuery(query) };
+  if (layout === 'table')
+    return { properties: [...tableColumnsFromQuery(query), ...tableFieldColumnsFromQuery(query)] };
   if (layout === 'list' || layout === 'board')
     return { properties: listPropertiesFromQuery(query, layout) };
   return {};
@@ -381,7 +402,9 @@ export function viewLocation(view: SavedView, project: Project) {
   const show =
     view.layout === 'list' || view.layout === 'board'
       ? showFromProperties(view.properties ?? [], view.layout)
-      : '';
+      : view.layout === 'table'
+        ? fieldProperties(view.properties ?? []).join(',')
+        : '';
   if (show) query.show = show;
   query.view = view.id;
   return { name: LAYOUT_ROUTES[view.layout], params: { projectKey: project.key }, query };
@@ -415,6 +438,17 @@ export function useProjectViews(project: MaybeRefOrGetter<Project | undefined>) 
  * The view open on a project page, from the URL's `view`; whether the bar can show its filter;
  * and whether the bar's filters or order now differ from what the view saved.
  */
+/** The custom fields that apply to the project's items, by property (`field:<key>`). */
+export function useProjectFields(project: MaybeRefOrGetter<Project | undefined>) {
+  const fields = useRecords<Field & LocalRecord>('field');
+  return computed(() => {
+    const id = toValue(project)?.id;
+    return new Map<FieldProperty, Field>(
+      id ? applicableFields(fields.value, id).map((f) => [`field:${f.key}` as const, f]) : [],
+    );
+  });
+}
+
 /** Custom field types that items can be grouped by. */
 export const GROUPABLE_TYPES = new Set(['select', 'multi_select', 'actor']);
 
@@ -470,8 +504,10 @@ export function useOpenView(project: MaybeRefOrGetter<Project | undefined>) {
           showFromProperties(view.value.properties ?? []) !==
             showFromProperties(listPropertiesFromQuery(route.query)))) ||
       (view.value.layout === 'table' &&
-        hideFromColumns(view.value.properties ?? []) !==
-          hideFromColumns(tableColumnsFromQuery(route.query)))
+        (hideFromColumns(view.value.properties ?? []) !==
+          hideFromColumns(tableColumnsFromQuery(route.query)) ||
+          fieldProperties(view.value.properties ?? []).join(',') !==
+            tableFieldColumnsFromQuery(route.query).join(',')))
     );
   });
   return { view, views, representable, modified };
