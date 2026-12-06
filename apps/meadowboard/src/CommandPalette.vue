@@ -15,6 +15,21 @@ import {
 import { routeOfView, useRecent } from './recent.ts';
 import { statusName } from './views/status-name.ts';
 
+/** Route names and heading keys of the setup and settings pages. */
+const SETTINGS_PAGES: [string, string][] = [
+  ['changes', 'changes.heading'],
+  ['fields', 'fields.heading'],
+  ['automations', 'automations.heading'],
+  ['general', 'general.heading'],
+  ['members', 'members.heading'],
+  ['agents', 'agents.heading'],
+  ['apps', 'apps.heading'],
+  ['models', 'models.heading'],
+  ['signInProviders', 'sso.heading'],
+  ['export', 'transfer.heading'],
+  ['preferences', 'preferences.heading'],
+];
+
 /** At most this many items are listed, so the list stays short enough to scan. */
 const MAX_ITEMS = 20;
 
@@ -65,6 +80,12 @@ const targets = computed<Target[]>(() => {
   ]
     .filter((page) => matches(page.label))
     .map((page) => ({ ...page, description: t('palette.kind.page') }));
+  // Setup and settings pages are found by typing; they would crowd the list shown on opening.
+  const settings: Target[] = needle.value
+    ? SETTINGS_PAGES.map(([name, label]) => ({ id: `page:${name}`, label: t(label), to: { name } }))
+        .filter((page) => matches(page.label))
+        .map((page) => ({ ...page, description: t('palette.kind.setting') }))
+    : [];
 
   const visibleProjects = projects.value
     .filter((project) => !project.archived_at)
@@ -156,7 +177,7 @@ const targets = computed<Target[]>(() => {
       to: { name: 'actor', params: { actorId: actor.id } },
     }));
 
-  return [...itemTargets, ...projectTargets, ...actorTargets, ...pages, searchAll];
+  return [...itemTargets, ...projectTargets, ...actorTargets, ...pages, ...settings, searchAll];
 });
 
 const status = computed(() =>

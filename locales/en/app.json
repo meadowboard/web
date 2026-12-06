@@ -740,6 +740,7 @@
   "palette.empty": "Nothing matches.",
   "palette.count": "{count, plural, =0 {No results} one {# result} other {# results}}",
   "palette.kind.page": "Page",
+  "palette.kind.setting": "Workspace setting",
   "palette.kind.project": "Project {key}",
   "palette.kind.list": "List · Project {key}",
   "palette.kind.board": "Board · Project {key}",

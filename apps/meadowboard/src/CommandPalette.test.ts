@@ -94,6 +94,20 @@ describe('CommandPalette', () => {
     wrapper.unmount();
   });
 
+  it('finds setup and settings pages by name, not on opening', async () => {
+    const { wrapper, router } = await openPalette();
+    expect(options(wrapper).join()).not.toContain('Automations');
+    await wrapper.get('[role="combobox"]').setValue('autom');
+    await flush();
+    expect(options(wrapper)).toEqual([
+      'Automations Workspace setting',
+      'Search all items for “autom”',
+    ]);
+    await wrapper.get('[role="combobox"]').trigger('keydown', { key: 'Enter' });
+    await vi.waitUntil(() => router.currentRoute.value.name === 'automations');
+    wrapper.unmount();
+  });
+
   it('goes to the chosen target', async () => {
     const { wrapper, router } = await openPalette();
     await wrapper.get('[role="combobox"]').setValue('web-3');
