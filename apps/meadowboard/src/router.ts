@@ -133,6 +133,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/setup/assistant',
+        name: 'setup-assistant',
+        component: () => import('./setup/AssistantView.vue'),
+      },
+      {
         path: '/fields',
         name: 'fields',
         component: () => import('./fields/FieldsView.vue'),
