@@ -48,6 +48,7 @@ const APPS = [
   {
     id: 'app1',
     manifest_id: 'com.example.files',
+    name: 'Files',
     version: '1.0.0',
     granted_scopes: ['items:read', 'items:write'],
     installed_at: '2026-11-01T10:00:00Z',
@@ -56,15 +57,16 @@ const APPS = [
     available_update: null,
     manifest_problem: null,
     custom_fields: [
-      { key: 'storage_path', type: 'string', label_key: 'fields.path' },
-      { key: 'synced', type: 'boolean', label_key: 'fields.synced' },
+      { key: 'storage_path', type: 'string', label_key: 'fields.path', label: 'Storage path' },
+      { key: 'synced', type: 'boolean', label_key: 'fields.synced', label: 'Synced' },
       {
         key: 'tier',
         type: 'enum',
         label_key: 'fields.tier',
+        label: 'Storage tier',
         options: [
-          { value: 'hot', label_key: 'fields.tier.hot' },
-          { value: 'cold', label_key: 'fields.tier.cold' },
+          { value: 'hot', label_key: 'fields.tier.hot', label: 'Hot' },
+          { value: 'cold', label_key: 'fields.tier.cold', label: 'Cold' },
         ],
       },
     ],
@@ -102,7 +104,7 @@ async function fakeServer(page: Page) {
 test('keyboard only: fill in fields an app adds to items', async ({ page }) => {
   const mutations = await fakeServer(page);
   await page.goto('/projects/WEB/items/i1');
-  const fields = page.getByRole('group', { name: 'Fields from com.example.files' });
+  const fields = page.getByRole('group', { name: 'Fields from Files' });
   const path = fields.getByRole('textbox', { name: 'Storage path' });
   await path.focus();
   await page.keyboard.type('/contracts/acme.pdf');
@@ -111,8 +113,8 @@ test('keyboard only: fill in fields an app adds to items', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('Storage path saved.');
   await page.keyboard.press('Space');
   await page.keyboard.press('Tab');
-  await fields.getByRole('combobox', { name: 'Tier' }).selectOption('cold');
-  await expect(page.getByRole('status')).toHaveText('Tier saved.');
+  await fields.getByRole('combobox', { name: 'Storage tier' }).selectOption('Cold');
+  await expect(page.getByRole('status')).toHaveText('Storage tier saved.');
 
   await expect
     .poll(() => mutations.map((m) => [m.name, m.args.app, m.args.key, m.args.value]))
@@ -132,7 +134,7 @@ for (const theme of THEMES) {
     await page.emulateMedia(theme.media);
     await fakeServer(page);
     await page.goto('/projects/WEB/items/i1');
-    await expect(page.getByRole('group', { name: 'Fields from com.example.files' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Fields from Files' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }

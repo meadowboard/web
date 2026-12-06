@@ -6,6 +6,8 @@ import { API_BASE } from './server.ts';
 export interface InstalledApp {
   id: string;
   manifest_id: string;
+  /** The app's name in the requested language; the manifest id when the app has none. */
+  name?: string;
   version: string;
   granted_scopes: Scope[];
   installed_at: string;
@@ -22,7 +24,9 @@ export interface AppCustomField {
   key: string;
   type: 'string' | 'number' | 'boolean' | 'date' | 'url' | 'enum';
   label_key: string;
-  options?: { value: string; label_key: string }[];
+  /** The label in the requested language; the key when the app has none. */
+  label?: string;
+  options?: { value: string; label_key: string; label?: string }[];
 }
 
 /** The parts of a manifest (the `AppManifest` schema) the install form shows. */
@@ -52,6 +56,7 @@ async function call<T>(
   path: string,
   body: unknown,
   fetchFn: typeof fetch,
+  locale?: string,
 ): Promise<Answer<T>> {
   try {
     const response = await fetchFn(`${API_BASE}${path}`, {
@@ -59,6 +64,7 @@ async function call<T>(
       credentials: 'same-origin',
       headers: {
         accept: 'application/json',
+        ...(locale ? { 'accept-language': locale } : {}),
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -72,8 +78,12 @@ async function call<T>(
   }
 }
 
-export async function listApps(fetchFn: typeof fetch = fetch): Promise<InstalledApp[] | undefined> {
-  const answer = await call<{ apps: InstalledApp[] }>('GET', '/apps', undefined, fetchFn);
+/** Installed apps, with names and field labels in `locale` where the apps have them. */
+export async function listApps(
+  fetchFn: typeof fetch = fetch,
+  locale?: string,
+): Promise<InstalledApp[] | undefined> {
+  const answer = await call<{ apps: InstalledApp[] }>('GET', '/apps', undefined, fetchFn, locale);
   return answer.kind === 'ok' ? answer.value.apps : undefined;
 }
 
@@ -131,3 +141,7 @@ export const rotateWebhookSecret = (
 /** Resumes webhook deliveries that were paused after failures. */
 export const enableWebhook = (appId: string, fetchFn: typeof fetch = fetch) =>
   call<undefined>('POST', `/apps/${encodeURIComponent(appId)}/webhook/enable`, undefined, fetchFn);
+
+/** What to call an app: its name, or its manifest id when it has none. */
+export const appName = (app: Pick<InstalledApp, 'name' | 'manifest_id'>) =>
+  app.name?.trim() || app.manifest_id;
