@@ -18,6 +18,8 @@ export const EDGE = 48;
 
 interface Pending {
   id: string;
+  /** The group the row was picked up from. */
+  groupKey: string;
   pointerId: number;
   touch: boolean;
   x: number;
@@ -38,7 +40,7 @@ export function useRowDrag(options: {
   enabled: () => boolean;
   /** Set while the list is sorted: rows don't move, and this is said instead. */
   blockedMessage: () => string | undefined;
-  onDrop: (id: string, target: DropTarget) => void;
+  onDrop: (id: string, target: DropTarget, fromGroupKey: string) => void;
 }) {
   const dragging = shallowRef<{ id: string; x: number; y: number } | null>(null);
   const target = ref<DropTarget | null>(null);
@@ -109,7 +111,15 @@ export function useRowDrag(options: {
     if (!id) return;
     stop();
     const touch = event.pointerType === 'touch';
-    pending = { id, pointerId: event.pointerId, touch, x: event.clientX, y: event.clientY };
+    const groupKey = row.closest<HTMLElement>('[data-group-key]')?.dataset.groupKey ?? '';
+    pending = {
+      id,
+      groupKey,
+      pointerId: event.pointerId,
+      touch,
+      x: event.clientX,
+      y: event.clientY,
+    };
     if (touch) pending.timer = setTimeout(lift, TOUCH_HOLD_MS);
     document.addEventListener('pointermove', onPointermove);
     document.addEventListener('pointerup', onPointerup);
@@ -141,10 +151,10 @@ export function useRowDrag(options: {
   function onPointerup(event: PointerEvent) {
     if (!pending || event.pointerId !== pending.pointerId) return;
     const drop = dragging.value && target.value;
-    const id = pending.id;
+    const { id, groupKey } = pending;
     if (dragging.value) suppressClick();
     stop();
-    if (drop) options.onDrop(id, drop);
+    if (drop) options.onDrop(id, drop, groupKey);
   }
 
   function onCancel() {

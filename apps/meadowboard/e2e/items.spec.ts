@@ -412,6 +412,60 @@ test('keyboard only: group the list by priority, move an item to another priorit
   await expect(sections).toHaveCount(5);
 });
 
+test('keyboard only: group the list by a custom field and move an item into another option', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, [
+    ...SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item' && row.record.id === 'i2'
+        ? {
+            ...row,
+            record: { ...row.record, custom_fields: { workspace: { severity: 'o-high' } } },
+          }
+        : row,
+    ),
+    {
+      kind: 'field',
+      record: {
+        id: 'f1',
+        project_id: null,
+        key: 'severity',
+        name: 'Severity',
+        type: 'select',
+        options: [
+          { id: 'o-low', name: 'Low', color: 'gray' },
+          { id: 'o-high', name: 'High', color: 'red' },
+        ],
+        position: 0,
+        archived_at: null,
+        version: 1,
+      },
+    },
+  ]);
+  await page.goto('/projects/WEB');
+  const display = page.getByRole('button', { name: 'Display' });
+  await display.focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'By Severity');
+  await expect(page).toHaveURL(/group=field%3Aseverity|group=field:severity/);
+  const sections = itemList(page).getByRole('heading', { level: 2 });
+  await expect(sections).toHaveText([/^High1$/, /^No Severity\d+$/]);
+  await expectNoAxeViolations(page);
+
+  // Alt+Up from the top of "No Severity" moves the item into High.
+  const none = itemList(page).getByRole('region', { name: /^No Severity/ });
+  const moved = none.getByRole('link').first();
+  const title = (await moved.textContent())!;
+  await moved.focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  const high = itemList(page).getByRole('region', { name: /^High/ });
+  await expect(high.getByRole('link', { name: title })).toBeFocused();
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText(/ in High\.$/);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(none.getByRole('link').first()).toHaveText(title);
+});
+
 test('drag a row into another priority section of a list grouped by priority', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);

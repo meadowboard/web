@@ -72,6 +72,9 @@ describe('list grouping in saved views', () => {
     expect(groupFromQuery({ group: 'priority' })).toBe('priority');
     expect(groupFromQuery({ group: 'status' })).toBeUndefined();
     expect(groupFromQuery({})).toBeUndefined();
+    expect(groupFromQuery({ group: 'field:severity' })).toBe('field:severity');
+    expect(groupFromQuery({ group: 'field:Bad Key' })).toBeUndefined();
+    expect(lanesFromQuery({ lanes: 'field:area' })).toBe('field:area');
   });
 
   it('saves a list grouping that is not by status', () => {

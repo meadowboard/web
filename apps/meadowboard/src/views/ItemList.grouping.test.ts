@@ -144,3 +144,151 @@ describe('item list grouped by assignee or priority', () => {
     wrapper.unmount();
   });
 });
+
+describe('item list grouped by a custom field', () => {
+  afterEach(() => {
+    resetUndoForTests();
+    resetToastsForTests();
+  });
+
+  const OPTIONS = [
+    { id: 'o-web', name: 'Web', color: 'blue' },
+    { id: 'o-api', name: 'API', color: 'green' },
+  ];
+  const field = (key: string, name: string, type: string, extra = {}) => ({
+    kind: 'field',
+    record: {
+      id: `f-${key}`,
+      project_id: null,
+      key,
+      name,
+      type,
+      options: OPTIONS,
+      position: 0,
+      archived_at: null,
+      version: 1,
+      ...extra,
+    },
+  });
+  const values: Record<string, Record<string, unknown>> = {
+    i1: { area: 'o-api', tags: ['o-web', 'o-api'] },
+    i2: { area: 'o-web' },
+    i3: { area: 'o-api', tags: ['o-api'] },
+    i4: {},
+  };
+  const withFields = [
+    ...records.map((r) =>
+      r.kind === 'item'
+        ? { ...r, record: { ...r.record, custom_fields: { workspace: values[r.record.id] } } }
+        : r,
+    ),
+    field('area', 'Area', 'select'),
+    field('tags', 'Tags', 'multi_select', { position: 1 }),
+    field('notes', 'Notes', 'text', { position: 2, options: [] }),
+  ];
+
+  it('groups by the options in their order, then items without a value', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?group=field:area',
+      records: withFields,
+    });
+    expect(groups(wrapper)).toEqual([
+      { name: 'Web', titles: ['Pick font'] },
+      { name: 'API', titles: ['Write copy', 'Ship it'] },
+      { name: 'No Area', titles: ['Fix nav'] },
+    ]);
+    wrapper.unmount();
+  });
+
+  it('lists an item with several choices under each', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?group=field:tags',
+      records: withFields,
+    });
+    expect(groups(wrapper)).toEqual([
+      { name: 'Web', titles: ['Write copy'] },
+      { name: 'API', titles: ['Write copy', 'Ship it'] },
+      { name: 'No Tags', titles: ['Pick font', 'Fix nav'] },
+    ]);
+    wrapper.unmount();
+  });
+
+  it('groups by status for a field that cannot group or does not exist', async () => {
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB?group=field:notes',
+      records: withFields,
+    });
+    expect(groups(wrapper).map((g) => g.name)).toEqual(['To do', 'In progress']);
+    await router.push('/projects/WEB?group=field:missing');
+    await flush();
+    expect(groups(wrapper).map((g) => g.name)).toEqual(['To do', 'In progress']);
+    wrapper.unmount();
+  });
+
+  it('sets the value of a row moved into another section, with Undo', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB?group=field:area',
+      records: withFields,
+    });
+    const link = () =>
+      wrapper.findAll('.item-list a.title').find((a) => a.text() === 'Write copy')!;
+    (link().element as HTMLElement).focus();
+    await link().trigger('keydown', { key: 'ArrowUp', altKey: true });
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['setCustomFieldValue', { item_id: 'i1', app: 'workspace', key: 'area', value: 'o-web' }],
+      ['moveItem', { item_id: 'i1', after_item_id: 'i2' }],
+    ]);
+    await vi.waitFor(() => expect(live()).toBe('Moved WEB-1 after WEB-2 in Web.'));
+
+    await wrapper.findAll('.mb-toast-action').at(-1)!.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.slice(2).map((m) => [m.name, m.args])).toEqual([
+      ['setCustomFieldValue', { item_id: 'i1', app: 'workspace', key: 'area', value: 'o-api' }],
+      ['moveItem', { item_id: 'i1', after_item_id: null }],
+    ]);
+    wrapper.unmount();
+  });
+
+  it('swaps only the choice of the section a row leaves', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB?group=field:tags',
+      records: withFields,
+    });
+    // "Write copy" is listed under Web and API; move the API one down into "No Tags".
+    const apiSection = wrapper.findAll('.item-list section')[1]!;
+    const link = apiSection.findAll('a.title').find((a) => a.text() === 'Ship it')!;
+    (link.element as HTMLElement).focus();
+    await link.trigger('keydown', { key: 'ArrowDown', altKey: true });
+    await flush();
+    expect(engine.pendingMutations[0]!.args).toEqual({
+      item_id: 'i3',
+      app: 'workspace',
+      key: 'tags',
+      value: null,
+    });
+    const first = wrapper.findAll('.item-list section')[1]!.findAll('a.title')[0]!;
+    (first.element as HTMLElement).focus();
+    await first.trigger('keydown', { key: 'ArrowUp', altKey: true });
+    await flush();
+    expect(engine.pendingMutations.slice(-2).map((m) => m.args)).toEqual([
+      { item_id: 'i1', app: 'workspace', key: 'tags', value: ['o-web'] },
+      { item_id: 'i1', after_item_id: null },
+    ]);
+    wrapper.unmount();
+  });
+
+  it('offers choice fields in the Display menu', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records: withFields });
+    const display = wrapper.findAll('button').find((b) => b.text().includes('Display'))!;
+    await display.trigger('click');
+    await flush();
+    const options = [...document.querySelectorAll('[role="menuitemradio"]')].map((o) =>
+      o.textContent?.trim(),
+    );
+    expect(options).toContain('By Area');
+    expect(options).toContain('By Tags');
+    expect(options).not.toContain('By Notes');
+    wrapper.unmount();
+  });
+});

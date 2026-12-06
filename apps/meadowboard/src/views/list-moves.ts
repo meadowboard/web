@@ -18,6 +18,11 @@ export interface ItemMove {
    * or a priority, or '' for none. Undefined otherwise.
    */
   lane?: string;
+  /**
+   * The value of the lane section it comes from. An item with several options of a multiple
+   * choice field is listed in several sections, so this says which one it leaves.
+   */
+  fromLane?: string;
   /** The item it goes after, or null for the top of the group. */
   after: Item | null;
 }
