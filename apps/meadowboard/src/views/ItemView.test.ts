@@ -145,8 +145,11 @@ describe('ItemView', () => {
 
   it("offers the project's labels sorted by name and toggles them", async () => {
     const { wrapper, engine } = await open();
-    const boxes = wrapper.findAll('fieldset input[type="checkbox"]');
-    expect(wrapper.findAll('fieldset label').map((l) => l.text())).toEqual(['Apple', 'Zebra']);
+    const boxes = wrapper.findAll('.label-choices input[type="checkbox"]');
+    expect(wrapper.findAll('.label-choices label').map((l) => l.text())).toEqual([
+      'Apple',
+      'Zebra',
+    ]);
     expect(boxes.map((b) => (b.element as HTMLInputElement).checked)).toEqual([false, true]);
     await boxes[0]!.setValue(true);
     await boxes[1]!.setValue(false);
