@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
+import ItemAccess from './ItemAccess.vue';
 import ItemActivity from './ItemActivity.vue';
 import ItemAttachments from './ItemAttachments.vue';
 import ItemComments from './ItemComments.vue';
@@ -611,6 +612,11 @@ async function setPriority(event: Event) {
             />
           </div>
         </fieldset>
+        <ItemAccess
+          v-if="account && (item.confidential || embargoed)"
+          :item="item"
+          :read-only="archived"
+        />
         <dl v-if="history" class="history">
           <div>
             <dt>{{ t('item.history.created') }}</dt>
