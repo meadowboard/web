@@ -1913,5 +1913,13 @@
   "reason.automation.run_as_not_allowed": "The person it runs for may no longer make this change.",
   "reason.automation.agent_disabled": "The Automations agent of the person it runs for is turned off.",
   "reason.automation.gave_up": "The server kept failing to run it and gave up.",
-  "reason.automation.action_not_applied": "An action needed review or conflicted with another change, so it wasn’t applied."
+  "reason.automation.action_not_applied": "An action needed review or conflicted with another change, so it wasn’t applied.",
+  "changes.action.revert": "Revert",
+  "changes.revert.title": "Revert: {title}",
+  "changes.revert.nothing": "Nothing in this change set can be undone.",
+  "changes.revert.failed": "Nothing was reverted. {reason}",
+  "changes.revert.of": "Undoes “{title}”",
+  "changes.revert.ofUnknown": "Undoes an earlier change set",
+  "changes.row.reverts": "Undoes an earlier change set",
+  "changes.openProject": "Open {project}"
 }

@@ -118,6 +118,15 @@ async function fakeServer(page: Page, options: { checked?: boolean } = {}) {
     applied_at: string | null;
   };
   let support: SetRecord = { ...SUPPORT };
+  type RevertRecord = Omit<
+    SetRecord,
+    'rationale_md' | 'on_behalf_of_actor_id' | 'reverts_change_set_id'
+  > & {
+    rationale_md: string | null;
+    on_behalf_of_actor_id: string | null;
+    reverts_change_set_id: string | null;
+  };
+  let revert: RevertRecord | undefined;
   const checked = {
     ...PREVIEW,
     ok: true,
@@ -145,6 +154,18 @@ async function fakeServer(page: Page, options: { checked?: boolean } = {}) {
     if (url.pathname === '/v1/mutations') {
       const body = route.request().postDataJSON() as (typeof mutations)[number];
       mutations.push(body);
+      if (body.name === 'revertChangeSet') {
+        revert = {
+          ...SUPPORT,
+          id: body.args.revert_change_set_id as string,
+          title: body.args.title as string,
+          rationale_md: null,
+          author_actor_id: JANA.id,
+          on_behalf_of_actor_id: null,
+          reverts_change_set_id: SUPPORT.id,
+        };
+        return route.fulfill(json(200, { status: 'applied', seq: 3 }));
+      }
       support =
         body.name === 'applyChangeSet'
           ? {
@@ -156,6 +177,10 @@ async function fakeServer(page: Page, options: { checked?: boolean } = {}) {
           : { ...support, status: 'discarded', updated_at: minutesAgo(0) };
       return route.fulfill(json(200, { status: 'applied', seq: 2 }));
     }
+    if (revert && url.pathname === `/v1/change-sets/${revert.id}`)
+      return route.fulfill(json(200, revert));
+    if (revert && url.pathname === `/v1/change-sets/${revert.id}/preview`)
+      return route.fulfill(json(200, { ...checked, change_set_id: revert.id }));
     for (const set of [support, PRIORITY])
       if (url.pathname === `/v1/change-sets/${set.id}`) return route.fulfill(json(200, set));
     switch (url.pathname) {
@@ -236,7 +261,7 @@ test('keyboard only: jump to a step that cannot be applied', async ({ page }) =>
   await expect(page.locator('.mb-diff__subject :focus')).toHaveText('Billing');
 });
 
-test('keyboard only: apply a change set after confirming', async ({ page }) => {
+test('keyboard only: apply a change set after confirming, then revert it', async ({ page }) => {
   const mutations = await fakeServer(page, { checked: true });
   await page.goto(`/changes/${SUPPORT.id}`);
   const state = page.locator('.decision').getByRole('status');
@@ -254,6 +279,17 @@ test('keyboard only: apply a change set after confirming', async ({ page }) => {
   expect(mutations).toMatchObject([
     { name: 'applyChangeSet', args: { change_set_id: SUPPORT.id, expected_config_version: 7 } },
   ]);
+
+  await page.locator('.decision').getByRole('button', { name: 'Revert' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Revert: Set up a support desk' }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Undoes “Set up a support desk”' })).toBeVisible();
+  expect(mutations.at(-1)).toMatchObject({
+    name: 'revertChangeSet',
+    args: { change_set_id: SUPPORT.id, title: 'Revert: Set up a support desk' },
+  });
 });
 
 test('keyboard only: discard a change set', async ({ page }) => {
@@ -288,6 +324,9 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
     await page.goto(`/changes/${SUPPORT.id}`);
     await expect(page.getByRole('heading', { name: 'Labels, 1 change' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.goto(`/changes/${PRIORITY.id}`);
+    await expect(page.locator('.decision').getByRole('button', { name: 'Revert' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 

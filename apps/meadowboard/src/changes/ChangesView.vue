@@ -125,6 +125,9 @@ const intro = computed(() =>
             <RouterLink class="set" :to="{ name: 'change-set', params: { changeSetId: set.id } }">
               <span class="title" translate="no">{{ set.title }}</span>
               <span class="meta">{{ byline(set) }}</span>
+              <span v-if="set.reverts_change_set_id" class="meta">{{
+                t('changes.row.reverts')
+              }}</span>
               <span v-if="set.status === 'applied'" class="meta">{{
                 t('changes.row.appliedBy', { actor: name(set.applied_by_actor_id) })
               }}</span>

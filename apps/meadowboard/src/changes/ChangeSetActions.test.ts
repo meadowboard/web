@@ -20,6 +20,7 @@ function fakeServer(
     caller?: string;
     risky?: boolean;
     answers?: Answer[];
+    applied?: boolean;
   } = {},
 ) {
   const mutations: Mutation[] = [];
@@ -30,7 +31,8 @@ function fakeServer(
     rationale_md: null,
     author_actor_id: 'agent-1',
     on_behalf_of_actor_id: 'a2',
-    status: 'open',
+    status: options.applied ? 'applied' : 'open',
+    applied_by_actor_id: options.applied ? 'a1' : null,
     steps: [
       {
         name: 'createLabel',
@@ -40,7 +42,6 @@ function fakeServer(
       { name: 'deleteStatus', version: 1, args: { status_id: 's1', replacement_status_id: 's2' } },
     ],
     aliases: {},
-    applied_by_actor_id: null,
     applied_at: null,
     applied_config_version: null,
     reverts_change_set_id: null,
@@ -83,6 +84,14 @@ function fakeServer(
       if (path.startsWith('/v1/change-sets?')) return json({ change_sets: [], next_cursor: null });
       if (path === '/v1/change-sets/cs1') return json(set);
       if (path === '/v1/change-sets/cs1/preview') return json(preview());
+      if (path.startsWith('/v1/change-sets/') && !path.endsWith('/preview'))
+        return json({
+          ...set,
+          id: path.split('/').at(-1),
+          title: `Revert: ${set.title}`,
+          status: 'open',
+          reverts_change_set_id: 'cs1',
+        });
       if (path === '/v1/config/schema') return json(schema);
       if (path === '/v1/mutations') {
         const body = JSON.parse(init!.body as string) as Mutation;
@@ -141,7 +150,7 @@ describe('applying a change set', () => {
     });
     expect(wrapper.get('.state').text()).toMatch(/^Applied by Jana · /);
     expect(document.activeElement).toBe(wrapper.get('.state').element);
-    expect(wrapper.find('.decision button').exists()).toBe(false);
+    expect(wrapper.findAll('.decision button').map((b) => b.text())).toEqual(['Revert']);
     wrapper.unmount();
   });
 
@@ -199,6 +208,40 @@ describe('applying a change set', () => {
     expect(wrapper.get('.state').text()).toBe(
       'This can’t be applied because Setup agent can no longer draft changes. Discard it, or draft it again yourself.',
     );
+    wrapper.unmount();
+  });
+});
+
+describe('reverting a change set', () => {
+  it('drafts a revert and opens it', async () => {
+    const mutations = fakeServer({ applied: true });
+    const { wrapper, router } = await open();
+    await button(wrapper, /^Revert$/).trigger('click');
+    for (let i = 0; i < 4; i++) await flush();
+    expect(mutations).toHaveLength(1);
+    expect(mutations[0]).toMatchObject({
+      name: 'revertChangeSet',
+      args: { change_set_id: 'cs1', title: 'Revert: Set up a support desk' },
+    });
+    const id = mutations[0]!.args.revert_change_set_id as string;
+    expect(router.currentRoute.value.params.changeSetId).toBe(id);
+    expect(wrapper.get('h1').text()).toBe('Revert: Set up a support desk');
+    expect(wrapper.get('.reverts a').text()).toBe('Undoes “Set up a support desk”');
+    wrapper.unmount();
+  });
+
+  it('says when nothing can be undone', async () => {
+    fakeServer({
+      applied: true,
+      answers: [
+        { status: 422, body: { status: 'rejected', reason_key: 'change_set.nothing_to_revert' } },
+      ],
+    });
+    const { wrapper } = await open();
+    await button(wrapper, /^Revert$/).trigger('click');
+    for (let i = 0; i < 3; i++) await flush();
+    expect(wrapper.get('.state').text()).toBe('Nothing in this change set can be undone.');
+    expect(document.activeElement).toBe(wrapper.get('.state').element);
     wrapper.unmount();
   });
 });
