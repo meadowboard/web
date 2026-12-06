@@ -11,6 +11,7 @@ import ItemAttachments from './ItemAttachments.vue';
 import ItemComments from './ItemComments.vue';
 import ItemLinks from './ItemLinks.vue';
 import ItemSimilar from './ItemSimilar.vue';
+import ItemWatch from './ItemWatch.vue';
 import ItemPager from './ItemPager.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
@@ -424,6 +425,7 @@ async function setPriority(event: Event) {
 
       <section class="properties" :aria-labelledby="`${id}-properties`">
         <h2 :id="`${id}-properties`">{{ t('item.properties') }}</h2>
+        <ItemWatch v-if="account" :item-id="item.id" />
         <div class="field">
           <label :for="`${id}-status`">{{ t('item.field.status') }}</label>
           <select
