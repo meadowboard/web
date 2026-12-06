@@ -109,3 +109,64 @@ test('keyboard only: hide table columns, and save them as a view', async ({ page
   await expect(page).toHaveURL(/hide=labels/);
   await expect(headers.filter({ hasText: 'Labels' })).toHaveCount(0);
 });
+
+test('keyboard only: show a custom field as a column, and save it as a view', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, [
+    ...SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item' && row.record.id === 'i2'
+        ? {
+            ...row,
+            record: { ...row.record, custom_fields: { workspace: { severity: 'o-high' } } },
+          }
+        : row,
+    ),
+    {
+      kind: 'field',
+      record: {
+        id: 'f1',
+        project_id: null,
+        key: 'severity',
+        name: 'Severity',
+        type: 'select',
+        options: [
+          { id: 'o-low', name: 'Low', color: 'gray' },
+          { id: 'o-high', name: 'High', color: 'red' },
+        ],
+        position: 0,
+        archived_at: null,
+        version: 1,
+      },
+    },
+  ]);
+  await page.goto('/projects/WEB/table');
+  const headers = page.getByRole('table').getByRole('columnheader');
+  await expect(headers.filter({ hasText: 'Severity' })).toHaveCount(0);
+  const display = page.getByRole('button', { name: 'Display' });
+  await display.focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Severity');
+  await expect(page).toHaveURL(/show=field%3Aseverity|show=field:severity/);
+  await expect(page.getByRole('status')).toHaveText('Showing the Severity column.');
+  await expect(headers.last()).toHaveText('Severity');
+  await expect(
+    page
+      .getByRole('row', { name: /Pick the hero illustration/ })
+      .getByRole('cell')
+      .last(),
+  ).toHaveText('High');
+  await expectNoAxeViolations(page);
+
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('By severity');
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page).toHaveURL(/view=/);
+  await page.goto('/projects/WEB/table');
+  await expect(headers.filter({ hasText: 'Severity' })).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Views' })
+    .getByRole('link', { name: 'By severity' })
+    .click();
+  await expect(headers.last()).toHaveText('Severity');
+});

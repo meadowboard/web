@@ -16,7 +16,16 @@ import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
 import { laneKeys, laneName, lanesOf, NO_LANE } from './lanes.ts';
-import { DEFAULT_LIST_PROPERTIES, type Lane, type ListProperty } from './saved-views.ts';
+import {
+  DEFAULT_LIST_PROPERTIES,
+  isFieldProperty,
+  type FieldProperty,
+  type Lane,
+  type ListProperty,
+  type RowProperty,
+} from './saved-views.ts';
+import FieldValue from '../fields/FieldValue.vue';
+import { workspaceValue } from '../fields/item-fields.ts';
 import { formatDay } from './releases.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 
@@ -65,7 +74,9 @@ const props = defineProps<{
   /** The custom field `groupBy` names, when it names one. */
   laneField?: Field;
   /** The properties each row shows besides its title; the default ones when not given. */
-  properties?: readonly ListProperty[];
+  properties?: readonly RowProperty[];
+  /** The custom fields that apply to the project, for the `field:<key>` properties. */
+  fields?: ReadonlyMap<FieldProperty, Field>;
 }>();
 const emit = defineEmits<{ toggle: [item: Item, checked: boolean] }>();
 
@@ -99,6 +110,13 @@ const laneColor = (key: string) =>
 const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivity: 'base' }));
 const shown = computed(() => new Set(props.properties ?? DEFAULT_LIST_PROPERTIES));
 const shows = (property: ListProperty) => shown.value.has(property);
+/** The custom fields rows show, in the order they were chosen. */
+const shownFields = computed(() =>
+  [...shown.value].flatMap((property) => {
+    const field = isFieldProperty(property) ? props.fields?.get(property) : undefined;
+    return field ? [field] : [];
+  }),
+);
 
 /** Today's date on this device, to mark open items that are past their due date. */
 const today = () => {
@@ -533,6 +551,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
                 t('items.row.estimate', { estimate: item.estimate })
               }}</span>
             </span>
+            <FieldValue
+              v-for="field in shownFields"
+              :key="field.id"
+              :field="field"
+              :value="workspaceValue(item, field.key)"
+              :actor-by-id="actorById"
+              labelled
+            />
             <MbMenuButton
               v-if="move"
               class="row-menu"

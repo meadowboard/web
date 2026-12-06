@@ -197,3 +197,53 @@ describe('TableView', () => {
     wrapper.unmount();
   });
 });
+
+describe('custom field columns', () => {
+  const withFields = [
+    ...records.map((r) =>
+      r.kind === 'item' && r.record.id === 'i2'
+        ? { ...r, record: { ...r.record, custom_fields: { workspace: { area: 'o-web' } } } }
+        : r,
+    ),
+    {
+      kind: 'field',
+      record: {
+        id: 'f-area',
+        project_id: null,
+        key: 'area',
+        name: 'Area',
+        type: 'select',
+        options: [{ id: 'o-web', name: 'Web', color: 'blue' }],
+        position: 0,
+        archived_at: null,
+        version: 1,
+      },
+    },
+  ];
+
+  it('adds a field column from the Display menu, after the built-in ones', async () => {
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB/table',
+      records: withFields,
+    });
+    await wrapper.get('.display-menu button').trigger('click');
+    await flush();
+    await wrapper
+      .findAll('.display-menu [role="menuitemcheckbox"]')
+      .find((i) => i.get('.mb-menu-button__label').text() === 'Area')!
+      .trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query.show).toBe('field:area');
+    const headings = wrapper.findAll('thead th').map((th) => th.text());
+    expect(headings.at(-1)).toBe('Area');
+    const shipIt = wrapper.findAll('tbody tr').find((r) => r.get('th').text() === 'Ship it')!;
+    expect(shipIt.findAll('td, th')).toHaveLength(headings.length);
+    expect(shipIt.findAll('td').at(-1)!.text()).toBe('Web');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Showing the Area column.',
+      ),
+    );
+    wrapper.unmount();
+  });
+});

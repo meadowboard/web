@@ -29,14 +29,18 @@ import {
   LANES,
   lanesFromQuery,
   listPropertiesFromQuery,
+  isFieldProperty,
   showFromProperties,
   useGroupableFields,
+  useProjectFields,
   type ListProperty,
 } from './saved-views.ts';
 import { formatDay } from './releases.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { statusName } from './status-name.ts';
 import ViewBar from './ViewBar.vue';
+import FieldValue from '../fields/FieldValue.vue';
+import { workspaceValue } from '../fields/item-fields.ts';
 
 const props = defineProps<{ projectKey: string }>();
 const i18n = useI18n();
@@ -110,6 +114,14 @@ const groups = computed(() =>
 // What each card shows lives in the URL (`show`) and in saved views, like the list's rows.
 const cardProperties = computed(() => listPropertiesFromQuery(route.query, 'board'));
 const shows = (property: ListProperty) => cardProperties.value.includes(property);
+const projectFields = useProjectFields(project);
+/** The custom fields cards show, in the order they were chosen. */
+const shownFields = computed(() =>
+  cardProperties.value.flatMap((property) => {
+    const field = isFieldProperty(property) ? projectFields.value.get(property) : undefined;
+    return field ? [field] : [];
+  }),
+);
 const PROPERTY_LABELS: Record<ListProperty, string> = {
   priority: 'items.column.priority',
   key: 'items.column.id',
@@ -172,21 +184,32 @@ const displayItems = computed<MenuItem[]>(() => {
         disabled: on && cardProperties.value.length === 1,
       };
     }),
+    ...[...projectFields.value].map(([property, field]) => {
+      const on = cardProperties.value.includes(property);
+      return {
+        id: `show:${property}`,
+        label: field.name,
+        group: t('items.show.label'),
+        type: 'checkbox' as const,
+        checked: on,
+        disabled: on && cardProperties.value.length === 1,
+      };
+    }),
   ];
 });
 function onDisplay(choice: string) {
   if (choice.startsWith('show:')) {
-    const property = choice.slice('show:'.length) as ListProperty;
-    if (!(BOARD_PROPERTIES as readonly string[]).includes(property)) return;
-    const on = shows(property);
+    const property = choice.slice('show:'.length);
+    const field = isFieldProperty(property) ? projectFields.value.get(property) : undefined;
+    if (!field && !(BOARD_PROPERTIES as readonly string[]).includes(property)) return;
+    const on = (cardProperties.value as readonly string[]).includes(property);
     if (on && cardProperties.value.length === 1) return;
     const next = on
       ? cardProperties.value.filter((p) => p !== property)
       : [...cardProperties.value, property];
     void setQuery('show', showFromProperties(next, 'board'));
-    announce(
-      t(on ? 'board.show.hidden' : 'board.show.shown', { property: t(PROPERTY_LABELS[property]) }),
-    );
+    const name = field?.name ?? t(PROPERTY_LABELS[property as ListProperty]);
+    announce(t(on ? 'board.show.hidden' : 'board.show.shown', { property: name }));
     return;
   }
   const lane = choice.replace(/^lanes:/, '');
@@ -400,6 +423,16 @@ const blockersOf = useOpenBlockers();
                     }}</span>
                   </span>
                 </p>
+                <p v-if="shownFields.length > 0" class="card-fields">
+                  <FieldValue
+                    v-for="field in shownFields"
+                    :key="field.id"
+                    :field="field"
+                    :value="workspaceValue(item, field.key)"
+                    :actor-by-id="actorById"
+                    labelled
+                  />
+                </p>
               </li>
             </ul>
           </section>
@@ -509,6 +542,13 @@ const blockersOf = useOpenBlockers();
 .card :deep(.labels),
 .card :deep(.blocked) {
   margin-inline-end: var(--mb-space-2);
+}
+
+.card-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1) var(--mb-space-2);
+  margin: 0;
 }
 
 .card-meta {

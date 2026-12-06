@@ -24,8 +24,11 @@ import ProjectHeader from './ProjectHeader.vue';
 import { formatDay } from './releases.ts';
 import {
   hideFromColumns,
+  tableFieldColumnsFromQuery,
+  useProjectFields,
   tableColumnsFromQuery,
   TABLE_PROPERTIES,
+  type FieldProperty,
   type TableProperty,
 } from './saved-views.ts';
 import StatusGlyph from './StatusGlyph.vue';
@@ -38,6 +41,8 @@ import {
   type TableSortColumn,
 } from './table-sort.ts';
 import ViewBar from './ViewBar.vue';
+import FieldValue from '../fields/FieldValue.vue';
+import { workspaceValue } from '../fields/item-fields.ts';
 
 /**
  * A project's items as a table: one row per item and one column per property, sortable by
@@ -121,26 +126,60 @@ const shows = (property: TableProperty) => shownProperties.value.has(property);
 const columns = computed(() =>
   COLUMNS.filter((column) => !column.property || shows(column.property)),
 );
+// Custom field columns come after the built-in ones, in the order they were chosen (`show`).
+const projectFields = useProjectFields(project);
+const shownFieldProperties = computed(() => tableFieldColumnsFromQuery(route.query));
+const fieldColumns = computed(() =>
+  shownFieldProperties.value.flatMap((property) => {
+    const field = projectFields.value.get(property);
+    return field ? [field] : [];
+  }),
+);
 
 /** The Display menu: a checkbox per column. The last one shown can't be hidden. */
 const displayItems = computed<MenuItem[]>(() => {
   const group = t('table.columns.label');
-  return COLUMNS.filter((column) => column.property).map((column) => ({
-    id: `column:${column.property}`,
-    label: t(column.label),
-    group,
-    type: 'checkbox' as const,
-    checked: shows(column.property!),
-    disabled: shows(column.property!) && shownProperties.value.size === 1,
-  }));
+  return COLUMNS.filter((column) => column.property)
+    .map((column) => ({
+      id: `column:${column.property}`,
+      label: t(column.label),
+      group,
+      type: 'checkbox' as const,
+      checked: shows(column.property!),
+      // The last built-in column shown can't be hidden; without one, the table shows them all.
+      disabled: shows(column.property!) && shownProperties.value.size === 1,
+    }))
+    .concat(
+      [...projectFields.value].map(([property, field]) => {
+        const on = shownFieldProperties.value.includes(property);
+        return {
+          id: `column:${property}`,
+          label: field.name,
+          group,
+          type: 'checkbox' as const,
+          checked: on,
+          disabled: false,
+        };
+      }),
+    );
 });
 async function onDisplay(choice: string) {
-  const property = choice.replace(/^column:/, '') as TableProperty;
-  if (!TABLE_PROPERTIES.includes(property)) return;
+  const property = choice.replace(/^column:/, '');
+  const field = projectFields.value.get(property as FieldProperty);
+  if (field) {
+    const on = shownFieldProperties.value.includes(property as FieldProperty);
+    const next = on
+      ? shownFieldProperties.value.filter((p) => p !== property)
+      : [...shownFieldProperties.value, property];
+    await setQuery('show', next.join(','));
+    announce(t(on ? 'table.columns.hidden' : 'table.columns.shown', { column: field.name }));
+    return;
+  }
+  if (!TABLE_PROPERTIES.includes(property as TableProperty)) return;
   const next = new Set(shownProperties.value);
-  const showing = !next.has(property);
-  if (showing) next.add(property);
-  else if (next.size > 1) next.delete(property);
+  const showing = !next.has(property as TableProperty);
+  if (showing) next.add(property as TableProperty);
+  else if (next.size > 1) next.delete(property as TableProperty);
   else return;
   await setQuery('hide', hideFromColumns([...next]));
   const label = t(COLUMNS.find((column) => column.property === property)!.label);
@@ -233,6 +272,15 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
                   />
                 </button>
               </th>
+              <th
+                v-for="field in fieldColumns"
+                :key="field.id"
+                scope="col"
+                class="col-field"
+                translate="no"
+              >
+                {{ field.name }}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -296,6 +344,13 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
                 <time v-if="item.updated_at" :datetime="item.updated_at">{{
                   formatUpdated(item.updated_at)
                 }}</time>
+              </td>
+              <td v-for="field in fieldColumns" :key="field.id" class="col-field">
+                <FieldValue
+                  :field="field"
+                  :value="workspaceValue(item, field.key)"
+                  :actor-by-id="actorById"
+                />
               </td>
             </tr>
           </tbody>

@@ -82,3 +82,53 @@ describe('board card properties', () => {
     wrapper.unmount();
   });
 });
+
+describe('custom fields on board cards', () => {
+  const withFields = [
+    ...records.map((r) =>
+      r.kind === 'item'
+        ? {
+            ...r,
+            record: { ...r.record, custom_fields: { workspace: { urgent: true, owner: 'a1' } } },
+          }
+        : r,
+    ),
+    ...(
+      [
+        ['urgent', 'Urgent', 'checkbox'],
+        ['owner', 'Owner', 'actor'],
+      ] as const
+    ).map(([key, name, type], position) => ({
+      kind: 'field',
+      record: {
+        id: `f-${key}`,
+        project_id: null,
+        key,
+        name,
+        type,
+        options: [],
+        position,
+        archived_at: null,
+        version: 1,
+      },
+    })),
+  ];
+
+  it('offers fields in the Display menu and shows them on cards', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/board?show=key,field:owner,field:urgent',
+      records: withFields,
+    });
+    const values = card(wrapper)
+      .findAll('.field-value .mb-visually-hidden')
+      .map((v) => v.text());
+    expect(values).toEqual(['Owner: Zoe', 'Urgent: Yes']);
+    await wrapper.get('.display-menu button').trigger('click');
+    await flush();
+    const labels = wrapper
+      .findAll('.display-menu [role="menuitemcheckbox"]')
+      .map((i) => i.get('.mb-menu-button__label').text());
+    expect(labels.slice(-2)).toEqual(['Urgent', 'Owner']);
+    wrapper.unmount();
+  });
+});

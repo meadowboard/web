@@ -11,6 +11,7 @@ import {
   propertiesFromQuery,
   queryFromFilter,
   tableColumnsFromQuery,
+  tableFieldColumnsFromQuery,
   viewLocation,
 } from './saved-views.ts';
 
@@ -190,6 +191,43 @@ describe('board card properties in saved views', () => {
       show: 'key,estimate',
       view: 'v1',
     });
+  });
+});
+
+describe('custom field properties in saved views', () => {
+  it('shows fields on rows and cards after the built-in properties', () => {
+    expect(listPropertiesFromQuery({ show: 'field:tags,key,field:Bad,field:tags' })).toEqual([
+      'key',
+      'field:tags',
+    ]);
+    expect(listPropertiesFromQuery({ show: 'field:area' }, 'board')).toEqual(['field:area']);
+    expect(showFromProperties(['priority', 'key', 'status', 'labels', 'assignee', 'field:a'])).toBe(
+      'priority,key,status,labels,assignee,field:a',
+    );
+  });
+
+  it('saves and opens the table with field columns', () => {
+    expect(tableFieldColumnsFromQuery({ show: 'field:a,status,field:b' })).toEqual([
+      'field:a',
+      'field:b',
+    ]);
+    expect(propertiesFromQuery('table', { hide: 'labels', show: 'field:a' }).properties).toEqual([
+      'key',
+      'status',
+      'priority',
+      'assignee',
+      'cycle',
+      'release',
+      'start_on',
+      'due_on',
+      'estimate',
+      'updated_at',
+      'field:a',
+    ]);
+    expect(
+      viewLocation(view({ layout: 'table', properties: ['key', 'status', 'field:a'] }), project)
+        .query.show,
+    ).toBe('field:a');
   });
 });
 
