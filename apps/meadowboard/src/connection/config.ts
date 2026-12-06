@@ -3,6 +3,8 @@ import { call, type Answer } from './http.ts';
 /** Workspace configuration (`specs/config.md`), as `GET /v1/config` returns it. */
 
 export interface WorkspaceSettings {
+  /** What people call the workspace; `null` until someone names it. */
+  name: string | null;
   default_locale: string;
   timezone: string;
   week_starts_on: 'monday' | 'sunday' | 'saturday';
