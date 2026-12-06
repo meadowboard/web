@@ -215,3 +215,50 @@ test('keyboard only: split the board into swimlanes by priority, and save it as 
   await expect(page).toHaveURL(/lanes=priority/);
   await expect(lanes).toHaveCount(5);
 });
+
+test('keyboard only: show due dates and estimates on cards, and save it as a view', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(
+    page,
+    SAMPLE_WORKSPACE.map((row) =>
+      row.record.id === 'i2'
+        ? { ...row, record: { ...row.record, due_on: '2020-01-10', estimate: 5 } }
+        : row,
+    ),
+  );
+  await page.goto('/projects/WEB/board');
+  const card = page.getByRole('listitem').filter({
+    has: page.getByRole('heading', { level: 3, name: 'Pick the hero illustration' }),
+  });
+  await expect(card).toContainText('WEB-2');
+  await expect(card).not.toContainText('Estimate 5');
+
+  for (const property of ['Due', 'Estimate', 'ID']) {
+    await page.getByRole('button', { name: 'Display' }).focus();
+    await page.keyboard.press('Enter');
+    await chooseMenuItem(page, property, 'menuitemcheckbox');
+  }
+  await expect(page).toHaveURL(
+    /show=priority%2Clabels%2Cdue_on%2Cestimate%2Cassignee|show=priority,labels,due_on,estimate,assignee/,
+  );
+  await expect(card).toContainText('Overdue, due Jan 10, 2020');
+  await expect(card).toContainText('Estimate 5');
+  await expect(card).not.toContainText('WEB-2');
+  await expectNoAxeViolations(page);
+
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Deadlines');
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page).toHaveURL(/view=/);
+  await page.goto('/projects/WEB/board');
+  await expect(card).not.toContainText('Estimate 5');
+  await page
+    .getByRole('navigation', { name: 'Views' })
+    .getByRole('link', { name: 'Deadlines' })
+    .click();
+  await expect(card).toContainText('Estimate 5');
+  await expect(card).not.toContainText('WEB-2');
+});

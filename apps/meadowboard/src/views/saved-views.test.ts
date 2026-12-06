@@ -104,9 +104,9 @@ describe('table columns in saved views', () => {
     ).toHaveLength(11);
   });
 
-  it('saves the shown columns of a table, and no properties for a board', () => {
+  it('saves the shown columns of a table, and no properties for a timeline', () => {
     expect(propertiesFromQuery('table', { hide: 'labels' }).properties).not.toContain('labels');
-    expect(propertiesFromQuery('board', { hide: 'labels' })).toEqual({});
+    expect(propertiesFromQuery('timeline', { hide: 'labels' })).toEqual({});
   });
 
   it('opens a table view with its columns', () => {
@@ -167,5 +167,23 @@ describe('list row properties in saved views', () => {
     expect(
       viewLocation(view({ layout: 'list', properties: ['key', 'due_on'] }), project).query,
     ).toEqual({ show: 'key,due_on', view: 'v1' });
+  });
+});
+
+describe('board card properties in saved views', () => {
+  it('shows the board defaults, never the status, which is the column', () => {
+    expect(listPropertiesFromQuery({}, 'board')).toEqual(['priority', 'key', 'labels', 'assignee']);
+    expect(listPropertiesFromQuery({ show: 'status,due_on' }, 'board')).toEqual(['due_on']);
+    expect(showFromProperties(['assignee', 'labels', 'key', 'priority'], 'board')).toBe('');
+  });
+
+  it('saves and opens a board view with its card properties', () => {
+    expect(propertiesFromQuery('board', { show: 'key,estimate' })).toEqual({
+      properties: ['key', 'estimate'],
+    });
+    expect(viewLocation(view({ properties: ['key', 'estimate'] }), project).query).toEqual({
+      show: 'key,estimate',
+      view: 'v1',
+    });
   });
 });

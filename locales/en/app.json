@@ -232,6 +232,8 @@
   "board.moved": "Moved {title} to {status}.",
   "board.empty": "This project has no statuses yet.",
   "board.pageTitle": "Board · {project}",
+  "board.show.shown": "Cards now show {property}.",
+  "board.show.hidden": "Cards no longer show {property}.",
   "board.lanes.label": "Swimlanes",
   "board.lanes.none": "No swimlanes",
   "board.lanes.assignee": "By assignee",
