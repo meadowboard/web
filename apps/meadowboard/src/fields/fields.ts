@@ -57,25 +57,21 @@ export function fieldsOf(fields: readonly Field[], projectId: string | null): Fi
 }
 
 /**
- * The position updates that move `fields[index]` one place up (-1) or down (+1) among the
- * active fields given, in order. Swaps two positions; when they are equal, the scope is
- * renumbered to index × 10 first. Empty when the move goes past either end.
+ * The ids of `fields` (the active fields of a scope, in order) after moving the one at `from` to
+ * index `to`, as `reorderFields` takes them. Undefined when nothing moves.
  */
-export function planMove(
+export function reorderedIds(
   fields: readonly Field[],
-  index: number,
-  direction: -1 | 1,
-): { field_id: string; position: number }[] {
-  const other = index + direction;
-  if (index < 0 || other < 0 || other >= fields.length) return [];
-  const positions = fields.map((f) => f.position);
-  const distinct = positions.every((p, i) => i === 0 || p > positions[i - 1]!);
-  const updates = new Map<string, number>();
-  if (!distinct) fields.forEach((f, i) => positions[i] !== i * 10 && updates.set(f.id, i * 10));
-  const current = (i: number) => (distinct ? positions[i]! : i * 10);
-  updates.set(fields[index]!.id, current(other));
-  updates.set(fields[other]!.id, current(index));
-  return [...updates].map(([field_id, position]) => ({ field_id, position }));
+  from: number,
+  to: number,
+): string[] | undefined {
+  if (from === to || from < 0 || from >= fields.length || to < 0 || to >= fields.length) {
+    return undefined;
+  }
+  const ids = fields.map((f) => f.id);
+  const [moved] = ids.splice(from, 1);
+  ids.splice(to, 0, moved!);
+  return ids;
 }
 
 export interface OptionProblem {

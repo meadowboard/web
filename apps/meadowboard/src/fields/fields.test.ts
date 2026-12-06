@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { Field } from '../connection/config.ts';
-import { checkOptions, deriveKey, fieldsOf, keyTaken, planMove } from './fields.ts';
+import { checkOptions, deriveKey, fieldsOf, keyTaken, reorderedIds } from './fields.ts';
 
 const field = (id: string, position: number, extra: Partial<Field> = {}): Field => ({
   id,
@@ -57,26 +57,20 @@ describe('fieldsOf', () => {
   });
 });
 
-describe('planMove', () => {
-  it('swaps two distinct positions', () => {
-    const fields = [field('a', 0), field('b', 5), field('c', 9)];
-    expect(planMove(fields, 1, 1)).toEqual([
-      { field_id: 'b', position: 9 },
-      { field_id: 'c', position: 5 },
-    ]);
-    expect(planMove(fields, 0, -1)).toEqual([]);
-    expect(planMove(fields, 2, 1)).toEqual([]);
+describe('reorderedIds', () => {
+  const fields = [field('a', 0), field('b', 0), field('c', 7)];
+
+  it('moves a field up, down, or anywhere in the list', () => {
+    expect(reorderedIds(fields, 1, 0)).toEqual(['b', 'a', 'c']);
+    expect(reorderedIds(fields, 0, 1)).toEqual(['b', 'a', 'c']);
+    expect(reorderedIds(fields, 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(reorderedIds(fields, 2, 0)).toEqual(['c', 'a', 'b']);
   });
 
-  it('renumbers the scope first when positions repeat', () => {
-    const fields = [field('a', 0), field('b', 0), field('c', 0)];
-    expect(planMove(fields, 0, 1).toSorted((x, y) => x.field_id.localeCompare(y.field_id))).toEqual(
-      [
-        { field_id: 'a', position: 10 },
-        { field_id: 'b', position: 0 },
-        { field_id: 'c', position: 20 },
-      ],
-    );
+  it('moves nothing past either end, or onto itself', () => {
+    expect(reorderedIds(fields, 0, -1)).toBeUndefined();
+    expect(reorderedIds(fields, 2, 3)).toBeUndefined();
+    expect(reorderedIds(fields, 1, 1)).toBeUndefined();
   });
 });
 

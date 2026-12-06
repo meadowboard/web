@@ -81,6 +81,23 @@ async function fakeServer(page: Page, role: 'owner' | 'member' = 'owner') {
         emit('field.created', id, { field: created });
         return;
       }
+      if (body.name === 'reorderFields') {
+        // Listed fields first, the rest after in their current order; positions from 0.
+        const listed = body.args.field_ids as string[];
+        const current = [...fields.values()].sort((a, b) => a.position - b.position);
+        const order = [...listed, ...current.map((f) => f.id).filter((f) => !listed.includes(f))];
+        await route.fulfill(json(200, { status: 'applied', seq: seq + 1 }));
+        order.forEach((fieldId, position) => {
+          const before = fields.get(fieldId)!;
+          if (before.position === position) return;
+          fields.set(fieldId, { ...before, position, version: before.version + 1 });
+          emit('field.updated', fieldId, {
+            changes: { position: { from: before.position, to: position } },
+            version: before.version + 1,
+          });
+        });
+        return;
+      }
       if (body.name === 'updateField') {
         const before = fields.get(id)!;
         const changes = Object.fromEntries(
@@ -197,6 +214,25 @@ test('a key another field has is refused before saving', async ({ page }) => {
   await expect(dialog.getByText('Another field already uses the key customer.')).toBeVisible();
 });
 
+test('drag a field above another with the mouse', async ({ page }) => {
+  const mutations = await fakeServer(page);
+  await openFields(page);
+  const budget = await rows(page).nth(1).boundingBox();
+  const customer = await rows(page).first().boundingBox();
+  await page.mouse.move(budget!.x + 40, budget!.y + budget!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(budget!.x + 40, budget!.y + 4, { steps: 3 });
+  await page.mouse.move(customer!.x + 40, customer!.y + 4, { steps: 5 });
+  await page.mouse.up();
+  await expect(rows(page).first()).toContainText('Budget');
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText(
+    'Budget moved to position 1 of 2.',
+  );
+  expect(mutations.map((m) => [m.name, m.args])).toEqual([
+    ['reorderFields', { project_id: null, field_ids: [BUDGET.id, CUSTOMER.id] }],
+  ]);
+});
+
 test('keyboard only: reorder with Alt+Down, then archive and undo', async ({ page }) => {
   const mutations = await fakeServer(page);
   await openFields(page);
@@ -204,7 +240,12 @@ test('keyboard only: reorder with Alt+Down, then archive and undo', async ({ pag
   await page.keyboard.press('Alt+ArrowDown');
   await expect(rows(page).first()).toContainText('Budget');
   await expect(rows(page).nth(1)).toBeFocused();
-  expect(mutations.map((m) => m.args.fields)).toEqual([{ position: 10 }, { position: 0 }]);
+  expect(mutations).toEqual([
+    expect.objectContaining({
+      name: 'reorderFields',
+      args: { project_id: null, field_ids: [BUDGET.id, CUSTOMER.id] },
+    }),
+  ]);
 
   await page.getByRole('button', { name: 'More for Customer' }).focus();
   await page.keyboard.press('Enter');
