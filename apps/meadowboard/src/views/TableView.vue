@@ -38,6 +38,7 @@ import {
   nextTableSort,
   parseTableSort,
   sortItems,
+  SORTABLE_FIELD_TYPES,
   type TableSortColumn,
 } from './table-sort.ts';
 import ViewBar from './ViewBar.vue';
@@ -278,8 +279,23 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
                 scope="col"
                 class="col-field"
                 translate="no"
+                :aria-sort="ariaSort(`field:${field.key}`)"
               >
-                {{ field.name }}
+                <button
+                  v-if="SORTABLE_FIELD_TYPES.has(field.type)"
+                  type="button"
+                  class="sort"
+                  @click="sortBy(`field:${field.key}`, field.name)"
+                >
+                  {{ field.name }}
+                  <MbIcon
+                    v-if="ariaSort(`field:${field.key}`)"
+                    :name="
+                      ariaSort(`field:${field.key}`) === 'descending' ? 'arrow-down' : 'arrow-up'
+                    "
+                  />
+                </button>
+                <template v-else>{{ field.name }}</template>
               </th>
             </tr>
           </thead>

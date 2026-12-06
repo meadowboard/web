@@ -439,19 +439,27 @@ function compare(v: number | string | null, c: FilterCondition): boolean {
   return COMPARE[c.op]?.(v, c.value) ?? false;
 }
 
-/** The order of a query or view (`specs/filters.md`, Order). */
+/** A built-in field items can be ordered by. */
+export type BuiltInOrderField =
+  | 'rank'
+  | 'priority'
+  | 'due_on'
+  | 'start_on'
+  | 'estimate'
+  | 'created_at'
+  | 'updated_at'
+  | 'number';
+
+/**
+ * The order of a query or view (`specs/filters.md`, Order): a built-in field, or `field:<key>` for
+ * a custom field defined in the workspace.
+ */
 export interface FilterOrder {
-  field:
-    | 'rank'
-    | 'priority'
-    | 'due_on'
-    | 'start_on'
-    | 'estimate'
-    | 'created_at'
-    | 'updated_at'
-    | 'number';
+  field: BuiltInOrderField | `field:${string}`;
   direction?: 'asc' | 'desc';
 }
+
+const CUSTOM_ORDER = /^field:[a-z][a-z0-9_]{0,31}$/;
 
 const ORDER_FIELDS = [
   'rank',
@@ -469,12 +477,12 @@ export function isFilterOrder(o: unknown): o is FilterOrder {
   return (
     isObject(o) &&
     typeof o.field === 'string' &&
-    ORDER_FIELDS.includes(o.field) &&
+    (ORDER_FIELDS.includes(o.field) || CUSTOM_ORDER.test(o.field)) &&
     (o.direction === undefined || o.direction === 'asc' || o.direction === 'desc')
   );
 }
 
-function sortValue(it: FilterableItem, field: FilterOrder['field']): string | number | null {
+function sortValue(it: FilterableItem, field: BuiltInOrderField): string | number | null {
   switch (field) {
     case 'priority':
       return it.priority === 0 ? null : it.priority;
@@ -498,12 +506,65 @@ function compareBytes(a: string, b: string): number {
   return ea.length - eb.length;
 }
 
+/** Folds the ASCII letters A–Z to lower case, and nothing else, as the server does. */
+const foldAscii = (s: string) => s.replace(/[A-Z]+/g, (m) => m.toLowerCase());
+
+/**
+ * The class of a custom field value (`specs/filters.md`, Ordering by a custom field): 1 numbers,
+ * 2 strings, 3 booleans, 4 anything else, and null without a value.
+ */
+function customClass(v: unknown): 1 | 2 | 3 | 4 | null {
+  if (v === undefined || v === null) return null;
+  if (typeof v === 'number') return 1;
+  if (typeof v === 'string') return 2;
+  if (typeof v === 'boolean') return 3;
+  return 4;
+}
+
+/** Whether a custom field value orders as a value, rather than as missing. */
+export const hasFieldValue = (v: unknown): boolean => customClass(v) !== null;
+
+/**
+ * Compares two custom field values in ascending order (`specs/filters.md`, Ordering by a custom
+ * field); both have a value.
+ */
+export function compareFieldValues(a: unknown, b: unknown): number {
+  const ca = customClass(a)!;
+  const cb = customClass(b)!;
+  if (ca !== cb) return ca - cb;
+  switch (ca) {
+    case 1:
+      return (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;
+    case 2:
+      return compareBytes(foldAscii(a as string), foldAscii(b as string));
+    case 3:
+      return Number(a) - Number(b);
+    default:
+      return 0;
+  }
+}
+
 /** Returns a comparator for an order: values without one last, ties by id. */
 export function compareItemsBy(order: FilterOrder = { field: 'rank' }) {
   const desc = order.direction === 'desc';
+  const byId = (a: FilterableItem, b: FilterableItem) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  if (order.field.startsWith('field:')) {
+    const key = order.field.slice('field:'.length);
+    const value = (it: FilterableItem) => it.custom_fields?.workspace?.[key];
+    return (a: FilterableItem, b: FilterableItem): number => {
+      const va = value(a);
+      const vb = value(b);
+      const na = customClass(va) === null;
+      const nb = customClass(vb) === null;
+      let d = na || nb ? Number(na) - Number(nb) : compareFieldValues(va, vb);
+      if (desc && !na && !nb) d = -d;
+      return d !== 0 ? d : byId(a, b);
+    };
+  }
+  const field = order.field as BuiltInOrderField;
   return (a: FilterableItem, b: FilterableItem): number => {
-    const va = sortValue(a, order.field);
-    const vb = sortValue(b, order.field);
+    const va = sortValue(a, field);
+    const vb = sortValue(b, field);
     let d = 0;
     if (va === null || vb === null) {
       d = va === vb ? 0 : va === null ? 1 : -1;
@@ -518,6 +579,6 @@ export function compareItemsBy(order: FilterOrder = { field: 'rank' }) {
               : 0;
       if (desc) d = -d;
     }
-    return d !== 0 ? d : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    return d !== 0 ? d : byId(a, b);
   };
 }

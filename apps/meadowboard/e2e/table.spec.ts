@@ -170,3 +170,61 @@ test('keyboard only: show a custom field as a column, and save it as a view', as
     .click();
   await expect(headers.last()).toHaveText('Severity');
 });
+
+test('keyboard only: sort the table by a number field, but not by a select field', async ({
+  page,
+}) => {
+  const points: Record<string, number> = { i1: 8, i2: 2, i3: 5 };
+  await openApp(page);
+  await seedLocalData(page, [
+    ...SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item' && points[row.record.id as string] !== undefined
+        ? {
+            ...row,
+            record: {
+              ...row.record,
+              custom_fields: { workspace: { points: points[row.record.id as string] } },
+            },
+          }
+        : row,
+    ),
+    ...[
+      { id: 'f1', key: 'points', name: 'Points', type: 'number', options: [] },
+      {
+        id: 'f2',
+        key: 'severity',
+        name: 'Severity',
+        type: 'select',
+        options: [{ id: 'o-low', name: 'Low', color: 'gray' }],
+      },
+    ].map((field, position) => ({
+      kind: 'field',
+      record: { ...field, project_id: null, position, archived_at: null, version: 1 },
+    })),
+  ]);
+  await page.goto('/projects/WEB/table?show=field:points,field:severity');
+  await expect(page.getByRole('table')).toBeVisible();
+  await expect(
+    page.getByRole('columnheader', { name: 'Severity' }).getByRole('button'),
+  ).toHaveCount(0);
+  const sortByPoints = page.getByRole('columnheader', { name: 'Points' }).getByRole('button');
+  await sortByPoints.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Sorted by Points, ascending.');
+  await expect(page.getByRole('columnheader', { name: 'Points' })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  );
+  await expect(page).toHaveURL(/sort=field(%3A|:)points/);
+  const sorted = await titles(page).allTextContents();
+  expect(sorted.slice(0, 3)).toEqual([
+    'Pick the hero illustration',
+    'Set up the contact form',
+    'Write the landing page copy',
+  ]);
+  await page.keyboard.press('Enter');
+  await expect(titles(page).first()).toHaveText('Write the landing page copy');
+  // Items without points stay last in both directions.
+  await expect(titles(page).nth(2)).toHaveText('Pick the hero illustration');
+  await expectNoAxeViolations(page);
+});

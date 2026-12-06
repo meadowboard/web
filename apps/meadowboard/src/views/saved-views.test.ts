@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { Project, SavedView } from '../workspace/records.ts';
 import {
+  orderFromQuery,
+  sortFromOrder,
   filterFromQuery,
   groupFromQuery,
   groupingFromQuery,
@@ -280,5 +282,17 @@ describe('custom field filters in saved views', () => {
     expect(queryFromFilter({ all: [{ field: 'field:owner', op: 'in', value: ['@me'] }] })).toBe(
       undefined,
     );
+  });
+});
+
+describe('ordering saved views by a custom field', () => {
+  it('turns a field column sort into a field order and back', () => {
+    expect(orderFromQuery({ sort: '-field:points' })).toEqual({
+      field: 'field:points',
+      direction: 'desc',
+    });
+    expect(orderFromQuery({ sort: 'field:Bad' })).toEqual({ field: 'rank', direction: 'asc' });
+    expect(sortFromOrder({ field: 'field:points', direction: 'asc' })).toBe('field:points');
+    expect(sortFromOrder({ field: 'due_on', direction: 'desc' })).toBe('-due');
   });
 });

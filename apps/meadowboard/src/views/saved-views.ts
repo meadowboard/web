@@ -375,7 +375,9 @@ export function orderFromQuery(query: LocationQuery): {
 } {
   const sort = first(query, 'sort');
   const descending = sort.startsWith('-');
-  const field = SORT_ORDERS[descending ? sort.slice(1) : sort];
+  const column = descending ? sort.slice(1) : sort;
+  // A custom field's column orders by the field (specs/filters.md, Ordering by a custom field).
+  const field = isFieldProperty(column) ? column : SORT_ORDERS[column];
   return field
     ? { field, direction: descending ? 'desc' : 'asc' }
     : { field: 'rank', direction: 'asc' };
@@ -383,7 +385,9 @@ export function orderFromQuery(query: LocationQuery): {
 
 /** A view order as the URL's `sort`, empty for the manual order. */
 export function sortFromOrder(order: SavedView['order_by'] | undefined): string {
-  const column = Object.entries(SORT_ORDERS).find(([, field]) => field === order?.field)?.[0];
+  const column = isFieldProperty(order?.field)
+    ? order.field
+    : Object.entries(SORT_ORDERS).find(([, field]) => field === order?.field)?.[0];
   if (!column) return '';
   return `${order?.direction === 'desc' ? '-' : ''}${column}`;
 }

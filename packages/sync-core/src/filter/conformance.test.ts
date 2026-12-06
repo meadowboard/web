@@ -63,7 +63,9 @@ describe('filter conformance vectors', () => {
     describe(path.split('/').pop()!, () => {
       for (const c of file.cases) {
         it(c.name, () => {
-          if (c.invalid !== undefined) {
+          if (c.invalid === '/order_by') {
+            expect(isFilterOrder(c.order_by)).toBe(false);
+          } else if (c.invalid !== undefined) {
             let err: unknown;
             try {
               parseFilter(c.filter, moment);
