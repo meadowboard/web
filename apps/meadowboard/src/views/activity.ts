@@ -12,6 +12,11 @@ export interface ActivityNames {
   day(value: string): string;
   time(value: string): string;
   list(values: string[]): string;
+  /**
+   * A workspace field by key, and its value in words; undefined when the field isn't known.
+   * Optional, so callers that don't show fields keep working.
+   */
+  field?(key: string, value: unknown): { name: string; value: string } | undefined;
 }
 
 /** One line of the activity: a message key under `activity.` and its arguments. */
@@ -98,6 +103,25 @@ function labelLines(change: { added?: unknown; removed?: unknown }, names: Activ
 }
 
 /**
+ * Lines for `custom_fields` changes: one per workspace field ("set Severity to High"), and one
+ * for all app fields together.
+ */
+function customFieldLines(change: unknown, names: ActivityNames): ActivityLine[] {
+  const byApp = (change ?? {}) as Record<string, Record<string, Change> | undefined>;
+  const lines: ActivityLine[] = [];
+  for (const [key, value] of Object.entries(byApp.workspace ?? {})) {
+    const to = value?.to ?? null;
+    const named = names.field?.(key, to);
+    if (!named) lines.push({ key: 'fieldUnknown', params: {} });
+    else if (to === null) lines.push({ key: 'fieldCleared', params: { field: named.name } });
+    else lines.push({ key: 'fieldSet', params: { field: named.name, value: named.value } });
+  }
+  if (Object.keys(byApp).some((app) => app !== 'workspace'))
+    lines.push({ key: 'customFields', params: {} });
+  return lines;
+}
+
+/**
  * The lines an event adds to an item's activity, in a stable field order. Events the page does
  * not describe give none, so a newer server's events are skipped rather than shown wrongly.
  */
@@ -111,7 +135,7 @@ export function activityLines(event: TimelineEvent, names: ActivityNames): Activ
       const lines: ActivityLine[] = [];
       for (const [field, change] of Object.entries(changes)) {
         if (field === 'label_ids') lines.push(...labelLines(change as never, names));
-        else if (field === 'custom_fields') lines.push({ key: 'customFields', params: {} });
+        else if (field === 'custom_fields') lines.push(...customFieldLines(change, names));
         else {
           const line = fieldLine(field, (change ?? {}) as Change, names);
           if (line) lines.push(line);
