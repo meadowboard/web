@@ -4,6 +4,8 @@ import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useRecords, type Project } from '../workspace/index.ts';
+import { useAccount } from '../connection/account.ts';
+import FirstRun from '../setup/FirstRun.vue';
 import NewProjectButton from './NewProjectButton.vue';
 import { useProgress } from './progress.ts';
 
@@ -11,6 +13,7 @@ const { t, locale } = useI18n();
 const id = useId();
 usePageTitle(() => t('projects.heading'));
 
+const account = useAccount();
 const all = useRecords<Project>('project');
 const sorted = computed(() => {
   const collator = new Intl.Collator(locale.value);
@@ -34,7 +37,8 @@ function progressText(project: Project): string {
     <h1 tabindex="-1">{{ t('projects.heading') }}</h1>
     <NewProjectButton />
   </div>
-  <p v-if="projects.length === 0" class="empty">{{ t('projects.empty') }}</p>
+  <FirstRun v-if="account && sorted.length === 0" />
+  <p v-else-if="projects.length === 0" class="empty">{{ t('projects.empty') }}</p>
   <ul v-else class="project-list">
     <li v-for="project in projects" :key="project.id">
       <!-- The counts describe the link rather than name it, so the name stays short. -->
