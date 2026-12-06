@@ -6,6 +6,24 @@ test.use({ serviceWorkers: 'block' });
 
 const JANA = { id: '01938a00-0000-7000-8000-0000000000a1', kind: 'human', display_name: 'Jana' };
 const DRAFT = '01938a00-0000-7000-8000-000000000c01';
+const DRAFT_SET = {
+  id: DRAFT,
+  title: 'Support desk',
+  rationale_md: null,
+  author_actor_id: JANA.id,
+  on_behalf_of_actor_id: null,
+  status: 'open',
+  steps: [{ name: 'createLabel', version: 1, args: { label_id: 'l1', name: 'Billing' } }],
+  aliases: {},
+  applied_by_actor_id: null,
+  applied_at: null,
+  applied_config_version: null,
+  reverts_change_set_id: null,
+  inverse_steps: null,
+  created_at: '2026-12-06T10:00:00Z',
+  updated_at: '2026-12-06T10:00:00Z',
+  version: 1,
+};
 type Turn = { status: number; body: Record<string, unknown>; delay?: number };
 
 const ANSWER: Turn = {
@@ -40,6 +58,8 @@ async function fakeServer(page: Page, turns: Turn[] = [ANSWER]) {
         if (turn.delay) await new Promise((resolve) => setTimeout(resolve, turn.delay));
         return route.fulfill(json(turn.status, turn.body));
       }
+      case `/v1/change-sets/${DRAFT}`:
+        return route.fulfill(json(200, DRAFT_SET));
       case '/v1/model-providers':
         return route.fulfill(
           json(200, {
@@ -123,8 +143,15 @@ test('keyboard only: describe the team, wait for the draft and open it', async (
     ],
     locale: 'en',
   });
-  await page.keyboard.press('Shift+Tab');
-  await expect(page.getByRole('link', { name: 'Review the draft' })).toBeFocused();
+  const draftTab = page.getByRole('tab', { name: 'Draft · 1 change' });
+  await expect(draftTab).toBeVisible();
+  await page.getByRole('tab', { name: 'Conversation' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(draftTab).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Draft: Support desk' })).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Review and apply' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/changes/${DRAFT}$`));
 });
@@ -147,6 +174,20 @@ test('a provider failure keeps the message, and Try again sends it', async ({ pa
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(log(page).getByRole('article')).toHaveCount(2);
   expect(requests).toHaveLength(2);
+});
+
+test('on a wide screen the draft sits beside the conversation', async ({ page }) => {
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await fakeServer(page);
+  await openAssistant(page);
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await expect(page.getByText('Nothing drafted yet.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Message' }).fill('We are a support team.');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Draft: Support desk' })).toBeVisible();
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText('Draft updated: 1 change.');
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeFocused();
+  await expectNoAxeViolations(page);
 });
 
 for (const theme of THEMES) {
