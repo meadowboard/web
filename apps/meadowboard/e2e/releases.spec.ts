@@ -131,3 +131,46 @@ test('keyboard only: put an item in a release from the item page', async ({ page
     page.locator('[data-release]').filter({ hasText: '1.0' }).locator('.progress-text'),
   ).toHaveText('2 open items, 1 done');
 });
+
+test('keyboard only: add several items to a release and a cycle at once', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, [
+    ...WORKSPACE,
+    {
+      kind: 'cycle',
+      record: {
+        id: 'c1',
+        project_id: 'p1',
+        name: 'Sprint 9',
+        starts_on: '2099-01-05',
+        ends_on: '2099-01-16',
+        version: 1,
+      },
+    },
+  ]);
+  await page.goto('/projects/WEB');
+  const bulk = page.getByRole('group', { name: 'Change several items' });
+  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).focus();
+  await page.keyboard.press('Space');
+  await page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }).focus();
+  await page.keyboard.press('Space');
+  await bulk.getByRole('combobox', { name: 'Release' }).selectOption({ label: '1.1' });
+  await expectNoAxeViolations(page);
+  await bulk.getByRole('button', { name: 'Set release' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Added 2 items to 1.1.');
+  await expect(bulk.getByRole('checkbox', { name: 'Select all shown' })).toBeFocused();
+
+  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).focus();
+  await page.keyboard.press('Space');
+  await bulk.getByRole('combobox', { name: 'Cycle' }).selectOption({ index: 1 });
+  await bulk.getByRole('button', { name: 'Set cycle' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Moved 1 item to Sprint 9.');
+
+  // Both changes outlive a reload, as the item page shows.
+  await page.reload();
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).click();
+  await expect(page.getByRole('combobox', { name: 'Release' })).toHaveValue('r2');
+  await expect(page.getByRole('combobox', { name: 'Cycle' })).toHaveValue('c1');
+});

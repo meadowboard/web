@@ -203,4 +203,119 @@ describe('bulk status change', () => {
     });
     wrapper.unmount();
   });
+
+  it('offers cycle and release only in a project that has them', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    await selectAll(wrapper).setValue(true);
+    expect(wrapper.find('.bulk select[id$="-cycle"]').exists()).toBe(false);
+    expect(wrapper.find('.bulk select[id$="-release"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('moves the selected items into a cycle and out again, with Undo', async () => {
+    const withCycles = [
+      ...records.map((r) =>
+        r.kind === 'item' && r.record.id === 'i3'
+          ? { ...r, record: { ...r.record, cycle_id: 'c1' } }
+          : r,
+      ),
+      {
+        kind: 'cycle',
+        record: {
+          id: 'c1',
+          project_id: 'p1',
+          name: 'Sprint 1',
+          starts_on: '2026-01-05',
+          ends_on: '2026-01-16',
+        },
+      },
+    ];
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: withCycles });
+    await selectAll(wrapper).setValue(true);
+    const cycle = wrapper.get('.bulk select[id$="-cycle"]');
+    expect(cycle.findAll('option').map((o) => o.text())[0]).toBe('No cycle');
+    expect(cycle.findAll('option')[1]!.text()).toContain('Sprint 1');
+    await cycle.setValue('c1');
+    await wrapper
+      .findAll('.bulk button')
+      .find((b) => b.text() === 'Set cycle')!
+      .trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['updateItemFields', { item_id: 'i1', fields: { cycle_id: 'c1' } }],
+      ['updateItemFields', { item_id: 'i2', fields: { cycle_id: 'c1' } }],
+    ]);
+    const toastRegion = wrapper.get('section[aria-label="Notifications"]');
+    expect(toastRegion.text()).toContain('Moved 2 items to Sprint 1.');
+    await toastRegion.get('.mb-toast-action').trigger('click');
+    await flush();
+    expect(engine.pendingMutations.slice(2).map((m) => [m.name, m.args])).toEqual([
+      ['updateItemFields', { item_id: 'i1', fields: { cycle_id: null } }],
+      ['updateItemFields', { item_id: 'i2', fields: { cycle_id: null } }],
+    ]);
+
+    await box(wrapper, 'WEB-3 Write tests').setValue(true);
+    await wrapper.get('.bulk select[id$="-cycle"]').setValue('');
+    await wrapper
+      .findAll('.bulk button')
+      .find((b) => b.text() === 'Set cycle')!
+      .trigger('click');
+    await flush();
+    expect(engine.pendingMutations.at(-1)!.args).toEqual({
+      item_id: 'i3',
+      fields: { cycle_id: null },
+    });
+    expect(wrapper.get('section[aria-label="Notifications"]').text()).toContain(
+      'Took 1 item out of its cycle.',
+    );
+    wrapper.unmount();
+  });
+
+  it('adds the selected items to a release, grouped by unreleased and released', async () => {
+    const withReleases = [
+      ...records,
+      {
+        kind: 'release',
+        record: {
+          id: 'r1',
+          project_id: 'p1',
+          name: '1.0',
+          starts_on: null,
+          target_on: null,
+          released_at: '2026-01-01T00:00:00Z',
+        },
+      },
+      {
+        kind: 'release',
+        record: {
+          id: 'r2',
+          project_id: 'p1',
+          name: '1.1',
+          starts_on: null,
+          target_on: null,
+          released_at: null,
+        },
+      },
+    ];
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: withReleases });
+    await box(wrapper, 'WEB-2 Pick font').setValue(true);
+    const release = wrapper.get('.bulk select[id$="-release"]');
+    expect(release.findAll('optgroup').map((g) => g.attributes('label'))).toEqual([
+      'Unreleased',
+      'Released',
+    ]);
+    await release.setValue('r2');
+    await wrapper
+      .findAll('.bulk button')
+      .find((b) => b.text() === 'Set release')!
+      .trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['updateItemFields', { item_id: 'i2', fields: { release_id: 'r2' } }],
+    ]);
+    expect(wrapper.get('section[aria-label="Notifications"]').text()).toContain(
+      'Added 1 item to 1.1.',
+    );
+    wrapper.unmount();
+  });
 });
