@@ -18,6 +18,11 @@ interface Page {
 
 const GROUPS: { id: string; label: string; pages: Page[] }[] = [
   {
+    id: 'workspace',
+    label: 'workspace.group.workspace',
+    pages: [{ name: 'fields', label: 'fields.heading' }],
+  },
+  {
     id: 'people',
     label: 'workspace.group.people',
     pages: [
