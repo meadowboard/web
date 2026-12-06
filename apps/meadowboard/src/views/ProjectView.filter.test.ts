@@ -424,3 +424,82 @@ describe('list filters', () => {
     wrapper.unmount();
   });
 });
+
+describe('custom field filters', () => {
+  const OPTIONS = [
+    { id: 'o-low', name: 'Low', color: 'gray' },
+    { id: 'o-high', name: 'High', color: 'red' },
+  ];
+  const fieldRecord = (key: string, name: string, type: string, extra = {}) => ({
+    kind: 'field',
+    record: {
+      id: `f-${key}`,
+      project_id: null,
+      key,
+      name,
+      type,
+      options: [],
+      position: 0,
+      archived_at: null,
+      version: 1,
+      ...extra,
+    },
+  });
+  const values: Record<string, Record<string, unknown>> = {
+    i1: { severity: 'o-high', urgent: true },
+    i2: { severity: 'o-low' },
+    i3: {},
+  };
+  const withFields = [
+    ...records.map((r) =>
+      r.kind === 'item'
+        ? { ...r, record: { ...r.record, custom_fields: { workspace: values[r.record.id] } } }
+        : r,
+    ),
+    fieldRecord('severity', 'Severity', 'select', { options: OPTIONS }),
+    fieldRecord('urgent', 'Urgent', 'checkbox', { position: 10 }),
+    fieldRecord('notes', 'Notes', 'text', { position: 20 }),
+    fieldRecord('other', 'Elsewhere', 'select', { project_id: 'p2', options: OPTIONS }),
+  ];
+
+  it('offers choice, person and checkbox fields that apply to the project', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records: withFields });
+    const fields = await filterFields(wrapper);
+    expect(fields.slice(-2)).toEqual(['Severity', 'Urgent']);
+    expect(fields).not.toContain('Notes');
+    expect(fields).not.toContain('Elsewhere');
+  });
+
+  it('filters by an option or by no value, and keeps the filter in f.<key>', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: withFields });
+    await addFilter(wrapper, 'Severity');
+    expect(pickerOptions(wrapper, 'field:severity')).toEqual(['Low', 'High', 'No Severity']);
+    await pick(wrapper, 'field:severity', 'High');
+    expect(titles(wrapper)).toEqual(['Write copy']);
+    await pick(wrapper, 'field:severity', 'No Severity');
+    expect(titles(wrapper)).toEqual(['Write copy', 'Write tests']);
+    expect(router.currentRoute.value.query).toEqual({ 'f.severity': 'o-high,none' });
+    expect(chip(wrapper, 'field:severity').text()).toContain('High or No Severity');
+  });
+
+  it('filters by a checkbox, where no value counts as not ticked', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?f.urgent=false',
+      records: withFields,
+    });
+    expect(titles(wrapper)).toEqual(['Pick font', 'Write tests']);
+  });
+
+  it('matches only items without a value for a field that no longer applies', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?f.gone=none',
+      records: withFields,
+    });
+    expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
+    const { wrapper: other } = await mountApp({
+      path: '/projects/WEB?f.gone=o-high',
+      records: withFields,
+    });
+    expect(titles(other)).toEqual([]);
+  });
+});

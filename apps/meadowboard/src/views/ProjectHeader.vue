@@ -5,7 +5,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import type { Project } from '../workspace/index.ts';
 import { useFavorites } from './favorites.ts';
-import { SHARED_FILTERS } from './item-filters.ts';
+import { SHARED_FILTERS, isFieldParam } from './item-filters.ts';
 import NewItemButton from './NewItemButton.vue';
 import { LAYOUT_ICONS, useOpenView, viewLocation } from './saved-views.ts';
 
@@ -37,10 +37,9 @@ const sharedQuery = computed(() =>
   openView.value
     ? {}
     : Object.fromEntries(
-        SHARED_FILTERS.filter((name) => typeof route.query[name] === 'string').map((name) => [
-          name,
-          route.query[name],
-        ]),
+        [...SHARED_FILTERS, ...Object.keys(route.query).filter(isFieldParam)]
+          .filter((name) => typeof route.query[name] === 'string')
+          .map((name) => [name, route.query[name]]),
       ),
 );
 

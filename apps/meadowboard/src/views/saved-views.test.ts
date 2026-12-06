@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { Project, SavedView } from '../workspace/records.ts';
 import {
+  filterFromQuery,
   groupFromQuery,
   groupingFromQuery,
   hideFromColumns,
@@ -8,6 +9,7 @@ import {
   showFromProperties,
   lanesFromQuery,
   propertiesFromQuery,
+  queryFromFilter,
   tableColumnsFromQuery,
   viewLocation,
 } from './saved-views.ts';
@@ -185,5 +187,57 @@ describe('board card properties in saved views', () => {
       show: 'key,estimate',
       view: 'v1',
     });
+  });
+});
+
+describe('custom field filters in saved views', () => {
+  const types = new Map([
+    ['severity', 'select'],
+    ['tags', 'multi_select'],
+    ['owner', 'actor'],
+    ['urgent', 'checkbox'],
+  ]);
+
+  it('saves each field filter with the operator its type needs', () => {
+    expect(
+      filterFromQuery(
+        {
+          'f.severity': 'o1,none',
+          'f.tags': 'o2,o3',
+          'f.owner': 'a1',
+          'f.urgent': 'true',
+          'f.unknown': 'x',
+        },
+        types,
+      ).all,
+    ).toEqual([
+      { field: 'field:owner', op: 'in', value: ['a1'] },
+      { field: 'field:severity', op: 'in', value: ['o1', null] },
+      { field: 'field:tags', op: 'has_any', value: ['o2', 'o3'] },
+      { field: 'field:unknown', op: 'in', value: ['x'] },
+      { field: 'field:urgent', op: 'eq', value: [true] },
+    ]);
+  });
+
+  it('leaves out a checkbox filter that allows both values', () => {
+    expect(filterFromQuery({ 'f.urgent': 'true,false' }, types).all).toEqual([]);
+  });
+
+  it('opens a saved field filter in the bar, and refuses ones the bar cannot show', () => {
+    expect(
+      queryFromFilter({
+        all: [
+          { field: 'field:severity', op: 'in', value: ['o1', null] },
+          { field: 'field:tags', op: 'has_any', value: ['o2'] },
+          { field: 'field:urgent', op: 'eq', value: [false] },
+        ],
+      }),
+    ).toEqual({ 'f.severity': 'o1,none', 'f.tags': 'o2', 'f.urgent': 'false' });
+    expect(queryFromFilter({ all: [{ field: 'field:budget', op: 'gt', value: [5] }] })).toBe(
+      undefined,
+    );
+    expect(queryFromFilter({ all: [{ field: 'field:owner', op: 'in', value: ['@me'] }] })).toBe(
+      undefined,
+    );
   });
 });
