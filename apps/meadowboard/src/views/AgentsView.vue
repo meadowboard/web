@@ -19,7 +19,7 @@ import { listMembers, type Member } from '../connection/members.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
-import WorkspaceNav from './WorkspaceNav.vue';
+import SettingsLayout from './SettingsLayout.vue';
 import AgentFields, { type AgentDraft } from './AgentFields.vue';
 
 const { t, list, locale } = useI18n();
@@ -332,230 +332,233 @@ async function setEnabled(agent: Agent, enabled: boolean) {
 </script>
 
 <template>
-  <WorkspaceNav v-if="account" />
-  <h1 tabindex="-1">{{ t('agents.heading') }}</h1>
-  <p class="intro">{{ t('agents.intro') }}</p>
+  <SettingsLayout :show-nav="Boolean(account)">
+    <h1 tabindex="-1">{{ t('agents.heading') }}</h1>
+    <p class="intro">{{ t('agents.intro') }}</p>
 
-  <p v-if="!account" class="hint">{{ t('agents.noServer') }}</p>
-  <template v-else>
-    <p v-if="loadFailed" class="problem">{{ t('agents.loadFailed') }}</p>
-    <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
+    <p v-if="!account" class="hint">{{ t('agents.noServer') }}</p>
+    <template v-else>
+      <p v-if="loadFailed" class="problem">{{ t('agents.loadFailed') }}</p>
+      <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
 
-    <section v-if="canRegister" :aria-labelledby="`${id}-register`">
-      <h2 :id="`${id}-register`">{{ t('agents.register') }}</h2>
-      <form class="register" novalidate @submit.prevent="register">
-        <AgentFields v-model="draft" :admin="isAdmin" :name-error="nameError" />
-        <div>
-          <MbButton type="submit" :busy="registering">{{ t('agents.register.submit') }}</MbButton>
-        </div>
-      </form>
-    </section>
-
-    <section v-if="agents" :aria-labelledby="`${id}-agents`">
-      <h2 :id="`${id}-agents`" ref="agentsHeading" tabindex="-1">
-        {{ t('agents.list', { count: agents.length }) }}
-      </h2>
-      <p v-if="agents.length === 0" class="hint">{{ t('agents.none') }}</p>
-      <ul v-else class="rows" :aria-labelledby="`${id}-agents`">
-        <li v-for="agent in sortedAgents" :key="agent.actor.id" class="row">
-          <div class="row-text">
-            <p class="row-title">
-              <span translate="no">{{ agent.actor.display_name }}</span>{{ ' '
-              }}<span v-if="agent.status === 'disabled'" class="badge">{{
-                t('agents.status.disabled')
-              }}</span>
-            </p>
-            <p v-if="agent.details.description" class="hint" translate="no">
-              {{ agent.details.description }}
-            </p>
-            <p class="hint">
-              {{
-                t('agents.detail', {
-                  owner: ownerName(agent.details.owner_actor_id) ?? t('agents.ownerUnknown'),
-                  autonomy: t(`agents.autonomy.${agent.details.autonomy_level}`),
-                })
-              }}
-            </p>
-            <p class="hint">
-              {{ t('agents.scopes.granted', { scopes: scopesText(agent.details.granted_scopes) }) }}
-            </p>
-            <template v-if="stats.get(agent.actor.id)">
-              <p class="hint">{{ activityText(stats.get(agent.actor.id)!) }}</p>
-              <p v-if="reviewText(stats.get(agent.actor.id)!)" class="hint">
-                {{ reviewText(stats.get(agent.actor.id)!) }}
-              </p>
-            </template>
-            <p v-if="agent.status === 'active' && agent.client_id === null" class="hint">
-              {{ t('agents.credentials.missing') }}
-            </p>
+      <section v-if="canRegister" :aria-labelledby="`${id}-register`">
+        <h2 :id="`${id}-register`">{{ t('agents.register') }}</h2>
+        <form class="register" novalidate @submit.prevent="register">
+          <AgentFields v-model="draft" :admin="isAdmin" :name-error="nameError" />
+          <div>
+            <MbButton type="submit" :busy="registering">{{ t('agents.register.submit') }}</MbButton>
           </div>
-          <div v-if="canManage(agent)" class="row-actions">
-            <MbButton
-              variant="secondary"
-              size="sm"
-              :aria-label="t('agents.editLabel', { name: agent.actor.display_name })"
-              @click="startEdit(agent)"
-              >{{ t('agents.edit') }}</MbButton
-            >
-            <template v-if="agent.status === 'active'">
+        </form>
+      </section>
+
+      <section v-if="agents" :aria-labelledby="`${id}-agents`">
+        <h2 :id="`${id}-agents`" ref="agentsHeading" tabindex="-1">
+          {{ t('agents.list', { count: agents.length }) }}
+        </h2>
+        <p v-if="agents.length === 0" class="hint">{{ t('agents.none') }}</p>
+        <ul v-else class="rows" :aria-labelledby="`${id}-agents`">
+          <li v-for="agent in sortedAgents" :key="agent.actor.id" class="row">
+            <div class="row-text">
+              <p class="row-title">
+                <span translate="no">{{ agent.actor.display_name }}</span>{{ ' '
+                }}<span v-if="agent.status === 'disabled'" class="badge">{{
+                  t('agents.status.disabled')
+                }}</span>
+              </p>
+              <p v-if="agent.details.description" class="hint" translate="no">
+                {{ agent.details.description }}
+              </p>
+              <p class="hint">
+                {{
+                  t('agents.detail', {
+                    owner: ownerName(agent.details.owner_actor_id) ?? t('agents.ownerUnknown'),
+                    autonomy: t(`agents.autonomy.${agent.details.autonomy_level}`),
+                  })
+                }}
+              </p>
+              <p class="hint">
+                {{
+                  t('agents.scopes.granted', { scopes: scopesText(agent.details.granted_scopes) })
+                }}
+              </p>
+              <template v-if="stats.get(agent.actor.id)">
+                <p class="hint">{{ activityText(stats.get(agent.actor.id)!) }}</p>
+                <p v-if="reviewText(stats.get(agent.actor.id)!)" class="hint">
+                  {{ reviewText(stats.get(agent.actor.id)!) }}
+                </p>
+              </template>
+              <p v-if="agent.status === 'active' && agent.client_id === null" class="hint">
+                {{ t('agents.credentials.missing') }}
+              </p>
+            </div>
+            <div v-if="canManage(agent)" class="row-actions">
               <MbButton
+                variant="secondary"
+                size="sm"
+                :aria-label="t('agents.editLabel', { name: agent.actor.display_name })"
+                @click="startEdit(agent)"
+                >{{ t('agents.edit') }}</MbButton
+              >
+              <template v-if="agent.status === 'active'">
+                <MbButton
+                  variant="secondary"
+                  size="sm"
+                  :busy="busy === agent.actor.id"
+                  :aria-label="
+                    t(
+                      agent.client_id === null
+                        ? 'agents.credentials.createLabel'
+                        : 'agents.credentials.replaceLabel',
+                      { name: agent.actor.display_name },
+                    )
+                  "
+                  @click="askCredentials(agent)"
+                  >{{
+                    t(
+                      agent.client_id === null
+                        ? 'agents.credentials.create'
+                        : 'agents.credentials.replace',
+                    )
+                  }}</MbButton
+                >
+                <MbButton
+                  variant="secondary"
+                  size="sm"
+                  :aria-label="t('agents.disableLabel', { name: agent.actor.display_name })"
+                  @click="disabling = agent"
+                  >{{ t('agents.disable') }}</MbButton
+                >
+              </template>
+              <MbButton
+                v-else
                 variant="secondary"
                 size="sm"
                 :busy="busy === agent.actor.id"
-                :aria-label="
-                  t(
-                    agent.client_id === null
-                      ? 'agents.credentials.createLabel'
-                      : 'agents.credentials.replaceLabel',
-                    { name: agent.actor.display_name },
-                  )
-                "
-                @click="askCredentials(agent)"
-                >{{
-                  t(
-                    agent.client_id === null
-                      ? 'agents.credentials.create'
-                      : 'agents.credentials.replace',
-                  )
-                }}</MbButton
+                :aria-label="t('agents.enableLabel', { name: agent.actor.display_name })"
+                @click="setEnabled(agent, true)"
+                >{{ t('agents.enable') }}</MbButton
               >
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <MbDialog
+        v-model:open="confirmingEdit"
+        :title="t('agents.edit.title', { name: editing?.actor.display_name ?? '' })"
+        :description="t('agents.edit.body')"
+        :close-label="t('agents.dialogClose')"
+      >
+        <AgentFields
+          v-if="editing"
+          v-model="editDraft"
+          :admin="isAdmin"
+          :name-error="editNameError"
+          :granted="{
+            autonomy: editing.details.autonomy_level,
+            scopes: editing.details.granted_scopes,
+          }"
+        />
+        <template #actions>
+          <MbButton variant="secondary" @click="editing = undefined">{{
+            t('agents.cancel')
+          }}</MbButton>
+          <MbButton variant="primary" :busy="busy !== undefined" @click="save">{{
+            t('agents.edit.save')
+          }}</MbButton>
+        </template>
+      </MbDialog>
+
+      <MbDialog
+        v-model:open="showing"
+        :title="t('agents.credentials.title', { name: shown?.name ?? '' })"
+        :description="t('agents.credentials.body')"
+        :close-label="t('agents.credentials.close')"
+      >
+        <dl v-if="shown" class="credentials">
+          <div>
+            <dt>{{ t('agents.credentials.clientId') }}</dt>
+            <dd>
+              <code translate="no">{{ shown.credentials.client_id }}</code>
               <MbButton
-                variant="secondary"
+                variant="quiet"
                 size="sm"
-                :aria-label="t('agents.disableLabel', { name: agent.actor.display_name })"
-                @click="disabling = agent"
-                >{{ t('agents.disable') }}</MbButton
+                :aria-label="t('agents.credentials.copyId')"
+                @click="copy(shown.credentials.client_id, t('agents.credentials.clientId'))"
+                >{{ t('agents.credentials.copy') }}</MbButton
               >
-            </template>
-            <MbButton
-              v-else
-              variant="secondary"
-              size="sm"
-              :busy="busy === agent.actor.id"
-              :aria-label="t('agents.enableLabel', { name: agent.actor.display_name })"
-              @click="setEnabled(agent, true)"
-              >{{ t('agents.enable') }}</MbButton
-            >
+            </dd>
           </div>
-        </li>
-      </ul>
-    </section>
+          <div>
+            <dt>{{ t('agents.credentials.secret') }}</dt>
+            <dd>
+              <code translate="no">{{ shown.credentials.client_secret }}</code>
+              <MbButton
+                variant="quiet"
+                size="sm"
+                :aria-label="t('agents.credentials.copySecret')"
+                @click="copy(shown.credentials.client_secret, t('agents.credentials.secret'))"
+                >{{ t('agents.credentials.copy') }}</MbButton
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t('agents.credentials.endpoint') }}</dt>
+            <dd>
+              <code translate="no">{{ tokenEndpoint() }}</code>
+            </dd>
+          </div>
+        </dl>
+        <template #actions>
+          <MbButton variant="primary" autofocus @click="shown = undefined">{{
+            t('agents.credentials.done')
+          }}</MbButton>
+        </template>
+      </MbDialog>
 
-    <MbDialog
-      v-model:open="confirmingEdit"
-      :title="t('agents.edit.title', { name: editing?.actor.display_name ?? '' })"
-      :description="t('agents.edit.body')"
-      :close-label="t('agents.dialogClose')"
-    >
-      <AgentFields
-        v-if="editing"
-        v-model="editDraft"
-        :admin="isAdmin"
-        :name-error="editNameError"
-        :granted="{
-          autonomy: editing.details.autonomy_level,
-          scopes: editing.details.granted_scopes,
-        }"
-      />
-      <template #actions>
-        <MbButton variant="secondary" @click="editing = undefined">{{
-          t('agents.cancel')
-        }}</MbButton>
-        <MbButton variant="primary" :busy="busy !== undefined" @click="save">{{
-          t('agents.edit.save')
-        }}</MbButton>
-      </template>
-    </MbDialog>
+      <MbDialog
+        v-model:open="confirmingReplace"
+        :title="t('agents.replaceTitle', { name: replacing?.actor.display_name ?? '' })"
+        :description="t('agents.replaceBody')"
+        :close-label="t('agents.dialogClose')"
+      >
+        <label class="choice">
+          <input v-model="revokeTokens" type="checkbox" />
+          <span class="choice-name">{{ t('agents.replaceRevoke') }}</span>
+        </label>
+        <template #actions>
+          <MbButton variant="secondary" autofocus @click="replacing = undefined">{{
+            t('agents.cancel')
+          }}</MbButton>
+          <MbButton
+            variant="primary"
+            :busy="busy !== undefined"
+            @click="replacing && issue(replacing, revokeTokens)"
+            >{{ t('agents.replaceConfirm') }}</MbButton
+          >
+        </template>
+      </MbDialog>
 
-    <MbDialog
-      v-model:open="showing"
-      :title="t('agents.credentials.title', { name: shown?.name ?? '' })"
-      :description="t('agents.credentials.body')"
-      :close-label="t('agents.credentials.close')"
-    >
-      <dl v-if="shown" class="credentials">
-        <div>
-          <dt>{{ t('agents.credentials.clientId') }}</dt>
-          <dd>
-            <code translate="no">{{ shown.credentials.client_id }}</code>
-            <MbButton
-              variant="quiet"
-              size="sm"
-              :aria-label="t('agents.credentials.copyId')"
-              @click="copy(shown.credentials.client_id, t('agents.credentials.clientId'))"
-              >{{ t('agents.credentials.copy') }}</MbButton
-            >
-          </dd>
-        </div>
-        <div>
-          <dt>{{ t('agents.credentials.secret') }}</dt>
-          <dd>
-            <code translate="no">{{ shown.credentials.client_secret }}</code>
-            <MbButton
-              variant="quiet"
-              size="sm"
-              :aria-label="t('agents.credentials.copySecret')"
-              @click="copy(shown.credentials.client_secret, t('agents.credentials.secret'))"
-              >{{ t('agents.credentials.copy') }}</MbButton
-            >
-          </dd>
-        </div>
-        <div>
-          <dt>{{ t('agents.credentials.endpoint') }}</dt>
-          <dd>
-            <code translate="no">{{ tokenEndpoint() }}</code>
-          </dd>
-        </div>
-      </dl>
-      <template #actions>
-        <MbButton variant="primary" autofocus @click="shown = undefined">{{
-          t('agents.credentials.done')
-        }}</MbButton>
-      </template>
-    </MbDialog>
-
-    <MbDialog
-      v-model:open="confirmingReplace"
-      :title="t('agents.replaceTitle', { name: replacing?.actor.display_name ?? '' })"
-      :description="t('agents.replaceBody')"
-      :close-label="t('agents.dialogClose')"
-    >
-      <label class="choice">
-        <input v-model="revokeTokens" type="checkbox" />
-        <span class="choice-name">{{ t('agents.replaceRevoke') }}</span>
-      </label>
-      <template #actions>
-        <MbButton variant="secondary" autofocus @click="replacing = undefined">{{
-          t('agents.cancel')
-        }}</MbButton>
-        <MbButton
-          variant="primary"
-          :busy="busy !== undefined"
-          @click="replacing && issue(replacing, revokeTokens)"
-          >{{ t('agents.replaceConfirm') }}</MbButton
-        >
-      </template>
-    </MbDialog>
-
-    <MbDialog
-      v-model:open="confirmingDisable"
-      :title="t('agents.disableTitle', { name: disabling?.actor.display_name ?? '' })"
-      :description="t('agents.disableBody')"
-      :close-label="t('agents.dialogClose')"
-    >
-      <template #actions>
-        <MbButton variant="secondary" autofocus @click="disabling = undefined">{{
-          t('agents.cancel')
-        }}</MbButton>
-        <MbButton
-          variant="danger"
-          :busy="busy !== undefined"
-          @click="disabling && setEnabled(disabling, false)"
-          >{{ t('agents.disableConfirm') }}</MbButton
-        >
-      </template>
-    </MbDialog>
-  </template>
+      <MbDialog
+        v-model:open="confirmingDisable"
+        :title="t('agents.disableTitle', { name: disabling?.actor.display_name ?? '' })"
+        :description="t('agents.disableBody')"
+        :close-label="t('agents.dialogClose')"
+      >
+        <template #actions>
+          <MbButton variant="secondary" autofocus @click="disabling = undefined">{{
+            t('agents.cancel')
+          }}</MbButton>
+          <MbButton
+            variant="danger"
+            :busy="busy !== undefined"
+            @click="disabling && setEnabled(disabling, false)"
+            >{{ t('agents.disableConfirm') }}</MbButton
+          >
+        </template>
+      </MbDialog>
+    </template>
+  </SettingsLayout>
 </template>
 
 <style scoped>

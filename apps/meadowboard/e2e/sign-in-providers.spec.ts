@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations, THEMES } from './fixtures.ts';
+import { expectNoAxeViolations, settingsNav, THEMES } from './fixtures.ts';
 
 // These tests fake the server with page.route, which a service worker's own requests bypass.
 test.use({ serviceWorkers: 'block' });
@@ -169,10 +169,7 @@ test('keyboard only: rename a provider keeping its secret, then remove it', asyn
 test('the workspace menu links to single sign-on', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/models');
-  await page
-    .getByRole('navigation', { name: 'Workspace' })
-    .getByRole('link', { name: 'Single sign-on' })
-    .click();
+  await (await settingsNav(page)).getByRole('link', { name: 'Single sign-on' }).click();
   await expect(page).toHaveURL(/\/sign-in-providers$/);
 });
 

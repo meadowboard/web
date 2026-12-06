@@ -21,7 +21,7 @@ import { listMembers } from '../connection/members.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
-import WorkspaceNav from './WorkspaceNav.vue';
+import SettingsLayout from './SettingsLayout.vue';
 
 const { t, d, list, locale } = useI18n();
 const id = useId();
@@ -365,322 +365,326 @@ async function uninstall() {
 </script>
 
 <template>
-  <WorkspaceNav v-if="account" />
-  <h1 tabindex="-1">{{ t('apps.heading') }}</h1>
-  <p class="intro">{{ t('apps.intro') }}</p>
+  <SettingsLayout :show-nav="Boolean(account)">
+    <h1 tabindex="-1">{{ t('apps.heading') }}</h1>
+    <p class="intro">{{ t('apps.intro') }}</p>
 
-  <p v-if="!account" class="hint">{{ t('apps.noServer') }}</p>
-  <template v-else>
-    <p v-if="loadFailed" class="problem">{{ t('apps.loadFailed') }}</p>
-    <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
+    <p v-if="!account" class="hint">{{ t('apps.noServer') }}</p>
+    <template v-else>
+      <p v-if="loadFailed" class="problem">{{ t('apps.loadFailed') }}</p>
+      <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
 
-    <section v-if="isAdmin" :aria-labelledby="`${id}-install`">
-      <h2 :id="`${id}-install`">{{ t('apps.install') }}</h2>
-      <form class="check" novalidate @submit.prevent="check">
-        <MbTextField
-          v-model="manifestUrl"
-          type="url"
-          :label="t('apps.install.url')"
-          :description="t('apps.install.urlHint')"
-          :error="urlError"
-          autocomplete="off"
-          required
-        />
-        <MbButton type="submit" variant="secondary" :busy="checking">{{
-          t('apps.install.check')
-        }}</MbButton>
-      </form>
-
-      <div v-if="preview" class="preview">
-        <h3 ref="previewHeading" tabindex="-1">
-          <span translate="no">{{ preview.manifest.id }}</span>
-        </h3>
-        <p class="hint">
-          {{
-            t('apps.install.publisher', {
-              publisher: preview.manifest.publisher.name,
-              version: preview.manifest.version,
-              license: preview.manifest.license,
-            })
-          }}
-        </p>
-        <p v-if="preview.manifest.webhook" class="hint">
-          {{ t('apps.install.webhook', { host: host(preview.manifest.webhook.url) }) }}
-        </p>
-        <p v-if="preview.installed_app_id" class="hint">{{ t('apps.install.already') }}</p>
-        <form v-else class="grant" novalidate @submit.prevent="install">
-          <fieldset>
-            <legend>{{ t('apps.install.grant') }}</legend>
-            <p :id="`${id}-grant-hint`" class="hint">{{ t('apps.install.grantHint') }}</p>
-            <p v-if="preview.manifest.scopes.length === 0" class="hint">
-              {{ t('apps.install.noScopes') }}
-            </p>
-            <label v-for="scope in preview.manifest.scopes" :key="scope" class="choice">
-              <input
-                type="checkbox"
-                :value="scope"
-                :checked="grant.includes(scope)"
-                :aria-describedby="`${id}-grant-hint`"
-                @change="setGrant(scope, ($event.target as HTMLInputElement).checked)"
-              />
-              <span>{{ scopeLabel(scope) }}</span>
-            </label>
-          </fieldset>
-          <div class="buttons">
-            <MbButton type="submit" :busy="installing">{{ t('apps.install.submit') }}</MbButton>
-            <MbButton variant="secondary" @click="cancelInstall">{{ t('apps.cancel') }}</MbButton>
-          </div>
+      <section v-if="isAdmin" :aria-labelledby="`${id}-install`">
+        <h2 :id="`${id}-install`">{{ t('apps.install') }}</h2>
+        <form class="check" novalidate @submit.prevent="check">
+          <MbTextField
+            v-model="manifestUrl"
+            type="url"
+            :label="t('apps.install.url')"
+            :description="t('apps.install.urlHint')"
+            :error="urlError"
+            autocomplete="off"
+            required
+          />
+          <MbButton type="submit" variant="secondary" :busy="checking">{{
+            t('apps.install.check')
+          }}</MbButton>
         </form>
-      </div>
-    </section>
 
-    <section v-if="apps" :aria-labelledby="`${id}-apps`">
-      <h2 :id="`${id}-apps`" ref="appsHeading" tabindex="-1">
-        {{ t('apps.list', { count: apps.length }) }}
-      </h2>
-      <p v-if="apps.length === 0" class="hint">{{ t('apps.none') }}</p>
-      <ul v-else class="rows" :aria-labelledby="`${id}-apps`">
-        <li v-for="app in sortedApps" :key="app.id" class="row">
-          <div class="row-text">
-            <p class="row-title" translate="no">{{ appName(app) }}</p>
-            <p v-if="appName(app) !== app.manifest_id" class="hint" translate="no">
-              {{ app.manifest_id }}
-            </p>
-            <p class="hint">
-              {{ t('apps.detail', { version: app.version, date: date(app.installed_at) }) }}
-            </p>
-            <p class="hint">
-              {{ t('apps.scopes.granted', { scopes: scopesText(app.granted_scopes) }) }}
-            </p>
-            <template v-if="app.webhook">
+        <div v-if="preview" class="preview">
+          <h3 ref="previewHeading" tabindex="-1">
+            <span translate="no">{{ preview.manifest.id }}</span>
+          </h3>
+          <p class="hint">
+            {{
+              t('apps.install.publisher', {
+                publisher: preview.manifest.publisher.name,
+                version: preview.manifest.version,
+                license: preview.manifest.license,
+              })
+            }}
+          </p>
+          <p v-if="preview.manifest.webhook" class="hint">
+            {{ t('apps.install.webhook', { host: host(preview.manifest.webhook.url) }) }}
+          </p>
+          <p v-if="preview.installed_app_id" class="hint">{{ t('apps.install.already') }}</p>
+          <form v-else class="grant" novalidate @submit.prevent="install">
+            <fieldset>
+              <legend>{{ t('apps.install.grant') }}</legend>
+              <p :id="`${id}-grant-hint`" class="hint">{{ t('apps.install.grantHint') }}</p>
+              <p v-if="preview.manifest.scopes.length === 0" class="hint">
+                {{ t('apps.install.noScopes') }}
+              </p>
+              <label v-for="scope in preview.manifest.scopes" :key="scope" class="choice">
+                <input
+                  type="checkbox"
+                  :value="scope"
+                  :checked="grant.includes(scope)"
+                  :aria-describedby="`${id}-grant-hint`"
+                  @change="setGrant(scope, ($event.target as HTMLInputElement).checked)"
+                />
+                <span>{{ scopeLabel(scope) }}</span>
+              </label>
+            </fieldset>
+            <div class="buttons">
+              <MbButton type="submit" :busy="installing">{{ t('apps.install.submit') }}</MbButton>
+              <MbButton variant="secondary" @click="cancelInstall">{{ t('apps.cancel') }}</MbButton>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section v-if="apps" :aria-labelledby="`${id}-apps`">
+        <h2 :id="`${id}-apps`" ref="appsHeading" tabindex="-1">
+          {{ t('apps.list', { count: apps.length }) }}
+        </h2>
+        <p v-if="apps.length === 0" class="hint">{{ t('apps.none') }}</p>
+        <ul v-else class="rows" :aria-labelledby="`${id}-apps`">
+          <li v-for="app in sortedApps" :key="app.id" class="row">
+            <div class="row-text">
+              <p class="row-title" translate="no">{{ appName(app) }}</p>
+              <p v-if="appName(app) !== app.manifest_id" class="hint" translate="no">
+                {{ app.manifest_id }}
+              </p>
               <p class="hint">
+                {{ t('apps.detail', { version: app.version, date: date(app.installed_at) }) }}
+              </p>
+              <p class="hint">
+                {{ t('apps.scopes.granted', { scopes: scopesText(app.granted_scopes) }) }}
+              </p>
+              <template v-if="app.webhook">
+                <p class="hint">
+                  {{
+                    t(app.webhook.enabled ? 'apps.webhook.sends' : 'apps.webhook.paused', {
+                      host: host(app.webhook.url),
+                    })
+                  }}
+                </p>
+                <p v-if="isAdmin" class="webhook-actions">
+                  <MbButton
+                    v-if="!app.webhook.enabled"
+                    variant="secondary"
+                    size="sm"
+                    :busy="busy === `${app.id}-webhook`"
+                    :aria-label="t('apps.webhook.resumeLabel', { name: appName(app) })"
+                    @click="resumeWebhook(app)"
+                    >{{ t('apps.webhook.resume') }}</MbButton
+                  >
+                  <MbButton
+                    variant="quiet"
+                    size="sm"
+                    :data-rotate="app.id"
+                    :aria-label="t('apps.webhook.rotateLabel', { name: appName(app) })"
+                    @click="startRotate(app)"
+                    >{{ t('apps.webhook.rotate') }}</MbButton
+                  >
+                </p>
+              </template>
+              <p v-if="app.available_update" class="notice">
                 {{
-                  t(app.webhook.enabled ? 'apps.webhook.sends' : 'apps.webhook.paused', {
-                    host: host(app.webhook.url),
+                  t('apps.update.available', {
+                    version: app.available_update.version,
+                    scopes: scopesText(app.available_update.added_scopes),
                   })
                 }}
               </p>
-              <p v-if="isAdmin" class="webhook-actions">
-                <MbButton
-                  v-if="!app.webhook.enabled"
-                  variant="secondary"
-                  size="sm"
-                  :busy="busy === `${app.id}-webhook`"
-                  :aria-label="t('apps.webhook.resumeLabel', { name: appName(app) })"
-                  @click="resumeWebhook(app)"
-                  >{{ t('apps.webhook.resume') }}</MbButton
-                >
-                <MbButton
-                  variant="quiet"
-                  size="sm"
-                  :data-rotate="app.id"
-                  :aria-label="t('apps.webhook.rotateLabel', { name: appName(app) })"
-                  @click="startRotate(app)"
-                  >{{ t('apps.webhook.rotate') }}</MbButton
-                >
+              <p v-if="app.manifest_problem" class="notice">
+                {{ manifestProblem(app.manifest_problem) }}
               </p>
-            </template>
-            <p v-if="app.available_update" class="notice">
-              {{
-                t('apps.update.available', {
-                  version: app.available_update.version,
-                  scopes: scopesText(app.available_update.added_scopes),
-                })
-              }}
-            </p>
-            <p v-if="app.manifest_problem" class="notice">
-              {{ manifestProblem(app.manifest_problem) }}
-            </p>
-          </div>
-          <div v-if="isAdmin" class="row-actions">
-            <MbButton
-              v-if="app.available_update"
-              variant="primary"
-              size="sm"
-              :busy="busy === app.id"
-              :aria-label="
-                t('apps.update.applyLabel', {
-                  name: appName(app),
-                  version: app.available_update.version,
-                })
-              "
-              @click="applyUpdate(app)"
-              >{{ t('apps.update.apply') }}</MbButton
-            >
-            <MbButton
-              v-else
-              variant="secondary"
-              size="sm"
-              :busy="busy === app.id"
-              :aria-label="t('apps.update.checkLabel', { name: appName(app) })"
-              @click="checkUpdate(app)"
-              >{{ t('apps.update.check') }}</MbButton
-            >
-            <MbButton
-              variant="secondary"
-              size="sm"
-              :busy="busy === app.id && !changing"
-              :aria-label="t('apps.access.changeLabel', { name: appName(app) })"
-              @click="startAccess(app)"
-              >{{ t('apps.access.change') }}</MbButton
-            >
-            <MbButton
-              variant="secondary"
-              size="sm"
-              :aria-label="t('apps.uninstallLabel', { name: appName(app) })"
-              @click="removing = app"
-              >{{ t('apps.uninstall') }}</MbButton
-            >
-          </div>
-        </li>
-      </ul>
-    </section>
+            </div>
+            <div v-if="isAdmin" class="row-actions">
+              <MbButton
+                v-if="app.available_update"
+                variant="primary"
+                size="sm"
+                :busy="busy === app.id"
+                :aria-label="
+                  t('apps.update.applyLabel', {
+                    name: appName(app),
+                    version: app.available_update.version,
+                  })
+                "
+                @click="applyUpdate(app)"
+                >{{ t('apps.update.apply') }}</MbButton
+              >
+              <MbButton
+                v-else
+                variant="secondary"
+                size="sm"
+                :busy="busy === app.id"
+                :aria-label="t('apps.update.checkLabel', { name: appName(app) })"
+                @click="checkUpdate(app)"
+                >{{ t('apps.update.check') }}</MbButton
+              >
+              <MbButton
+                variant="secondary"
+                size="sm"
+                :busy="busy === app.id && !changing"
+                :aria-label="t('apps.access.changeLabel', { name: appName(app) })"
+                @click="startAccess(app)"
+                >{{ t('apps.access.change') }}</MbButton
+              >
+              <MbButton
+                variant="secondary"
+                size="sm"
+                :aria-label="t('apps.uninstallLabel', { name: appName(app) })"
+                @click="removing = app"
+                >{{ t('apps.uninstall') }}</MbButton
+              >
+            </div>
+          </li>
+        </ul>
+      </section>
 
-    <MbDialog
-      v-model:open="showing"
-      :title="t('apps.secrets.title', { name: shown?.name ?? '' })"
-      :description="t('apps.secrets.body')"
-      :close-label="t('apps.dialogClose')"
-    >
-      <dl v-if="shown" class="secrets">
-        <div>
-          <dt>{{ t('apps.secrets.clientId') }}</dt>
-          <dd>
-            <code translate="no">{{ shown.installation.oauth_client.client_id }}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>{{ t('apps.secrets.clientSecret') }}</dt>
-          <dd>
-            <code translate="no">{{ shown.installation.oauth_client.client_secret }}</code>
-            <MbButton
-              variant="quiet"
-              size="sm"
-              :aria-label="t('apps.secrets.copyClientSecret')"
-              @click="
-                copy(shown.installation.oauth_client.client_secret, t('apps.secrets.clientSecret'))
-              "
-              >{{ t('apps.secrets.copy') }}</MbButton
-            >
-          </dd>
-        </div>
-        <div>
-          <dt>{{ t('apps.secrets.signing') }}</dt>
-          <dd>
-            <code translate="no">{{ shown.installation.webhook_secret.secret }}</code>
-            <MbButton
-              variant="quiet"
-              size="sm"
-              :aria-label="t('apps.secrets.copySigning')"
-              @click="copy(shown.installation.webhook_secret.secret, t('apps.secrets.signing'))"
-              >{{ t('apps.secrets.copy') }}</MbButton
-            >
-          </dd>
-        </div>
-      </dl>
-      <template #actions>
-        <MbButton variant="primary" autofocus @click="closeSecrets">{{
-          t('apps.secrets.done')
-        }}</MbButton>
-      </template>
-    </MbDialog>
+      <MbDialog
+        v-model:open="showing"
+        :title="t('apps.secrets.title', { name: shown?.name ?? '' })"
+        :description="t('apps.secrets.body')"
+        :close-label="t('apps.dialogClose')"
+      >
+        <dl v-if="shown" class="secrets">
+          <div>
+            <dt>{{ t('apps.secrets.clientId') }}</dt>
+            <dd>
+              <code translate="no">{{ shown.installation.oauth_client.client_id }}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t('apps.secrets.clientSecret') }}</dt>
+            <dd>
+              <code translate="no">{{ shown.installation.oauth_client.client_secret }}</code>
+              <MbButton
+                variant="quiet"
+                size="sm"
+                :aria-label="t('apps.secrets.copyClientSecret')"
+                @click="
+                  copy(
+                    shown.installation.oauth_client.client_secret,
+                    t('apps.secrets.clientSecret'),
+                  )
+                "
+                >{{ t('apps.secrets.copy') }}</MbButton
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t('apps.secrets.signing') }}</dt>
+            <dd>
+              <code translate="no">{{ shown.installation.webhook_secret.secret }}</code>
+              <MbButton
+                variant="quiet"
+                size="sm"
+                :aria-label="t('apps.secrets.copySigning')"
+                @click="copy(shown.installation.webhook_secret.secret, t('apps.secrets.signing'))"
+                >{{ t('apps.secrets.copy') }}</MbButton
+              >
+            </dd>
+          </div>
+        </dl>
+        <template #actions>
+          <MbButton variant="primary" autofocus @click="closeSecrets">{{
+            t('apps.secrets.done')
+          }}</MbButton>
+        </template>
+      </MbDialog>
 
-    <MbDialog
-      v-model:open="confirmingAccess"
-      :title="t('apps.access.title', { name: changing ? appName(changing.app) : '' })"
-      :description="t('apps.access.body')"
-      :close-label="t('apps.dialogClose')"
-    >
-      <fieldset v-if="changing">
-        <legend>{{ t('apps.install.grant') }}</legend>
-        <p v-if="changing.requested.length === 0" class="hint">
-          {{ t('apps.install.noScopes') }}
-        </p>
-        <label v-for="scope in changing.requested" :key="scope" class="choice">
-          <input
-            type="checkbox"
-            :value="scope"
-            :checked="access.includes(scope)"
-            @change="setAccess(scope, ($event.target as HTMLInputElement).checked)"
-          />
-          <span>{{ scopeLabel(scope) }}</span>
+      <MbDialog
+        v-model:open="confirmingAccess"
+        :title="t('apps.access.title', { name: changing ? appName(changing.app) : '' })"
+        :description="t('apps.access.body')"
+        :close-label="t('apps.dialogClose')"
+      >
+        <fieldset v-if="changing">
+          <legend>{{ t('apps.install.grant') }}</legend>
+          <p v-if="changing.requested.length === 0" class="hint">
+            {{ t('apps.install.noScopes') }}
+          </p>
+          <label v-for="scope in changing.requested" :key="scope" class="choice">
+            <input
+              type="checkbox"
+              :value="scope"
+              :checked="access.includes(scope)"
+              @change="setAccess(scope, ($event.target as HTMLInputElement).checked)"
+            />
+            <span>{{ scopeLabel(scope) }}</span>
+          </label>
+        </fieldset>
+        <template #actions>
+          <MbButton variant="secondary" @click="changing = undefined">{{
+            t('apps.cancel')
+          }}</MbButton>
+          <MbButton variant="primary" :busy="busy !== undefined" @click="saveAccess">{{
+            t('apps.access.save')
+          }}</MbButton>
+        </template>
+      </MbDialog>
+
+      <MbDialog
+        v-model:open="confirmingRotate"
+        :title="t('apps.webhook.rotateTitle', { name: rotating ? appName(rotating) : '' })"
+        :description="t('apps.webhook.rotateBody')"
+        :close-label="t('apps.dialogClose')"
+      >
+        <label class="choice">
+          <input v-model="revokeOld" type="checkbox" />
+          <span>{{ t('apps.webhook.revokeOld') }}</span>
         </label>
-      </fieldset>
-      <template #actions>
-        <MbButton variant="secondary" @click="changing = undefined">{{
-          t('apps.cancel')
-        }}</MbButton>
-        <MbButton variant="primary" :busy="busy !== undefined" @click="saveAccess">{{
-          t('apps.access.save')
-        }}</MbButton>
-      </template>
-    </MbDialog>
+        <template #actions>
+          <MbButton variant="secondary" autofocus @click="rotating = undefined">{{
+            t('apps.cancel')
+          }}</MbButton>
+          <MbButton variant="primary" :busy="busy !== undefined" @click="rotate">{{
+            t('apps.webhook.rotateConfirm')
+          }}</MbButton>
+        </template>
+      </MbDialog>
 
-    <MbDialog
-      v-model:open="confirmingRotate"
-      :title="t('apps.webhook.rotateTitle', { name: rotating ? appName(rotating) : '' })"
-      :description="t('apps.webhook.rotateBody')"
-      :close-label="t('apps.dialogClose')"
-    >
-      <label class="choice">
-        <input v-model="revokeOld" type="checkbox" />
-        <span>{{ t('apps.webhook.revokeOld') }}</span>
-      </label>
-      <template #actions>
-        <MbButton variant="secondary" autofocus @click="rotating = undefined">{{
-          t('apps.cancel')
-        }}</MbButton>
-        <MbButton variant="primary" :busy="busy !== undefined" @click="rotate">{{
-          t('apps.webhook.rotateConfirm')
-        }}</MbButton>
-      </template>
-    </MbDialog>
+      <MbDialog
+        v-model:open="showingRotated"
+        :title="t('apps.webhook.newTitle', { name: rotated ? appName(rotated.app) : '' })"
+        :description="t('apps.secrets.body')"
+        :close-label="t('apps.dialogClose')"
+      >
+        <dl v-if="rotated" class="secrets">
+          <div>
+            <dt>{{ t('apps.secrets.signing') }}</dt>
+            <dd>
+              <code translate="no">{{ rotated.secret.secret }}</code>
+              <MbButton
+                variant="quiet"
+                size="sm"
+                :aria-label="t('apps.secrets.copySigning')"
+                @click="copy(rotated.secret.secret, t('apps.secrets.signing'))"
+                >{{ t('apps.secrets.copy') }}</MbButton
+              >
+            </dd>
+          </div>
+        </dl>
+        <p class="hint">{{ rotatedNote }}</p>
+        <template #actions>
+          <MbButton variant="primary" autofocus @click="closeRotated">{{
+            t('apps.secrets.done')
+          }}</MbButton>
+        </template>
+      </MbDialog>
 
-    <MbDialog
-      v-model:open="showingRotated"
-      :title="t('apps.webhook.newTitle', { name: rotated ? appName(rotated.app) : '' })"
-      :description="t('apps.secrets.body')"
-      :close-label="t('apps.dialogClose')"
-    >
-      <dl v-if="rotated" class="secrets">
-        <div>
-          <dt>{{ t('apps.secrets.signing') }}</dt>
-          <dd>
-            <code translate="no">{{ rotated.secret.secret }}</code>
-            <MbButton
-              variant="quiet"
-              size="sm"
-              :aria-label="t('apps.secrets.copySigning')"
-              @click="copy(rotated.secret.secret, t('apps.secrets.signing'))"
-              >{{ t('apps.secrets.copy') }}</MbButton
-            >
-          </dd>
-        </div>
-      </dl>
-      <p class="hint">{{ rotatedNote }}</p>
-      <template #actions>
-        <MbButton variant="primary" autofocus @click="closeRotated">{{
-          t('apps.secrets.done')
-        }}</MbButton>
-      </template>
-    </MbDialog>
-
-    <MbDialog
-      v-model:open="confirmingRemove"
-      :title="t('apps.uninstallTitle', { name: removing ? appName(removing) : '' })"
-      :description="t('apps.uninstallBody')"
-      :close-label="t('apps.dialogClose')"
-    >
-      <template #actions>
-        <MbButton variant="secondary" autofocus @click="removing = undefined">{{
-          t('apps.cancel')
-        }}</MbButton>
-        <MbButton variant="danger" :busy="busy !== undefined" @click="uninstall">{{
-          t('apps.uninstallConfirm')
-        }}</MbButton>
-      </template>
-    </MbDialog>
-  </template>
+      <MbDialog
+        v-model:open="confirmingRemove"
+        :title="t('apps.uninstallTitle', { name: removing ? appName(removing) : '' })"
+        :description="t('apps.uninstallBody')"
+        :close-label="t('apps.dialogClose')"
+      >
+        <template #actions>
+          <MbButton variant="secondary" autofocus @click="removing = undefined">{{
+            t('apps.cancel')
+          }}</MbButton>
+          <MbButton variant="danger" :busy="busy !== undefined" @click="uninstall">{{
+            t('apps.uninstallConfirm')
+          }}</MbButton>
+        </template>
+      </MbDialog>
+    </template>
+  </SettingsLayout>
 </template>
 
 <style scoped>

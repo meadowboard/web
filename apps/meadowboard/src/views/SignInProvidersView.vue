@@ -13,7 +13,7 @@ import {
 } from '../connection/sso.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import WorkspaceNav from './WorkspaceNav.vue';
+import SettingsLayout from './SettingsLayout.vue';
 
 const { t, d } = useI18n();
 const id = useId();
@@ -194,173 +194,174 @@ async function remove() {
 </script>
 
 <template>
-  <WorkspaceNav v-if="account" />
-  <h1 tabindex="-1">{{ t('sso.heading') }}</h1>
-  <p class="intro">{{ t('sso.intro') }}</p>
+  <SettingsLayout :show-nav="Boolean(account)">
+    <h1 tabindex="-1">{{ t('sso.heading') }}</h1>
+    <p class="intro">{{ t('sso.intro') }}</p>
 
-  <p v-if="!account" class="hint">{{ t('sso.noServer') }}</p>
-  <p v-else-if="loadProblem === 'forbidden'" class="hint">{{ t('sso.forbidden') }}</p>
-  <p v-else-if="loadProblem" class="problem">{{ t('sso.loadFailed') }}</p>
-  <template v-else-if="list">
-    <p v-if="problem && !editing && !confirmingRemove" class="problem" role="alert">
-      {{ problem }}
-    </p>
+    <p v-if="!account" class="hint">{{ t('sso.noServer') }}</p>
+    <p v-else-if="loadProblem === 'forbidden'" class="hint">{{ t('sso.forbidden') }}</p>
+    <p v-else-if="loadProblem" class="problem">{{ t('sso.loadFailed') }}</p>
+    <template v-else-if="list">
+      <p v-if="problem && !editing && !confirmingRemove" class="problem" role="alert">
+        {{ problem }}
+      </p>
 
-    <section :aria-labelledby="`${id}-redirect`">
-      <h2 :id="`${id}-redirect`">{{ t('sso.redirect.heading') }}</h2>
-      <p class="hint">{{ t('sso.redirect.hint') }}</p>
-      <div class="redirect">
-        <code translate="no">{{ list.redirect_uri }}</code>
-        <MbButton
-          variant="secondary"
-          size="sm"
-          :aria-label="t('sso.redirect.copyLabel')"
-          @click="copyRedirect"
-          >{{ t('sso.redirect.copy') }}</MbButton
-        >
-      </div>
-    </section>
+      <section :aria-labelledby="`${id}-redirect`">
+        <h2 :id="`${id}-redirect`">{{ t('sso.redirect.heading') }}</h2>
+        <p class="hint">{{ t('sso.redirect.hint') }}</p>
+        <div class="redirect">
+          <code translate="no">{{ list.redirect_uri }}</code>
+          <MbButton
+            variant="secondary"
+            size="sm"
+            :aria-label="t('sso.redirect.copyLabel')"
+            @click="copyRedirect"
+            >{{ t('sso.redirect.copy') }}</MbButton
+          >
+        </div>
+      </section>
 
-    <section :aria-labelledby="`${id}-own`">
-      <h2 :id="`${id}-own`" ref="listHeading" tabindex="-1">{{ t('sso.own.heading') }}</h2>
-      <p v-if="workspaceProviders.length === 0">{{ t('sso.own.none') }}</p>
-      <ul v-else class="providers">
-        <li v-for="provider in workspaceProviders" :key="provider.id">
-          <article :aria-labelledby="`${id}-${provider.id}`">
-            <h3
-              :id="`${id}-${provider.id}`"
-              :ref="(el) => el && (headings[provider.id] = el as HTMLElement)"
-              tabindex="-1"
-              translate="no"
-            >
-              {{ provider.name }}
-            </h3>
-            <dl class="facts">
-              <div>
-                <dt>{{ t('sso.form.issuer') }}</dt>
-                <dd translate="no">{{ provider.issuer }}</dd>
-              </div>
-              <div>
-                <dt>{{ t('sso.form.clientId') }}</dt>
-                <dd translate="no">{{ provider.client_id }}</dd>
-              </div>
-              <div>
-                <dt>{{ t('sso.form.clientSecret') }}</dt>
-                <dd>
-                  {{ t(provider.has_client_secret ? 'sso.secret.stored' : 'sso.secret.none') }}
-                </dd>
-              </div>
-            </dl>
-            <p class="hint">{{ t('sso.updated', { date: date(provider.updated_at) }) }}</p>
-            <div class="buttons">
-              <MbButton
-                variant="secondary"
-                size="sm"
-                :aria-label="t('sso.changeLabel', { name: provider.name })"
-                @click="edit(provider)"
-                >{{ t('sso.change') }}</MbButton
+      <section :aria-labelledby="`${id}-own`">
+        <h2 :id="`${id}-own`" ref="listHeading" tabindex="-1">{{ t('sso.own.heading') }}</h2>
+        <p v-if="workspaceProviders.length === 0">{{ t('sso.own.none') }}</p>
+        <ul v-else class="providers">
+          <li v-for="provider in workspaceProviders" :key="provider.id">
+            <article :aria-labelledby="`${id}-${provider.id}`">
+              <h3
+                :id="`${id}-${provider.id}`"
+                :ref="(el) => el && (headings[provider.id] = el as HTMLElement)"
+                tabindex="-1"
+                translate="no"
               >
-              <MbButton
-                variant="secondary"
-                size="sm"
-                :aria-label="t('sso.removeLabel', { name: provider.name })"
-                @click="removing = provider"
-                >{{ t('sso.remove') }}</MbButton
-              >
-            </div>
-          </article>
-        </li>
-      </ul>
-      <MbButton variant="secondary" size="sm" @click="add">{{ t('sso.add') }}</MbButton>
-    </section>
+                {{ provider.name }}
+              </h3>
+              <dl class="facts">
+                <div>
+                  <dt>{{ t('sso.form.issuer') }}</dt>
+                  <dd translate="no">{{ provider.issuer }}</dd>
+                </div>
+                <div>
+                  <dt>{{ t('sso.form.clientId') }}</dt>
+                  <dd translate="no">{{ provider.client_id }}</dd>
+                </div>
+                <div>
+                  <dt>{{ t('sso.form.clientSecret') }}</dt>
+                  <dd>
+                    {{ t(provider.has_client_secret ? 'sso.secret.stored' : 'sso.secret.none') }}
+                  </dd>
+                </div>
+              </dl>
+              <p class="hint">{{ t('sso.updated', { date: date(provider.updated_at) }) }}</p>
+              <div class="buttons">
+                <MbButton
+                  variant="secondary"
+                  size="sm"
+                  :aria-label="t('sso.changeLabel', { name: provider.name })"
+                  @click="edit(provider)"
+                  >{{ t('sso.change') }}</MbButton
+                >
+                <MbButton
+                  variant="secondary"
+                  size="sm"
+                  :aria-label="t('sso.removeLabel', { name: provider.name })"
+                  @click="removing = provider"
+                  >{{ t('sso.remove') }}</MbButton
+                >
+              </div>
+            </article>
+          </li>
+        </ul>
+        <MbButton variant="secondary" size="sm" @click="add">{{ t('sso.add') }}</MbButton>
+      </section>
 
-    <section v-if="serverProviders.length" :aria-labelledby="`${id}-server`">
-      <h2 :id="`${id}-server`">{{ t('sso.server.heading') }}</h2>
-      <p class="hint">{{ t('sso.server.hint') }}</p>
-      <ul class="plain">
-        <li v-for="provider in serverProviders" :key="provider.id">
-          <span translate="no">{{ provider.name }}</span>
-          <span class="issuer" translate="no">{{ provider.issuer }}</span>
-        </li>
-      </ul>
-    </section>
+      <section v-if="serverProviders.length" :aria-labelledby="`${id}-server`">
+        <h2 :id="`${id}-server`">{{ t('sso.server.heading') }}</h2>
+        <p class="hint">{{ t('sso.server.hint') }}</p>
+        <ul class="plain">
+          <li v-for="provider in serverProviders" :key="provider.id">
+            <span translate="no">{{ provider.name }}</span>
+            <span class="issuer" translate="no">{{ provider.issuer }}</span>
+          </li>
+        </ul>
+      </section>
 
-    <MbDialog
-      v-model:open="editing"
-      :title="t(draft?.provider ? 'sso.form.changeTitle' : 'sso.form.addTitle')"
-      :description="t('sso.form.body')"
-      :close-label="t('sso.close')"
-    >
-      <form v-if="draft" :id="`${id}-form`" class="form" novalidate @submit.prevent="save">
-        <!-- Shown in the dialog, because a modal dialog hides the page behind it. -->
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <MbTextField
-          v-model="draft.name"
-          :label="t('sso.form.name')"
-          :description="t('sso.form.nameHint')"
-          :error="errors.name"
-          autocomplete="off"
-          required
-        />
-        <MbTextField
-          v-model="draft.issuer"
-          type="url"
-          :label="t('sso.form.issuer')"
-          :description="t('sso.form.issuerHint')"
-          :error="errors.issuer"
-          autocomplete="off"
-          required
-        />
-        <MbTextField
-          v-model="draft.clientId"
-          :label="t('sso.form.clientId')"
-          :error="errors.clientId"
-          autocomplete="off"
-          required
-        />
-        <label class="choice">
-          <input v-model="draft.publicClient" type="checkbox" />
-          <span>{{ t('sso.form.publicClient') }}</span>
-        </label>
-        <MbTextField
-          v-if="!draft.publicClient"
-          v-model="draft.clientSecret"
-          type="password"
-          :label="t('sso.form.clientSecret')"
-          :description="
-            t(
-              keepsSecret
-                ? 'sso.form.secretKeep'
-                : draft.provider?.has_client_secret
-                  ? 'sso.form.secretIssuerChanged'
-                  : 'sso.form.secretHint',
-            )
-          "
-          autocomplete="off"
-        />
-      </form>
-      <template #actions>
-        <MbButton variant="secondary" @click="draft = undefined">{{ t('sso.cancel') }}</MbButton>
-        <MbButton type="submit" :form="`${id}-form`" :busy="busy">{{
-          t(busy ? 'sso.form.checking' : 'sso.form.save')
-        }}</MbButton>
-      </template>
-    </MbDialog>
+      <MbDialog
+        v-model:open="editing"
+        :title="t(draft?.provider ? 'sso.form.changeTitle' : 'sso.form.addTitle')"
+        :description="t('sso.form.body')"
+        :close-label="t('sso.close')"
+      >
+        <form v-if="draft" :id="`${id}-form`" class="form" novalidate @submit.prevent="save">
+          <!-- Shown in the dialog, because a modal dialog hides the page behind it. -->
+          <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
+          <MbTextField
+            v-model="draft.name"
+            :label="t('sso.form.name')"
+            :description="t('sso.form.nameHint')"
+            :error="errors.name"
+            autocomplete="off"
+            required
+          />
+          <MbTextField
+            v-model="draft.issuer"
+            type="url"
+            :label="t('sso.form.issuer')"
+            :description="t('sso.form.issuerHint')"
+            :error="errors.issuer"
+            autocomplete="off"
+            required
+          />
+          <MbTextField
+            v-model="draft.clientId"
+            :label="t('sso.form.clientId')"
+            :error="errors.clientId"
+            autocomplete="off"
+            required
+          />
+          <label class="choice">
+            <input v-model="draft.publicClient" type="checkbox" />
+            <span>{{ t('sso.form.publicClient') }}</span>
+          </label>
+          <MbTextField
+            v-if="!draft.publicClient"
+            v-model="draft.clientSecret"
+            type="password"
+            :label="t('sso.form.clientSecret')"
+            :description="
+              t(
+                keepsSecret
+                  ? 'sso.form.secretKeep'
+                  : draft.provider?.has_client_secret
+                    ? 'sso.form.secretIssuerChanged'
+                    : 'sso.form.secretHint',
+              )
+            "
+            autocomplete="off"
+          />
+        </form>
+        <template #actions>
+          <MbButton variant="secondary" @click="draft = undefined">{{ t('sso.cancel') }}</MbButton>
+          <MbButton type="submit" :form="`${id}-form`" :busy="busy">{{
+            t(busy ? 'sso.form.checking' : 'sso.form.save')
+          }}</MbButton>
+        </template>
+      </MbDialog>
 
-    <MbDialog
-      v-model:open="confirmingRemove"
-      :title="t('sso.removeTitle', { name: removing?.name ?? '' })"
-      :description="t('sso.removeBody')"
-      :close-label="t('sso.close')"
-    >
-      <template #actions>
-        <MbButton variant="secondary" autofocus @click="removing = undefined">{{
-          t('sso.cancel')
-        }}</MbButton>
-        <MbButton variant="danger" :busy="busy" @click="remove">{{ t('sso.remove') }}</MbButton>
-      </template>
-    </MbDialog>
-  </template>
+      <MbDialog
+        v-model:open="confirmingRemove"
+        :title="t('sso.removeTitle', { name: removing?.name ?? '' })"
+        :description="t('sso.removeBody')"
+        :close-label="t('sso.close')"
+      >
+        <template #actions>
+          <MbButton variant="secondary" autofocus @click="removing = undefined">{{
+            t('sso.cancel')
+          }}</MbButton>
+          <MbButton variant="danger" :busy="busy" @click="remove">{{ t('sso.remove') }}</MbButton>
+        </template>
+      </MbDialog>
+    </template>
+  </SettingsLayout>
 </template>
 
 <style scoped>

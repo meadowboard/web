@@ -207,3 +207,21 @@ export const filterChip = (page: Page, field: string) =>
   page
     .getByRole('group', { name: 'Filters' })
     .getByRole('button', { name: new RegExp(`^${field} `) });
+
+/**
+ * The workspace settings navigation. On narrow screens its links sit in a picker, which this
+ * opens from the keyboard first.
+ */
+export async function settingsNav(page: Page) {
+  const nav = page.getByRole('navigation', { name: 'Settings', exact: true });
+  const picker = nav.locator('details');
+  await expect(nav).toBeVisible();
+  if (
+    (await picker.isVisible()) &&
+    !(await picker.evaluate((d) => (d as HTMLDetailsElement).open))
+  ) {
+    await picker.locator('summary').focus();
+    await page.keyboard.press('Enter');
+  }
+  return nav;
+}

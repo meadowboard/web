@@ -14,7 +14,7 @@ import {
 } from '../connection/transfer.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
-import WorkspaceNav from './WorkspaceNav.vue';
+import SettingsLayout from './SettingsLayout.vue';
 import { useRecords, type Project } from '../workspace/index.ts';
 
 const { t, d, list, locale } = useI18n();
@@ -186,128 +186,137 @@ async function runImport(dryRun: boolean) {
 </script>
 
 <template>
-  <WorkspaceNav v-if="account" />
-  <h1 tabindex="-1">{{ t('transfer.heading') }}</h1>
-  <p class="intro">{{ t('transfer.intro') }}</p>
+  <SettingsLayout :show-nav="Boolean(account)">
+    <h1 tabindex="-1">{{ t('transfer.heading') }}</h1>
+    <p class="intro">{{ t('transfer.intro') }}</p>
 
-  <p v-if="!account" class="hint">{{ t('transfer.noServer') }}</p>
-  <template v-else>
-    <section :aria-labelledby="`${id}-export`">
-      <h2 :id="`${id}-export`">{{ t('transfer.export') }}</h2>
-      <p class="hint">{{ t('transfer.export.hint') }}</p>
-      <form class="form" novalidate @submit.prevent="runExport">
-        <fieldset>
-          <legend>{{ t('transfer.export.what') }}</legend>
-          <label class="choice">
-            <input v-model="scope" type="radio" :name="`${id}-scope`" value="all" />
-            <span>{{ t('transfer.export.all') }}</span>
-          </label>
-          <label class="choice">
-            <input v-model="scope" type="radio" :name="`${id}-scope`" value="some" />
-            <span>{{ t('transfer.export.some') }}</span>
-          </label>
-          <div
-            v-if="scope === 'some'"
-            class="nested"
-            role="group"
-            :aria-label="t('transfer.export.projects')"
-          >
-            <label v-for="project in sortedProjects" :key="project.id" class="choice">
-              <input v-model="chosen" type="checkbox" :value="project.id" />
-              <span translate="no">{{ project.name }}</span>
+    <p v-if="!account" class="hint">{{ t('transfer.noServer') }}</p>
+    <template v-else>
+      <section :aria-labelledby="`${id}-export`">
+        <h2 :id="`${id}-export`">{{ t('transfer.export') }}</h2>
+        <p class="hint">{{ t('transfer.export.hint') }}</p>
+        <form class="form" novalidate @submit.prevent="runExport">
+          <fieldset>
+            <legend>{{ t('transfer.export.what') }}</legend>
+            <label class="choice">
+              <input v-model="scope" type="radio" :name="`${id}-scope`" value="all" />
+              <span>{{ t('transfer.export.all') }}</span>
             </label>
+            <label class="choice">
+              <input v-model="scope" type="radio" :name="`${id}-scope`" value="some" />
+              <span>{{ t('transfer.export.some') }}</span>
+            </label>
+            <div
+              v-if="scope === 'some'"
+              class="nested"
+              role="group"
+              :aria-label="t('transfer.export.projects')"
+            >
+              <label v-for="project in sortedProjects" :key="project.id" class="choice">
+                <input v-model="chosen" type="checkbox" :value="project.id" />
+                <span translate="no">{{ project.name }}</span>
+              </label>
+            </div>
+          </fieldset>
+          <label class="choice">
+            <input
+              v-model="includeEvents"
+              type="checkbox"
+              :aria-describedby="`${id}-events-hint`"
+            />
+            <span>
+              {{ t('transfer.export.events') }}
+              <span :id="`${id}-events-hint`" class="hint">{{
+                t('transfer.export.eventsHint')
+              }}</span>
+            </span>
+          </label>
+          <div>
+            <MbButton type="submit" :busy="exporting">{{ t('transfer.export.start') }}</MbButton>
           </div>
-        </fieldset>
-        <label class="choice">
-          <input v-model="includeEvents" type="checkbox" :aria-describedby="`${id}-events-hint`" />
-          <span>
-            {{ t('transfer.export.events') }}
-            <span :id="`${id}-events-hint`" class="hint">{{
-              t('transfer.export.eventsHint')
-            }}</span>
-          </span>
-        </label>
-        <div>
-          <MbButton type="submit" :busy="exporting">{{ t('transfer.export.start') }}</MbButton>
+        </form>
+        <p v-if="exportProblem" class="problem" role="alert">{{ exportProblem }}</p>
+        <div
+          v-if="exportJob && exportJob.status !== 'running'"
+          ref="exportResult"
+          class="result"
+          tabindex="-1"
+        >
+          <template v-if="exportJob.status === 'ready' && exportJob.download_url">
+            <p>{{ t('transfer.export.contains', { contents: countsText(exportJob.counts) }) }}</p>
+            <p>
+              <a :href="exportJob.download_url" download>{{ t('transfer.export.download') }}</a>
+            </p>
+            <p v-if="exportJob.expires_at" class="hint">
+              {{ t('transfer.export.expires', { date: date(exportJob.expires_at) }) }}
+            </p>
+          </template>
         </div>
-      </form>
-      <p v-if="exportProblem" class="problem" role="alert">{{ exportProblem }}</p>
-      <div
-        v-if="exportJob && exportJob.status !== 'running'"
-        ref="exportResult"
-        class="result"
-        tabindex="-1"
-      >
-        <template v-if="exportJob.status === 'ready' && exportJob.download_url">
-          <p>{{ t('transfer.export.contains', { contents: countsText(exportJob.counts) }) }}</p>
-          <p>
-            <a :href="exportJob.download_url" download>{{ t('transfer.export.download') }}</a>
-          </p>
-          <p v-if="exportJob.expires_at" class="hint">
-            {{ t('transfer.export.expires', { date: date(exportJob.expires_at) }) }}
-          </p>
-        </template>
-      </div>
-      <p v-else-if="exporting" class="hint">{{ t('transfer.export.running') }}</p>
-    </section>
+        <p v-else-if="exporting" class="hint">{{ t('transfer.export.running') }}</p>
+      </section>
 
-    <section v-if="isAdmin" :aria-labelledby="`${id}-import`">
-      <h2 :id="`${id}-import`">{{ t('transfer.import') }}</h2>
-      <p class="hint">{{ t('transfer.import.hint') }}</p>
-      <form class="form" novalidate @submit.prevent="runImport(!checked)">
-        <div class="field">
-          <label :for="`${id}-file`">{{ t('transfer.import.file') }}</label>
-          <input
-            :id="`${id}-file`"
-            type="file"
-            accept="application/json,.json"
-            @change="pickFile"
-          />
+      <section v-if="isAdmin" :aria-labelledby="`${id}-import`">
+        <h2 :id="`${id}-import`">{{ t('transfer.import') }}</h2>
+        <p class="hint">{{ t('transfer.import.hint') }}</p>
+        <form class="form" novalidate @submit.prevent="runImport(!checked)">
+          <div class="field">
+            <label :for="`${id}-file`">{{ t('transfer.import.file') }}</label>
+            <input
+              :id="`${id}-file`"
+              type="file"
+              accept="application/json,.json"
+              @change="pickFile"
+            />
+          </div>
+          <label class="choice">
+            <input
+              v-model="remapIds"
+              type="checkbox"
+              :aria-describedby="`${id}-remap-hint`"
+              @change="importJob = undefined"
+            />
+            <span>
+              {{ t('transfer.import.remap') }}
+              <span :id="`${id}-remap-hint`" class="hint">{{
+                t('transfer.import.remapHint')
+              }}</span>
+            </span>
+          </label>
+          <div class="buttons">
+            <MbButton v-if="!checked" type="submit" variant="secondary" :busy="importing">{{
+              t('transfer.import.check')
+            }}</MbButton>
+            <MbButton v-else type="submit" :busy="importing">{{
+              t('transfer.import.start')
+            }}</MbButton>
+          </div>
+        </form>
+        <p v-if="importProblem" class="problem" role="alert">{{ importProblem }}</p>
+        <div v-if="importJob && !importing" ref="importResult" class="result" tabindex="-1">
+          <template v-if="importJob.status === 'done'">
+            <p v-if="importJob.dry_run">
+              {{ t('transfer.import.wouldAdd', { contents: countsText(importJob.counts) }) }}
+            </p>
+            <p v-else>
+              {{ t('transfer.import.added', { contents: countsText(importJob.counts) }) }}
+            </p>
+          </template>
+          <template v-else-if="importJob.status === 'failed'">
+            <p>{{ t('transfer.import.problems', { count: importJob.problems.length }) }}</p>
+            <ul class="problems">
+              <li v-for="(problem, index) in importJob.problems.slice(0, 50)" :key="index">
+                {{ reason(problem.reason_key) }}
+                <code translate="no">{{ problem.pointer || '/' }}</code>
+              </li>
+            </ul>
+            <p v-if="importJob.problems.length > 50" class="hint">
+              {{ t('transfer.import.moreProblems', { count: importJob.problems.length - 50 }) }}
+            </p>
+          </template>
         </div>
-        <label class="choice">
-          <input
-            v-model="remapIds"
-            type="checkbox"
-            :aria-describedby="`${id}-remap-hint`"
-            @change="importJob = undefined"
-          />
-          <span>
-            {{ t('transfer.import.remap') }}
-            <span :id="`${id}-remap-hint`" class="hint">{{ t('transfer.import.remapHint') }}</span>
-          </span>
-        </label>
-        <div class="buttons">
-          <MbButton v-if="!checked" type="submit" variant="secondary" :busy="importing">{{
-            t('transfer.import.check')
-          }}</MbButton>
-          <MbButton v-else type="submit" :busy="importing">{{
-            t('transfer.import.start')
-          }}</MbButton>
-        </div>
-      </form>
-      <p v-if="importProblem" class="problem" role="alert">{{ importProblem }}</p>
-      <div v-if="importJob && !importing" ref="importResult" class="result" tabindex="-1">
-        <template v-if="importJob.status === 'done'">
-          <p v-if="importJob.dry_run">
-            {{ t('transfer.import.wouldAdd', { contents: countsText(importJob.counts) }) }}
-          </p>
-          <p v-else>{{ t('transfer.import.added', { contents: countsText(importJob.counts) }) }}</p>
-        </template>
-        <template v-else-if="importJob.status === 'failed'">
-          <p>{{ t('transfer.import.problems', { count: importJob.problems.length }) }}</p>
-          <ul class="problems">
-            <li v-for="(problem, index) in importJob.problems.slice(0, 50)" :key="index">
-              {{ reason(problem.reason_key) }}
-              <code translate="no">{{ problem.pointer || '/' }}</code>
-            </li>
-          </ul>
-          <p v-if="importJob.problems.length > 50" class="hint">
-            {{ t('transfer.import.moreProblems', { count: importJob.problems.length - 50 }) }}
-          </p>
-        </template>
-      </div>
-    </section>
-  </template>
+      </section>
+    </template>
+  </SettingsLayout>
 </template>
 
 <style scoped>
