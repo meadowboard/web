@@ -133,6 +133,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/fields',
+        name: 'fields',
+        component: () => import('./fields/FieldsView.vue'),
+      },
+      {
         path: '/members',
         name: 'members',
         component: () => import('./views/MembersView.vue'),

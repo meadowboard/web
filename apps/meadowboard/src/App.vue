@@ -69,6 +69,8 @@ const inTeams = computed(() => route.path.startsWith('/teams'));
 const inChanges = computed(() => route.path.startsWith('/changes'));
 const inPeople = computed(() => /^\/team(\/|$)/.test(route.path));
 const WORKSPACE_PAGES = new Set([
+  'fields',
+
   'members',
   'agents',
   'apps',
