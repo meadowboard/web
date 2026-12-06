@@ -35,6 +35,7 @@ import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
 import NotFoundView from '../views/NotFoundView.vue';
 import { useRecords, useServerEvents, type Actor, type Project } from '../workspace/index.ts';
+import { loadDraft } from '../setup/drafts.ts';
 import { describeChangeSet } from './describe.ts';
 import { stepOfEntry, stepsWithout } from './remove-step.ts';
 import { ago } from './when.ts';
@@ -367,6 +368,11 @@ const createdProjects = computed(() => {
   return projects.value.filter((p) => ids.has(p.id) && !p.archived_at);
 });
 
+/** The playbook answers this browser drafted the set from, for "Change answers". */
+const playbookDraft = computed(() =>
+  set.value?.status === 'open' ? loadDraft(set.value.id) : undefined,
+);
+
 /** The change set this one undoes, for the link to it. */
 const reverts = ref<ChangeSet>();
 watch(
@@ -503,6 +509,16 @@ const byline = computed(() => {
         <span class="status">{{ t(`changes.status.${set.status}`) }}</span>
       </div>
       <p class="byline">{{ byline }}</p>
+      <p v-if="playbookDraft" class="change-answers">
+        <RouterLink
+          :to="{
+            name: 'playbook',
+            params: { playbookId: playbookDraft.playbookId },
+            query: { changeSet: set.id },
+          }"
+          >{{ t('setup.changeAnswers') }}</RouterLink
+        >
+      </p>
       <p v-if="set.reverts_change_set_id" class="reverts">
         <RouterLink
           :to="{ name: 'change-set', params: { changeSetId: set.reverts_change_set_id } }"
@@ -821,6 +837,7 @@ const byline = computed(() => {
   color: var(--mb-color-text);
 }
 
+.change-answers,
 .reverts {
   margin-block: 0 var(--mb-space-2);
 }

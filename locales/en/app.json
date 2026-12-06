@@ -2025,5 +2025,22 @@
   "automations.editor.saveFailed": "The automation couldn’t be saved.",
   "automations.editor.cancel": "Cancel",
   "automations.editor.save": "Save automation",
-  "automations.editor.create": "Create automation"
+  "automations.editor.create": "Create automation",
+  "setup.heading": "Set up the workspace",
+  "setup.intro": "Draft projects, statuses, labels, fields and views from a playbook. Nothing changes until an owner or admin reviews and applies the draft.",
+  "setup.continue": "Continue",
+  "setup.draftCount": "{count, plural, one {# change} other {# changes}}",
+  "setup.fromPlaybook": "Start from a playbook",
+  "setup.fromPlaybookHint": "Pick the kind of work you do. You answer a few questions, review the result, and apply it.",
+  "setup.loadFailed": "Playbooks couldn’t be loaded. Check your connection and try again.",
+  "setup.loading": "Loading playbooks…",
+  "setup.questionCount": "{count, plural, one {# question} other {# questions}}",
+  "setup.outline": "What this creates",
+  "setup.outlineLoading": "Answer the questions to see what this creates.",
+  "setup.outlineOutdated": "Fix the answers to update this.",
+  "setup.errorSummary": "{count, plural, one {# answer needs fixing} other {# answers need fixing}}",
+  "setup.preview": "Preview changes",
+  "setup.sendForReview": "Send for review",
+  "setup.submitFailed": "The draft couldn’t be created. Check your connection and try again.",
+  "setup.changeAnswers": "Change answers"
 }
