@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Label, type Project, type Team } from '../workspace/index.ts';
 import LabelDialog from './LabelDialog.vue';
+import ProjectAccess from './ProjectAccess.vue';
 import ProjectCycles from './ProjectCycles.vue';
 import ProjectStatuses from './ProjectStatuses.vue';
 import { useItemLabels } from './labels.ts';
@@ -183,6 +184,7 @@ async function deleteLabel() {
         <p :id="`${teamFieldId}-help`" class="team-help">{{ t('settings.team.help') }}</p>
       </div>
     </section>
+    <ProjectAccess :project="project" :read-only="archived" />
     <ProjectStatuses :project="project" :read-only="archived" />
     <section ref="section" class="labels" aria-labelledby="settings-labels">
       <div class="section-head">

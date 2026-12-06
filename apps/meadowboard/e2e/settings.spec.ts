@@ -299,3 +299,20 @@ test('keyboard only: move the project into a team, and it survives a reload', as
   await page.reload();
   await expect(page.getByRole('combobox', { name: 'Team' })).toHaveValue('t1');
 });
+
+test('keyboard only: make the project private, and it survives a reload', async ({ page }) => {
+  await openSettings(page);
+  const visibility = page.getByRole('group', { name: 'Who can see this project' });
+  await visibility.getByRole('radio', { name: 'Everyone in the workspace' }).focus();
+  await page.keyboard.press('ArrowDown');
+  const membersOnly = visibility.getByRole('radio', { name: 'Members only' });
+  await expect(membersOnly).toBeChecked();
+  await expect(page.getByRole('status')).toHaveText('Only members can now see Website.');
+  await expectNoAxeViolations(page);
+  await page.reload();
+  await expect(
+    page.getByRole('group', { name: 'Who can see this project' }).getByRole('radio', {
+      name: 'Members only',
+    }),
+  ).toBeChecked();
+});
