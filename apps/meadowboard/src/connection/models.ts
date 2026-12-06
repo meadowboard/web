@@ -1,4 +1,4 @@
-import { API_BASE } from './server.ts';
+import { call } from './http.ts';
 
 /** The workspace's own language model providers (specs/model-providers.md). */
 
@@ -35,40 +35,7 @@ export interface ProviderInput {
   api_key?: string | null;
 }
 
-export type Answer<T> =
-  | { kind: 'ok'; value: T }
-  | { kind: 'problem'; reasonKey: string; detail?: string };
-
-async function call<T>(
-  method: string,
-  path: string,
-  body: unknown,
-  fetchFn: typeof fetch,
-): Promise<Answer<T>> {
-  try {
-    const headers: Record<string, string> = { accept: 'application/json' };
-    if (body !== undefined) headers['content-type'] = 'application/json';
-    const response = await fetchFn(`${API_BASE}${path}`, {
-      method,
-      credentials: 'same-origin',
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (response.status === 204) return { kind: 'ok', value: undefined as T };
-    const json = (await response.json().catch(() => ({}))) as T & {
-      reason_key?: string;
-      detail?: string;
-    };
-    if (response.ok) return { kind: 'ok', value: json };
-    return {
-      kind: 'problem',
-      reasonKey: json.reason_key ?? 'problem.unreachable',
-      detail: json.detail,
-    };
-  } catch {
-    return { kind: 'problem', reasonKey: 'problem.unreachable' };
-  }
-}
+export type { Answer } from './http.ts';
 
 export const listProviders = (fetchFn: typeof fetch = fetch) =>
   call<Slots>('GET', '/model-providers', undefined, fetchFn);
