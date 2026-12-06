@@ -3,6 +3,17 @@ export { ANNOUNCE_DELAY_MS, announce, MbLiveRegion, type Politeness } from './An
 export { MbButton } from './Button/index.ts';
 export { MbCombobox, type ComboboxOption } from './Combobox/index.ts';
 export { MbDialog } from './Dialog/index.ts';
+export {
+  DIFF_DETAILS_THRESHOLD,
+  MbDiffList,
+  type DiffChange,
+  type DiffEntry,
+  type DiffGroup,
+  type DiffListLabels,
+  type DiffNote,
+  type DiffOp,
+  type DiffSection,
+} from './DiffList/index.ts';
 export { ICONS, MbIcon, MIRRORED, type IconName, type IconStroke } from './Icon/index.ts';
 export { MbIconButton } from './IconButton/index.ts';
 export { MbKbd } from './Kbd/index.ts';

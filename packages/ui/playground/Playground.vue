@@ -5,6 +5,9 @@ import {
   MbButton,
   MbCombobox,
   MbDialog,
+  MbDiffList,
+  type DiffListLabels,
+  type DiffSection,
   MbIcon,
   MbIconButton,
   MbKbd,
@@ -22,6 +25,72 @@ import {
 } from '../src/index.ts';
 
 const iconNames = Object.keys(ICONS) as IconName[];
+
+const diffProposed = ref(true);
+const diffLabels: DiffListLabels = {
+  was: 'was',
+  now: 'now',
+  showDetails: (count) => `Show ${count} details`,
+};
+const diffSections: DiffSection[] = [
+  {
+    id: 'workspace',
+    label: 'Workspace',
+    groups: [
+      {
+        id: 'fields',
+        label: 'Fields',
+        accessibleLabel: 'Fields, 2 changes',
+        entries: [
+          { id: 'f1', op: 'add', opLabel: 'Added', title: 'Customer · Text' },
+          {
+            id: 'f2',
+            op: 'change',
+            opLabel: 'Changed',
+            title: 'Severity · Single choice',
+            changes: [
+              { label: 'Name', before: 'Impact', after: 'Severity' },
+              { label: 'Position', before: '3', after: '1' },
+              { label: 'Option Low', before: 'Gray', after: 'Green' },
+              { label: 'Option Critical', after: 'Red' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'support',
+    label: 'Project Support desk',
+    groups: [
+      {
+        id: 'statuses',
+        label: 'Statuses',
+        accessibleLabel: 'Statuses, 2 changes',
+        entries: [
+          {
+            id: 's1',
+            op: 'change',
+            opLabel: 'Changed',
+            title: 'In progress',
+            changes: [{ label: 'Name', before: 'Doing', after: 'In progress' }],
+          },
+          {
+            id: 's2',
+            op: 'remove',
+            opLabel: 'Removed',
+            title: 'Blocked',
+            notes: [
+              { text: 'Moves 12 items to Todo' },
+              { text: "Can't be undone", tone: 'danger' },
+            ],
+            problem: 'Another status needs this one.',
+          },
+        ],
+      },
+    ],
+  },
+];
 
 const restored = ref(0);
 function showUndoToast() {
@@ -267,6 +336,19 @@ function saveRename() {
         />
       </div>
       <p>Go to inbox <MbKbd :keys="[['G'], ['I']]" then="then" /></p>
+    </section>
+
+    <section id="diff-list" aria-labelledby="diff-list-heading">
+      <h2 id="diff-list-heading">Diff list</h2>
+      <label class="row">
+        <input v-model="diffProposed" type="checkbox" />
+        Not applied yet
+      </label>
+      <MbDiffList :sections="diffSections" :labels="diffLabels" :proposed="diffProposed">
+        <template #actions="{ entry }">
+          <MbIconButton icon="more" :label="`Options for ${entry.title}`" />
+        </template>
+      </MbDiffList>
     </section>
 
     <section id="toast" aria-labelledby="toast-heading">
