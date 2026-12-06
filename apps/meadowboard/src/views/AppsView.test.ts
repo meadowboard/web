@@ -29,9 +29,9 @@ const PREVIEW = {
 type Call = { path: string; method: string; body?: unknown };
 
 /** A fake server. `role` is the viewer's role; `problem` answers every write with it. */
-function fakeServer(options: { role?: string; problem?: [number, string] } = {}) {
+function fakeServer(options: { role?: string; problem?: [number, string]; apps?: unknown[] } = {}) {
   const calls: Call[] = [];
-  let apps: unknown[] = [NOTES];
+  let apps: unknown[] = options.apps ?? [NOTES];
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
       status,
@@ -324,6 +324,26 @@ describe('AppsView', () => {
   it('is not offered without a server', async () => {
     const { wrapper } = await mountApp({ path: '/projects' });
     expect(wrapper.find('header nav a[href="/apps"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('names apps as they name themselves, with the manifest id beside', async () => {
+    fakeServer({
+      apps: [
+        { ...NOTES, name: 'Notes' },
+        {
+          ...NOTES,
+          id: 'p2',
+          manifest_id: 'com.example.files',
+          name: 'Archive',
+          available_update: null,
+        },
+      ],
+    });
+    const { wrapper } = await open();
+    expect(rows(wrapper).map((row) => row.get('.row-title').text())).toEqual(['Archive', 'Notes']);
+    expect(rows(wrapper)[0]!.text()).toContain('com.example.files');
+    expect(wrapper.find('[aria-label="Uninstall Notes"]').exists()).toBe(true);
     wrapper.unmount();
   });
 });

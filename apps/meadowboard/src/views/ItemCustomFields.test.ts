@@ -173,3 +173,46 @@ describe('app fields on the item page', () => {
     wrapper.unmount();
   });
 });
+
+describe('app field labels', () => {
+  it('uses the names and labels the apps give, in the chosen language', async () => {
+    const named = {
+      ...files,
+      name: 'Files',
+      custom_fields: [
+        {
+          key: 'storage_path',
+          type: 'string',
+          label_key: 'fields.path',
+          label: 'Where it is stored',
+        },
+        { key: 'size', type: 'number', label_key: 'fields.size', label: 'size' },
+        {
+          key: 'tier',
+          type: 'enum',
+          label_key: 'fields.tier',
+          label: 'Storage tier',
+          options: [
+            { value: 'hot', label_key: 'fields.tier.hot', label: 'Hot' },
+            { value: 'cold', label_key: 'fields.tier.cold', label: 'cold' },
+          ],
+        },
+      ],
+    };
+    const { wrapper } = await open({ 'com.example.files': { gone: 'x' } }, [named]);
+    const group = wrapper.get('fieldset.custom-fields');
+    expect(group.get('legend').text()).toBe('Fields from Files');
+    // A label that is only the key again reads like one the app didn't give.
+    expect(group.findAll('label').map((l) => l.text())).toEqual([
+      'Where it is stored',
+      'Size',
+      'Storage tier',
+    ]);
+    expect(group.findAll('option').map((o) => o.text())).toEqual(['Not set', 'Hot', 'cold']);
+    expect(wrapper.get('.custom-leftovers dt').text()).toBe('Gone (Files)');
+    const fetchMock = fetch as unknown as { mock: { calls: [string, RequestInit][] } };
+    const headers = fetchMock.mock.calls.find(([path]) => path === '/v1/apps')![1].headers;
+    expect(headers).toMatchObject({ 'accept-language': 'en' });
+    wrapper.unmount();
+  });
+});

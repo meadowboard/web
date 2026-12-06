@@ -6,6 +6,7 @@ import type { Scope } from '../connection/agents.ts';
 import {
   enableWebhook,
   installApp,
+  appName,
   listApps,
   previewManifest,
   rotateWebhookSecret,
@@ -18,6 +19,7 @@ import {
 } from '../connection/apps.ts';
 import { listMembers } from '../connection/members.ts';
 import { useI18n } from '../i18n/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import WorkspaceNav from './WorkspaceNav.vue';
 
@@ -35,11 +37,14 @@ const appsHeading = ref<HTMLElement>();
 
 const sortedApps = computed(() => {
   const collator = new Intl.Collator(locale.value);
-  return (apps.value ?? []).toSorted((a, b) => collator.compare(a.manifest_id, b.manifest_id));
+  return (apps.value ?? []).toSorted((a, b) => collator.compare(appName(a), appName(b)));
 });
 
 async function load() {
-  const [a, m] = await Promise.all([listApps(), listMembers()]);
+  const [a, m] = await Promise.all([
+    listApps(fetch, formattingLocale(locale.value)),
+    listMembers(),
+  ]);
   loadFailed.value = a === undefined;
   apps.value = a ?? [];
   const me = Array.isArray(m) ? m.find((x) => x.actor.id === account?.account.actorId) : undefined;
@@ -189,8 +194,8 @@ async function checkUpdate(app: InstalledApp) {
   replace(answer.value);
   announce(
     answer.value.version === app.version
-      ? t('apps.update.current', { name: app.manifest_id })
-      : t('apps.update.done', { name: app.manifest_id, version: answer.value.version }),
+      ? t('apps.update.current', { name: appName(app) })
+      : t('apps.update.done', { name: appName(app), version: answer.value.version }),
   );
 }
 
@@ -208,7 +213,7 @@ async function applyUpdate(app: InstalledApp) {
     return;
   }
   replace(answer.value);
-  announce(t('apps.update.done', { name: app.manifest_id, version: answer.value.version }));
+  announce(t('apps.update.done', { name: appName(app), version: answer.value.version }));
 }
 
 // Changing what an app may do, within what its newest manifest asks for.
@@ -255,7 +260,7 @@ async function saveAccess() {
     return;
   }
   replace(answer.value);
-  announce(t('apps.access.done', { name: current.app.manifest_id }));
+  announce(t('apps.access.done', { name: appName(current.app) }));
 }
 
 // Webhooks: resume paused deliveries, and replace the signing secret.
@@ -270,7 +275,7 @@ async function resumeWebhook(app: InstalledApp) {
     return;
   }
   replace({ ...app, webhook: { ...app.webhook, enabled: true } });
-  announce(t('apps.webhook.resumed', { name: app.manifest_id }));
+  announce(t('apps.webhook.resumed', { name: appName(app) }));
   // The Resume button is gone, so focus moves to the row's next webhook control.
   await nextTick();
   document.querySelector<HTMLElement>(`[data-rotate="${app.id}"]`)?.focus();
@@ -353,7 +358,7 @@ async function uninstall() {
     return;
   }
   apps.value = apps.value?.filter((a) => a.id !== app.id);
-  announce(t('apps.uninstall.done', { name: app.manifest_id }));
+  announce(t('apps.uninstall.done', { name: appName(app) }));
   await nextTick();
   appsHeading.value?.focus();
 }
@@ -437,7 +442,10 @@ async function uninstall() {
       <ul v-else class="rows" :aria-labelledby="`${id}-apps`">
         <li v-for="app in sortedApps" :key="app.id" class="row">
           <div class="row-text">
-            <p class="row-title" translate="no">{{ app.manifest_id }}</p>
+            <p class="row-title" translate="no">{{ appName(app) }}</p>
+            <p v-if="appName(app) !== app.manifest_id" class="hint" translate="no">
+              {{ app.manifest_id }}
+            </p>
             <p class="hint">
               {{ t('apps.detail', { version: app.version, date: date(app.installed_at) }) }}
             </p>
@@ -458,7 +466,7 @@ async function uninstall() {
                   variant="secondary"
                   size="sm"
                   :busy="busy === `${app.id}-webhook`"
-                  :aria-label="t('apps.webhook.resumeLabel', { name: app.manifest_id })"
+                  :aria-label="t('apps.webhook.resumeLabel', { name: appName(app) })"
                   @click="resumeWebhook(app)"
                   >{{ t('apps.webhook.resume') }}</MbButton
                 >
@@ -466,7 +474,7 @@ async function uninstall() {
                   variant="quiet"
                   size="sm"
                   :data-rotate="app.id"
-                  :aria-label="t('apps.webhook.rotateLabel', { name: app.manifest_id })"
+                  :aria-label="t('apps.webhook.rotateLabel', { name: appName(app) })"
                   @click="startRotate(app)"
                   >{{ t('apps.webhook.rotate') }}</MbButton
                 >
@@ -492,7 +500,7 @@ async function uninstall() {
               :busy="busy === app.id"
               :aria-label="
                 t('apps.update.applyLabel', {
-                  name: app.manifest_id,
+                  name: appName(app),
                   version: app.available_update.version,
                 })
               "
@@ -504,7 +512,7 @@ async function uninstall() {
               variant="secondary"
               size="sm"
               :busy="busy === app.id"
-              :aria-label="t('apps.update.checkLabel', { name: app.manifest_id })"
+              :aria-label="t('apps.update.checkLabel', { name: appName(app) })"
               @click="checkUpdate(app)"
               >{{ t('apps.update.check') }}</MbButton
             >
@@ -512,14 +520,14 @@ async function uninstall() {
               variant="secondary"
               size="sm"
               :busy="busy === app.id && !changing"
-              :aria-label="t('apps.access.changeLabel', { name: app.manifest_id })"
+              :aria-label="t('apps.access.changeLabel', { name: appName(app) })"
               @click="startAccess(app)"
               >{{ t('apps.access.change') }}</MbButton
             >
             <MbButton
               variant="secondary"
               size="sm"
-              :aria-label="t('apps.uninstallLabel', { name: app.manifest_id })"
+              :aria-label="t('apps.uninstallLabel', { name: appName(app) })"
               @click="removing = app"
               >{{ t('apps.uninstall') }}</MbButton
             >
@@ -579,7 +587,7 @@ async function uninstall() {
 
     <MbDialog
       v-model:open="confirmingAccess"
-      :title="t('apps.access.title', { name: changing?.app.manifest_id ?? '' })"
+      :title="t('apps.access.title', { name: changing ? appName(changing.app) : '' })"
       :description="t('apps.access.body')"
       :close-label="t('apps.dialogClose')"
     >
@@ -610,7 +618,7 @@ async function uninstall() {
 
     <MbDialog
       v-model:open="confirmingRotate"
-      :title="t('apps.webhook.rotateTitle', { name: rotating?.manifest_id ?? '' })"
+      :title="t('apps.webhook.rotateTitle', { name: rotating ? appName(rotating) : '' })"
       :description="t('apps.webhook.rotateBody')"
       :close-label="t('apps.dialogClose')"
     >
@@ -630,7 +638,7 @@ async function uninstall() {
 
     <MbDialog
       v-model:open="showingRotated"
-      :title="t('apps.webhook.newTitle', { name: rotated?.app.manifest_id ?? '' })"
+      :title="t('apps.webhook.newTitle', { name: rotated ? appName(rotated.app) : '' })"
       :description="t('apps.secrets.body')"
       :close-label="t('apps.dialogClose')"
     >
@@ -659,7 +667,7 @@ async function uninstall() {
 
     <MbDialog
       v-model:open="confirmingRemove"
-      :title="t('apps.uninstallTitle', { name: removing?.manifest_id ?? '' })"
+      :title="t('apps.uninstallTitle', { name: removing ? appName(removing) : '' })"
       :description="t('apps.uninstallBody')"
       :close-label="t('apps.dialogClose')"
     >

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { announce } from '@meadowboard/ui';
 import { computed, ref, useId, watch } from 'vue';
-import { listApps, type AppCustomField, type InstalledApp } from '../connection/apps.ts';
+import { appName, listApps, type AppCustomField, type InstalledApp } from '../connection/apps.ts';
+import { formattingLocale } from '../i18n/locales.ts';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, type Item } from '../workspace/index.ts';
 
@@ -10,7 +11,7 @@ import { useEngine, type Item } from '../workspace/index.ts';
  * stored values that no installed app declares any more, read-only.
  */
 const props = defineProps<{ item: Item; readOnly?: boolean }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const engine = useEngine();
 const id = useId();
 
@@ -18,14 +19,14 @@ type Value = string | number | boolean | null;
 
 const apps = ref<InstalledApp[]>([]);
 watch(
-  () => props.item.id,
+  [() => props.item.id, locale],
   async () => {
-    apps.value = (await listApps()) ?? [];
+    apps.value = (await listApps(fetch, formattingLocale(locale.value))) ?? [];
   },
   { immediate: true },
 );
 
-/** The app's own catalogue isn't loaded, so a field is named after its key: storage_path → Storage path. */
+/** Names a field the app gave no label: storage_path → Storage path. */
 function fieldName(key: string): string {
   const words = key.replaceAll('_', ' ').trim();
   return words.charAt(0).toLocaleUpperCase() + words.slice(1);
@@ -34,7 +35,7 @@ function fieldName(key: string): string {
 const groups = computed(() =>
   apps.value
     .filter((app) => (app.custom_fields ?? []).length > 0)
-    .map((app) => ({ app: app.manifest_id, fields: app.custom_fields })),
+    .map((app) => ({ app: app.manifest_id, name: appName(app), fields: app.custom_fields })),
 );
 
 /** Values whose app isn't installed or no longer declares the field. */
@@ -50,6 +51,16 @@ const leftovers = computed(() => {
       .map(([key, value]) => ({ app, key, value })),
   );
 });
+
+/** The app's label for a field, unless it is only the key again. */
+const label = (field: AppCustomField) =>
+  field.label?.trim() && field.label !== field.key ? field.label : fieldName(field.key);
+
+/** An installed app's name, or the manifest id of one that was removed. */
+const leftoverApp = (manifestId: string) => {
+  const app = apps.value.find((a) => a.manifest_id === manifestId);
+  return app ? appName(app) : manifestId;
+};
 
 const valueOf = (app: string, key: string): Value => props.item.custom_fields?.[app]?.[key] ?? null;
 
@@ -99,7 +110,7 @@ async function change(app: string, field: AppCustomField, event: Event) {
     { item_id: props.item.id, app, key: field.key, value },
     base(),
   );
-  const name = fieldName(field.key);
+  const name = label(field);
   announce(
     value === null
       ? t('item.customFields.cleared', { field: name })
@@ -125,7 +136,7 @@ const shown = (value: Value) =>
 
 <template>
   <fieldset v-for="group in groups" :key="group.app" class="custom-fields">
-    <legend>{{ t('item.customFields.heading', { app: group.app }) }}</legend>
+    <legend>{{ t('item.customFields.heading', { app: group.name }) }}</legend>
     <template v-for="field in group.fields" :key="field.key">
       <div v-if="field.type === 'boolean'" class="choice">
         <input
@@ -135,10 +146,10 @@ const shown = (value: Value) =>
           :disabled="readOnly"
           @change="change(group.app, field, $event)"
         />
-        <label :for="`${id}-${group.app}-${field.key}`">{{ fieldName(field.key) }}</label>
+        <label :for="`${id}-${group.app}-${field.key}`">{{ label(field) }}</label>
       </div>
       <div v-else class="field">
-        <label :for="`${id}-${group.app}-${field.key}`">{{ fieldName(field.key) }}</label>
+        <label :for="`${id}-${group.app}-${field.key}`">{{ label(field) }}</label>
         <select
           v-if="field.type === 'enum'"
           :id="`${id}-${group.app}-${field.key}`"
@@ -148,7 +159,7 @@ const shown = (value: Value) =>
         >
           <option value="">{{ t('item.customFields.notSet') }}</option>
           <option v-for="option in field.options ?? []" :key="option.value" :value="option.value">
-            {{ option.value }}
+            {{ option.label?.trim() || option.value }}
           </option>
         </select>
         <input
@@ -187,7 +198,12 @@ const shown = (value: Value) =>
     <dl>
       <div v-for="value in leftovers" :key="`${value.app}/${value.key}`">
         <dt>
-          {{ t('item.customFields.leftoverName', { app: value.app, field: fieldName(value.key) }) }}
+          {{
+            t('item.customFields.leftoverName', {
+              app: leftoverApp(value.app),
+              field: fieldName(value.key),
+            })
+          }}
         </dt>
         <dd>{{ shown(value.value) }}</dd>
       </div>
