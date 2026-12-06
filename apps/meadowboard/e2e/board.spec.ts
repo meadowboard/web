@@ -180,3 +180,38 @@ test('a card and a list row say which open items block it', async ({ page }) => 
   await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Blocked by WEB-3');
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: split the board into swimlanes by priority, and save it as a view', async ({
+  page,
+}) => {
+  await openBoard(page);
+  await page.getByRole('button', { name: 'Display' }).focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'By priority');
+  await expect(page).toHaveURL(/lanes=priority/);
+  const lanes = page.getByRole('main').getByRole('heading', { level: 2 });
+  await expect(lanes).toHaveText([
+    /^Urgent 1 item/,
+    /^High 1 item/,
+    /^Medium 1 item/,
+    /^Low 1 item/,
+    /^No priority 1 item/,
+  ]);
+  const urgent = page.getByRole('region', { name: /^Urgent/ });
+  await expect(urgent.getByRole('heading', { level: 4 })).toHaveText(['Set up the contact form']);
+  await expectNoAxeViolations(page);
+
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('By priority');
+  await page.getByRole('button', { name: 'Save view' }).click();
+  await expect(page).toHaveURL(/view=/);
+  await page.goto('/projects/WEB/board');
+  await expect(lanes).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Views' })
+    .getByRole('link', { name: 'By priority' })
+    .click();
+  await expect(page).toHaveURL(/lanes=priority/);
+  await expect(lanes).toHaveCount(5);
+});
