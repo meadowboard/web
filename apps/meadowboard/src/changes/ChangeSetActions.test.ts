@@ -23,6 +23,7 @@ function fakeServer(
     applied?: boolean;
     /** Change sets the list answers, newest first. */
     listed?: Partial<ChangeSet>[];
+    source?: ChangeSet['source'];
   } = {},
 ) {
   const mutations: Mutation[] = [];
@@ -44,6 +45,7 @@ function fakeServer(
       { name: 'deleteStatus', version: 1, args: { status_id: 's1', replacement_status_id: 's2' } },
     ],
     aliases: {},
+    source: options.source ?? null,
     applied_at: options.applied ? '2026-12-01T08:00:00Z' : null,
     applied_config_version: null,
     reverts_change_set_id: null,
@@ -96,6 +98,10 @@ function fakeServer(
           reverts_change_set_id: 'cs1',
         });
       if (path === '/v1/config/schema') return json(schema);
+      if (path === '/v1/playbooks')
+        return json({
+          playbooks: [{ id: 'core.support_desk', version: '1.0.0', name: 'Support desk' }],
+        });
       if (path === '/v1/mutations') {
         const body = JSON.parse(init!.body as string) as Mutation;
         mutations.push(body);
@@ -298,6 +304,35 @@ describe('reverting a change set', () => {
       'A revert is drafted: “Revert: Set up a support desk”',
     );
     drafted.wrapper.unmount();
+  });
+
+  it('names the playbook it was drafted from and offers to change the answers while open', async () => {
+    const source = {
+      playbook_id: 'core.support_desk',
+      playbook_version: '1.0.0',
+      answers: { project_key: 'SUP' },
+    };
+    fakeServer({ source });
+    const { wrapper } = await open();
+    expect(wrapper.get('.source').text()).toBe(
+      'Drafted from the Support desk playbook. Change answers',
+    );
+    expect(wrapper.get('.source a').attributes('href')).toBe(
+      '/setup/playbooks/core.support_desk?changeSet=cs1',
+    );
+    wrapper.unmount();
+
+    fakeServer({ source, applied: true });
+    const applied = await open();
+    expect(applied.wrapper.get('.source').text()).toBe('Drafted from the Support desk playbook.');
+    expect(applied.wrapper.find('.source a').exists()).toBe(false);
+    applied.wrapper.unmount();
+
+    // A playbook the server no longer offers isn't named.
+    fakeServer({ source: { ...source, playbook_id: 'core.gone' } });
+    const gone = await open();
+    expect(gone.wrapper.find('.source').exists()).toBe(false);
+    gone.wrapper.unmount();
   });
 
   it('says when nothing can be undone', async () => {

@@ -122,6 +122,7 @@ async function fakeServer(page: Page) {
         status: 'open',
         steps: body.args.steps,
         aliases: {},
+        source: body.args.source ?? null,
         applied_by_actor_id: null,
         applied_at: null,
         applied_config_version: null,
@@ -205,7 +206,18 @@ test('keyboard only: draft a change set from a playbook', async ({ page }) => {
     args: { title: 'Support desk setup' },
   });
   expect((mutations[0]!.args.steps as unknown[]).length).toBe(3);
-  await expect(page.getByRole('link', { name: 'Change answers' })).toBeVisible();
+  expect(mutations[0]!.args.source).toMatchObject({
+    playbook_id: SUPPORT.id,
+    playbook_version: SUPPORT.version,
+    answers: { project_key: 'HELP', products: ['Billing', 'Accounts'] },
+  });
+  await expect(page.getByText('Drafted from the Support desk playbook.')).toBeVisible();
+
+  // Changing the answers starts from the ones the change set recorded.
+  await page.getByRole('link', { name: 'Change answers' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Project key (required)')).toHaveValue('HELP');
+  await expect(page.getByRole('list', { name: 'Products' }).getByRole('listitem')).toHaveCount(2);
 });
 
 test('an answer that does not fit is explained and focused', async ({ page }) => {

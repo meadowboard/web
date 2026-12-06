@@ -36,6 +36,19 @@ export function initialAnswers(questions: readonly PlaybookQuestion[]): FormAnsw
   return answers;
 }
 
+/**
+ * The form for answers a change set's source recorded: each recorded answer takes the place of
+ * the question's default, so answers that no longer fit a question are dropped the same way.
+ */
+export function answersFromSource(
+  questions: readonly PlaybookQuestion[],
+  recorded: Record<string, unknown>,
+): FormAnswers {
+  return initialAnswers(
+    questions.map((q) => (Object.hasOwn(recorded, q.id) ? { ...q, default: recorded[q.id] } : q)),
+  );
+}
+
 function compile(pattern: string): RegExp | undefined {
   try {
     // The server anchors nothing for us: playbooks write ^…$ themselves.
