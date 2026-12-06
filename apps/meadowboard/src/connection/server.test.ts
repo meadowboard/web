@@ -120,10 +120,11 @@ class FakeSocket implements SocketLike {
 
 describe('connect', () => {
   async function setUp(fetchFn: typeof fetch) {
+    let ids = 0;
     const engine = new SyncEngine({
       storage: new MemoryStorage(),
       effects: {},
-      newId: () => 'm1',
+      newId: () => `m${++ids}`,
     });
     await engine.load();
     const sockets: FakeSocket[] = [];
@@ -186,6 +187,26 @@ describe('connect', () => {
         mutation: expect.objectContaining({ client_mutation_id: 'm1' }),
       }),
     ]);
+    connection.stop();
+  });
+
+  it('sends a change queued while an earlier one is being answered', async () => {
+    const { engine, sockets, connection } = await setUp(server);
+    await vi.waitFor(() => expect(sockets).toHaveLength(1));
+    await engine.mutate('renameSomething', { id: 'x' });
+    // The answer to m1 and the next change land before subscribers hear of either, so the
+    // number of unanswered changes looks the same as before.
+    await Promise.all([
+      engine.settle('m1', { status: 'applied', seq: 8 }),
+      engine.mutate('renameSomething', { id: 'y' }),
+    ]);
+    await vi.waitFor(() =>
+      expect(
+        sockets[0]!.sent.map(
+          (m) => (m as { mutation: { client_mutation_id: string } }).mutation.client_mutation_id,
+        ),
+      ).toEqual(['m1', 'm2']),
+    );
     connection.stop();
   });
 

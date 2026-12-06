@@ -166,11 +166,10 @@ export async function connect(
     onStatus: options.onStatus,
   };
   const stream = options.createStream?.(streamOptions) ?? new SyncStream(streamOptions);
-  let queued = engine.unanswered.length;
+  // Send whatever is unanswered after every change. Comparing counts misses a change queued
+  // while an earlier one is answered, and flush() skips what is already in flight.
   const unsubscribe = engine.subscribe(() => {
-    const now = engine.unanswered.length;
-    if (now > queued) stream.flush();
-    queued = now;
+    if (engine.unanswered.length > 0) stream.flush();
   });
   void stream.start();
   void loadInbox(engine, fetchFn);
