@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { MbButton } from '@meadowboard/ui';
 import { computed, ref, useId, watch } from 'vue';
+import type { LocalRecord } from '@meadowboard/sync-core';
+import type { Field } from '../connection/config.ts';
 import { readTimeline, type TimelineEvent } from '../connection/timeline.ts';
+import { valueInWords } from '../fields/item-fields.ts';
 import { useI18n } from '../i18n/index.ts';
 import {
   useRecords,
@@ -33,6 +36,11 @@ const releases = useRecords<Release>('release');
 const labels = useRecords<Label>('label');
 const items = useRecords<Item>('item');
 const projects = useRecords<Project>('project');
+const allFields = useRecords<Field & LocalRecord>('field');
+// Archived fields too, so earlier changes still read by name.
+const fields = computed(() =>
+  allFields.value.filter((f) => f.project_id === null || f.project_id === props.item.project_id),
+);
 
 const byId = <T extends { id: string }>(list: T[], key: string) => list.find((r) => r.id === key);
 
@@ -62,6 +70,24 @@ const names = computed<ActivityNames>(() => {
     day: (value) => formatDay(i18n, value),
     time: (value) => formatTime(value),
     list: (values) => listFormat.format(values),
+    field: (key, value) => {
+      const field = fields.value.find((f) => f.key === key);
+      return field
+        ? {
+            name: field.name,
+            value: valueInWords(field, value, {
+              actor: (id) => byId(actors.value, id)?.display_name,
+              day: (day) => formatDay(i18n, day),
+              number: (n) => i18n.n(n),
+              list: (values) => listFormat.format(values),
+              yes: t('item.customFields.yes'),
+              no: t('item.customFields.no'),
+              unknown: t('activity.fieldValueUnknown'),
+              someone: t('activity.someone'),
+            }),
+          }
+        : undefined;
+    },
   };
 });
 

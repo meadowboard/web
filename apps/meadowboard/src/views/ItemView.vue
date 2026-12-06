@@ -11,6 +11,7 @@ import ItemAccess from './ItemAccess.vue';
 import ItemActivity from './ItemActivity.vue';
 import ItemAttachments from './ItemAttachments.vue';
 import ItemComments from './ItemComments.vue';
+import ItemFields from '../fields/ItemFields.vue';
 import ItemCustomFields from './ItemCustomFields.vue';
 import ItemLinks from './ItemLinks.vue';
 import ItemSimilar from './ItemSimilar.vue';
@@ -586,6 +587,7 @@ async function setPriority(event: Event) {
             </label>
           </div>
         </fieldset>
+        <ItemFields :item="item" :read-only="archived" />
         <ItemCustomFields v-if="account" :item="item" :read-only="archived" />
         <fieldset class="visibility">
           <legend>{{ t('item.field.visibility') }}</legend>

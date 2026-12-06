@@ -1726,5 +1726,13 @@
   "fields.project.own": "Only in {project}",
   "fields.project.readOnly": "Only people who manage this project can change its fields.",
   "fields.project.empty": "Add one for what only this project tracks, such as a customer or a contract.",
-  "fields.project.listLabel": "Project fields"
+  "fields.project.listLabel": "Project fields",
+  "item.fields.showMore": "{count, plural, one {Show # more field} other {Show # more fields}}",
+  "item.fields.invalidDate": "Enter a date.",
+  "item.fields.unknownActor": "Someone you can’t see",
+  "item.fields.openLink": "Open {field} link",
+  "activity.line.fieldSet": "{actor} set {field} to {value}",
+  "activity.line.fieldCleared": "{actor} cleared {field}",
+  "activity.line.fieldUnknown": "{actor} changed a field",
+  "activity.fieldValueUnknown": "an option that no longer exists"
 }

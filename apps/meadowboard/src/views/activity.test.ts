@@ -27,6 +27,36 @@ const lines = (type: string, payload?: Record<string, unknown>) =>
   activityLines(event(type, payload), names);
 
 describe('activityLines', () => {
+  it('describes workspace field changes one by one, and app fields together', () => {
+    const withFields: ActivityNames = {
+      ...names,
+      field: (key, value) =>
+        key === 'severity' ? { name: 'Severity', value: String(value) } : undefined,
+    };
+    const update = event('item.updated', {
+      changes: {
+        custom_fields: {
+          workspace: {
+            severity: { from: null, to: 'High' },
+            gone: { from: 'x', to: 'y' },
+          },
+          'com.example.files': { path: { from: null, to: '/a' } },
+        },
+      },
+    });
+    expect(activityLines(update, withFields)).toEqual([
+      { key: 'fieldSet', params: { field: 'Severity', value: 'High' } },
+      { key: 'fieldUnknown', params: {} },
+      { key: 'customFields', params: {} },
+    ]);
+    const cleared = event('item.updated', {
+      changes: { custom_fields: { workspace: { severity: { from: 'High', to: null } } } },
+    });
+    expect(activityLines(cleared, withFields)).toEqual([
+      { key: 'fieldCleared', params: { field: 'Severity' } },
+    ]);
+  });
+
   it('describes each changed field of an update, skipping rank and number', () => {
     expect(
       lines('item.updated', {

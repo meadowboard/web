@@ -45,11 +45,14 @@ const leftovers = computed(() => {
       (app.custom_fields ?? []).map((field) => `${app.manifest_id}\u0000${field.key}`),
     ),
   );
-  return Object.entries(props.item.custom_fields ?? {}).flatMap(([app, values]) =>
-    Object.entries(values)
-      .filter(([key, value]) => value !== null && !declared.has(`${app}\u0000${key}`))
-      .map(([key, value]) => ({ app, key, value })),
-  );
+  // The workspace's own fields are shown by ItemFields.
+  return Object.entries(props.item.custom_fields ?? {})
+    .filter(([app]) => app !== 'workspace')
+    .flatMap(([app, values]) =>
+      Object.entries(values)
+        .filter(([key, value]) => value !== null && !declared.has(`${app}\u0000${key}`))
+        .map(([key, value]) => ({ app, key, value })),
+    );
 });
 
 /** The app's label for a field, unless it is only the key again. */
