@@ -29,6 +29,7 @@ import {
   withFailure,
   type Conversation,
 } from './conversation.ts';
+import { takeAssistantHandover } from './assistant-handover.ts';
 import AssistantDraft from './AssistantDraft.vue';
 import AssistantLayout from './AssistantLayout.vue';
 import { useAssistantDraft } from './draft.ts';
@@ -135,6 +136,24 @@ async function send() {
     busyUntil.value = Date.now() + seconds * 1000;
     busyTimer = setTimeout(() => (busyUntil.value = 0), seconds * 1000);
   }
+}
+
+/**
+ * The first-run page can hand over the first message. It is sent once the caller is known to be
+ * allowed, unless a conversation is already going; then it waits in the composer.
+ */
+const handedOver = takeAssistantHandover();
+if (handedOver) {
+  const stop = watch(
+    allowed,
+    (ok) => {
+      if (!ok) return;
+      queueMicrotask(() => stop());
+      draft.value = handedOver;
+      if (conversation.value.messages.length === 0 && !conversation.value.changeSetId) void send();
+    },
+    { immediate: true },
+  );
 }
 
 function onKeydown(event: KeyboardEvent) {

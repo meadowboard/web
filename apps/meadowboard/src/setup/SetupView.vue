@@ -3,11 +3,14 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { listChangeSets, type ChangeSet } from '../connection/change-sets.ts';
-import { useMe } from '../connection/me.ts';
+import { canApplyChanges, useMe } from '../connection/me.ts';
+import { listProviders, type ModelProvider } from '../connection/models.ts';
 import { listPlaybooks, type PlaybookSummary } from '../connection/playbooks.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import SettingsLayout from '../views/SettingsLayout.vue';
+import DescribeWork from './DescribeWork.vue';
+import LanguageNote from './LanguageNote.vue';
 import PlaybookCards from './PlaybookCards.vue';
 
 const { t, locale } = useI18n();
@@ -42,6 +45,19 @@ watch(
   { immediate: true },
 );
 const hasDrafts = computed(() => drafts.value.length > 0);
+
+/** Owners and admins can describe their work to the assistant when there is a chat model. */
+const admin = computed(() => canApplyChanges(me.value));
+const chat = ref<ModelProvider | null>();
+watch(
+  admin,
+  async (value) => {
+    if (!value || chat.value !== undefined) return;
+    const answer = await listProviders();
+    if (answer.kind === 'ok') chat.value = answer.value.chat;
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -61,12 +77,21 @@ const hasDrafts = computed(() => drafts.value.length > 0);
       </ul>
     </section>
 
+    <section v-if="admin && chat" class="block" aria-labelledby="setup-describe">
+      <h2 id="setup-describe">{{ t('setup.describe') }}</h2>
+      <DescribeWork :chat="chat" :primary="!hasDrafts" />
+    </section>
+
     <section class="block" aria-labelledby="setup-playbooks">
       <h2 id="setup-playbooks">{{ t('setup.fromPlaybook') }}</h2>
       <p class="hint">{{ t('setup.fromPlaybookHint') }}</p>
+      <LanguageNote v-if="admin" />
       <p v-if="failed" class="hint">{{ t('setup.loadFailed') }}</p>
       <p v-else-if="!playbooks" class="hint" aria-busy="true">{{ t('setup.loading') }}</p>
       <PlaybookCards v-else :playbooks="playbooks" :heading-level="3" />
+      <p v-if="admin && chat === null" class="hint add-model">
+        <RouterLink :to="{ name: 'models' }">{{ t('firstRun.addModel') }}</RouterLink>
+      </p>
     </section>
   </SettingsLayout>
 </template>

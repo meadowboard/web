@@ -44,7 +44,17 @@ const SCHEMA = {
   kinds: [{ kind: 'project', mutations: [{ name: 'createProject', reasons: [] }] }],
 };
 
-async function fakeServer(page: Page, role: 'owner' | 'member') {
+const CHAT = {
+  role: 'chat',
+  kind: 'anthropic',
+  base_url: 'https://models.example.com/v1',
+  model: 'big-model',
+  has_api_key: true,
+  updated_at: '2026-12-01T08:00:00Z',
+};
+
+async function fakeServer(page: Page, role: 'owner' | 'member', chat: unknown = null) {
+  const asked: unknown[] = [];
   let created: Record<string, unknown> | undefined;
   const json = (status: number, body?: unknown) => ({
     status,
@@ -53,6 +63,19 @@ async function fakeServer(page: Page, role: 'owner' | 'member') {
   });
   await page.route('**/v1/**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/v1/model-providers')
+      return route.fulfill(json(200, { chat, embeddings: null }));
+    if (url.pathname === '/v1/assistant/setup') {
+      asked.push(route.request().postDataJSON());
+      return route.fulfill(
+        json(200, {
+          message: { role: 'assistant', content: 'I drafted a support desk.' },
+          change_set_id: null,
+          tool_calls: 1,
+          truncated: false,
+        }),
+      );
+    }
     if (url.pathname === '/v1/playbooks') return route.fulfill(json(200, { playbooks: PLAYBOOKS }));
     if (url.pathname.endsWith('/render'))
       return route.fulfill(
@@ -109,6 +132,7 @@ async function fakeServer(page: Page, role: 'owner' | 'member') {
   await page.routeWebSocket('**/v1/sync/stream**', (socket) => {
     socket.send(JSON.stringify({ type: 'ready', head_seq: 1, heartbeat_seconds: 30 }));
   });
+  return asked;
 }
 
 const panel = (page: Page) => page.locator('[data-first-run]');
@@ -124,6 +148,43 @@ test('keyboard only: a new workspace starts from a playbook', async ({ page }) =
   await page.getByRole('button', { name: 'Preview changes' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Support desk setup' })).toBeVisible();
+});
+
+test('keyboard only: with a chat model, describe the team and the assistant takes it from there', async ({
+  page,
+}) => {
+  const asked = await fakeServer(page, 'owner', CHAT);
+  await page.goto('/projects');
+  const field = panel(page).getByRole('textbox', { name: 'How does your team work?' });
+  await expect(panel(page)).toContainText('Sent to big-model at models.example.com');
+  await field.focus();
+  await page.keyboard.type('We are a support team of five.');
+  await page.keyboard.press('Tab');
+  await expect(panel(page).getByRole('button', { name: 'Start setup' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Set up with the assistant' }),
+  ).toBeVisible();
+  await expect(page.getByRole('log')).toContainText('I drafted a support desk.');
+  expect(asked).toMatchObject([
+    { messages: [{ role: 'user', content: 'We are a support team of five.' }] },
+  ]);
+});
+
+test('without a chat model, the first run links to adding one', async ({ page }) => {
+  await fakeServer(page, 'owner');
+  await page.goto('/projects');
+  await expect(
+    panel(page).getByRole('link', { name: 'Add a chat model to set up by describing your work' }),
+  ).toHaveAttribute('href', '/models');
+  await expect(panel(page).getByRole('textbox')).toHaveCount(0);
+});
+
+test('the first run with a chat model has no axe violations', async ({ page }) => {
+  await fakeServer(page, 'owner', CHAT);
+  await page.goto('/projects');
+  await expect(panel(page).getByRole('textbox')).toBeVisible();
+  await expectNoAxeViolations(page);
 });
 
 test('members can draft a setup for review', async ({ page }) => {
