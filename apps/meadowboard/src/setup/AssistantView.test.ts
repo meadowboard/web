@@ -190,6 +190,49 @@ describe('AssistantView', () => {
     second.wrapper.unmount();
   });
 
+  it('stops a message with Stop or Escape and keeps it in the composer', async () => {
+    const requests = fakeServer('owner', [ANSWER]);
+    const answering = vi.mocked(fetch).getMockImplementation()!;
+    let aborted = 0;
+    // The assistant never answers; it only notices when the request is cancelled.
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      (input as string) === '/v1/assistant/setup'
+        ? new Promise((_, reject) => {
+            requests.push(JSON.parse(init!.body as string));
+            init!.signal!.addEventListener('abort', () => {
+              aborted += 1;
+              reject(new DOMException('Aborted', 'AbortError'));
+            });
+          })
+        : answering(input, init),
+    );
+    const { wrapper } = await open();
+    await say(wrapper, 'We are a support team');
+    expect(wrapper.find('.working').exists()).toBe(true);
+    const stop = wrapper.findAll('.send button').find((b) => b.text() === 'Stop')!;
+    expect(stop.attributes('aria-keyshortcuts')).toBe('Escape');
+    await stop.trigger('click');
+    for (let i = 0; i < 4; i++) await flush();
+    expect(aborted).toBe(1);
+    expect(wrapper.find('.working').exists()).toBe(false);
+    expect(wrapper.find('.failure').exists()).toBe(false);
+    expect(wrapper.get('.stopped').text()).toMatch(/^Stopped\./);
+    expect(wrapper.get<HTMLTextAreaElement>('main textarea').element.value).toBe(
+      'We are a support team',
+    );
+    expect(log(wrapper)).toEqual([]);
+    expect(wrapper.findAll('.send button').map((b) => b.text())).toEqual(['Send']);
+
+    // Escape in the composer stops too.
+    await say(wrapper, 'We are a support team');
+    expect(wrapper.find('.stopped').exists()).toBe(false);
+    await wrapper.get('main textarea').trigger('keydown', { key: 'Escape' });
+    for (let i = 0; i < 4; i++) await flush();
+    expect(aborted).toBe(2);
+    expect(wrapper.find('.stopped').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
   it('is not found for members', async () => {
     fakeServer('member', [ANSWER]);
     const { wrapper } = await open();

@@ -1649,6 +1649,8 @@
   "assistant.message.hint": "Enter sends. Shift+Enter starts a new line.",
   "assistant.message.count": "{count, number} of {max, number} characters",
   "assistant.send": "Send",
+  "assistant.stop": "Stop",
+  "assistant.stopped": "Stopped. Your message is still in the box below, and changes already made to the draft are kept.",
   "assistant.disclosure": "Sent to {model} at {host}: your messages, the workspace’s configuration and member names. Items and comments are never sent.",
   "assistant.startOver": "Start over",
   "assistant.startOver.title": "Start a new conversation?",
