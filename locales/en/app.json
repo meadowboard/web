@@ -441,6 +441,7 @@
   "settings.details.saved": "Saved the project name {name}.",
   "settings.details.error.required": "Enter a name.",
   "settings.details.error.tooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}",
+  "settings.automations.link": "Automations for {project}",
   "settings.team.label": "Team",
   "settings.team.none": "No team",
   "settings.team.help": "Members of the team see this project, even when it's private.",

@@ -144,6 +144,15 @@ describe('ProjectSettingsView', () => {
     wrapper.unmount();
   });
 
+  it("links to the project's automations", async () => {
+    const { wrapper } = await open();
+    const section = wrapper.get('section[aria-labelledby="settings-automations"]');
+    expect(section.get('h2').text()).toBe('Automations');
+    expect(section.get('a').text()).toBe('Automations for Website');
+    expect(section.get('a').attributes('href')).toBe('/automations?project=WEB');
+    wrapper.unmount();
+  });
+
   it('shows not found for an unknown project', async () => {
     const { wrapper } = await mountApp({ path: '/projects/NOPE/settings', records: [project()] });
     expect(wrapper.get('h1').text()).toBe('Page not found');
