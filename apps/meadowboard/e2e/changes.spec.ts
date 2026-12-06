@@ -110,7 +110,24 @@ const PREVIEW = {
   ],
 };
 
-async function fakeServer(page: Page) {
+/** A fake server; with `checked`, every step of the open set can be applied, and one moves items. */
+async function fakeServer(page: Page, options: { checked?: boolean } = {}) {
+  const mutations: { name: string; args: Record<string, unknown> }[] = [];
+  type SetRecord = Omit<typeof SUPPORT, 'applied_by_actor_id' | 'applied_at'> & {
+    applied_by_actor_id: string | null;
+    applied_at: string | null;
+  };
+  let support: SetRecord = { ...SUPPORT };
+  const checked = {
+    ...PREVIEW,
+    ok: true,
+    steps: PREVIEW.steps.map((step) => ({
+      ...step,
+      status: 'ok',
+      reason_key: null,
+      items_affected: step.index === 0 ? 3 : 0,
+    })),
+  };
   const json = (status: number, body?: unknown) => ({
     status,
     contentType: status >= 400 ? 'application/problem+json' : 'application/json',
@@ -120,12 +137,26 @@ async function fakeServer(page: Page) {
     const url = new URL(route.request().url());
     if (url.pathname === '/v1/change-sets') {
       const status = url.searchParams.get('status');
-      const sets = status === 'open' ? [SUPPORT] : status === 'applied' ? [PRIORITY] : [];
+      const sets = [support, PRIORITY].filter((set) => set.status === status);
       return route.fulfill(json(200, { change_sets: sets, next_cursor: null }));
     }
     if (url.pathname === `/v1/change-sets/${SUPPORT.id}/preview`)
-      return route.fulfill(json(200, PREVIEW));
-    for (const set of [SUPPORT, PRIORITY])
+      return route.fulfill(json(200, options.checked ? checked : PREVIEW));
+    if (url.pathname === '/v1/mutations') {
+      const body = route.request().postDataJSON() as (typeof mutations)[number];
+      mutations.push(body);
+      support =
+        body.name === 'applyChangeSet'
+          ? {
+              ...support,
+              status: 'applied',
+              applied_by_actor_id: JANA.id,
+              applied_at: minutesAgo(0),
+            }
+          : { ...support, status: 'discarded', updated_at: minutesAgo(0) };
+      return route.fulfill(json(200, { status: 'applied', seq: 2 }));
+    }
+    for (const set of [support, PRIORITY])
       if (url.pathname === `/v1/change-sets/${set.id}`) return route.fulfill(json(200, set));
     switch (url.pathname) {
       case '/v1/me':
@@ -141,6 +172,7 @@ async function fakeServer(page: Page) {
   await page.routeWebSocket('**/v1/sync/stream**', (socket) => {
     socket.send(JSON.stringify({ type: 'ready', head_seq: 1, heartbeat_seconds: 30 }));
   });
+  return mutations;
 }
 
 async function openChanges(page: Page, path = '/changes') {
@@ -204,6 +236,49 @@ test('keyboard only: jump to a step that cannot be applied', async ({ page }) =>
   await expect(page.locator('.mb-diff__subject :focus')).toHaveText('Billing');
 });
 
+test('keyboard only: apply a change set after confirming', async ({ page }) => {
+  const mutations = await fakeServer(page, { checked: true });
+  await page.goto(`/changes/${SUPPORT.id}`);
+  const state = page.locator('.decision').getByRole('status');
+  await expect(state).toHaveText('Checked against the workspace as it is now.');
+  await page.getByRole('button', { name: 'Apply 2 changes' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Apply 2 changes?' });
+  await expect(dialog).toContainText('Billing: moves 3 items');
+  await expect(dialog.getByRole('button', { name: 'Keep reviewing' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(state).toHaveText(/^Applied by Jana · /);
+  await expect(state).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Apply/ })).toHaveCount(0);
+  expect(mutations).toMatchObject([
+    { name: 'applyChangeSet', args: { change_set_id: SUPPORT.id, expected_config_version: 7 } },
+  ]);
+});
+
+test('keyboard only: discard a change set', async ({ page }) => {
+  const mutations = await fakeServer(page, { checked: true });
+  await page.goto(`/changes/${SUPPORT.id}`);
+  await page.getByRole('button', { name: 'Discard' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Discard “Set up a support desk”?' });
+  await expect(dialog.getByRole('button', { name: 'Keep it' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.decision').getByRole('status')).toHaveText(/^Discarded /);
+  expect(mutations.map((m) => m.name)).toEqual(['discardChangeSet']);
+});
+
+test('apply waits for steps that cannot be applied', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto(`/changes/${SUPPORT.id}`);
+  const apply = page.getByRole('button', { name: 'Apply 2 changes' });
+  await expect(apply).toHaveAttribute('aria-disabled', 'true');
+  await expect(apply).toHaveAccessibleDescription(
+    '1 step can’t be applied. Remove it or discard the change set.',
+  );
+});
+
 for (const theme of THEMES) {
   test(`changes have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
@@ -213,6 +288,15 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
     await page.goto(`/changes/${SUPPORT.id}`);
     await expect(page.getByRole('heading', { name: 'Labels, 1 change' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test(`the apply confirmation has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await fakeServer(page, { checked: true });
+    await page.goto(`/changes/${SUPPORT.id}`);
+    await page.getByRole('button', { name: 'Apply 2 changes' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }

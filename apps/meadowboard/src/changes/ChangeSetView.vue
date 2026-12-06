@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import { MbDiffList, type DiffListLabels } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import {
+  announce,
+  MbButton,
+  MbDialog,
+  MbDiffList,
+  toast,
+  type DiffListLabels,
+} from '@meadowboard/ui';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import {
+  applyChangeSet,
+  discardChangeSet,
   getChangeSet,
   previewChangeSet,
   type ChangeSet,
@@ -115,6 +124,7 @@ function previewWhenVisible() {
 }
 useServerEvents(CONFIG_EVENTS, () => {
   if (set.value?.status !== 'open') return;
+  notice.value = undefined;
   stale.value = true;
   clearTimeout(staleTimer);
   staleTimer = setTimeout(previewWhenVisible, 1000);
@@ -153,9 +163,36 @@ const labels = computed<DiffListLabels>(() => ({
 const author = computed(() => actorById.value.get(set.value?.author_actor_id ?? ''));
 
 const problemCount = computed(() => described.value?.problems.length ?? 0);
+const canApply = computed(() => canApplyChanges(me.value));
+const mine = computed(() => {
+  const id = me.value?.actor.id;
+  return Boolean(
+    id && set.value && (set.value.author_actor_id === id || set.value.on_behalf_of_actor_id === id),
+  );
+});
+const canDiscard = computed(() => set.value?.status === 'open' && (canApply.value || mine.value));
+/** The preview on screen is current and every step can be applied. */
+const ready = computed(
+  () => Boolean(preview.value?.ok) && !previewing.value && !stale.value && !busy.value,
+);
+const busy = ref<'apply' | 'discard'>();
+/** Says what happened to the last apply, when it did not go through. */
+const notice = ref<string>();
+const stateElement = ref<HTMLElement>();
+
 const stateText = computed(() => {
   const s = set.value;
-  if (!s || s.status !== 'open') return '';
+  if (!s) return '';
+  if (s.status === 'applied')
+    return t('changes.state.applied', {
+      actor: name(s.applied_by_actor_id),
+      when: ago(s.applied_at ?? s.updated_at, formattingLocale(i18n.locale.value)),
+    });
+  if (s.status === 'discarded')
+    return t('changes.state.discarded', {
+      when: ago(s.updated_at, formattingLocale(i18n.locale.value)),
+    });
+  if (notice.value && !previewing.value) return notice.value;
   if (stale.value) return t('changes.state.stale');
   if (previewing.value) return t('changes.state.checking');
   if (!preview.value) return t('changes.state.unchecked');
@@ -166,6 +203,105 @@ const stateText = computed(() => {
 const entryDomId = (id: string) => `change-${id}`;
 function focusEntry(id: string) {
   document.getElementById(entryDomId(id))?.focus();
+}
+
+async function focusState() {
+  await nextTick();
+  stateElement.value?.focus();
+}
+
+/** Steps that can't be undone or that move items, for the confirmation. */
+const risks = computed(() => {
+  const entries = described.value?.sections.flatMap((s) => s.groups.flatMap((g) => g.entries));
+  return (preview.value?.steps ?? []).flatMap((step) => {
+    const title =
+      entries?.find((e) => e.id === `${step.index}` || e.id.startsWith(`${step.index}.`))?.title ??
+      step.name;
+    return [
+      ...(step.items_affected > 0
+        ? [t('changes.confirm.moves', { title, count: step.items_affected })]
+        : []),
+      ...(step.irreversible ? [t('changes.confirm.irreversible', { title })] : []),
+    ];
+  });
+});
+const confirmingApply = ref(false);
+const confirmingDiscard = ref(false);
+
+function requestApply() {
+  if (!ready.value) return;
+  if (risks.value.length > 0) confirmingApply.value = true;
+  else void apply();
+}
+
+async function apply() {
+  confirmingApply.value = false;
+  const s = set.value;
+  const checked = preview.value;
+  if (!s || !checked) return;
+  const count = described.value?.count ?? s.steps.length;
+  notice.value = undefined;
+  busy.value = 'apply';
+  const answer = await applyChangeSet(s.id, checked.config_version);
+  busy.value = undefined;
+  if (answer.kind === 'applied' || answer.kind === 'proposed') {
+    await load();
+    toast(t('changes.applied', { count }));
+    await focusState();
+    return;
+  }
+  const reason = answer.kind === 'rejected' ? answer.reasonKey : undefined;
+  if (answer.kind === 'conflict' || reason === 'change_set.step_failed') {
+    notice.value = t('changes.conflict');
+    announce(notice.value, { politeness: 'assertive' });
+    await runPreview();
+    await focusState();
+    return;
+  }
+  if (reason === 'change_set.not_open') {
+    await load();
+    await focusState();
+    return;
+  }
+  notice.value =
+    reason === 'change_set.author_not_allowed'
+      ? t('changes.authorNotAllowed', { author: name(s.author_actor_id) })
+      : t('changes.applyFailed', {
+          reason:
+            (answer.kind === 'rejected' && answer.title) ||
+            (reason && i18n.has(`reason.${reason}`)
+              ? t(`reason.${reason}`)
+              : t('reason.unknown', { key: reason ?? '' })),
+        });
+  announce(notice.value, { politeness: 'assertive' });
+  await focusState();
+}
+
+function requestDiscard() {
+  if (busy.value) return;
+  if (mine.value) void discard();
+  else confirmingDiscard.value = true;
+}
+
+async function discard() {
+  confirmingDiscard.value = false;
+  const s = set.value;
+  if (!s) return;
+  busy.value = 'discard';
+  const answer = await discardChangeSet(s.id);
+  busy.value = undefined;
+  if (answer.kind === 'applied' || answer.kind === 'proposed') {
+    await load();
+    toast(t('changes.discarded', { title: s.title }));
+    await focusState();
+    return;
+  }
+  if (answer.kind === 'rejected' && answer.reasonKey === 'change_set.not_open') {
+    await load();
+    await focusState();
+    return;
+  }
+  toast(t('changes.discardFailed'), { kind: 'error' });
 }
 
 const byline = computed(() => {
@@ -244,8 +380,62 @@ const byline = computed(() => {
         </template>
       </MbDiffList>
       <div v-if="stateText" class="decision">
-        <p class="state" role="status">{{ stateText }}</p>
+        <p :id="`state-${set.id}`" ref="stateElement" class="state" role="status" tabindex="-1">
+          {{ stateText }}
+        </p>
+        <div v-if="set.status === 'open'" class="actions">
+          <MbButton
+            v-if="canDiscard"
+            variant="secondary"
+            :busy="busy === 'discard'"
+            @click="requestDiscard"
+          >
+            {{ t('changes.action.discard') }}
+          </MbButton>
+          <MbButton
+            v-if="canApply"
+            variant="highlight"
+            class="apply"
+            :unavailable="!ready"
+            :busy="busy === 'apply' || previewing"
+            :aria-describedby="ready ? undefined : `state-${set.id}`"
+            @click="requestApply"
+          >
+            {{ t('changes.action.apply', { count: described?.count ?? set.steps.length }) }}
+          </MbButton>
+        </div>
       </div>
+      <MbDialog
+        v-model:open="confirmingApply"
+        :title="t('changes.confirm.title', { count: described?.count ?? set.steps.length })"
+        :description="t('changes.confirm.body')"
+        :close-label="t('changes.close')"
+      >
+        <ul class="risks">
+          <li v-for="risk in risks" :key="risk">{{ risk }}</li>
+        </ul>
+        <template #actions>
+          <MbButton variant="secondary" autofocus @click="confirmingApply = false">{{
+            t('changes.confirm.keep')
+          }}</MbButton>
+          <MbButton variant="highlight" @click="apply">{{ t('changes.confirm.apply') }}</MbButton>
+        </template>
+      </MbDialog>
+      <MbDialog
+        v-model:open="confirmingDiscard"
+        :title="t('changes.discardConfirm.title', { title: set.title })"
+        :description="t('changes.discardConfirm.body', { author: name(set.author_actor_id) })"
+        :close-label="t('changes.close')"
+      >
+        <template #actions>
+          <MbButton variant="secondary" autofocus @click="confirmingDiscard = false">{{
+            t('changes.discardConfirm.keep')
+          }}</MbButton>
+          <MbButton variant="danger" @click="discard">{{
+            t('changes.discardConfirm.discard')
+          }}</MbButton>
+        </template>
+      </MbDialog>
     </template>
   </div>
 </template>
@@ -353,9 +543,45 @@ const byline = computed(() => {
   background: var(--mb-color-bg);
 }
 
+.decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2) var(--mb-space-4);
+}
+
 .state {
+  flex: 1 1 16rem;
   margin: 0;
   color: var(--mb-color-text-muted);
+}
+
+.state:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--mb-color-focus);
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+
+@media (width < 40rem) {
+  .actions {
+    flex: 1 1 100%;
+  }
+
+  .actions .apply {
+    flex: 1 1 60%;
+  }
+}
+
+.risks {
+  margin: 0;
+  padding-inline-start: var(--mb-space-5);
 }
 
 .discarded {
