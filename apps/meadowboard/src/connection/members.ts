@@ -33,13 +33,14 @@ export async function readAll<T>(
   path: string,
   field: string,
   fetchFn: typeof fetch,
+  params: Record<string, string> = {},
 ): Promise<T[] | 'forbidden' | undefined> {
   const out: T[] = [];
   let cursor: string | null = null;
   try {
     // A safety bound for a runaway cursor; a page holds up to 100.
     for (let page = 0; page < 100; page++) {
-      const query = new URLSearchParams({ limit: '100' });
+      const query = new URLSearchParams({ ...params, limit: '100' });
       if (cursor) query.set('cursor', cursor);
       const response = await fetchFn(`${API_BASE}${path}?${query}`, {
         credentials: 'same-origin',
