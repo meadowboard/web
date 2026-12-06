@@ -22,5 +22,6 @@ export {
   useEngine,
   usePendingCount,
   useRecords,
+  useServerEvents,
   type Workspace,
 } from './workspace.ts';

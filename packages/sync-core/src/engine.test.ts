@@ -241,6 +241,26 @@ describe('SyncEngine', () => {
     expect(changes.at(-1)).toEqual({ type: 'reset' });
   });
 
+  it('reports the events it applied once per batch, after the view', async () => {
+    changes.length = 0;
+    await engine.applyEvents([updated(12, 'i1', 'B'), updated(11, 'i1', 'A')]);
+    expect(changes.map((c) => c.type)).toEqual(['view', 'events']);
+    expect(changes[1]).toEqual({
+      type: 'events',
+      events: [
+        { type: 'item.updated', subject: { kind: 'item', id: 'i1', project_id: 'p1' } },
+        { type: 'item.updated', subject: { kind: 'item', id: 'i1', project_id: 'p1' } },
+      ],
+    });
+  });
+
+  it('reports no events when every event was applied already', async () => {
+    await engine.applyEvents([updated(11, 'i1', 'A')]);
+    changes.length = 0;
+    await engine.applyEvents([updated(11, 'i1', 'A')]);
+    expect(changes.map((c) => c.type)).toEqual(['view']);
+  });
+
   describe('a mutation with events about other subjects', () => {
     // Its events about other subjects come first; the one about its own subject comes last.
     beforeEach(async () => {
