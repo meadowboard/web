@@ -17,6 +17,7 @@ export const SNAPSHOT_TABLES = {
   releases: 'release',
   teams: 'team',
   views: 'view',
+  fields: 'field',
   items: 'item',
   item_links: 'item_link',
   comments: 'comment',
@@ -40,6 +41,7 @@ export const CHILDREN: Record<string, { kind: string; field: string }[]> = {
     { kind: 'label', field: 'project_id' },
     { kind: 'cycle', field: 'project_id' },
     { kind: 'release', field: 'project_id' },
+    { kind: 'field', field: 'project_id' },
     { kind: 'view', field: 'scope.id' },
   ],
   team: [{ kind: 'view', field: 'scope.id' }],
@@ -190,6 +192,7 @@ const CREATED_RECORD: Record<string, string> = {
   'release.created': 'release',
   'team.created': 'team',
   'view.created': 'view',
+  'field.created': 'field',
   'item.created': 'item',
   'comment.created': 'comment',
   'attachment.added': 'attachment',
@@ -287,6 +290,12 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
       break;
     case 'project.unarchived':
       update(kind, id, (r) => ({ ...r, archived_at: null }));
+      break;
+    case 'field.archived':
+      update(kind, id, (r) => withVersion({ ...r, archived_at: event.occurred_at }));
+      break;
+    case 'field.unarchived':
+      update(kind, id, (r) => withVersion({ ...r, archived_at: null }));
       break;
     case 'item.link_added': {
       const link = { from_item_id: id, to_item_id: payload.to_item_id, kind: payload.kind };

@@ -92,6 +92,11 @@ export interface Snapshot {
   teams?: LocalRecord[];
   /** The saved views the caller can see, except views of projects outside the snapshot. */
   views?: LocalRecord[];
+  /**
+   * Custom field definitions: the workspace-wide ones, then those of the requested projects,
+   * archived ones included (`specs/fields.md`). Older servers may leave this out.
+   */
+  fields?: LocalRecord[];
   /** The caller's favourites, in order. */
   favorites?: Favorite[];
   /** The caller's display preferences (`specs/preferences.md`); a key never set has its default (`system`, or `start` for `sidebar`). */
