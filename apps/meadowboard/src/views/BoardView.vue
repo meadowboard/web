@@ -23,7 +23,17 @@ import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { laneKeys, laneName, laneOf, NO_LANE } from './lanes.ts';
-import { LANES, lanesFromQuery, type Lane } from './saved-views.ts';
+import {
+  BOARD_PROPERTIES,
+  LANES,
+  lanesFromQuery,
+  listPropertiesFromQuery,
+  showFromProperties,
+  type Lane,
+  type ListProperty,
+} from './saved-views.ts';
+import { formatDay } from './releases.ts';
+import { formattingLocale } from '../i18n/locales.ts';
 import { statusName } from './status-name.ts';
 import ViewBar from './ViewBar.vue';
 
@@ -84,7 +94,35 @@ const groups = computed(() =>
     : [{ id: 'all', key: NO_LANE, name: '', count: shownCount.value, columns: columns.value }],
 );
 
-/** The Display menu: swimlanes, none by default. */
+// What each card shows lives in the URL (`show`) and in saved views, like the list's rows.
+const cardProperties = computed(() => listPropertiesFromQuery(route.query, 'board'));
+const shows = (property: ListProperty) => cardProperties.value.includes(property);
+const PROPERTY_LABELS: Record<ListProperty, string> = {
+  priority: 'items.column.priority',
+  key: 'items.column.id',
+  status: 'item.field.status',
+  labels: 'items.column.labels',
+  due_on: 'item.field.due',
+  estimate: 'item.field.estimate',
+  assignee: 'items.column.assignee',
+};
+const todayOnDevice = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+const closedIds = computed(
+  () =>
+    new Set(
+      statuses.value
+        .filter((s) => s.category === 'done' || s.category === 'cancelled')
+        .map((s) => s.id),
+    ),
+);
+const overdue = (item: Item) =>
+  Boolean(item.due_on && item.due_on < todayOnDevice() && !closedIds.value.has(item.status_id));
+const numberFormat = computed(() => new Intl.NumberFormat(formattingLocale(i18n.locale.value)));
+
+/** The Display menu: swimlanes, none by default, then what cards show. */
 const displayItems = computed<MenuItem[]>(() => {
   const group = t('board.lanes.label');
   return [
@@ -102,9 +140,35 @@ const displayItems = computed<MenuItem[]>(() => {
       type: 'radio' as const,
       checked: lanesBy.value === lane,
     })),
+    ...BOARD_PROPERTIES.map((property) => {
+      const on = shows(property);
+      return {
+        id: `show:${property}`,
+        label: t(PROPERTY_LABELS[property]),
+        group: t('items.show.label'),
+        type: 'checkbox' as const,
+        checked: on,
+        // The last property shown can't be hidden.
+        disabled: on && cardProperties.value.length === 1,
+      };
+    }),
   ];
 });
 function onDisplay(choice: string) {
+  if (choice.startsWith('show:')) {
+    const property = choice.slice('show:'.length) as ListProperty;
+    if (!(BOARD_PROPERTIES as readonly string[]).includes(property)) return;
+    const on = shows(property);
+    if (on && cardProperties.value.length === 1) return;
+    const next = on
+      ? cardProperties.value.filter((p) => p !== property)
+      : [...cardProperties.value, property];
+    void setQuery('show', showFromProperties(next, 'board'));
+    announce(
+      t(on ? 'board.show.hidden' : 'board.show.shown', { property: t(PROPERTY_LABELS[property]) }),
+    );
+    return;
+  }
   const lane = choice.replace(/^lanes:/, '');
   void setQuery('lanes', LANES.includes(lane as Lane) ? lane : '');
 }
@@ -267,18 +331,45 @@ const blockersOf = useOpenBlockers();
                   </MbMenuButton>
                 </div>
                 <BlockedNote :blockers="blockersOf(item)" />
-                <LabelChips :labels="ofItem(item)" />
+                <LabelChips v-if="shows('labels')" :labels="ofItem(item)" />
                 <p class="card-meta">
-                  <span v-if="item.number != null" class="id" translate="no">
-                    {{ project.key }}-{{ item.number }}
-                  </span>
-                  <span v-else>{{ t('items.numberPending') }}</span>
-                  <span class="priority">
+                  <template v-if="shows('key')">
+                    <span v-if="item.number != null" class="id" translate="no">
+                      {{ project.key }}-{{ item.number }}
+                    </span>
+                    <span v-else>{{ t('items.numberPending') }}</span>
+                  </template>
+                  <span v-if="shows('priority')" class="priority">
                     <PriorityMark :priority="item.priority ?? 0" />
                     {{ t('items.priority', { priority: String(item.priority ?? 0) }) }}
                   </span>
                   <span
-                    v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)"
+                    v-if="shows('due_on') && item.due_on"
+                    class="due"
+                    :class="{ overdue: overdue(item) }"
+                  >
+                    <MbIcon v-if="overdue(item)" name="alert" />
+                    <span class="mb-visually-hidden">{{
+                      t(overdue(item) ? 'items.row.overdue' : 'items.row.due', {
+                        date: formatDay(i18n, item.due_on),
+                      })
+                    }}</span>
+                    <time :datetime="item.due_on" aria-hidden="true">{{
+                      formatDay(i18n, item.due_on)
+                    }}</time>
+                  </span>
+                  <span v-if="shows('estimate') && item.estimate != null" class="estimate">
+                    <span aria-hidden="true">{{ numberFormat.format(item.estimate) }}</span>
+                    <span class="mb-visually-hidden">{{
+                      t('items.row.estimate', { estimate: item.estimate })
+                    }}</span>
+                  </span>
+                  <span
+                    v-if="
+                      shows('assignee') &&
+                      item.assignee_actor_id &&
+                      actorById.get(item.assignee_actor_id)
+                    "
                     class="assignee"
                   >
                     <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" />
@@ -420,6 +511,31 @@ const blockersOf = useOpenBlockers();
 .assignee {
   display: inline-flex;
   margin-inline-start: auto;
+}
+
+.due,
+.estimate {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  --mb-icon-size: 0.875rem;
+}
+
+.estimate {
+  min-inline-size: 1.5rem;
+  justify-content: center;
+  padding-inline: var(--mb-space-1);
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-pill);
+}
+
+/* Overdue shows as an icon and its words, not colour alone. */
+.due.overdue {
+  color: var(--mb-color-danger);
+  font-weight: 600;
 }
 
 .id {

@@ -135,24 +135,48 @@ export const DEFAULT_LIST_PROPERTIES: readonly ListProperty[] = [
   'assignee',
 ];
 
-const knownList = (values: readonly string[]) =>
-  LIST_PROPERTIES.filter((property) => values.includes(property));
+/** The properties a board card can show besides its title; its column is its status. */
+export const BOARD_PROPERTIES = LIST_PROPERTIES.filter(
+  (property): property is Exclude<ListProperty, 'status'> => property !== 'status',
+);
+/** What a board card shows unless the URL or the view says otherwise. */
+export const DEFAULT_BOARD_PROPERTIES = DEFAULT_LIST_PROPERTIES.filter((p) => p !== 'status');
 
-/** The properties list rows show: the URL's `show`, or the default ones. At least one stays. */
-export function listPropertiesFromQuery(query: LocationQuery): ListProperty[] {
+/** The properties rows or cards of `layout` can show, and the ones they show by default. */
+const ROW_PROPERTIES = {
+  list: { all: LIST_PROPERTIES, defaults: DEFAULT_LIST_PROPERTIES },
+  board: { all: BOARD_PROPERTIES, defaults: DEFAULT_BOARD_PROPERTIES },
+} as const;
+type RowLayout = keyof typeof ROW_PROPERTIES;
+
+const known = (layout: RowLayout, values: readonly string[]): ListProperty[] =>
+  ROW_PROPERTIES[layout].all.filter((property) => values.includes(property));
+
+/**
+ * The properties list rows (or board cards) show: the URL's `show`, or the default ones. At
+ * least one stays.
+ */
+export function listPropertiesFromQuery(
+  query: LocationQuery,
+  layout: RowLayout = 'list',
+): ListProperty[] {
   const value = query.show;
   const show = Array.isArray(value) ? value[0] : value;
-  if (typeof show !== 'string') return [...DEFAULT_LIST_PROPERTIES];
-  const shown = knownList(show.split(','));
-  return shown.length > 0 ? shown : [...DEFAULT_LIST_PROPERTIES];
+  const defaults = [...ROW_PROPERTIES[layout].defaults];
+  if (typeof show !== 'string') return defaults;
+  const shown = known(layout, show.split(','));
+  return shown.length > 0 ? shown : defaults;
 }
 
-/** The URL's `show` for the properties list rows show: empty for the default ones. */
-export function showFromProperties(properties: readonly string[]): string {
-  const shown = knownList(properties);
+/** The URL's `show` for the properties rows (or cards) show: empty for the default ones. */
+export function showFromProperties(
+  properties: readonly string[],
+  layout: RowLayout = 'list',
+): string {
+  const shown: readonly string[] = known(layout, properties);
+  const defaults: readonly string[] = ROW_PROPERTIES[layout].defaults;
   const isDefault =
-    shown.length === DEFAULT_LIST_PROPERTIES.length &&
-    DEFAULT_LIST_PROPERTIES.every((property) => shown.includes(property));
+    shown.length === defaults.length && defaults.every((property) => shown.includes(property));
   return shown.length === 0 || isDefault || isServerDefault(properties) ? '' : shown.join(',');
 }
 
@@ -162,7 +186,8 @@ export function propertiesFromQuery(
   query: LocationQuery,
 ): { properties?: string[] } {
   if (layout === 'table') return { properties: tableColumnsFromQuery(query) };
-  if (layout === 'list') return { properties: listPropertiesFromQuery(query) };
+  if (layout === 'list' || layout === 'board')
+    return { properties: listPropertiesFromQuery(query, layout) };
   return {};
 }
 
@@ -299,7 +324,10 @@ export function viewLocation(view: SavedView, project: Project) {
   if (group) query.group = group;
   const hide = view.layout === 'table' ? hideFromColumns(view.properties ?? []) : '';
   if (hide) query.hide = hide;
-  const show = view.layout === 'list' ? showFromProperties(view.properties ?? []) : '';
+  const show =
+    view.layout === 'list' || view.layout === 'board'
+      ? showFromProperties(view.properties ?? [], view.layout)
+      : '';
   if (show) query.show = show;
   query.view = view.id;
   return { name: LAYOUT_ROUTES[view.layout], params: { projectKey: project.key }, query };
@@ -348,7 +376,9 @@ export function useOpenView(project: MaybeRefOrGetter<Project | undefined>) {
       canonical(filterFromQuery(shown.value)) !== canonical(filterFromQuery(route.query)) ||
       sortFromOrder(view.value.order_by) !== sortFromOrder(orderFromQuery(route.query)) ||
       (view.value.layout === 'board' &&
-        asLane(view.value.sub_group_by) !== lanesFromQuery(route.query)) ||
+        (asLane(view.value.sub_group_by) !== lanesFromQuery(route.query) ||
+          showFromProperties(view.value.properties ?? [], 'board') !==
+            showFromProperties(listPropertiesFromQuery(route.query, 'board'), 'board'))) ||
       (view.value.layout === 'list' &&
         (asLane(view.value.group_by) !== groupFromQuery(route.query) ||
           showFromProperties(view.value.properties ?? []) !==
