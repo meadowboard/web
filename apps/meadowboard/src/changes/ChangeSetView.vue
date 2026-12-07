@@ -12,6 +12,7 @@ import {
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import {
+  appliedPreview,
   applyChangeSet,
   discardChangeSet,
   findRevertOf,
@@ -157,14 +158,23 @@ const name = (id: string | null | undefined) =>
 
 const described = computed(() =>
   set.value
-    ? describeChangeSet(set.value.steps, preview.value, config.value, schema.value, {
-        t: (key, values) => i18n.t(key, values),
-        has: (key) => i18n.has(key),
-        n: (value) => i18n.n(value),
-        list: (items) => i18n.list(items),
-        actorName: (id) => actorById.value.get(id)?.display_name,
-        canApply: canApplyChanges(me.value),
-      })
+    ? describeChangeSet(
+        set.value.steps,
+        // An applied set can't be previewed: describe it from what it did.
+        preview.value ?? appliedPreview(set.value),
+        config.value,
+        schema.value,
+        {
+          t: (key, values) => i18n.t(key, values),
+          has: (key) => i18n.has(key),
+          n: (value) => i18n.n(value),
+          list: (items) => i18n.list(items),
+          actorName: (id) => actorById.value.get(id)?.display_name,
+          canApply: canApplyChanges(me.value),
+          applied: set.value.status === 'applied',
+          inverseSteps: set.value.inverse_steps,
+        },
+      )
     : undefined,
 );
 
