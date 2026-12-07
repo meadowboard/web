@@ -17,6 +17,7 @@ import ItemLinks from './ItemLinks.vue';
 import ItemSimilar from './ItemSimilar.vue';
 import ItemPresence from './ItemPresence.vue';
 import ItemWatch from './ItemWatch.vue';
+import ItemAppPanels from '../app-ui/ItemAppPanels.vue';
 import ItemPager from './ItemPager.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
@@ -445,6 +446,7 @@ function noteEditing(event: FocusEvent) {
         <ItemAttachments :item-id="item.id" :read-only="archived" />
         <ItemComments :item-id="item.id" :read-only="archived" />
         <ItemActivity v-if="account" :item="item" />
+        <ItemAppPanels v-if="account" :item="item" :actor-id="account.account.actorId" />
       </div>
 
       <section class="properties" :aria-labelledby="`${id}-properties`">

@@ -18,6 +18,7 @@
     "@fontsource-variable/geist": "catalog:",
     "@fontsource-variable/geist-mono": "catalog:",
     "@formatjs/icu-messageformat-parser": "catalog:",
+    "@meadowboard/app-bridge": "workspace:*",
     "@meadowboard/sync-core": "workspace:*",
     "@meadowboard/ui": "workspace:*",
     "intl-messageformat": "catalog:",

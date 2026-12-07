@@ -104,6 +104,9 @@ importers:
       '@formatjs/icu-messageformat-parser':
         specifier: 'catalog:'
         version: 3.5.23
+      '@meadowboard/app-bridge':
+        specifier: workspace:*
+        version: link:../../packages/app-bridge
       '@meadowboard/sync-core':
         specifier: workspace:*
         version: link:../../packages/sync-core

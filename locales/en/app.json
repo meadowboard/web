@@ -2087,5 +2087,15 @@
   "firstRun.addModel": "Add a chat model to set up by describing your work",
   "setup.describe": "Describe your work",
   "setup.language": "Names are created in {language}, the workspace’s language.",
-  "setup.languageChange": "Change the workspace language"
+  "setup.languageChange": "Change the workspace language",
+  "item.apps": "Apps",
+  "apps.panel.loading": "Loading…",
+  "apps.panel.failed": "{app} couldn’t be shown. Reload the page to try again.",
+  "apps.panel.says": "{app}: {message}",
+  "apps.panel.confirm.title": "Let {app} make a change?",
+  "apps.panel.confirm.body": "{app} asks to change something in this workspace for you. It is recorded as {app} acting for you.",
+  "apps.panel.confirm.change": "Change:",
+  "apps.panel.confirm.no": "Don’t allow",
+  "apps.panel.confirm.yes": "Allow",
+  "apps.panel.confirm.close": "Close"
 }
