@@ -92,6 +92,8 @@ test('keyboard only: switch views and open an item', async ({ page }) => {
   // Switching views keeps focus on the link that did it.
   await expect(page.getByRole('link', { name: 'Board' })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByText('Embed', { exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('region', { name: 'Board of Field notes' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(

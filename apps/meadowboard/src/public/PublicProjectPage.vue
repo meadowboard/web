@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 import { normaliseKey } from './api.ts';
 import { fullTime, relativeTime } from './format.ts';
+import EmbedCode from './EmbedCode.vue';
 import MeadowMeter from './MeadowMeter.vue';
 import { categoryOf } from './roadmap.ts';
 import { createPublicProjectState, providePublicProject } from './state.ts';
@@ -132,24 +133,27 @@ watch(
               </time>
             </p>
           </div>
-          <nav class="views" :aria-label="t('public.views')">
-            <RouterLink
-              :to="{ name: 'public-roadmap', params: { projectKey: key } }"
-              class="view-link"
-              exact-active-class="is-current"
-            >
-              <MbIcon name="roadmap" />
-              {{ t('public.view.roadmap') }}
-            </RouterLink>
-            <RouterLink
-              :to="{ name: 'public-board', params: { projectKey: key } }"
-              class="view-link"
-              exact-active-class="is-current"
-            >
-              <MbIcon name="layout-board" />
-              {{ t('public.view.board') }}
-            </RouterLink>
-          </nav>
+          <div class="view-row">
+            <nav class="views" :aria-label="t('public.views')">
+              <RouterLink
+                :to="{ name: 'public-roadmap', params: { projectKey: key } }"
+                class="view-link"
+                exact-active-class="is-current"
+              >
+                <MbIcon name="roadmap" />
+                {{ t('public.view.roadmap') }}
+              </RouterLink>
+              <RouterLink
+                :to="{ name: 'public-board', params: { projectKey: key } }"
+                class="view-link"
+                exact-active-class="is-current"
+              >
+                <MbIcon name="layout-board" />
+                {{ t('public.view.board') }}
+              </RouterLink>
+            </nav>
+            <EmbedCode :project-key="key" :project-name="project.name" />
+          </div>
         </template>
       </div>
     </header>
@@ -422,12 +426,18 @@ watch(
   font-variant-numeric: tabular-nums;
 }
 
+.view-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mb-space-2) var(--mb-space-3);
+  margin-block-start: var(--mb-space-3);
+}
+
 .views {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-1);
-  justify-self: start;
-  margin-block-start: var(--mb-space-3);
   padding: var(--mb-space-1);
   border-radius: var(--mb-radius-pill);
   background-color: var(--mb-color-sunken);

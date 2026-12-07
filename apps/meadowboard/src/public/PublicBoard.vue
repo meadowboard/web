@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import LabelChips from '../views/LabelChips.vue';
 import PriorityMark from '../views/PriorityMark.vue';
 import StatusGlyph from '../views/StatusGlyph.vue';
 import type { PublicItem } from './api.ts';
 import { statusLabel } from './format.ts';
+import PublicItemLink from './PublicItemLink.vue';
 import { buildBoard } from './roadmap.ts';
 import { usePublicProject } from './state.ts';
 
@@ -53,15 +53,9 @@ const labelsOf = (item: PublicItem) =>
         </h3>
         <ol v-if="column.items.length" class="cards">
           <li v-for="item in column.items" :key="item.id" class="card">
-            <RouterLink
-              class="card-title"
-              :to="{
-                name: 'public-item',
-                params: { projectKey: key, number: String(item.number) },
-              }"
-            >
+            <PublicItemLink class="card-title" :project-key="key" :number="item.number">
               {{ item.title }}
-            </RouterLink>
+            </PublicItemLink>
             <LabelChips :labels="labelsOf(item)" />
             <p class="card-meta">
               <span class="ref" translate="no">{{ key }}-{{ item.number }}</span>

@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory, type Router, type RouterHistory } from 'vue-router';
 
-/** Public pages live under `/p/<project key>` and need no account. */
-export const PUBLIC_PATH = /^\/p\/[^/]+/;
-
+/**
+ * Public pages live under `/p/<project key>`, and their embeds for other sites under
+ * `/embed/<project key>`. None of them needs an account.
+ */
 export function createPublicRouter(history: RouterHistory = createWebHistory()): Router {
   const router = createRouter({
     history,
@@ -29,6 +30,24 @@ export function createPublicRouter(history: RouterHistory = createWebHistory()):
             props: true,
           },
         ],
+      },
+      {
+        path: '/embed/:projectKey',
+        component: () => import('./EmbedPage.vue'),
+        props: true,
+        children: [
+          { path: '', redirect: { name: 'embed-roadmap' } },
+          {
+            path: 'roadmap',
+            name: 'embed-roadmap',
+            component: () => import('./PublicRoadmap.vue'),
+          },
+          { path: 'board', name: 'embed-board', component: () => import('./PublicBoard.vue') },
+        ],
+      },
+      {
+        path: '/embed/:projectKey/:rest(.*)*',
+        redirect: (to) => ({ name: 'embed-roadmap', params: { projectKey: to.params.projectKey } }),
       },
       // Anything else under /p/ leads to the project's roadmap, if there is one.
       {
