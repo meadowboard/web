@@ -133,6 +133,49 @@ describe('syncPreferences', () => {
     expect(JSON.parse(device.getItem('meadowboard.preferences.unsent') ?? '{}')).toEqual({});
   });
 
+  it('keeps a change whose queued mutation had not been stored when the page reloaded', async () => {
+    // Writes of queued mutations can be held back, as a busy IndexedDB would.
+    class SlowStorage extends MemoryStorage {
+      hold: Promise<void> | undefined;
+      override async write(...args: Parameters<MemoryStorage['write']>) {
+        if (this.hold && args[0].putPending) await this.hold;
+        return super.write(...args);
+      }
+    }
+    const storage = new SlowStorage();
+    const engine = new SyncEngine({ storage, effects: settingsEffects });
+    await engine.load();
+    await engine.applySnapshot({
+      seq: 1,
+      preferences: { sidebar: 'start' },
+    } as unknown as Snapshot);
+    const device = memoryStorage(synced);
+    const preferences = reactive<Preferences>({ ...DEFAULT_PREFERENCES });
+    syncPreferences(preferences, engine, device);
+
+    preferences.theme = 'dark';
+    storage.hold = new Promise(() => {});
+    preferences.contrast = 'more';
+    // The theme's mutation is stored and the view, which already shows the queued contrast
+    // change, is published. The contrast change itself is not stored yet.
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(JSON.parse(device.getItem('meadowboard.preferences.unsent') ?? '{}')).toEqual({
+      contrast: 'more',
+    });
+
+    // The page reloads: only what was stored comes back.
+    storage.hold = undefined;
+    const reloaded = new SyncEngine({ storage, effects: settingsEffects });
+    await reloaded.load();
+    const after = reactive<Preferences>({
+      ...DEFAULT_PREFERENCES,
+      theme: 'dark',
+      contrast: 'more',
+    });
+    syncPreferences(after, reloaded, device);
+    expect(after).toMatchObject({ theme: 'dark', contrast: 'more' });
+  });
+
   it('stops following changes once stopped', async () => {
     const engine = await engineWith({ sidebar: 'start' });
     const preferences = reactive<Preferences>({ ...DEFAULT_PREFERENCES });
