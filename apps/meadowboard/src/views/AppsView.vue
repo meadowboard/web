@@ -492,7 +492,7 @@ async function uninstall() {
               <p v-if="app.manifest_problem" class="notice">
                 {{ manifestProblem(app.manifest_problem) }}
               </p>
-              <p v-if="app.ui?.settings_page?.mode === 'iframe'" class="settings-link">
+              <p v-if="app.ui?.settings_page" class="settings-link">
                 <RouterLink
                   :to="{ name: 'app-settings', params: { appId: app.id } }"
                   :aria-label="t('apps.settings.openLabel', { name: appName(app) })"

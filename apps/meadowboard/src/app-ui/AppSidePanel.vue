@@ -2,11 +2,14 @@
 import { computed, useId } from 'vue';
 import type { InstalledApp } from '../connection/apps.ts';
 import type { Item } from '../workspace/index.ts';
+import AppDeclarative from './AppDeclarative.vue';
 import AppFrame from './AppFrame.vue';
 
 /** An app's side panel on an item, under the app's name. */
 const props = defineProps<{
   app: InstalledApp;
+  mode: 'iframe' | 'declarative';
+  /** The frame's URL, for `iframe`. */
   url: string;
   allowSameOrigin: boolean;
   item: Item;
@@ -19,7 +22,9 @@ const name = computed(() => props.app.name || props.app.manifest_id);
 <template>
   <section class="app-panel" :aria-labelledby="`${id}-name`" data-app-panel>
     <h3 :id="`${id}-name`" class="name" translate="no">{{ name }}</h3>
+    <AppDeclarative v-if="mode === 'declarative'" kind="item_side_panel" :app="app" :item="item" />
     <AppFrame
+      v-else
       kind="item_side_panel"
       :app="app"
       :url="url"
