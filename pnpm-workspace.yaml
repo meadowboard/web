@@ -30,3 +30,7 @@ catalogMode: prefer
 
 overrides:
   vite@*: 'catalog:'
+  # Security fixes for transitive dependencies (js-beautify, workbox-build, editorconfig)
+  # until their parents allow the patched releases.
+  glob@>=9.0.0 <14.0.6: ^14.0.6
+  minimatch@>=7.0.0 <11.0.8: ^11.0.10
