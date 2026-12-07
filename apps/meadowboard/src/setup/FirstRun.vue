@@ -10,7 +10,9 @@ import { useOnline } from '../online.ts';
 import NewProjectButton from '../views/NewProjectButton.vue';
 import DescribeWork from './DescribeWork.vue';
 import LanguageNote from './LanguageNote.vue';
+import NameWorkspace from './NameWorkspace.vue';
 import PlaybookCards from './PlaybookCards.vue';
+import { workspaceNameState } from '../workspace-name.ts';
 
 /**
  * Offered in place of the empty project list while the workspace has no project: owners and
@@ -20,6 +22,8 @@ const { t, locale } = useI18n();
 const me = useMe();
 const online = useOnline();
 const admin = computed(() => canApplyChanges(me.value));
+/** Null once the server says the workspace has no name; undefined while that isn't known. */
+const { saved: workspaceName } = workspaceNameState();
 
 /**
  * The workspace's chat model, once known. While the answer is pending the page shows the
@@ -62,6 +66,7 @@ watch(
     </template>
     <template v-else-if="admin">
       <h2 id="first-run-heading">{{ t('firstRun.heading') }}</h2>
+      <NameWorkspace v-if="workspaceName === null" />
       <ul v-if="drafts.length > 0" class="drafts">
         <li v-for="draft in drafts" :key="draft.id">
           <RouterLink

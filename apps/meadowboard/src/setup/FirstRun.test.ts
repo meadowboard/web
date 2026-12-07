@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { resetMeForTests } from '../connection/me.ts';
 import { resetOpenChangesForTests } from '../changes/open-changes.ts';
+import { resetWorkspaceNameForTests } from '../workspace-name.ts';
 import { flush, mountApp } from '../test-utils.ts';
 
 const PLAYBOOK = {
@@ -44,7 +45,11 @@ function fakeServer(
       const path = String(input);
       if (path === '/v1/model-providers') return json({ chat, embeddings: null });
       if (path === '/v1/config')
-        return json({ config_version: 1, settings: { default_locale: workspaceLocale } });
+        return json({
+          config_version: 1,
+          // Named, so the first run doesn't ask for the name (the e2e tests cover that).
+          settings: { name: 'Acme', default_locale: workspaceLocale },
+        });
       if (path === '/v1/assistant/setup') {
         asked.push(JSON.parse(init!.body as string));
         return json({
@@ -81,6 +86,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   resetMeForTests();
   resetOpenChangesForTests();
+  resetWorkspaceNameForTests();
   vi.restoreAllMocks();
   sessionStorage.clear();
 });
