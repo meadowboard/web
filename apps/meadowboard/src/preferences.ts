@@ -209,6 +209,8 @@ export function syncPreferences(
 ): () => void {
   let synced: Preferences | undefined;
   let applying = false;
+  /** How many queued mutations not yet stored change each key. */
+  const storing = new Map<keyof Preferences, number>();
 
   const pull = () => {
     const record = engine.get(PREFERENCES.kind, PREFERENCES.id);
@@ -220,11 +222,17 @@ export function syncPreferences(
     const next = synced;
     // A change made here just before a reload, which the synced data does not have yet, stays
     // and is sent again. One the synced data already has is forgotten.
+    // The view already shows queued changes before they are stored, so a key whose mutation is
+    // still being stored is never forgotten here: push() forgets it once it is stored.
     const unsent = readUnsent(device);
     const stillUnsent = KEYS.filter(
       (key) => key in unsent && unsent[key] === preferences[key] && next[key] !== unsent[key],
     );
-    if (Object.keys(unsent).length > 0 && stillUnsent.length === 0) writeUnsent(device, {});
+    const settled = KEYS.filter((key) => key in unsent && !storing.has(key));
+    if (stillUnsent.length === 0 && settled.length > 0) {
+      for (const key of settled) delete unsent[key];
+      writeUnsent(device, unsent);
+    }
     if (stillUnsent.length > 0) {
       const kept = { ...next };
       for (const key of stillUnsent) Object.assign(kept, { [key]: preferences[key] });
@@ -255,14 +263,28 @@ export function syncPreferences(
     if (Object.keys(changes).length === 0) return;
     synced = { ...base, ...changes };
     writeUnsent(device, { ...readUnsent(device), ...changes });
-    void engine.mutate('setPreferences', { preferences: changes }).then(() => {
-      // Queued and stored: forget each key unless it has changed again since.
-      const unsent = readUnsent(device);
-      for (const key of Object.keys(changes) as (keyof Preferences)[]) {
-        if (unsent[key] === changes[key]) delete unsent[key];
+    const keys = Object.keys(changes) as (keyof Preferences)[];
+    for (const key of keys) storing.set(key, (storing.get(key) ?? 0) + 1);
+    const stored = () => {
+      for (const key of keys) {
+        const left = (storing.get(key) ?? 1) - 1;
+        if (left > 0) storing.set(key, left);
+        else storing.delete(key);
       }
-      writeUnsent(device, unsent);
-    });
+    };
+    void engine.mutate('setPreferences', { preferences: changes }).then(
+      () => {
+        stored();
+        // Queued and stored: forget each key unless it has changed again since.
+        const unsent = readUnsent(device);
+        for (const key of keys) {
+          if (unsent[key] === changes[key] && !storing.has(key)) delete unsent[key];
+        }
+        writeUnsent(device, unsent);
+      },
+      // Not stored: the key stays unsent, and is sent again after the next reload.
+      stored,
+    );
   }
 
   pull();
