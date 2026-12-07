@@ -52,6 +52,8 @@ const PREVIEW = {
     license: 'MIT',
     publisher: { name: 'Example GmbH', url: 'https://example.com' },
     scopes: ['items:read', 'attachments:write'],
+    mcp_tool_prefix: 'files',
+    mcp_tools: [{ name: 'search_files' }, { name: 'attach_file' }],
   },
   installed_app_id: null,
 };
@@ -166,6 +168,9 @@ test('keyboard only: check a manifest and install the app', async ({ page }) => 
   const name = page.getByRole('heading', { name: 'com.example.files' });
   await expect(name).toBeFocused();
   await expect(page.getByText('By Example GmbH · version 1.2.0 · MIT')).toBeVisible();
+  await expect(
+    page.getByText('Gives agents 2 tools: files__search_files and files__attach_file.'),
+  ).toBeVisible();
 
   await page.getByRole('checkbox', { name: 'Add and remove attachments' }).focus();
   await page.keyboard.press('Space');

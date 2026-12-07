@@ -137,6 +137,12 @@ async function check() {
   previewHeading.value?.focus();
 }
 
+/** The names agents would call the previewed app's tools by. */
+const previewTools = computed(() => {
+  const manifest = preview.value?.manifest;
+  return (manifest?.mcp_tools ?? []).map((tool) => `${manifest?.mcp_tool_prefix}__${tool.name}`);
+});
+
 function setGrant(scope: Scope, on: boolean) {
   grant.value = on ? [...grant.value, scope] : grant.value.filter((s) => s !== scope);
 }
@@ -421,6 +427,9 @@ async function uninstall() {
           </p>
           <p v-if="preview.manifest.webhook" class="hint">
             {{ t('apps.install.webhook', { host: host(preview.manifest.webhook.url) }) }}
+          </p>
+          <p v-if="previewTools.length > 0" class="hint">
+            {{ t('apps.install.tools', { count: previewTools.length, tools: list(previewTools) }) }}
           </p>
           <p v-if="preview.installed_app_id" class="hint">{{ t('apps.install.already') }}</p>
           <form v-else class="grant" novalidate @submit.prevent="install">
