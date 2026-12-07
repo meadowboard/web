@@ -17,6 +17,27 @@ export interface InstalledApp {
   manifest_problem: string | null;
   /** The custom fields the installed manifest declares, in manifest order. */
   custom_fields: AppCustomField[];
+  /** The manifest's locales; missing from older servers. */
+  locales?: string[];
+  /** The UI slots the installed manifest declares; missing from older servers. */
+  ui?: AppUi;
+}
+
+/** A UI slot as the client loads it (the `AppUiSurface` schema). */
+export interface AppUiSurface {
+  mode: 'declarative' | 'iframe';
+  /** Iframe slots only, resolved against the manifest's base URL. */
+  url: string | null;
+  size: 'small' | 'medium' | 'large';
+  allow_same_origin: boolean;
+}
+
+/** The UI slots of an installed app (the `AppUi` schema). */
+export interface AppUi {
+  item_side_panel: AppUiSurface | null;
+  item_actions: (AppUiSurface & { id: string; label_key: string; label: string })[];
+  settings_page: AppUiSurface | null;
+  attachment_source: { label_key: string; label: string; picker_url: string } | null;
 }
 
 /** A custom field an app declares; its values live on `Item.custom_fields`. */
