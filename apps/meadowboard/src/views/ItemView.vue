@@ -15,6 +15,7 @@ import ItemFields from '../fields/ItemFields.vue';
 import ItemCustomFields from './ItemCustomFields.vue';
 import ItemLinks from './ItemLinks.vue';
 import ItemSimilar from './ItemSimilar.vue';
+import ItemPresence from './ItemPresence.vue';
 import ItemWatch from './ItemWatch.vue';
 import ItemPager from './ItemPager.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
@@ -350,6 +351,16 @@ async function setPriority(event: Event) {
     t('item.priorityChanged', { priority: t('items.priority', { priority: String(priority) }) }),
   );
 }
+
+/** The title or description the user is typing in, which others see as presence. */
+const editingField = ref<string>();
+function noteEditing(event: FocusEvent) {
+  const target = event.target;
+  if (archived.value) return;
+  if (target instanceof HTMLTextAreaElement) editingField.value = 'body_md';
+  else if (target instanceof HTMLInputElement) editingField.value = 'title';
+  else editingField.value = undefined;
+}
 </script>
 
 <template>
@@ -371,6 +382,7 @@ async function setPriority(event: Event) {
       <ItemPager :project="project" :item="item" />
     </div>
     <h1 tabindex="-1">{{ item.title }}</h1>
+    <ItemPresence v-if="account" :item-id="item.id" :editing="editingField" />
     <BlockedNote class="blocked-note" :blockers="blockersOf(item)" />
     <p v-if="archived" class="archived-note">{{ t('item.archivedNote') }}</p>
     <p v-if="item.confidential || embargoed" class="restricted-note">
@@ -383,7 +395,14 @@ async function setPriority(event: Event) {
 
     <div class="layout">
       <div class="main-column">
-        <form ref="form" class="details" novalidate @submit.prevent="save">
+        <form
+          ref="form"
+          class="details"
+          novalidate
+          @submit.prevent="save"
+          @focusin="noteEditing"
+          @focusout="editingField = undefined"
+        >
           <MbTextField
             v-model="title"
             :label="t('item.field.title')"
