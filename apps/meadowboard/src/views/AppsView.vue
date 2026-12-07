@@ -9,11 +9,13 @@ import {
   installApp,
   appName,
   listApps,
+  listAppTools,
   previewManifest,
   rotateWebhookSecret,
   uninstallApp,
   updateApp,
   type AppInstallation,
+  type AppTool,
   type InstalledApp,
   type ManifestPreview,
   type WebhookSecret,
@@ -41,10 +43,21 @@ const sortedApps = computed(() => {
   return (apps.value ?? []).toSorted((a, b) => collator.compare(appName(a), appName(b)));
 });
 
+// The tools each app gives agents, by app id. Shown so people can see what agents may call.
+const toolsByApp = ref<ReadonlyMap<string, AppTool[]>>(new Map());
+
+async function loadTools() {
+  const tools = await listAppTools(fetch, formattingLocale(locale.value));
+  const byApp = new Map<string, AppTool[]>();
+  for (const tool of tools ?? []) byApp.set(tool.app_id, [...(byApp.get(tool.app_id) ?? []), tool]);
+  toolsByApp.value = byApp;
+}
+
 async function load() {
   const [a, m] = await Promise.all([
     listApps(fetch, formattingLocale(locale.value)),
     listMembers(),
+    loadTools(),
   ]);
   loadFailed.value = a === undefined;
   apps.value = a ?? [];
@@ -180,6 +193,7 @@ async function copy(text: string, what: string) {
 // Updates.
 function replace(app: InstalledApp) {
   apps.value = apps.value?.map((a) => (a.id === app.id ? app : a));
+  void loadTools();
 }
 
 async function checkUpdate(app: InstalledApp) {
@@ -492,6 +506,19 @@ async function uninstall() {
               <p v-if="app.manifest_problem" class="notice">
                 {{ manifestProblem(app.manifest_problem) }}
               </p>
+              <template v-if="toolsByApp.get(app.id)?.length">
+                <p :id="`${id}-tools-${app.id}`" class="hint">
+                  {{ t('apps.tools.heading', { count: toolsByApp.get(app.id)!.length }) }}
+                </p>
+                <ul class="tools" :aria-labelledby="`${id}-tools-${app.id}`">
+                  <li v-for="tool in toolsByApp.get(app.id)" :key="tool.name">
+                    <code translate="no">{{ tool.name }}</code>
+                    <!-- A space, so the name and description are read as two words. -->
+                    {{ ' ' }}
+                    <span translate="no">{{ tool.description }}</span>
+                  </li>
+                </ul>
+              </template>
               <p v-if="app.ui?.settings_page" class="settings-link">
                 <RouterLink
                   :to="{ name: 'app-settings', params: { appId: app.id } }"
@@ -863,6 +890,26 @@ legend {
   font-size: var(--mb-font-size-sm);
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+.tools {
+  display: grid;
+  gap: var(--mb-space-1);
+  margin-block: var(--mb-space-1) 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--mb-font-size-sm);
+}
+
+.tools li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mb-space-2);
+}
+
+.tools code {
+  font-size: var(--mb-font-size-xs);
+  overflow-wrap: anywhere;
 }
 
 .settings-link {

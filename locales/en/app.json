@@ -1365,6 +1365,7 @@
   "apps.detail": "Version {version} \u00b7 installed {date}",
   "apps.scopes.granted": "May: {scopes}",
   "apps.scopes.none": "nothing in the workspace",
+  "apps.tools.heading": "{count, plural, one {Gives agents # tool:} other {Gives agents # tools:}}",
   "apps.webhook.sends": "Sends workspace events to {host}.",
   "apps.webhook.paused": "Deliveries to {host} are paused after repeated failures. Events from the pause aren't resent; the app can read them from the event feed.",
   "apps.webhook.resume": "Resume deliveries",

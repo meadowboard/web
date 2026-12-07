@@ -83,6 +83,32 @@ export async function listApps(
   return answer.kind === 'ok' ? answer.value.apps : undefined;
 }
 
+/** A tool an installed app gives agents over MCP (the `AppTool` schema). */
+export interface AppTool {
+  /** The name agents call it by: `<mcp_tool_prefix>__<tool>`. */
+  name: string;
+  app_id: string;
+  /** The tool's name in the app's manifest. */
+  tool: string;
+  /** What the tool does, in `locale` where the app has it; the tool name otherwise. */
+  description: string;
+  input_schema: Record<string, unknown>;
+}
+
+/**
+ * The tools installed apps give agents, with descriptions in `locale` where the apps have them.
+ * Only apps whose access the caller fully holds are listed.
+ */
+export async function listAppTools(
+  fetchFn: typeof fetch = fetch,
+  locale?: string,
+): Promise<AppTool[] | undefined> {
+  const answer = await call<{ tools: AppTool[] }>('GET', '/app-tools', undefined, fetchFn, {
+    locale,
+  });
+  return answer.kind === 'ok' ? answer.value.tools : undefined;
+}
+
 export const previewManifest = (manifestUrl: string, fetchFn: typeof fetch = fetch) =>
   call<ManifestPreview>('POST', '/apps/manifest-preview', { manifest_url: manifestUrl }, fetchFn);
 
