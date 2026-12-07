@@ -51,6 +51,10 @@ To use an existing Chromium instead of a downloaded one, set `PLAYWRIGHT_CHROMIU
 
 With the global `vp` CLI installed, drop the `pnpm exec` prefix.
 
+## Releases
+
+The built client is published as a GitHub release on each `vX.Y.Z` tag, and the Meadowboard server embeds a pinned release. See [docs/releases.md](docs/releases.md).
+
 ## License
 
 Licensed under the Apache License 2.0.
