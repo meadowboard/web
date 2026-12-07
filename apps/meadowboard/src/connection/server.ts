@@ -5,6 +5,7 @@ import {
   SyncStream,
   type StreamStatus,
 } from '@meadowboard/sync-core';
+import { presenceStatusChanged, receivePresence, setPresenceSender } from '../presence.ts';
 
 /** The API base. The server serves the web client and `/v1` from the same origin. */
 export const API_BASE = '/v1';
@@ -163,9 +164,14 @@ export async function connect(
     scopes,
     url: streamUrl(options.location ?? globalThis.location),
     loadSnapshot: (requested) => transport.snapshot(requested),
-    onStatus: options.onStatus,
+    onStatus: (status) => {
+      if (status === 'online' || status === 'offline') presenceStatusChanged(status === 'online');
+      options.onStatus?.(status);
+    },
+    onPresence: receivePresence,
   };
   const stream = options.createStream?.(streamOptions) ?? new SyncStream(streamOptions);
+  setPresenceSender((itemId, state, field) => stream.sendPresence(itemId, state, field));
   // Send whatever is unanswered after every change. Comparing counts misses a change queued
   // while an earlier one is answered, and flush() skips what is already in flight.
   const unsubscribe = engine.subscribe(() => {
@@ -177,6 +183,7 @@ export async function connect(
     stream,
     stop() {
       unsubscribe();
+      setPresenceSender(undefined);
       stream.stop();
     },
   };
