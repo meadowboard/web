@@ -6,7 +6,7 @@ Every component has an `a11y.md` contract (roles and states, keyboard map, focus
 
 ## Design tokens
 
-`@meadowboard/ui/tokens.css` defines colours, type, spacing, radii and target sizes as `--mb-*` custom properties, with light, dark and high-contrast themes. `@meadowboard/ui/base.css` applies them to the page and adds the focus ring. Import both once in the app:
+`@meadowboard/ui/tokens.css` defines colours, type, spacing, radii and target sizes as `--mb-*` custom properties, with light, dark and high-contrast themes. It is generated from the platform-neutral token files in [`tokens/`](tokens/README.md) (W3C Design Tokens format), which native clients read too; change those files and run `pnpm -C packages/ui tokens`. `@meadowboard/ui/base.css` applies them to the page and adds the focus ring. Import both once in the app:
 
 ```ts
 import '@meadowboard/ui/tokens.css';

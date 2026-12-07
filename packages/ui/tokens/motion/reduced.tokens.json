@@ -1,0 +1,23 @@
+{
+  "duration": {
+    "$type": "duration",
+    "fast": {
+      "$value": {
+        "value": 80,
+        "unit": "ms"
+      }
+    },
+    "medium": {
+      "$value": {
+        "value": 80,
+        "unit": "ms"
+      }
+    },
+    "slow": {
+      "$value": {
+        "value": 80,
+        "unit": "ms"
+      }
+    }
+  }
+}

@@ -2,13 +2,14 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["es2023", "dom", "dom.iterable"],
-    "types": ["vite-plus/client"]
+    "types": ["vite-plus/client", "node"]
   },
   "include": [
     "src/**/*.ts",
     "src/**/*.vue",
     "playground/**/*.ts",
     "playground/**/*.vue",
+    "scripts/**/*.ts",
     "vite.config.ts"
   ]
 }
