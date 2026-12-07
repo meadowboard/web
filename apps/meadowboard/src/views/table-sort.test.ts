@@ -76,6 +76,34 @@ describe('table sort', () => {
     expect(ids(sortItems(items, sort, context))).toEqual(expected);
   });
 
+  it('sorts by a custom field like a query, missing values last and ties in manual order', () => {
+    expect(parseTableSort('-field:points')).toEqual({ column: 'field:points', descending: true });
+    expect(parseTableSort('field:Bad')).toBeUndefined();
+    const points = (value?: unknown) =>
+      value === undefined ? {} : { custom_fields: { workspace: { points: value as number } } };
+    const items = [
+      item('none', 'a'),
+      item('eight', 'b', points(8)),
+      item('two', 'c', points(2)),
+      item('text', 'd', points('2')),
+      item('two-again', '0', points(2)),
+    ];
+    expect(ids(sortItems(items, { column: 'field:points', descending: false }, context))).toEqual([
+      'two-again',
+      'two',
+      'eight',
+      'text',
+      'none',
+    ]);
+    expect(ids(sortItems(items, { column: 'field:points', descending: true }, context))).toEqual([
+      'text',
+      'eight',
+      'two-again',
+      'two',
+      'none',
+    ]);
+  });
+
   it('keeps the manual order among ties', () => {
     const items = [item('x', 'b', { estimate: 1 }), item('y', 'a', { estimate: 1 })];
     expect(ids(sortItems(items, { column: 'estimate', descending: true }, context))).toEqual([

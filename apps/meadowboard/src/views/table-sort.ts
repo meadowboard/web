@@ -1,3 +1,5 @@
+import { compareFieldValues, hasFieldValue } from '@meadowboard/sync-core';
+import { isFieldProperty, type FieldProperty } from './saved-views.ts';
 import {
   compareRank,
   type Cycle,
@@ -20,7 +22,11 @@ export const TABLE_SORT_COLUMNS = [
   'estimate',
   'updated',
 ] as const;
-export type TableSortColumn = (typeof TABLE_SORT_COLUMNS)[number];
+/** A built-in column, or a custom field's column by its property (`field:<key>`). */
+export type TableSortColumn = (typeof TABLE_SORT_COLUMNS)[number] | FieldProperty;
+
+/** Custom field types the table sorts by; the others have no meaningful order. */
+export const SORTABLE_FIELD_TYPES = new Set(['text', 'number', 'date', 'checkbox', 'url']);
 
 export interface TableSort {
   column: TableSortColumn;
@@ -30,8 +36,11 @@ export interface TableSort {
 /** `sort=due` ascending, `sort=-due` descending, as in the list; anything else is manual order. */
 export function parseTableSort(value: string): TableSort | undefined {
   const descending = value.startsWith('-');
-  const column = (descending ? value.slice(1) : value) as TableSortColumn;
-  return TABLE_SORT_COLUMNS.includes(column) ? { column, descending } : undefined;
+  const column = descending ? value.slice(1) : value;
+  return TABLE_SORT_COLUMNS.includes(column as (typeof TABLE_SORT_COLUMNS)[number]) ||
+    isFieldProperty(column)
+    ? { column: column as TableSortColumn, descending }
+    : undefined;
 }
 
 export function formatTableSort(sort: TableSort | undefined): string {
@@ -57,7 +66,7 @@ export interface TableSortContext {
 
 /** A value to compare, or undefined when the item has none (such items sort last). */
 function key(
-  column: TableSortColumn,
+  column: (typeof TABLE_SORT_COLUMNS)[number],
   item: Item,
   context: TableSortContext,
 ): string | number | undefined {
@@ -102,7 +111,20 @@ export function sortItems(
 ): Item[] {
   if (!sort) return items.toSorted(compareRank);
   const direction = sort.descending ? -1 : 1;
-  const keyed = items.map((item) => ({ item, value: key(sort.column, item, context) }));
+  if (isFieldProperty(sort.column)) {
+    // A custom field orders like a query does (specs/filters.md), ties in the manual order.
+    const fieldKey = sort.column.slice('field:'.length);
+    const valueOf = (item: Item) => item.custom_fields?.workspace?.[fieldKey];
+    return items.toSorted((a, b) => {
+      const va = valueOf(a);
+      const vb = valueOf(b);
+      const missing = Number(!hasFieldValue(va)) - Number(!hasFieldValue(vb));
+      if (missing || !hasFieldValue(va)) return missing || compareRank(a, b);
+      return direction * compareFieldValues(va, vb) || compareRank(a, b);
+    });
+  }
+  const column = sort.column;
+  const keyed = items.map((item) => ({ item, value: key(column, item, context) }));
   keyed.sort((a, b) => {
     if (a.value === undefined || b.value === undefined) {
       const missing = (a.value === undefined ? 1 : 0) - (b.value === undefined ? 1 : 0);
