@@ -1513,6 +1513,7 @@
   "diff.value.none": "None",
   "diff.value.edited": "Edited",
   "diff.note.movesItems": "{count, plural, one {Moves # item} other {Moves # items}}",
+  "diff.note.movedItems": "{count, plural, one {Moved # item} other {Moved # items}}",
   "diff.note.irreversible": "Can't be undone",
   "diff.note.needsAdmin": "Needs an owner or admin",
   "diff.settings": "Workspace settings",

@@ -1,5 +1,10 @@
 import { describe as group, expect, it } from 'vite-plus/test';
-import type { ChangeSetPreview, ChangeSetStep } from '../connection/change-sets.ts';
+import {
+  appliedPreview,
+  type ChangeSet,
+  type ChangeSetPreview,
+  type ChangeSetStep,
+} from '../connection/change-sets.ts';
 import type { ConfigSchema, WorkspaceConfig } from '../connection/config.ts';
 import { catalogues } from '../i18n/catalog.ts';
 import { createI18n } from '../i18n/index.ts';
@@ -260,6 +265,93 @@ group('describeChangeSet', () => {
     expect(website[1]!.entries[0]).toMatchObject({
       changes: [{ label: 'Name', after: 'On hold' }],
     });
+  });
+
+  it('describes an applied set from what it did, naming what it deleted', () => {
+    const GONE = '0193c9e2-0000-7000-8000-000000000399';
+    const set: ChangeSet = {
+      id: 'cs1',
+      title: 'Tidy statuses',
+      rationale_md: null,
+      author_actor_id: 'a-ada',
+      on_behalf_of_actor_id: null,
+      status: 'applied',
+      steps: [
+        step('updateStatus', { status_id: BLOCKED, fields: { name: 'On hold' } }),
+        step('deleteStatus', { status_id: GONE, replacement_status_id: TODO }),
+      ],
+      aliases: {},
+      applied_by_actor_id: 'a-ada',
+      applied_at: '2026-12-06T10:00:00Z',
+      applied_config_version: 5,
+      reverts_change_set_id: null,
+      inverse_steps: [
+        step('createStatus', {
+          status_id: GONE,
+          project_id: P1,
+          name: 'Waiting',
+          category: 'todo',
+        }),
+        step('updateStatus', { status_id: BLOCKED, fields: { name: 'Blocked' } }),
+      ],
+      applied_steps: [
+        {
+          index: 0,
+          name: 'updateStatus',
+          irreversible: false,
+          items_affected: 0,
+          effects: [
+            {
+              type: 'status.updated',
+              subject: { kind: 'status', id: BLOCKED, project_id: P1 },
+              payload: { changes: { name: { from: 'Blocked', to: 'On hold' } }, version: 2 },
+            },
+          ],
+        },
+        {
+          index: 1,
+          name: 'deleteStatus',
+          irreversible: true,
+          items_affected: 3,
+          effects: [
+            {
+              type: 'status.deleted',
+              subject: { kind: 'status', id: GONE, project_id: P1 },
+              payload: { replacement_status_id: TODO },
+            },
+          ],
+        },
+      ],
+      created_at: '2026-12-06T09:00:00Z',
+      updated_at: '2026-12-06T10:00:00Z',
+      version: 2,
+    };
+    const applied = appliedPreview(set);
+    expect(applied).toMatchObject({ ok: true, config_version: 5 });
+    const described = describeChangeSet(set.steps, applied, config, schema, {
+      ...ctx,
+      applied: true,
+      inverseSteps: set.inverse_steps,
+    });
+    const entries = described.sections[0]!.groups[0]!.entries;
+    expect(entries[0]).toMatchObject({
+      op: 'change',
+      changes: [{ label: 'Name', before: 'Blocked', after: 'On hold' }],
+    });
+    expect(entries[1]).toMatchObject({
+      op: 'remove',
+      title: 'Waiting',
+      notes: [{ text: 'Moved 3 items' }, { text: "Can't be undone", tone: 'danger' }],
+    });
+    expect(described.problems).toEqual([]);
+  });
+
+  it('has no record of what an open set, or one applied by an older server, did', () => {
+    const base = { id: 'cs1', applied_config_version: null } as const;
+    expect(appliedPreview({ ...base, status: 'open', applied_steps: null } as ChangeSet)).toBe(
+      undefined,
+    );
+    expect(appliedPreview({ ...base, status: 'applied' } as ChangeSet)).toBe(undefined);
   });
 
   it('shows rejected steps as problems, and permission.denied as a note for members', () => {

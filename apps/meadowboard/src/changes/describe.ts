@@ -38,6 +38,13 @@ export interface DescribeContext {
   actorName?(id: string): string | undefined;
   /** Whether the viewer is an owner or admin; others see `permission.denied` as a note. */
   canApply?: boolean;
+  /** The set was applied: the preview is what it did, and notes say so in the past tense. */
+  applied?: boolean;
+  /**
+   * An applied set's `inverse_steps`. Their creates name what the set deleted, which the
+   * configuration no longer has.
+   */
+  inverseSteps?: readonly ChangeSetStep[] | null;
 }
 
 export interface DescribedChanges {
@@ -234,7 +241,11 @@ export function describeChangeSet(
     const notes: DiffNote[] = [];
     if (!sp) return { notes };
     if (sp.items_affected > 0)
-      notes.push({ text: t('diff.note.movesItems', { count: sp.items_affected }) });
+      notes.push({
+        text: t(ctx.applied ? 'diff.note.movedItems' : 'diff.note.movesItems', {
+          count: sp.items_affected,
+        }),
+      });
     if (sp.irreversible) notes.push({ text: t('diff.note.irreversible'), tone: 'danger' });
     if (sp.status !== 'rejected' || !sp.reason_key) return { notes };
     if (sp.reason_key === 'permission.denied' && ctx.canApply === false) {
@@ -353,6 +364,16 @@ export function describeChangeSet(
       });
     return { id: `${index}`, kind, op, projectId, title, changes, notes: [], step: index };
   };
+
+  // What an applied set deleted is gone from the configuration; the steps that undo it recreate
+  // it with its previous values, names included.
+  for (const step of ctx.inverseSteps ?? []) {
+    if (opOfStep(step.name) !== 'add') continue;
+    const kind = kindOfStep(step.name);
+    const id = step.args[`${kind}_id`];
+    if (typeof id !== 'string' || names.has(id)) continue;
+    remember(kind, { ...(isObject(step.args.fields) ? step.args.fields : step.args), id });
+  }
 
   steps.forEach((step, index) => {
     const sp = preview?.steps.find((s) => s.index === index);

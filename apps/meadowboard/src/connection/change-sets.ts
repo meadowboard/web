@@ -41,6 +41,11 @@ export interface ChangeSet {
   reverts_change_set_id: string | null;
   /** Once applied, the steps that undo it, last step first. */
   inverse_steps: ChangeSetStep[] | null;
+  /**
+   * Once applied, what each step did, as its preview showed it. Null until applied, and for change
+   * sets applied before servers kept it; missing from older servers.
+   */
+  applied_steps?: ChangeSetAppliedStep[] | null;
   created_at: string;
   updated_at: string;
   version: number;
@@ -64,6 +69,32 @@ export interface ChangeSetStepPreview {
   irreversible: boolean;
   items_affected: number;
   effects: ChangeSetEffect[];
+}
+
+/** What one step did when its change set was applied. */
+export type ChangeSetAppliedStep = Pick<
+  ChangeSetStepPreview,
+  'index' | 'name' | 'irreversible' | 'items_affected' | 'effects'
+>;
+
+/**
+ * An applied change set's record of what it did, in the shape of a preview, so it can be described
+ * the way its preview was. Undefined when the set is not applied or the server kept no record.
+ */
+export function appliedPreview(set: ChangeSet): ChangeSetPreview | undefined {
+  if (set.status !== 'applied' || !set.applied_steps) return undefined;
+  return {
+    change_set_id: set.id,
+    config_version: set.applied_config_version ?? 0,
+    ok: true,
+    steps: set.applied_steps.map((step) => ({
+      ...step,
+      status: 'ok',
+      reason_key: null,
+      title: null,
+      detail: null,
+    })),
+  };
 }
 
 /** What applying a change set would do now. */

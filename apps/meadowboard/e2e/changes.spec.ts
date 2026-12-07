@@ -68,6 +68,24 @@ const PRIORITY = {
   status: 'applied',
   applied_by_actor_id: JANA.id,
   applied_at: minutesAgo(60),
+  applied_config_version: 6,
+  // What applying it did: an applied set can no longer be previewed.
+  applied_steps: [
+    { index: 0, name: 'createLabel', irreversible: false, items_affected: 0, effects: [] },
+    {
+      index: 1,
+      name: 'updateWorkspaceSettings',
+      irreversible: false,
+      items_affected: 0,
+      effects: [
+        {
+          type: 'settings.updated',
+          subject: { kind: 'settings', id: 'w' },
+          payload: { settings: {}, changes: { timezone: { from: 'UTC', to: 'Europe/Prague' } } },
+        },
+      ],
+    },
+  ],
 };
 const SCHEMA = {
   kinds: [
@@ -260,6 +278,15 @@ test('keyboard only: switch tabs and open a change set', async ({ page }) => {
   await page.getByRole('link', { name: 'Changes', exact: true }).last().focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Changes' })).toBeVisible();
+});
+
+test('an applied change set shows what it changed, with the values before', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto(`/changes/${PRIORITY.id}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Add a priority field' })).toBeVisible();
+  await expect(page.getByText('Applied by Jana')).toBeVisible();
+  await expect(page.locator('del', { hasText: 'UTC' })).toBeVisible();
+  await expect(page.locator('ins', { hasText: 'Europe/Prague' })).toBeVisible();
 });
 
 test('keyboard only: jump to a step that cannot be applied', async ({ page }) => {
