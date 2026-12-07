@@ -1,12 +1,17 @@
 <script setup lang="ts">
+import { MbDialog, MbMenuButton, type MenuItem } from '@meadowboard/ui';
 import { computed, ref, useId, watch } from 'vue';
 import { listApps, type InstalledApp } from '../connection/apps.ts';
 import { useI18n } from '../i18n/index.ts';
 import type { Item } from '../workspace/index.ts';
+import AppFrame from './AppFrame.vue';
 import AppSidePanel from './AppSidePanel.vue';
 import { loadMutationPolicies } from './bridge.ts';
 
-/** The side panels installed apps add to an item, each in its own sandboxed frame. */
+/**
+ * What installed apps add to an item: side panels, and actions that open the app in a dialog.
+ * Each runs in its own sandboxed frame.
+ */
 const props = defineProps<{ item: Item; actorId: string }>();
 const i18n = useI18n();
 const { t } = i18n;
@@ -35,16 +40,51 @@ const panels = computed(() =>
       : [];
   }),
 );
+
+/** Item actions shown as frames, in app then manifest order. Declarative ones wait, as above. */
+const actions = computed(() =>
+  apps.value.flatMap((app) =>
+    (app.ui?.item_actions ?? []).flatMap((action) =>
+      action.mode === 'iframe' && action.url
+        ? [{ key: `${app.id} ${action.id}`, app, action, url: action.url }]
+        : [],
+    ),
+  ),
+);
+const menu = computed<MenuItem[]>(() =>
+  actions.value.map(({ key, app, action }) => ({
+    id: key,
+    label: action.label,
+    group: app.name || app.manifest_id,
+  })),
+);
+
+/** The action whose dialog is open. */
+const running = ref<(typeof actions.value)[number]>();
+const dialogOpen = computed({
+  get: () => running.value !== undefined,
+  set: (open) => {
+    if (!open) running.value = undefined;
+  },
+});
+function run(key: string) {
+  running.value = actions.value.find((a) => a.key === key);
+}
 </script>
 
 <template>
   <section
-    v-if="panels.length"
+    v-if="panels.length || actions.length"
     class="app-panels"
     :aria-labelledby="`${id}-heading`"
     data-app-panels
   >
-    <h2 :id="`${id}-heading`">{{ t('item.apps') }}</h2>
+    <div class="heading">
+      <h2 :id="`${id}-heading`">{{ t('item.apps') }}</h2>
+      <MbMenuButton v-if="actions.length" :items="menu" align="end" @select="run">
+        {{ t('apps.actions.menu') }}
+      </MbMenuButton>
+    </div>
     <AppSidePanel
       v-for="panel in panels"
       :key="panel.app.id"
@@ -54,5 +94,34 @@ const panels = computed(() =>
       :item="item"
       :actor-id="actorId"
     />
+    <MbDialog
+      v-model:open="dialogOpen"
+      :title="running?.action.label ?? ''"
+      :close-label="t('apps.actions.close')"
+    >
+      <AppFrame
+        v-if="running"
+        :key="running.key"
+        kind="item_action"
+        :action-id="running.action.id"
+        :size="running.action.size"
+        :app="running.app"
+        :url="running.url"
+        :allow-same-origin="running.action.allow_same_origin"
+        :item="item"
+        :actor-id="actorId"
+        @close="dialogOpen = false"
+      />
+    </MbDialog>
   </section>
 </template>
+
+<style scoped>
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+</style>

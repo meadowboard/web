@@ -1355,6 +1355,12 @@
   "apps.install.done": "Installed {name}.",
   "apps.list": "{count, plural, one {# installed app} other {# installed apps}}",
   "apps.none": "No apps are installed yet.",
+  "apps.settings.open": "Settings",
+  "apps.settings.openLabel": "{name} settings",
+  "apps.settings.heading": "{name} settings",
+  "apps.settings.back": "All apps",
+  "apps.settings.missing": "This app isn’t installed in this workspace.",
+  "apps.settings.none": "This app has no settings page here.",
   "apps.detail": "Version {version} \u00b7 installed {date}",
   "apps.scopes.granted": "May: {scopes}",
   "apps.scopes.none": "nothing in the workspace",
@@ -2097,5 +2103,7 @@
   "apps.panel.confirm.change": "Change:",
   "apps.panel.confirm.no": "Don’t allow",
   "apps.panel.confirm.yes": "Allow",
-  "apps.panel.confirm.close": "Close"
+  "apps.panel.confirm.close": "Close",
+  "apps.actions.menu": "App actions",
+  "apps.actions.close": "Close"
 }
