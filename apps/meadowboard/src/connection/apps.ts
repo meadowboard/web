@@ -59,6 +59,9 @@ export interface ManifestPreview {
     publisher: { name: string; url: string };
     scopes: Scope[];
     webhook?: { url: string };
+    /** Prefixes the names of the app's MCP tools; set when it has tools. */
+    mcp_tool_prefix?: string;
+    mcp_tools?: { name: string }[];
   };
   installed_app_id: string | null;
 }
