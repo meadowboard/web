@@ -11,8 +11,8 @@ import { appLocale, appMutationPolicy, bridgeRead, currentTheme, submitForApp } 
 /**
  * An app's page in a sandboxed frame, talking to Meadowboard only through the app
  * bridge, with the person's session and the app's granted scopes (specs/app-bridge.md). Side
- * panels and settings pages grow with their content; item actions are dialogs of a fixed size that
- * the app closes when it is done.
+ * panels and settings pages grow with their content; item actions and attachment pickers are
+ * dialogs of a fixed size that the app closes when it is done.
  */
 const props = defineProps<{
   app: InstalledApp;
@@ -21,13 +21,14 @@ const props = defineProps<{
   /** The item the app is shown on; settings pages have none. */
   item?: Item;
   actorId: string;
-  kind: 'item_side_panel' | 'item_action' | 'settings_page';
+  kind: 'item_side_panel' | 'item_action' | 'settings_page' | 'attachment_source';
   /** The item action's id, for `item_action`. */
   actionId?: string;
-  /** The dialog size, for `item_action`. */
+  /** The dialog size, for dialogs. */
   size?: 'small' | 'medium' | 'large';
 }>();
-const emit = defineEmits<{ close: [] }>();
+/** The app closed its dialog; for `attachment_source`, `result` is the validated pick. */
+const emit = defineEmits<{ close: [result: unknown] }>();
 const i18n = useI18n();
 const { t } = i18n;
 const router = useRouter();
@@ -36,7 +37,7 @@ const items = useRecords<Item>('item');
 
 const frame = ref<HTMLIFrameElement>();
 const src = ref<string>();
-const dialog = computed(() => props.kind === 'item_action');
+const dialog = computed(() => props.kind === 'item_action' || props.kind === 'attachment_source');
 /** Dialog heights in pixels, by size; side panels start small and follow the app. */
 const DIALOG_HEIGHTS = { small: 240, medium: 420, large: 640 };
 const height = ref(dialog.value ? DIALOG_HEIGHTS[props.size ?? 'medium'] : 160);
@@ -113,7 +114,7 @@ onMounted(() => {
       height.value = next;
     },
     currentHeight: () => height.value,
-    close: () => emit('close'),
+    close: (result) => emit('close', result),
     isOnline: () => navigator.onLine,
     onReady: () => {
       state.value = 'ready';
