@@ -4,6 +4,7 @@ import { listApps, type InstalledApp } from '../connection/apps.ts';
 import { useI18n } from '../i18n/index.ts';
 import type { Item } from '../workspace/index.ts';
 import AppSidePanel from './AppSidePanel.vue';
+import { loadMutationPolicies } from './bridge.ts';
 
 /** The side panels installed apps add to an item, each in its own sandboxed frame. */
 const props = defineProps<{ item: Item; actorId: string }>();
@@ -15,7 +16,9 @@ const apps = ref<InstalledApp[]>([]);
 watch(
   () => i18n.locale.value,
   async (locale) => {
-    apps.value = (await listApps(fetch, locale)) ?? apps.value;
+    // Panels wait for the mutation catalogue, so the first change an app asks for is judged by it.
+    const [next] = await Promise.all([listApps(fetch, locale), loadMutationPolicies()]);
+    apps.value = next ?? apps.value;
   },
   { immediate: true },
 );

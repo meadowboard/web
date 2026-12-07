@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import {
   appLocale,
   appMutationPolicy,
+  loadMutationPolicies,
+  resetMutationPoliciesForTests,
   bridgeRead,
   currentThemeName,
   submitForApp,
@@ -55,7 +57,55 @@ describe('the app bridge host', () => {
     });
   });
 
-  it('submits for the app, which the person confirms every time', async () => {
+  it("judges an app's changes by the server's catalogue once loaded", async () => {
+    resetMutationPoliciesForTests();
+    const fetchFn = vi.fn(async () =>
+      ok({
+        mutations: [
+          {
+            name: 'addComment',
+            versions: [1],
+            scopes: ['comments:write'],
+            actors: ['human', 'agent', 'app'],
+            risk: 'low',
+            proposable: true,
+            config: null,
+          },
+          {
+            name: 'watchItem',
+            versions: [1],
+            scopes: ['items:read'],
+            actors: ['human'],
+            risk: 'low',
+            proposable: false,
+            config: null,
+          },
+        ],
+      }),
+    );
+    await loadMutationPolicies(fetchFn);
+    await loadMutationPolicies(fetchFn);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(appMutationPolicy('addComment')).toEqual({
+      scopes: ['comments:write'],
+      actors: ['human', 'agent', 'app'],
+      risk: 'low',
+    });
+    expect(appMutationPolicy('watchItem')?.actors).toEqual(['human']);
+    expect(appMutationPolicy('noSuchMutation')).toBeUndefined();
+    resetMutationPoliciesForTests();
+  });
+
+  it('treats an answer that is not a catalogue as no catalogue', async () => {
+    resetMutationPoliciesForTests();
+    await loadMutationPolicies(vi.fn(async () => ok({})));
+    expect(appMutationPolicy('addComment')).toEqual({ scopes: [], actors: ['app'], risk: 'high' });
+    resetMutationPoliciesForTests();
+  });
+
+  it('without a catalogue, submits for the app, which the person confirms every time', async () => {
+    resetMutationPoliciesForTests();
+    await loadMutationPolicies(vi.fn(async () => new Response('{}', { status: 404 })));
     expect(appMutationPolicy('addComment')).toEqual({ scopes: [], actors: ['app'], risk: 'high' });
     expect(appMutationPolicy('../x')).toBeUndefined();
     const fetchFn = vi.fn(async () => ok({ status: 'applied', seq: 3 }));

@@ -106,7 +106,8 @@ window.parent.postMessage({ mb: 'app-bridge', v: 1, type: 'hello', versions: [1]
 </script>
 </body></html>`;
 
-async function fakeServer(page: Page) {
+/** A fake server; `risk` is how its mutation catalogue rates addComment. */
+async function fakeServer(page: Page, risk: 'low' | 'high' = 'high') {
   const mutations: Record<string, unknown>[] = [];
   const json = (status: number, body: unknown) => ({
     status,
@@ -124,6 +125,22 @@ async function fakeServer(page: Page) {
       return route.fulfill(json(200, { projects: PROJECTS, next_cursor: null }));
     if (path === '/v1/sync/snapshot') return route.fulfill(json(200, SNAPSHOT));
     if (path === '/v1/apps') return route.fulfill(json(200, { apps: [APP] }));
+    if (path === '/v1/mutations' && route.request().method() === 'GET')
+      return route.fulfill(
+        json(200, {
+          mutations: [
+            {
+              name: 'addComment',
+              versions: [1],
+              scopes: ['comments:write'],
+              actors: ['human', 'agent', 'app'],
+              risk,
+              proposable: true,
+              config: null,
+            },
+          ],
+        }),
+      );
     if (path === `/v1/items/${ITEM_ID}`) return route.fulfill(json(200, ITEM));
     if (path === `/v1/items/${ITEM_ID}/events`)
       return route.fulfill(json(200, { events: [], next_cursor: null }));
@@ -171,6 +188,16 @@ test('keyboard only: an app asks to change something and the person allows it', 
   await expect(dialog.getByRole('button', { name: 'Allow', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(panel(page).locator('#status')).toHaveText('Commented');
+  expect(mutations).toEqual([expect.objectContaining({ name: 'addComment', via_app: APP_ID })]);
+});
+
+test('a low-risk change goes through without asking', async ({ page }) => {
+  const mutations = await fakeServer(page, 'low');
+  await page.goto(`/projects/WEB/items/${ITEM_ID}`);
+  await expect(panel(page).locator('#title')).toHaveText('Item: Login fails on Safari');
+  await panel(page).getByRole('button', { name: 'Comment from Files' }).click();
+  await expect(panel(page).locator('#status')).toHaveText('Commented');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(mutations).toEqual([expect.objectContaining({ name: 'addComment', via_app: APP_ID })]);
 });
 
