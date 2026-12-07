@@ -36,9 +36,12 @@ const locale = requested
 // asks the server who is signed in: it then syncs that account, shows sign-in, or, without a
 // server, keeps data on this device only.
 const demo = import.meta.env.MODE === 'demo';
+// Public project pages (`/p/<key>`) are for anyone with the link: they read without signing in
+// and never open this device's account data.
+const publicPage = /^\/p\/[^/]+/.test(location.pathname);
 const [messages, plan] = await Promise.all([
   loadMessages(locale),
-  demo
+  demo || publicPage
     ? undefined
     : // Data of accounts that signed out is deleted before anything opens it.
       purgeSignedOutData()
@@ -56,7 +59,10 @@ const again =
     ? { returnTo: safeReturnPath(new URLSearchParams(location.search).get('return_to')) }
     : undefined;
 
-if (plan?.kind === 'sign-in' || (again && plan?.kind === 'account')) {
+if (publicPage) {
+  const { mountPublic } = await import('./public/mount.ts');
+  mountPublic(i18n);
+} else if (plan?.kind === 'sign-in' || (again && plan?.kind === 'account')) {
   createApp(SignInView, {
     again,
     onSignedIn: (me: Me) => {

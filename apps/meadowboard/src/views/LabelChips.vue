@@ -2,7 +2,7 @@
 import { useI18n } from '../i18n/index.ts';
 import type { Label } from '../workspace/index.ts';
 
-defineProps<{ labels: Label[] }>();
+defineProps<{ labels: Pick<Label, 'id' | 'name' | 'color'>[] }>();
 const { t } = useI18n();
 </script>
 
