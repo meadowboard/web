@@ -2,6 +2,7 @@
 import { announce, MbButton, MbTextField } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
 import { computed, nextTick, ref, useId } from 'vue';
+import AppAttachmentSources from '../app-ui/AppAttachmentSources.vue';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, useRecords, type Attachment } from '../workspace/index.ts';
 import { httpsUrl, MAX_NAME, nameFromUrl } from './attachment-url.ts';
@@ -132,6 +133,7 @@ async function remove(attachment: Attachment) {
         <MbButton type="submit" variant="secondary">{{ t('attachments.add') }}</MbButton>
       </div>
     </form>
+    <AppAttachmentSources v-if="!readOnly" :item-id="itemId" />
   </section>
 </template>
 

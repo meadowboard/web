@@ -765,6 +765,7 @@
   "attachments.add": "Add attachment",
   "attachments.remove": "Remove attachment",
   "attachments.added": "Attached {name}.",
+  "attachments.fromApp": "Add from {source}",
   "attachments.removed": "Removed the attachment {name}.",
   "attachments.error.urlRequired": "Enter the link to the file.",
   "attachments.error.urlInvalid": "Enter a full address that starts with https://.",

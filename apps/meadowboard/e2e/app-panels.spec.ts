@@ -81,7 +81,11 @@ const APP = {
       size: 'medium',
       allow_same_origin: false,
     },
-    attachment_source: null,
+    attachment_source: {
+      label_key: 'source.files',
+      label: 'Files',
+      picker_url: 'https://files.example.com/ui/pick',
+    },
   },
 };
 
@@ -144,6 +148,29 @@ window.parent.postMessage({ mb: 'app-bridge', v: 1, type: 'hello', versions: [1]
 </script>
 </body></html>`;
 
+/** A file picker: picking closes the dialog with the file. */
+const PICKER = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Pick</title></head>
+<body>
+<button id="pick" type="button">report.pdf</button>
+<script>
+let port;
+const send = (m) => port.postMessage(Object.assign({ mb: 'app-bridge', v: 1 }, m));
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || d.mb !== 'app-bridge' || d.type !== 'connect' || e.source !== window.parent) return;
+  port = e.ports[0];
+  send({ type: 'ready' });
+});
+// Closes a moment later, so the click that asked for it finishes before the frame goes away.
+document.getElementById('pick').addEventListener('click', () => setTimeout(() =>
+  send({ type: 'request', id: 'close', method: 'dialog.close', params: { result: {
+    url: 'https://files.example.com/f/report.pdf', name: 'report.pdf', mime_type: 'application/pdf',
+    extra: 'dropped' } } }), 100));
+window.parent.postMessage({ mb: 'app-bridge', v: 1, type: 'hello', versions: [1] }, '*');
+</script>
+</body></html>`;
+
 /** A settings page: it says where it is and asks for more room. */
 const SETTINGS = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Settings</title></head>
@@ -177,7 +204,7 @@ async function fakeServer(page: Page, risk: 'low' | 'high' = 'high') {
       status: 200,
       contentType: 'text/html',
       body:
-        { '/ui/attach': ACTION, '/ui/settings': SETTINGS }[
+        { '/ui/attach': ACTION, '/ui/settings': SETTINGS, '/ui/pick': PICKER }[
           new URL(route.request().url()).pathname
         ] ?? PANEL,
     }),
@@ -332,6 +359,25 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('a file picked in an app is attached to the item by the person', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto(`/projects/WEB/items/${ITEM_ID}`);
+  const trigger = page.getByRole('button', { name: 'Add from Files' });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Add from Files' });
+  await expect(dialog.locator('iframe')).toHaveAttribute(
+    'src',
+    /^https:\/\/files\.example\.com\/ui\/pick\?/,
+  );
+  await dialog.frameLocator('iframe').getByRole('button', { name: 'report.pdf' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'report.pdf' })).toHaveAttribute(
+    'href',
+    'https://files.example.com/f/report.pdf',
+  );
+  await expect(trigger).toBeFocused();
+});
 
 test('an app’s settings page opens from the apps list', async ({ page }) => {
   await fakeServer(page);
