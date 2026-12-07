@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import StatusGlyph from '../views/StatusGlyph.vue';
 import type { PublicItem } from './api.ts';
+import PublicItemLink from './PublicItemLink.vue';
 
 /** One item in a roadmap list: its status as a glyph, its title as a link, its reference. */
 defineProps<{ item: PublicItem; projectKey: string; category: string; statusName: string }>();
@@ -12,13 +12,10 @@ const { t } = useI18n();
 <template>
   <li class="line">
     <StatusGlyph :category="category" />
-    <RouterLink
-      class="title"
-      :to="{ name: 'public-item', params: { projectKey, number: String(item.number) } }"
-    >
+    <PublicItemLink class="title" :project-key="projectKey" :number="item.number">
       {{ item.title }}
       <span class="mb-visually-hidden">{{ t('public.statusSuffix', { status: statusName }) }}</span>
-    </RouterLink>
+    </PublicItemLink>
     <span class="ref" translate="no">{{ projectKey }}-{{ item.number }}</span>
   </li>
 </template>

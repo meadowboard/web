@@ -36,9 +36,9 @@ const locale = requested
 // asks the server who is signed in: it then syncs that account, shows sign-in, or, without a
 // server, keeps data on this device only.
 const demo = import.meta.env.MODE === 'demo';
-// Public project pages (`/p/<key>`) are for anyone with the link: they read without signing in
-// and never open this device's account data.
-const publicPage = /^\/p\/[^/]+/.test(location.pathname);
+// Public project pages (`/p/<key>`) and their embeds (`/embed/<key>`) are for anyone with the
+// link: they read without signing in and never open this device's account data.
+const publicPage = /^\/(p|embed)\/[^/]+/.test(location.pathname);
 const [messages, plan] = await Promise.all([
   loadMessages(locale),
   demo || publicPage

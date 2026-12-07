@@ -2176,5 +2176,16 @@
   "public.item.noComments": "No comments yet.",
   "public.item.edited": "Edited",
   "public.item.missingHeading": "Item not found",
-  "public.item.missingBody": "{ref} isn't part of this public project, or it isn't public."
+  "public.item.missingBody": "{ref} isn't part of this public project, or it isn't public.",
+  "public.embed.toggle": "Embed",
+  "public.embed.help": "Show this project's roadmap or board on your own site. Paste this code into the page's HTML; it stays up to date by itself.",
+  "public.embed.view": "Show",
+  "public.embed.code": "Code to paste",
+  "public.embed.theme": "Add ?theme=light or ?theme=dark to the address to match your site's colours.",
+  "public.embed.copy": "Copy code",
+  "public.embed.copied": "Copied the embed code.",
+  "public.embed.notCopied": "Couldn't copy. Select the code and copy it yourself.",
+  "public.embed.preview": "Preview",
+  "public.embed.open": "Open full page",
+  "public.embed.newTab": "(opens in a new tab)"
 }
