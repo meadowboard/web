@@ -37,6 +37,13 @@ const NOTES = {
   available_update: { version: '2.0.0', added_scopes: ['comments:write'] },
   manifest_problem: null,
 };
+const SEARCH_NOTES = {
+  name: 'notes__search',
+  app_id: NOTES.id,
+  tool: 'search',
+  description: 'Searches the notes linked to items',
+  input_schema: { type: 'object' },
+};
 const FILES_URL = 'https://files.example.com/manifest.json';
 const PREVIEW = {
   manifest: {
@@ -79,6 +86,8 @@ async function fakeServer(page: Page) {
         );
       case 'GET /v1/apps':
         return route.fulfill(json(200, { apps }));
+      case 'GET /v1/app-tools':
+        return route.fulfill(json(200, { tools: [SEARCH_NOTES] }));
       case 'POST /v1/apps/manifest-preview':
         return route.fulfill(json(200, PREVIEW));
       case 'POST /v1/apps':
@@ -137,6 +146,15 @@ test('the sidebar leads to apps', async ({ page }) => {
   await (await settingsNav(page)).getByRole('link', { name: 'Apps' }).click();
   await expect(page).toHaveURL(/\/apps$/);
   await expect(page.getByText('org.example.notes')).toBeVisible();
+});
+
+test('an app lists the tools it gives agents', async ({ page }) => {
+  await fakeServer(page);
+  await openApps(page);
+  const tools = page.getByRole('list', { name: 'Gives agents 1 tool:' });
+  await expect(tools.getByRole('listitem')).toHaveText([
+    /notes__search\s*Searches the notes linked to items/,
+  ]);
 });
 
 test('keyboard only: check a manifest and install the app', async ({ page }) => {

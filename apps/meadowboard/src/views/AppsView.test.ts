@@ -29,7 +29,9 @@ const PREVIEW = {
 type Call = { path: string; method: string; body?: unknown };
 
 /** A fake server. `role` is the viewer's role; `problem` answers every write with it. */
-function fakeServer(options: { role?: string; problem?: [number, string]; apps?: unknown[] } = {}) {
+function fakeServer(
+  options: { role?: string; problem?: [number, string]; apps?: unknown[]; tools?: unknown[] } = {},
+) {
   const calls: Call[] = [];
   let apps: unknown[] = options.apps ?? [NOTES];
   const json = (body: unknown, status = 200) =>
@@ -43,6 +45,8 @@ function fakeServer(options: { role?: string; problem?: [number, string]; apps?:
       const path = String(input);
       const method = init?.method ?? 'GET';
       const body = init?.body ? JSON.parse(init.body as string) : undefined;
+      // A read the page repeats after changes; the tests look at the writes.
+      if (path === '/v1/app-tools') return json({ tools: options.tools ?? [] });
       calls.push({ path, method, body });
       if (method === 'GET' && path === '/v1/apps') return json({ apps });
       if (path.startsWith('/v1/members'))
@@ -132,6 +136,37 @@ describe('AppsView', () => {
       'Change access',
       'Uninstall',
     ]);
+    wrapper.unmount();
+  });
+
+  it('lists the tools each app gives agents, under that app', async () => {
+    fakeServer({
+      apps: [NOTES, { ...NOTES, id: 'p2', manifest_id: 'com.example.files' }],
+      tools: [
+        {
+          name: 'notes__search',
+          app_id: 'p1',
+          tool: 'search',
+          description: 'Searches notes',
+          input_schema: {},
+        },
+        {
+          name: 'notes__add',
+          app_id: 'p1',
+          tool: 'add',
+          description: 'Adds a note',
+          input_schema: {},
+        },
+      ],
+    });
+    const { wrapper } = await open();
+    const [files, notes] = rows(wrapper);
+    expect(notes!.text()).toContain('Gives agents 2 tools:');
+    expect(notes!.findAll('.tools li').map((li) => li.text().replace(/\s+/g, ' '))).toEqual([
+      'notes__search Searches notes',
+      'notes__add Adds a note',
+    ]);
+    expect(files!.find('.tools').exists()).toBe(false);
     wrapper.unmount();
   });
 
