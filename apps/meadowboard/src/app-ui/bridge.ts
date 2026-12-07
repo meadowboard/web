@@ -102,13 +102,52 @@ export function bridgeRead(
   }
 }
 
+/** Every mutation's policy from the server (`GET /v1/mutations`), once loaded. */
+let policies: Map<string, MutationPolicy> | undefined;
+let loading: Promise<void> | undefined;
+
+interface PolicyJSON extends MutationPolicy {
+  name: string;
+}
+
 /**
- * The client doesn't carry the mutation catalogue, so it treats every mutation an app asks for
- * as high risk: the person confirms each one, and the server checks the app's scopes and
- * whether apps may make it at all.
+ * Loads the mutation catalogue once. A server without it leaves the policy unknown, and every
+ * change an app asks for is then treated as high risk.
  */
-export const appMutationPolicy = (name: string): MutationPolicy | undefined =>
-  /^[a-z][A-Za-z]{1,63}$/.test(name) ? { scopes: [], actors: ['app'], risk: 'high' } : undefined;
+export function loadMutationPolicies(fetchFn: typeof fetch = fetch): Promise<void> {
+  loading ??= call<{ mutations: PolicyJSON[] }>('GET', '/mutations', undefined, fetchFn).then(
+    (answer) => {
+      // Anything but a catalogue leaves the policy unknown, to be asked for again next time.
+      if (answer.kind === 'ok' && Array.isArray(answer.value?.mutations))
+        policies = new Map(
+          answer.value.mutations.map((m) => [
+            m.name,
+            { scopes: m.scopes, actors: m.actors, risk: m.risk },
+          ]),
+        );
+      else loading = undefined;
+    },
+  );
+  return loading;
+}
+
+/** Forgets the loaded catalogue; for tests. */
+export function resetMutationPoliciesForTests(): void {
+  policies = undefined;
+  loading = undefined;
+}
+
+/**
+ * What the bridge needs to know about a mutation an app asks for: its scopes, which actors may
+ * make it and its risk, from the server's catalogue. Without the catalogue every mutation is
+ * high risk, so the person confirms each one, and the server still checks the app's scopes.
+ */
+export function appMutationPolicy(name: string): MutationPolicy | undefined {
+  if (policies) return policies.get(name);
+  return /^[a-z][A-Za-z]{1,63}$/.test(name)
+    ? { scopes: [], actors: ['app'], risk: 'high' }
+    : undefined;
+}
 
 /** Submits a mutation for an app, which the server records as the app acting for the person. */
 export async function submitForApp(
