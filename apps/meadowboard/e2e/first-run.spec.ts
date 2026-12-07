@@ -53,9 +53,23 @@ const CHAT = {
   updated_at: '2026-12-01T08:00:00Z',
 };
 
+const SETTINGS = {
+  default_locale: 'en',
+  timezone: 'UTC',
+  week_starts_on: 'monday',
+  version: 1,
+  updated_at: '2026-12-01T08:00:00Z',
+};
+/** The settings changes the client sent, across a test. */
+let named: unknown[] = [];
+test.beforeEach(() => {
+  named = [];
+});
+
 async function fakeServer(page: Page, role: 'owner' | 'member', chat: unknown = null) {
   const asked: unknown[] = [];
   let created: Record<string, unknown> | undefined;
+  let workspaceName: string | null = null;
   const json = (status: number, body?: unknown) => ({
     status,
     contentType: status >= 400 ? 'application/problem+json' : 'application/json',
@@ -92,8 +106,29 @@ async function fakeServer(page: Page, role: 'owner' | 'member', chat: unknown = 
           ],
         }),
       );
+    if (url.pathname === '/v1/config')
+      return route.fulfill(
+        json(200, {
+          config_version: 1,
+          settings: { ...SETTINGS, name: workspaceName },
+          projects: [],
+          teams: [],
+          views: [],
+          fields: [],
+          automations: [],
+          apps: [],
+        }),
+      );
     if (url.pathname === '/v1/mutations') {
-      const body = route.request().postDataJSON() as { args: Record<string, unknown> };
+      const body = route.request().postDataJSON() as {
+        name: string;
+        args: Record<string, unknown>;
+      };
+      if (body.name === 'updateWorkspaceSettings') {
+        named.push(body.args);
+        workspaceName = (body.args.fields as { name: string }).name;
+        return route.fulfill(json(200, { status: 'applied', seq: 2 }));
+      }
       created = {
         id: body.args.change_set_id,
         title: body.args.title,
@@ -137,6 +172,29 @@ async function fakeServer(page: Page, role: 'owner' | 'member', chat: unknown = 
 
 const panel = (page: Page) => page.locator('[data-first-run]');
 
+test('keyboard only: an owner names the new workspace first', async ({ page }) => {
+  await fakeServer(page, 'owner');
+  await page.goto('/projects');
+  const name = panel(page).getByRole('textbox', { name: 'What do you call this workspace?' });
+  await expect(name).toBeVisible();
+  await expect(page.locator('[data-workspace-name]')).toHaveText(new URL(page.url()).host);
+  await name.focus();
+  await page.keyboard.type('  Acme support ');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('The workspace is now called Acme support.');
+  expect(named).toEqual([{ fields: { name: 'Acme support' } }]);
+  await expect(page.locator('[data-workspace-name]')).toHaveText('Acme support');
+  await expect(page).toHaveTitle('Projects · Acme support');
+  await expect(name).toHaveCount(0);
+});
+
+test('members are not asked for the workspace name', async ({ page }) => {
+  await fakeServer(page, 'member');
+  await page.goto('/projects');
+  await expect(panel(page).getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+  await expect(panel(page).getByRole('textbox')).toHaveCount(0);
+});
+
 test('keyboard only: a new workspace starts from a playbook', async ({ page }) => {
   await fakeServer(page, 'owner');
   await page.goto('/projects');
@@ -177,13 +235,17 @@ test('without a chat model, the first run links to adding one', async ({ page })
   await expect(
     panel(page).getByRole('link', { name: 'Add a chat model to set up by describing your work' }),
   ).toHaveAttribute('href', '/models');
-  await expect(panel(page).getByRole('textbox')).toHaveCount(0);
+  await expect(panel(page).getByRole('textbox', { name: 'How does your team work?' })).toHaveCount(
+    0,
+  );
 });
 
 test('the first run with a chat model has no axe violations', async ({ page }) => {
   await fakeServer(page, 'owner', CHAT);
   await page.goto('/projects');
-  await expect(panel(page).getByRole('textbox')).toBeVisible();
+  await expect(
+    panel(page).getByRole('textbox', { name: 'How does your team work?' }),
+  ).toBeVisible();
   await expectNoAxeViolations(page);
 });
 
