@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import css from './tokens.css?raw';
+import resolver from '../../tokens/meadowboard.resolver.json';
+import { buildCss, cssValue, declarations, type Resolver, type TokenNode } from './build.ts';
 
 /** Colour tokens per `data-theme` block; the media-query blocks must repeat these values. */
 function themeTokens(theme: string): Record<string, string> {
@@ -165,5 +167,100 @@ describe('density', () => {
     expect(Object.keys(comfortable).filter((name) => /--mb-(space|radius)-/.test(name))).toEqual(
       [],
     );
+  });
+});
+
+describe('generated from the token files', () => {
+  const files = import.meta.glob<TokenNode>('../../tokens/**/*.tokens.json', {
+    eager: true,
+    import: 'default',
+  });
+  const byRef = Object.fromEntries(
+    Object.entries(files).map(([path, doc]) => [path.replace('../../tokens/', ''), doc]),
+  );
+  const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+  it('is up to date (run `pnpm -C packages/ui tokens`)', () => {
+    expect(collapse(buildCss(resolver as Resolver, byRef))).toBe(collapse(css));
+  });
+
+  it('lists every token file in the resolver', () => {
+    const refs = [
+      ...Object.values((resolver as Resolver).sets).flatMap((set) => set.sources),
+      ...Object.values((resolver as Resolver).modifiers).flatMap((m) =>
+        Object.values(m.contexts).flat(),
+      ),
+    ].map((source) => source.$ref);
+    expect(refs.sort()).toEqual(Object.keys(byRef).sort());
+  });
+
+  it('gives every modifier a default that is one of its contexts', () => {
+    for (const modifier of Object.values((resolver as Resolver).modifiers)) {
+      expect(Object.keys(modifier.contexts)).toContain(modifier.default);
+    }
+  });
+});
+
+describe('cssValue', () => {
+  it.each([
+    ['color', { colorSpace: 'srgb', components: [0, 0.4, 0.8], hex: '#0066CC' }, '#0066cc'],
+    ['color', { colorSpace: 'srgb', components: [0, 0.4, 0.8] }, '#0066cc'],
+    [
+      'color',
+      { colorSpace: 'srgb', components: [0, 0, 0], alpha: 0.5, hex: '#000000' },
+      'rgb(0 0 0 / 0.5)',
+    ],
+    ['dimension', { value: 0, unit: 'px' }, '0'],
+    ['dimension', { value: 1.5, unit: 'rem' }, '1.5rem'],
+    ['duration', { value: 0, unit: 'ms' }, '0ms'],
+    ['number', 1.25, '1.25'],
+    ['fontFamily', ['Geist Variable', 'system-ui'], "'Geist Variable', system-ui"],
+    ['cubicBezier', [0.2, 0, 0, 1], 'cubic-bezier(0.2, 0, 0, 1)'],
+    ['shadow', [], 'none'],
+    [
+      'shadow',
+      {
+        color: '{color.text}',
+        offsetX: { value: 0, unit: 'px' },
+        offsetY: { value: 1, unit: 'px' },
+        blur: { value: 2, unit: 'px' },
+        spread: { value: 0, unit: 'px' },
+        inset: true,
+      },
+      'inset 0 1px 2px 0 var(--mb-color-text)',
+    ],
+    ['dimension', '{control.md}', 'var(--mb-control-md)'],
+  ])('writes a %s token', (type, value, want) => {
+    expect(cssValue(type, value, 'test')).toBe(want);
+  });
+
+  it('refuses a token without a supported type', () => {
+    expect(() => cssValue('gradient', [], 'test')).toThrow(/test/);
+    expect(() =>
+      cssValue('color', { colorSpace: 'oklch', components: [0.5, 0.1, 120] }, 'test'),
+    ).toThrow();
+  });
+});
+
+describe('declarations', () => {
+  it('names custom properties after the token path and inherits $type', () => {
+    const doc: TokenNode = {
+      'line-height': {
+        $type: 'number',
+        sm: { $value: 1.3 },
+        $root: { $value: '{line-height.sm}' },
+      },
+      'card-padding': {
+        $type: 'dimension',
+        $extensions: { 'com.meadowboard.css': { shorthand: ['block', 'inline'] } },
+        block: { $value: { value: 0.5, unit: 'rem' } },
+        inline: { $value: { value: 1, unit: 'rem' } },
+      },
+    };
+    expect(declarations(doc).map((d) => `${d.name}: ${d.value}`)).toEqual([
+      '--mb-line-height-sm: 1.3',
+      '--mb-line-height: var(--mb-line-height-sm)',
+      '--mb-card-padding: 0.5rem 1rem',
+    ]);
   });
 });

@@ -1,0 +1,46 @@
+{
+  "name": "Meadowboard design tokens",
+  "version": "2025-10-01",
+  "description": "The source of every Meadowboard design token, in the W3C Design Tokens format (2025.10). Clients on any platform resolve the base set, then one context of each modifier. packages/ui generates its CSS custom properties from these files.",
+  "sets": {
+    "base": {
+      "description": "Type, spacing, radii, compact component sizes, focus ring and motion.",
+      "sources": [{ "$ref": "base.tokens.json" }]
+    }
+  },
+  "modifiers": {
+    "theme": {
+      "description": "Colours, label swatches, shadows and the backdrop. Follow the system's light or dark appearance and its increased-contrast setting unless the person chose a theme. High-contrast themes keep text at 7:1 and use a heavier focus ring.",
+      "contexts": {
+        "light": [{ "$ref": "theme/light.tokens.json" }],
+        "dark": [{ "$ref": "theme/dark.tokens.json" }],
+        "high-contrast-light": [{ "$ref": "theme/high-contrast-light.tokens.json" }],
+        "high-contrast-dark": [{ "$ref": "theme/high-contrast-dark.tokens.json" }]
+      },
+      "default": "light"
+    },
+    "density": {
+      "description": "Compact for a mouse and keyboard; comfortable (larger text, 44px controls) is the default on touch screens. Spacing and radii are the same in both.",
+      "contexts": {
+        "compact": [],
+        "comfortable": [{ "$ref": "density/comfortable.tokens.json" }]
+      },
+      "default": "compact"
+    },
+    "motion": {
+      "description": "full, unless the system asks for reduced motion or the person chose a Motion preference.",
+      "contexts": {
+        "full": [],
+        "reduced": [{ "$ref": "motion/reduced.tokens.json" }],
+        "off": [{ "$ref": "motion/off.tokens.json" }]
+      },
+      "default": "full"
+    }
+  },
+  "resolutionOrder": [
+    { "$ref": "#/sets/base" },
+    { "$ref": "#/modifiers/theme" },
+    { "$ref": "#/modifiers/density" },
+    { "$ref": "#/modifiers/motion" }
+  ]
+}
