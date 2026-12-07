@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, ref, useId } from 'vue';
+import { RouterLink } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import type { Scope } from '../connection/agents.ts';
 import {
@@ -491,6 +492,13 @@ async function uninstall() {
               <p v-if="app.manifest_problem" class="notice">
                 {{ manifestProblem(app.manifest_problem) }}
               </p>
+              <p v-if="app.ui?.settings_page?.mode === 'iframe'" class="settings-link">
+                <RouterLink
+                  :to="{ name: 'app-settings', params: { appId: app.id } }"
+                  :aria-label="t('apps.settings.openLabel', { name: appName(app) })"
+                  >{{ t('apps.settings.open') }}</RouterLink
+                >
+              </p>
             </div>
             <div v-if="isAdmin" class="row-actions">
               <MbButton
@@ -855,6 +863,11 @@ legend {
   font-size: var(--mb-font-size-sm);
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+.settings-link {
+  margin-block: var(--mb-space-1) 0;
+  font-size: var(--mb-font-size-sm);
 }
 
 .problem {

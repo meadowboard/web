@@ -64,8 +64,23 @@ const APP = {
       size: 'medium',
       allow_same_origin: false,
     },
-    item_actions: [],
-    settings_page: null,
+    item_actions: [
+      {
+        id: 'attach',
+        label_key: 'action.attach',
+        label: 'Attach a file',
+        mode: 'iframe',
+        url: 'https://files.example.com/ui/attach',
+        size: 'small',
+        allow_same_origin: false,
+      },
+    ],
+    settings_page: {
+      mode: 'iframe',
+      url: 'https://files.example.com/ui/settings',
+      size: 'medium',
+      allow_same_origin: false,
+    },
     attachment_source: null,
   },
 };
@@ -106,6 +121,49 @@ window.parent.postMessage({ mb: 'app-bridge', v: 1, type: 'hello', versions: [1]
 </script>
 </body></html>`;
 
+/** An item action's page: it says what it was opened for, and closes itself when done. */
+const ACTION = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Attach</title></head>
+<body>
+<p id="context">…</p>
+<button id="done" type="button">Done</button>
+<script>
+let port;
+const send = (m) => port.postMessage(Object.assign({ mb: 'app-bridge', v: 1 }, m));
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || d.mb !== 'app-bridge' || d.type !== 'connect' || e.source !== window.parent) return;
+  port = e.ports[0];
+  document.getElementById('context').textContent = d.context.slot + ' ' + d.context.action_id;
+  send({ type: 'ready' });
+});
+// Closes a moment later, so the click that asked for it finishes before the frame goes away.
+document.getElementById('done').addEventListener('click', () => setTimeout(() =>
+  send({ type: 'request', id: 'close', method: 'dialog.close', params: {} }), 100));
+window.parent.postMessage({ mb: 'app-bridge', v: 1, type: 'hello', versions: [1] }, '*');
+</script>
+</body></html>`;
+
+/** A settings page: it says where it is and asks for more room. */
+const SETTINGS = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Settings</title></head>
+<body>
+<p id="context">…</p>
+<script>
+let port;
+const send = (m) => port.postMessage(Object.assign({ mb: 'app-bridge', v: 1 }, m));
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || d.mb !== 'app-bridge' || d.type !== 'connect' || e.source !== window.parent) return;
+  port = e.ports[0];
+  document.getElementById('context').textContent = d.context.slot + ' ' + d.context.item_id;
+  send({ type: 'ready' });
+  send({ type: 'request', id: 'size', method: 'resize', params: { height: 300 } });
+});
+window.parent.postMessage({ mb: 'app-bridge', v: 1, type: 'hello', versions: [1] }, '*');
+</script>
+</body></html>`;
+
 /** A fake server; `risk` is how its mutation catalogue rates addComment. */
 async function fakeServer(page: Page, risk: 'low' | 'high' = 'high') {
   const mutations: Record<string, unknown>[] = [];
@@ -115,7 +173,14 @@ async function fakeServer(page: Page, risk: 'low' | 'high' = 'high') {
     body: JSON.stringify(body),
   });
   await page.route('https://files.example.com/**', (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: PANEL }),
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body:
+        { '/ui/attach': ACTION, '/ui/settings': SETTINGS }[
+          new URL(route.request().url()).pathname
+        ] ?? PANEL,
+    }),
   );
   await page.route('**/v1/**', (route) => {
     const url = new URL(route.request().url());
@@ -125,6 +190,13 @@ async function fakeServer(page: Page, risk: 'low' | 'high' = 'high') {
       return route.fulfill(json(200, { projects: PROJECTS, next_cursor: null }));
     if (path === '/v1/sync/snapshot') return route.fulfill(json(200, SNAPSHOT));
     if (path === '/v1/apps') return route.fulfill(json(200, { apps: [APP] }));
+    if (path === '/v1/members')
+      return route.fulfill(
+        json(200, {
+          members: [{ actor: ME.actor, role: 'member', joined_at: '2026-10-01T08:00:00Z' }],
+          next_cursor: null,
+        }),
+      );
     if (path === '/v1/mutations' && route.request().method() === 'GET')
       return route.fulfill(
         json(200, {
@@ -156,14 +228,14 @@ async function fakeServer(page: Page, risk: 'low' | 'high' = 'high') {
   return mutations;
 }
 
-const panel = (page: Page) => page.frameLocator('iframe[title="Files"]');
+const panel = (page: Page) => page.locator('[data-app-panel]').frameLocator('iframe');
 
 test('an app panel reads the item through the bridge', async ({ page }) => {
   await fakeServer(page);
   await page.goto(`/projects/WEB/items/${ITEM_ID}`);
   await expect(page.getByRole('heading', { level: 2, name: 'Apps' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'Files' })).toBeVisible();
-  const frame = page.locator('iframe[title="Files"]');
+  const frame = page.locator('[data-app-panel] iframe[title="Files"]');
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
   await expect(frame).toHaveAttribute(
     'src',
@@ -211,6 +283,87 @@ test('a change the person refuses never reaches the server', async ({ page }) =>
   expect(mutations).toEqual([]);
 });
 
+test('an app action opens from the keyboard in a dialog and closes when the app is done', async ({
+  page,
+}) => {
+  await fakeServer(page);
+  await page.goto(`/projects/WEB/items/${ITEM_ID}`);
+  const trigger = page.getByRole('button', { name: 'App actions' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Attach a file' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Attach a file' });
+  await expect(dialog).toBeVisible();
+  const frame = dialog.locator('iframe[title="Files"]');
+  await expect(frame).toHaveAttribute('src', /^https:\/\/files\.example\.com\/ui\/attach\?/);
+  await expect(frame).toHaveCSS('block-size', '240px');
+  await expect(dialog.frameLocator('iframe').locator('#context')).toHaveText('item_action attach');
+  // The app gets focus once it is ready.
+  await expect(frame).toBeFocused();
+  await dialog.frameLocator('iframe').getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test('the person can close an app action with the dialog’s own button', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto(`/projects/WEB/items/${ITEM_ID}`);
+  await page.getByRole('button', { name: 'App actions' }).click();
+  await page.getByRole('menuitem', { name: 'Attach a file' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Attach a file' });
+  await expect(dialog.frameLocator('iframe').locator('#context')).toHaveText('item_action attach');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('iframe')).toHaveCount(1);
+});
+
+for (const theme of THEMES) {
+  test(`an open app action has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await fakeServer(page);
+    await page.goto(`/projects/WEB/items/${ITEM_ID}`);
+    await page.getByRole('button', { name: 'App actions' }).click();
+    await page.getByRole('menuitem', { name: 'Attach a file' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Attach a file' });
+    await expect(dialog.frameLocator('iframe').locator('#context')).toHaveText(
+      'item_action attach',
+    );
+    await expectNoAxeViolations(page);
+  });
+}
+
+test('an app’s settings page opens from the apps list', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/apps');
+  await page.getByRole('link', { name: 'Files settings' }).click();
+  await expect(page).toHaveURL(new RegExp(`/apps/${APP_ID}/settings$`));
+  await expect(page.getByRole('heading', { level: 1, name: 'Files settings' })).toBeVisible();
+  const frame = page.locator('iframe[title="Files"]');
+  await expect(frame).toHaveAttribute('src', /^https:\/\/files\.example\.com\/ui\/settings\?/);
+  await expect(page.frameLocator('iframe').locator('#context')).toHaveText('settings_page null');
+  await expect(frame).toHaveCSS('block-size', '300px');
+  await page.getByRole('link', { name: 'All apps' }).click();
+  await expect(page).toHaveURL(/\/apps$/);
+});
+
+test('a settings page for an app that isn’t installed says so', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/apps/01938a00-0000-7000-8000-0000000000ff/settings');
+  await expect(page.getByText('This app isn’t installed in this workspace.')).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
+});
+
+for (const theme of THEMES) {
+  test(`an app’s settings page has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await fakeServer(page);
+    await page.goto(`/apps/${APP_ID}/settings`);
+    await expect(page.frameLocator('iframe').locator('#context')).toHaveText('settings_page null');
+    await expectNoAxeViolations(page);
+  });
+}
+
 for (const theme of THEMES) {
   test(`app panels have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
@@ -225,7 +378,11 @@ test('app panels are translated in the pseudo-locale', async ({ page }) => {
   await fakeServer(page);
   await page.goto(`/projects/WEB/items/${ITEM_ID}?locale=en-XA`);
   const section = page.locator('[data-app-panels]');
-  await expect(section.locator(':scope > h2')).toHaveText(/^⟦.*⟧$/su);
+  await expect(section.getByRole('heading', { level: 2 })).toHaveText(/^⟦.*⟧$/su);
+  await expect(section.getByRole('button', { name: /^⟦.*⟧$/su })).toBeVisible();
   // The app's own name is its own text, not ours.
   await expect(section.locator('h3')).toHaveAttribute('translate', 'no');
+  // So are its action labels, which it translates itself.
+  await section.getByRole('button', { name: /^⟦.*⟧$/su }).click();
+  await expect(page.getByRole('menuitem', { name: 'Attach a file' })).toBeVisible();
 });
