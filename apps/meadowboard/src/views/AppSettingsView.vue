@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
+import AppDeclarative from '../app-ui/AppDeclarative.vue';
 import AppFrame from '../app-ui/AppFrame.vue';
 import { loadMutationPolicies } from '../app-ui/bridge.ts';
 import { useAccount } from '../connection/account.ts';
@@ -9,7 +10,7 @@ import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import SettingsLayout from './SettingsLayout.vue';
 
-/** An installed app's own settings page, in a sandboxed frame. */
+/** An installed app's own settings page. */
 const props = defineProps<{ appId: string }>();
 const i18n = useI18n();
 const { t } = i18n;
@@ -18,10 +19,10 @@ const account = useAccount();
 const apps = ref<InstalledApp[]>();
 const loadFailed = ref(false);
 const app = computed(() => apps.value?.find((a) => a.id === props.appId));
-/** The settings page when it is a frame. Declarative pages need the server to call the app. */
+/** The settings page, as a frame or as declarative UI the server renders. */
 const page = computed(() => {
   const slot = app.value?.ui?.settings_page;
-  return slot?.mode === 'iframe' && slot.url ? slot : undefined;
+  return slot?.mode === 'declarative' || slot?.url ? slot : undefined;
 });
 usePageTitle(() =>
   app.value ? t('apps.settings.heading', { name: appName(app.value) }) : t('apps.heading'),
@@ -48,8 +49,13 @@ onMounted(async () => {
     <p v-else-if="loadFailed" class="problem">{{ t('apps.loadFailed') }}</p>
     <p v-else-if="apps && !app" class="hint">{{ t('apps.settings.missing') }}</p>
     <p v-else-if="app && !page" class="hint">{{ t('apps.settings.none') }}</p>
+    <AppDeclarative
+      v-if="account && app && page?.mode === 'declarative'"
+      kind="settings_page"
+      :app="app"
+    />
     <AppFrame
-      v-if="account && app && page"
+      v-else-if="account && app && page"
       kind="settings_page"
       :app="app"
       :url="page.url!"

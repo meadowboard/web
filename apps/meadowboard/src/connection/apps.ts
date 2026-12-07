@@ -141,3 +141,33 @@ export const enableWebhook = (appId: string, fetchFn: typeof fetch = fetch) =>
 /** What to call an app: its name, or its manifest id when it has none. */
 export const appName = (app: Pick<InstalledApp, 'name' | 'manifest_id'>) =>
   app.name?.trim() || app.manifest_id;
+
+/** One node of an app's declarative UI, as the server cleaned it (the `AppUiNode` schema). */
+export interface AppUiNode {
+  type: 'card' | 'field' | 'text' | 'list' | 'button' | 'link' | 'badge' | 'divider';
+  title?: string;
+  label?: string;
+  value?: string;
+  text?: string;
+  href?: string;
+  action?: string;
+  tone?: 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+  children?: AppUiNode[];
+}
+
+/** Which declarative slot to render (the `AppUiRenderRequest` schema). */
+export type AppUiRenderRequest =
+  | { slot: 'item_side_panel'; item_id: string; action?: string }
+  | { slot: 'item_action'; action_id: string; item_id: string; action?: string }
+  | { slot: 'settings_page'; action?: string };
+
+/** Asks the server to render an app's declarative slot, after a button press when `action` is set. */
+export const renderAppUi = (
+  appId: string,
+  request: AppUiRenderRequest,
+  locale?: string,
+  fetchFn: typeof fetch = fetch,
+) =>
+  call<{ tree: AppUiNode }>('POST', `/apps/${encodeURIComponent(appId)}/ui`, request, fetchFn, {
+    locale,
+  });

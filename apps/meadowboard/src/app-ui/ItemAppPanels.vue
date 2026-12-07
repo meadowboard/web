@@ -4,6 +4,7 @@ import { computed, ref, useId, watch } from 'vue';
 import { listApps, type InstalledApp } from '../connection/apps.ts';
 import { useI18n } from '../i18n/index.ts';
 import type { Item } from '../workspace/index.ts';
+import AppDeclarative from './AppDeclarative.vue';
 import AppFrame from './AppFrame.vue';
 import AppSidePanel from './AppSidePanel.vue';
 import { loadMutationPolicies } from './bridge.ts';
@@ -28,25 +29,28 @@ watch(
   { immediate: true },
 );
 
-/**
- * Apps whose side panel is a frame. Declarative panels need the server to call the app, which
- * clients cannot do yet.
- */
+/** Apps with a side panel, as a frame or as declarative UI the server renders. */
 const panels = computed(() =>
   apps.value.flatMap((app) => {
     const panel = app.ui?.item_side_panel;
-    return panel?.mode === 'iframe' && panel.url
-      ? [{ app, url: panel.url, allowSameOrigin: panel.allow_same_origin }]
-      : [];
+    if (panel?.mode !== 'declarative' && !panel?.url) return [];
+    return [
+      {
+        app,
+        mode: panel.mode,
+        url: panel.url ?? '',
+        allowSameOrigin: panel.allow_same_origin,
+      },
+    ];
   }),
 );
 
-/** Item actions shown as frames, in app then manifest order. Declarative ones wait, as above. */
+/** Item actions, in app then manifest order. */
 const actions = computed(() =>
   apps.value.flatMap((app) =>
     (app.ui?.item_actions ?? []).flatMap((action) =>
-      action.mode === 'iframe' && action.url
-        ? [{ key: `${app.id} ${action.id}`, app, action, url: action.url }]
+      action.mode === 'declarative' || action.url
+        ? [{ key: `${app.id} ${action.id}`, app, action, url: action.url ?? '' }]
         : [],
     ),
   ),
@@ -90,6 +94,7 @@ function run(key: string) {
       :key="panel.app.id"
       :app="panel.app"
       :url="panel.url"
+      :mode="panel.mode"
       :allow-same-origin="panel.allowSameOrigin"
       :item="item"
       :actor-id="actorId"
@@ -99,8 +104,16 @@ function run(key: string) {
       :title="running?.action.label ?? ''"
       :close-label="t('apps.actions.close')"
     >
+      <AppDeclarative
+        v-if="running?.action.mode === 'declarative'"
+        :key="running.key"
+        kind="item_action"
+        :action-id="running.action.id"
+        :app="running.app"
+        :item="item"
+      />
       <AppFrame
-        v-if="running"
+        v-else-if="running"
         :key="running.key"
         kind="item_action"
         :action-id="running.action.id"
