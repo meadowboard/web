@@ -143,6 +143,7 @@ async function removeParent() {
           :description="t('hierarchy.field.parentHelp', { key: project.key })"
           :error="targetError"
           autocomplete="off"
+          autocapitalize="characters"
           spellcheck="false"
           translate="no"
         />

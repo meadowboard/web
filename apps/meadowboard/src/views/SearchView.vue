@@ -69,7 +69,13 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
 <template>
   <h1 tabindex="-1">{{ t('search.heading') }}</h1>
   <form role="search" class="search" :aria-label="t('search.label')" @submit.prevent>
-    <MbTextField v-model="query" type="search" :label="t('search.field')" autocomplete="off" />
+    <MbTextField
+      v-model="query"
+      type="search"
+      :label="t('search.field')"
+      autocomplete="off"
+      enterkeyhint="search"
+    />
   </form>
   <p v-if="!needle" class="hint">{{ t('search.hint') }}</p>
   <template v-else>

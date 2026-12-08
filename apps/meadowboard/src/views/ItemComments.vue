@@ -168,6 +168,7 @@ async function deleteComment() {
               ref="editField"
               v-model="draft"
               rows="4"
+              autocapitalize="sentences"
               :aria-invalid="editError ? 'true' : undefined"
               :aria-describedby="editError ? `${id}-edit-error` : undefined"
             ></textarea>
@@ -210,6 +211,7 @@ async function deleteComment() {
         ref="textarea"
         v-model="body"
         rows="4"
+        autocapitalize="sentences"
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="error ? `${id}-error` : undefined"
       ></textarea>

@@ -411,6 +411,8 @@ function noteEditing(event: FocusEvent) {
             :readonly="archived"
             required
             autocomplete="off"
+            autocapitalize="sentences"
+            enterkeyhint="done"
           />
           <MbTabs
             v-model="descriptionTab"
@@ -425,6 +427,7 @@ function noteEditing(event: FocusEvent) {
                   :id="`${id}-body`"
                   v-model="body"
                   rows="8"
+                  autocapitalize="sentences"
                   maxlength="100000"
                   :readonly="archived"
                   :aria-describedby="`${id}-body-help`"
