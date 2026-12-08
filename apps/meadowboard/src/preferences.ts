@@ -112,12 +112,39 @@ function storage(): Storage | undefined {
   }
 }
 
-/** Sets `data-theme`, `data-density`, `data-motion` and `data-sidebar` on the root element. */
+/**
+ * The page background of each theme (`--mb-color-bg` in the design tokens). The browser and the
+ * installed app paint their chrome in it, so it has to follow the theme the person sees.
+ */
+export const THEME_COLORS = {
+  light: '#fbfbf7',
+  dark: '#0c130f',
+  'high-contrast-light': '#ffffff',
+  'high-contrast-dark': '#000000',
+} as const;
+
+/**
+ * Sets `data-theme`, `data-density`, `data-motion` and `data-sidebar` on the root element, and
+ * points the `theme-color` of the browser chrome at the theme's background.
+ */
 export function applyAppearance(preferences: Preferences, root = document.documentElement): void {
   const matches = (query: string) => globalThis.matchMedia?.(query).matches ?? false;
   const theme = themeAttribute(preferences, matches);
   if (theme) root.dataset.theme = theme;
   else delete root.dataset.theme;
+  // Without a choice the attribute is absent and the system decides; resolve the scheme the same
+  // way, so the theme shown always has a name.
+  const scheme = matches('(prefers-color-scheme: dark)') ? 'dark' : 'light';
+  const shown = themeAttribute(
+    { ...preferences, theme: preferences.theme === 'system' ? scheme : preferences.theme },
+    matches,
+  ) as keyof typeof THEME_COLORS;
+  const color = THEME_COLORS[shown];
+  for (const meta of root.ownerDocument.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  )) {
+    meta.content = color;
+  }
   if (preferences.density === 'system') delete root.dataset.density;
   else root.dataset.density = preferences.density;
   if (preferences.motion === 'system') delete root.dataset.motion;
