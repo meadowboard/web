@@ -523,7 +523,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             >{{ item.title }}</RouterLink
           >
           <span class="trailing">
-            <BlockedNote :blockers="blockersOf(item)" />
+            <BlockedNote :blockers="blockersOf(item)" short />
             <span v-if="shows('labels') && labelsOf(item).length > 0" class="labels">
               <LabelChips :labels="labelsOf(item)" />
               <span v-if="labelsOf(item).length > 2" class="more-labels" aria-hidden="true">{{
@@ -1022,9 +1022,62 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   }
 }
 
+/* Narrow lists (phones) use two-line rows: the title has the first line to itself, and the
+   status, reference, notes and other details follow on the second, with the assignee last. */
 @container (max-width: 30rem) {
-  .reference {
-    display: none;
+  .row {
+    flex-wrap: wrap;
+    gap: var(--mb-space-1) var(--mb-space-1-5);
+    min-block-size: 3.75rem;
+    padding-block: var(--mb-space-2);
+  }
+
+  .title {
+    flex: 1 0 100%;
+    order: -1;
+  }
+
+  .trailing {
+    flex: 1 1 0;
+    gap: var(--mb-space-1-5);
+    min-inline-size: 0;
+  }
+
+  /* The blocked note shows the icon and the blockers only, and shortens if it must, instead of
+     pushing the assignee onto a third line. The full words stay for screen readers, and the
+     short form has empty alternative text, so it isn't read twice. */
+  .trailing :deep(.blocked) {
+    min-inline-size: 0;
+  }
+
+  .trailing :deep(.blocked span) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .trailing :deep(.blocked[data-short]::after) {
+    min-inline-size: 0;
+    overflow: hidden;
+    content: attr(data-short) / '';
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Without columns to line up, the glyphs that aren't controls take only their own width. */
+  .priority,
+  .status,
+  .assignee {
+    inline-size: auto;
+  }
+
+  .trailing .assignee {
+    margin-inline-start: auto;
   }
 }
 </style>
