@@ -5,6 +5,7 @@ import {
   SAMPLE_WORKSPACE,
   seedLocalData,
   THEMES,
+  sidebar,
 } from './fixtures.ts';
 
 /** The sample workspace, with recent changes to two items. */
@@ -128,10 +129,9 @@ test('proposals waiting for review come first, and the sidebar counts unread', a
 
 test('the sidebar links to teams and to people and agents', async ({ page }) => {
   await openApp(page);
-  const nav = page.getByRole('navigation', { name: 'Main' });
-  await nav.getByRole('link', { name: 'Teams', exact: true }).click();
+  await (await sidebar(page)).getByRole('link', { name: 'Teams', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Teams' })).toBeVisible();
-  await nav.getByRole('link', { name: 'People and agents' }).click();
+  await (await sidebar(page)).getByRole('link', { name: 'People and agents' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'People and agents' })).toBeVisible();
 });
 

@@ -1,12 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations, openApp, THEMES } from './fixtures.ts';
+import { expectNoAxeViolations, openApp, THEMES, sidebar } from './fixtures.ts';
 
 async function openPreferences(page: Page) {
   await openApp(page);
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Preferences' })
-    .click();
+  await (await sidebar(page)).getByRole('link', { name: 'Preferences' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 }
 
@@ -62,10 +59,7 @@ test('comfortable density makes the targets 44px, compact 28px', async ({ page }
   await density.getByRole('radio', { name: 'Compact' }).check();
   expect(await newProject()).toBeGreaterThanOrEqual(28);
   expect(await newProject()).toBeLessThan(44);
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Preferences' })
-    .click();
+  await (await sidebar(page)).getByRole('link', { name: 'Preferences' }).click();
   await page
     .getByRole('group', { name: 'Density' })
     .getByRole('radio', { name: 'Comfortable' })

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations, THEMES } from './fixtures.ts';
+import { expectNoAxeViolations, THEMES, sidebar } from './fixtures.ts';
 
 // These tests fake the server with page.route, which a service worker's own requests bypass.
 test.use({ serviceWorkers: 'block' });
@@ -241,9 +241,7 @@ async function openChanges(page: Page, path = '/changes') {
 test('the sidebar leads to changes and counts what waits for review', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/');
-  const link = page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: /Changes/ });
+  const link = (await sidebar(page)).getByRole('link', { name: /Changes/ });
   await expect(link).toHaveAccessibleName('Changes 1 waiting for review');
   await link.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Changes' })).toBeVisible();

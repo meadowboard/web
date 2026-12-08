@@ -2,6 +2,7 @@
 import {
   announce,
   MbIcon,
+  MbIconButton,
   MbLiveRegion,
   MbMenuButton,
   MbToastRegion,
@@ -184,9 +185,37 @@ function toggleTeam(id: string) {
   closedTeams.value = next;
 }
 
+// Phones (below 40rem) get their own shell: a top bar with a menu button, the navigation in a
+// drawer (a modal dialog from the inline start) and a bar of the main destinations at the bottom.
+const phoneQuery = globalThis.matchMedia?.('(width < 40rem)');
+const phone = ref(phoneQuery?.matches ?? false);
+const drawer = ref<HTMLDialogElement>();
+const drawerButton = ref<{ $el: HTMLElement }>();
+function onPhoneChange(event: MediaQueryListEvent) {
+  phone.value = event.matches;
+  if (!event.matches) drawer.value?.close();
+}
+onMounted(() => phoneQuery?.addEventListener?.('change', onPhoneChange));
+onUnmounted(() => phoneQuery?.removeEventListener?.('change', onPhoneChange));
+function openDrawer() {
+  drawer.value?.showModal();
+}
+/** Closes the drawer; focus goes back to the menu button unless a new page takes it. */
+function closeDrawer(returnFocus = true) {
+  if (!drawer.value?.open) return;
+  drawer.value.close();
+  if (returnFocus) drawerButton.value?.$el.querySelector('button')?.focus();
+}
+/** A tap on the backdrop (the dialog itself, outside its panel) closes the drawer. */
+function onDrawerClick(event: MouseEvent) {
+  if (event.target === drawer.value) closeDrawer();
+}
+
 // After client-side navigation, move focus to the new page's heading so screen readers
 // announce it and keyboard users start from the top of the new content.
 useRouter().afterEach(async (to, from) => {
+  // Following a link in the drawer closes it; the new page's heading then takes focus.
+  closeDrawer(false);
   // A query-only change (such as a filter) is not a new page; leave focus where it is.
   if (!from.matched.length || to.path === from.path) return;
   await nextTick();
@@ -199,6 +228,15 @@ useRouter().afterEach(async (to, from) => {
   <UpdatePrompt />
   <div class="app-shell">
     <header class="app-header">
+      <MbIconButton
+        v-if="phone"
+        ref="drawerButton"
+        class="drawer-button"
+        icon="sidebar"
+        :label="t('nav.openMenu')"
+        aria-haspopup="dialog"
+        @click="openDrawer"
+      />
       <div class="identity">
         <span class="brand" translate="no">
           <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" width="26" height="26">
@@ -213,215 +251,276 @@ useRouter().afterEach(async (to, from) => {
         </p>
       </div>
       <CommandPalette />
-      <nav :aria-label="t('nav.main')" class="app-nav">
-        <ul class="nav-list">
-          <li>
-            <RouterLink :to="{ name: 'home' }">
-              <MbIcon name="my-work" />
-              {{ t('home.heading') }}
-            </RouterLink>
-          </li>
-          <li>
-            <RouterLink :to="{ name: 'inbox' }">
-              <MbIcon name="inbox" />
-              {{ t('inbox.heading') }}
-              <template v-if="unread > 0">
-                <span class="nav-count" aria-hidden="true">{{ unread }}</span>
-                <span class="mb-visually-hidden">{{ t('nav.unread', { count: unread }) }}</span>
-              </template>
-            </RouterLink>
-          </li>
-          <li>
-            <RouterLink :to="{ name: 'projects' }" :class="{ 'is-current': inProjects }">
-              <MbIcon name="project" />
-              {{ t('projects.heading') }}
-            </RouterLink>
-          </li>
-          <li>
-            <RouterLink :to="{ name: 'search' }">
-              <MbIcon name="search" />
-              {{ t('search.heading') }}
-            </RouterLink>
-          </li>
-        </ul>
-
-        <section
-          v-if="favorites.length > 0"
-          class="project-section"
-          :aria-labelledby="`${navId}-favorites`"
-        >
-          <h2 :id="`${navId}-favorites`" class="section-label">{{ t('nav.favorites') }}</h2>
-          <ul class="nav-list">
-            <li
-              v-for="(favorite, index) in favorites"
-              :key="`${favorite.kind}:${favorite.id}`"
-              class="favorite"
-              :data-favorite="`${favorite.kind}:${favorite.id}`"
-            >
-              <RouterLink
-                v-if="favorite.kind === 'project'"
-                :to="{ name: 'project', params: { projectKey: favorite.project.key } }"
-                class="project-link"
-                :class="{ 'is-current': currentProject === favorite.project.key }"
-              >
-                <span class="project-key" translate="no">{{ favorite.project.key }}</span>
-                {{ ' ' }}
-                <span class="project-name">{{ favorite.project.name }}</span>
-              </RouterLink>
-              <RouterLink
-                v-else-if="favorite.kind === 'team'"
-                :to="{ name: 'team-page', params: { teamKey: favorite.team.key } }"
-              >
-                <MbIcon name="team" />
-                <span class="project-name" translate="no">{{ favorite.team.name }}</span>
-              </RouterLink>
-              <RouterLink
-                v-else
-                :to="viewLocation(favorite.view, favorite.project)"
-                :class="{ 'is-current': route.query.view === favorite.view.id }"
-              >
-                <MbIcon :name="LAYOUT_ICONS[favorite.view.layout]" />
-                <span class="project-name" translate="no">{{ favorite.view.name }}</span>
-              </RouterLink>
-              <MbMenuButton
-                class="favorite-menu"
-                variant="quiet"
-                align="end"
-                :items="favoriteMenu(index)"
-                @select="onFavoriteMenu(index, $event)"
-              >
-                <MbIcon name="more" />
-                <span class="mb-visually-hidden">{{
-                  t('favorites.options', { name: favoriteName(favorite) })
-                }}</span>
-              </MbMenuButton>
-            </li>
-          </ul>
-        </section>
-
-        <section
-          v-if="teams.length > 0"
-          class="project-section"
-          :aria-labelledby="`${navId}-teams`"
-        >
-          <h2 :id="`${navId}-teams`" class="section-label">{{ t('nav.teams') }}</h2>
-          <ul class="nav-list">
-            <li v-for="{ team, projects: teamProjects } in teams" :key="team.id">
-              <button
-                type="button"
-                class="team-toggle"
-                :aria-expanded="!closedTeams.has(team.id)"
-                :aria-controls="`${navId}-team-${team.id}`"
-                @click="toggleTeam(team.id)"
-              >
-                <MbIcon name="chevron-end" class="team-chevron" />
-                <span class="project-name">{{ team.name }}</span>
-              </button>
-              <ul
-                v-show="!closedTeams.has(team.id)"
-                :id="`${navId}-team-${team.id}`"
-                class="nav-list nested"
-              >
-                <li v-for="project in teamProjects" :key="project.id">
-                  <RouterLink
-                    :to="{ name: 'project', params: { projectKey: project.key } }"
-                    class="project-link"
-                    :class="{ 'is-current': currentProject === project.key }"
-                  >
-                    <span class="project-key" translate="no">{{ project.key }}</span>
-                    {{ ' ' }}
-                    <span class="project-name">{{ project.name }}</span>
-                  </RouterLink>
-                </li>
-              </ul>
-            </li>
-          </ul>
-        </section>
-
-        <section
-          v-if="unteamed.length > 0"
-          class="project-section"
-          :aria-labelledby="`${navId}-projects`"
-        >
-          <h2 :id="`${navId}-projects`" class="section-label">
-            {{ teams.length > 0 ? t('nav.otherProjects') : t('nav.projects') }}
-          </h2>
-          <ul class="nav-list">
-            <li v-for="project in unteamed" :key="project.id">
-              <RouterLink
-                :to="{ name: 'project', params: { projectKey: project.key } }"
-                class="project-link"
-                :class="{ 'is-current': currentProject === project.key }"
-              >
-                <span class="project-key" translate="no">{{ project.key }}</span>
-                {{ ' ' }}
-                <span class="project-name">{{ project.name }}</span>
-              </RouterLink>
-            </li>
-          </ul>
-        </section>
-
-        <section class="workspace-section" :aria-labelledby="`${navId}-workspace`">
-          <h2 :id="`${navId}-workspace`" class="section-label">{{ t('nav.workspace') }}</h2>
+      <!-- On a phone the navigation moves into the drawer. -->
+      <Teleport defer :to="`#${navId}-drawer`" :disabled="!phone">
+        <nav :aria-label="phone ? t('nav.menu') : t('nav.main')" class="app-nav">
           <ul class="nav-list">
             <li>
-              <RouterLink :to="{ name: 'roadmap' }">
-                <MbIcon name="roadmap" />
-                {{ t('roadmap.heading') }}
+              <RouterLink :to="{ name: 'home' }">
+                <MbIcon name="my-work" />
+                {{ t('home.heading') }}
               </RouterLink>
             </li>
             <li>
-              <RouterLink :to="{ name: 'views' }">
-                <MbIcon name="views" />
-                {{ t('viewsPage.heading') }}
-              </RouterLink>
-            </li>
-            <li>
-              <RouterLink :to="{ name: 'teams' }" :class="{ 'is-current': inTeams }">
-                <MbIcon name="team" />
-                {{ t('teams.heading') }}
-              </RouterLink>
-            </li>
-            <li>
-              <RouterLink :to="{ name: 'team' }" :class="{ 'is-current': inPeople }">
-                <MbIcon name="people" />
-                {{ t('team.heading') }}
-              </RouterLink>
-            </li>
-            <li v-if="openChanges.visible.value">
-              <RouterLink :to="{ name: 'changes' }" :class="{ 'is-current': inChanges }">
-                <MbIcon name="review" />
-                {{ t('changes.heading') }}
-                <template v-if="openChanges.waiting.value > 0">
-                  <span class="nav-count" aria-hidden="true">{{ openChanges.waiting.value }}</span>
-                  <span class="mb-visually-hidden">{{
-                    t('nav.waitingChanges', { count: openChanges.waiting.value })
-                  }}</span>
+              <RouterLink :to="{ name: 'inbox' }">
+                <MbIcon name="inbox" />
+                {{ t('inbox.heading') }}
+                <template v-if="unread > 0">
+                  <span class="nav-count" aria-hidden="true">{{ unread }}</span>
+                  <span class="mb-visually-hidden">{{ t('nav.unread', { count: unread }) }}</span>
                 </template>
               </RouterLink>
             </li>
-            <li v-if="account">
-              <RouterLink :to="{ name: 'members' }" :class="{ 'is-current': inWorkspace }">
-                <MbIcon name="settings" />
-                {{ t('workspace.heading') }}
+            <li>
+              <RouterLink :to="{ name: 'projects' }" :class="{ 'is-current': inProjects }">
+                <MbIcon name="project" />
+                {{ t('projects.heading') }}
               </RouterLink>
             </li>
             <li>
-              <RouterLink :to="{ name: 'preferences' }">
-                <MbIcon name="display" />
-                {{ t('preferences.heading') }}
+              <RouterLink :to="{ name: 'search' }">
+                <MbIcon name="search" />
+                {{ t('search.heading') }}
               </RouterLink>
             </li>
           </ul>
-        </section>
-      </nav>
+
+          <section
+            v-if="favorites.length > 0"
+            class="project-section"
+            :aria-labelledby="`${navId}-favorites`"
+          >
+            <h2 :id="`${navId}-favorites`" class="section-label">{{ t('nav.favorites') }}</h2>
+            <ul class="nav-list">
+              <li
+                v-for="(favorite, index) in favorites"
+                :key="`${favorite.kind}:${favorite.id}`"
+                class="favorite"
+                :data-favorite="`${favorite.kind}:${favorite.id}`"
+              >
+                <RouterLink
+                  v-if="favorite.kind === 'project'"
+                  :to="{ name: 'project', params: { projectKey: favorite.project.key } }"
+                  class="project-link"
+                  :class="{ 'is-current': currentProject === favorite.project.key }"
+                >
+                  <span class="project-key" translate="no">{{ favorite.project.key }}</span>
+                  {{ ' ' }}
+                  <span class="project-name">{{ favorite.project.name }}</span>
+                </RouterLink>
+                <RouterLink
+                  v-else-if="favorite.kind === 'team'"
+                  :to="{ name: 'team-page', params: { teamKey: favorite.team.key } }"
+                >
+                  <MbIcon name="team" />
+                  <span class="project-name" translate="no">{{ favorite.team.name }}</span>
+                </RouterLink>
+                <RouterLink
+                  v-else
+                  :to="viewLocation(favorite.view, favorite.project)"
+                  :class="{ 'is-current': route.query.view === favorite.view.id }"
+                >
+                  <MbIcon :name="LAYOUT_ICONS[favorite.view.layout]" />
+                  <span class="project-name" translate="no">{{ favorite.view.name }}</span>
+                </RouterLink>
+                <MbMenuButton
+                  class="favorite-menu"
+                  variant="quiet"
+                  align="end"
+                  :items="favoriteMenu(index)"
+                  @select="onFavoriteMenu(index, $event)"
+                >
+                  <MbIcon name="more" />
+                  <span class="mb-visually-hidden">{{
+                    t('favorites.options', { name: favoriteName(favorite) })
+                  }}</span>
+                </MbMenuButton>
+              </li>
+            </ul>
+          </section>
+
+          <section
+            v-if="teams.length > 0"
+            class="project-section"
+            :aria-labelledby="`${navId}-teams`"
+          >
+            <h2 :id="`${navId}-teams`" class="section-label">{{ t('nav.teams') }}</h2>
+            <ul class="nav-list">
+              <li v-for="{ team, projects: teamProjects } in teams" :key="team.id">
+                <button
+                  type="button"
+                  class="team-toggle"
+                  :aria-expanded="!closedTeams.has(team.id)"
+                  :aria-controls="`${navId}-team-${team.id}`"
+                  @click="toggleTeam(team.id)"
+                >
+                  <MbIcon name="chevron-end" class="team-chevron" />
+                  <span class="project-name">{{ team.name }}</span>
+                </button>
+                <ul
+                  v-show="!closedTeams.has(team.id)"
+                  :id="`${navId}-team-${team.id}`"
+                  class="nav-list nested"
+                >
+                  <li v-for="project in teamProjects" :key="project.id">
+                    <RouterLink
+                      :to="{ name: 'project', params: { projectKey: project.key } }"
+                      class="project-link"
+                      :class="{ 'is-current': currentProject === project.key }"
+                    >
+                      <span class="project-key" translate="no">{{ project.key }}</span>
+                      {{ ' ' }}
+                      <span class="project-name">{{ project.name }}</span>
+                    </RouterLink>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </section>
+
+          <section
+            v-if="unteamed.length > 0"
+            class="project-section"
+            :aria-labelledby="`${navId}-projects`"
+          >
+            <h2 :id="`${navId}-projects`" class="section-label">
+              {{ teams.length > 0 ? t('nav.otherProjects') : t('nav.projects') }}
+            </h2>
+            <ul class="nav-list">
+              <li v-for="project in unteamed" :key="project.id">
+                <RouterLink
+                  :to="{ name: 'project', params: { projectKey: project.key } }"
+                  class="project-link"
+                  :class="{ 'is-current': currentProject === project.key }"
+                >
+                  <span class="project-key" translate="no">{{ project.key }}</span>
+                  {{ ' ' }}
+                  <span class="project-name">{{ project.name }}</span>
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+
+          <section class="workspace-section" :aria-labelledby="`${navId}-workspace`">
+            <h2 :id="`${navId}-workspace`" class="section-label">{{ t('nav.workspace') }}</h2>
+            <ul class="nav-list">
+              <li>
+                <RouterLink :to="{ name: 'roadmap' }">
+                  <MbIcon name="roadmap" />
+                  {{ t('roadmap.heading') }}
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink :to="{ name: 'views' }">
+                  <MbIcon name="views" />
+                  {{ t('viewsPage.heading') }}
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink :to="{ name: 'teams' }" :class="{ 'is-current': inTeams }">
+                  <MbIcon name="team" />
+                  {{ t('teams.heading') }}
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink :to="{ name: 'team' }" :class="{ 'is-current': inPeople }">
+                  <MbIcon name="people" />
+                  {{ t('team.heading') }}
+                </RouterLink>
+              </li>
+              <li v-if="openChanges.visible.value">
+                <RouterLink :to="{ name: 'changes' }" :class="{ 'is-current': inChanges }">
+                  <MbIcon name="review" />
+                  {{ t('changes.heading') }}
+                  <template v-if="openChanges.waiting.value > 0">
+                    <span class="nav-count" aria-hidden="true">{{
+                      openChanges.waiting.value
+                    }}</span>
+                    <span class="mb-visually-hidden">{{
+                      t('nav.waitingChanges', { count: openChanges.waiting.value })
+                    }}</span>
+                  </template>
+                </RouterLink>
+              </li>
+              <li v-if="account">
+                <RouterLink :to="{ name: 'members' }" :class="{ 'is-current': inWorkspace }">
+                  <MbIcon name="settings" />
+                  {{ t('workspace.heading') }}
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink :to="{ name: 'preferences' }">
+                  <MbIcon name="display" />
+                  {{ t('preferences.heading') }}
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+        </nav>
+      </Teleport>
       <SyncState />
     </header>
     <main id="main" ref="main" class="app-main" tabindex="-1">
       <RouterView />
       <MbToastRegion :label="t('toast.region')" :close-label="t('toast.close')" />
     </main>
+    <nav v-if="phone" :aria-label="t('nav.main')" class="bottom-bar">
+      <ul>
+        <li>
+          <RouterLink :to="{ name: 'home' }">
+            <MbIcon name="my-work" />
+            <span class="bottom-label">{{ t('home.heading') }}</span>
+          </RouterLink>
+        </li>
+        <li>
+          <RouterLink :to="{ name: 'inbox' }">
+            <span class="bottom-icon">
+              <MbIcon name="inbox" />
+              <span v-if="unread > 0" class="bottom-count" aria-hidden="true">{{ unread }}</span>
+            </span>
+            <span class="bottom-label">{{ t('inbox.heading') }}</span>
+            <span v-if="unread > 0" class="mb-visually-hidden">{{
+              t('nav.unread', { count: unread })
+            }}</span>
+          </RouterLink>
+        </li>
+        <li>
+          <RouterLink :to="{ name: 'projects' }" :class="{ 'is-current': inProjects }">
+            <MbIcon name="project" />
+            <span class="bottom-label">{{ t('projects.heading') }}</span>
+          </RouterLink>
+        </li>
+        <li>
+          <RouterLink :to="{ name: 'search' }">
+            <MbIcon name="search" />
+            <span class="bottom-label">{{ t('search.heading') }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+    </nav>
   </div>
+  <dialog
+    v-if="phone"
+    ref="drawer"
+    class="drawer"
+    :aria-label="t('nav.menu')"
+    @click="onDrawerClick"
+  >
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <span class="brand" translate="no">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" width="26" height="26">
+            <path class="blade" d="M4 29V20Q4 14 10 14V29Z" />
+            <path class="blade" d="M13 29V10Q13 3 19 3V29Z" />
+            <path class="blade blade--light" d="M22 29V15Q22 9 28 9V29Z" />
+          </svg>
+          <span>meadowboard</span>
+        </span>
+        <MbIconButton icon="close" :label="t('nav.closeMenu')" @click="closeDrawer()" />
+      </div>
+      <div :id="`${navId}-drawer`" class="drawer-body"></div>
+    </div>
+  </dialog>
   <MbLiveRegion />
 </template>
 
@@ -761,7 +860,10 @@ useRouter().afterEach(async (to, from) => {
     inline-size: auto;
     margin-inline-start: auto;
   }
+}
 
+/* Between phone and desktop widths the destinations sit in the top bar. */
+@media (40rem <= width < 60rem) {
   .app-nav {
     flex-basis: 100%;
   }
@@ -795,6 +897,197 @@ useRouter().afterEach(async (to, from) => {
   .app-header :deep(.sync-state) {
     flex-basis: 100%;
     margin-block-start: 0;
+  }
+}
+
+/* Phones: a compact top bar, the navigation in a drawer, the main destinations at the bottom. */
+@media (width < 40rem) {
+  .app-header {
+    gap: var(--mb-space-1);
+    padding-inline: max(var(--mb-space-2), env(safe-area-inset-left))
+      max(var(--mb-space-2), env(safe-area-inset-right));
+  }
+
+  .identity {
+    flex: 1 1 0;
+  }
+
+  /* Waiting changes and being offline stay in view, on a line of their own. */
+  .app-header :deep(.sync-state) {
+    flex-basis: 100%;
+    margin-block-start: 0;
+  }
+
+  /* The skip link takes its own line above the top bar, so it covers none of its buttons. */
+  .skip-link:focus {
+    position: static;
+    display: flex;
+    justify-content: center;
+    margin: var(--mb-space-2);
+  }
+
+  .app-main {
+    padding-block-end: calc(
+      var(--mb-bottom-bar-height) + var(--mb-space-8) + env(safe-area-inset-bottom)
+    );
+  }
+}
+
+.app-shell {
+  --mb-bottom-bar-height: 3.5rem;
+}
+
+.bottom-bar {
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 0;
+  z-index: 5;
+  padding-block-end: env(safe-area-inset-bottom);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  border-block-start: 1px solid var(--mb-color-hairline);
+  background-color: var(--mb-color-bg);
+}
+
+.bottom-bar ul {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bottom-bar a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  min-block-size: var(--mb-bottom-bar-height);
+  padding-inline: var(--mb-space-1);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+
+  --mb-icon-size: 1.25rem;
+}
+
+.bottom-bar a:active {
+  background-color: var(--mb-color-pressed);
+}
+
+/* The current destination: ink, weight and a short accent bar above the icon. */
+.bottom-bar a.router-link-active,
+.bottom-bar a.is-current {
+  color: var(--mb-color-text);
+  font-weight: 600;
+}
+
+.bottom-bar a.router-link-active::before,
+.bottom-bar a.is-current::before {
+  position: absolute;
+  inset-block-start: 0;
+  inline-size: 1.5rem;
+  block-size: 0.1875rem;
+  border-end-start-radius: 0.1875rem;
+  border-end-end-radius: 0.1875rem;
+  background-color: var(--mb-color-accent);
+  content: '';
+}
+
+.bottom-icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.bottom-count {
+  position: absolute;
+  inset-block-start: -0.375rem;
+  inset-inline-start: 0.875rem;
+  min-inline-size: 1rem;
+  padding-inline: 0.25rem;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-accent);
+  color: var(--mb-color-on-accent);
+  font-family: var(--mb-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1rem;
+  text-align: center;
+}
+
+.bottom-label {
+  overflow-wrap: anywhere;
+}
+
+/* The drawer: the whole sidebar as a modal panel from the inline start. */
+.drawer {
+  box-sizing: border-box;
+  inline-size: 85vw;
+  max-inline-size: 20rem;
+  block-size: 100dvh;
+  max-block-size: none;
+  margin: 0;
+  margin-inline-end: auto;
+  padding: 0;
+  border: 0;
+  border-inline-end: 1px solid var(--mb-color-hairline);
+  background-color: var(--mb-color-surface);
+  color: var(--mb-color-text);
+  box-shadow: var(--mb-shadow-3, none);
+  overscroll-behavior: contain;
+}
+
+.drawer::backdrop {
+  background-color: rgb(10 17 13 / 0.55);
+}
+
+.drawer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-4);
+  box-sizing: border-box;
+  min-block-size: 100%;
+  padding-block: max(var(--mb-space-3), env(safe-area-inset-top))
+    max(var(--mb-space-4), env(safe-area-inset-bottom));
+  padding-inline: max(var(--mb-space-3), env(safe-area-inset-left)) var(--mb-space-3);
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2);
+}
+
+.drawer-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--mb-space-5);
+}
+
+/* The bottom bar already has the first destinations. */
+.drawer-body .app-nav > .nav-list:first-child {
+  display: none;
+}
+
+.drawer-body .nav-list a,
+.drawer-body .team-toggle {
+  min-block-size: var(--mb-control-md);
+}
+
+@media (forced-colors: active) {
+  .bottom-bar a.router-link-active::before,
+  .bottom-bar a.is-current::before {
+    background-color: Highlight;
+  }
+
+  .drawer {
+    border-inline-end: 1px solid CanvasText;
   }
 }
 

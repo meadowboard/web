@@ -6,6 +6,7 @@ import {
   seedLocalData,
   THEMES,
   type SeedRecord,
+  sidebar,
 } from './fixtures.ts';
 
 /** The sample workspace, with the contact form assigned to the triage bot. */
@@ -18,10 +19,7 @@ const WORKSPACE: SeedRecord[] = SAMPLE_WORKSPACE.map((row) =>
 test('keyboard only: open the team, then an agent, then one of its items', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, WORKSPACE);
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'People and agents' })
-    .focus();
+  await (await sidebar(page)).getByRole('link', { name: 'People and agents' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'People and agents' })).toBeFocused();
   const agents = page.getByRole('region', { name: 'Agents' });

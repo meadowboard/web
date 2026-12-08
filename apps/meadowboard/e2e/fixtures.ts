@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** WCAG 2.0, 2.1 and 2.2 at levels A and AA. */
 const WCAG_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -12,6 +12,22 @@ export const THEMES = [
   { name: 'forced colours', media: { forcedColors: 'active' } },
 ] as const;
 export const LOCALES = ['en', 'en-XA'] as const;
+
+/**
+ * The app's full navigation: the sidebar, or on a phone the menu drawer, which this opens from
+ * the keyboard first.
+ */
+export async function sidebar(page: Page): Promise<Locator> {
+  // Every layout has a main navigation (on a phone, the bar at the bottom); wait for it.
+  await page.getByRole('navigation', { name: 'Main' }).waitFor();
+  const menu = page.getByRole('button', { name: 'Open menu' });
+  if (await menu.isVisible()) {
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    return page.getByRole('dialog', { name: 'Menu' }).getByRole('navigation', { name: 'Menu' });
+  }
+  return page.getByRole('navigation', { name: 'Main' });
+}
 
 /** Opens the app on the projects page (`path` changes where). */
 export async function openApp(
