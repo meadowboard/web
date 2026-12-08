@@ -85,3 +85,77 @@ test('keyboard only: reorder favourites from their menus', async ({ page }) => {
   await expect(favorites.getByRole('button', { name: 'Options for API gateway' })).toBeFocused();
   await expectNoAxeViolations(page);
 });
+
+async function openOnPhone(page: Page) {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/projects/WEB');
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+}
+
+test('on a phone the main destinations sit in a bar at the bottom', async ({ page }) => {
+  await openOnPhone(page);
+  const bar = nav(page);
+  await expect(bar.getByRole('link')).toHaveText(['For you', 'Inbox', 'Projects', 'Search']);
+  const box = (await bar.boundingBox())!;
+  expect(box.y + box.height).toBeCloseTo(740, 0);
+  await bar.getByRole('link', { name: 'Inbox' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeFocused();
+  await expect(bar.getByRole('link', { name: 'Inbox' })).toHaveAttribute('aria-current', 'page');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('keyboard only: on a phone the menu opens as a drawer and closes with Escape', async ({
+  page,
+}) => {
+  await openOnPhone(page);
+  // The rest of the navigation is in the drawer, closed until asked for.
+  await expect(page.getByRole('navigation', { name: 'Menu' })).toBeHidden();
+  const menu = page.getByRole('button', { name: 'Open menu' });
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  const drawer = page.getByRole('dialog', { name: 'Menu' });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole('navigation', { name: 'Menu' })).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Close menu' })).toBeFocused();
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(menu).toBeFocused();
+
+  // Following a link closes the drawer, and the new page's heading takes focus.
+  await page.keyboard.press('Enter');
+  const marketing = drawer.getByRole('button', { name: 'Marketing' });
+  await expect(marketing).toHaveAttribute('aria-expanded', 'true');
+  await drawer.getByRole('link', { name: 'Preferences' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'Preferences' })).toBeFocused();
+});
+
+test('single pointer: on a phone a tap beside the drawer closes it', async ({ page }) => {
+  await openOnPhone(page);
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Menu' });
+  await expect(drawer).toBeVisible();
+  await page.mouse.click(360, 400);
+  await expect(drawer).toBeHidden();
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await drawer.getByRole('button', { name: 'Close menu' }).click();
+  await expect(drawer).toBeHidden();
+});
+
+for (const theme of THEMES) {
+  test(`the phone shell has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openOnPhone(page);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}

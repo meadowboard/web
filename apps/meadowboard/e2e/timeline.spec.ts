@@ -6,6 +6,7 @@ import {
   seedLocalData,
   THEMES,
   type SeedRecord,
+  sidebar,
 } from './fixtures.ts';
 
 /** Today's local calendar day, moved by `days`, as YYYY-MM-DD. */
@@ -132,7 +133,7 @@ test('keyboard only: open the Roadmap from the sidebar and an item from it', asy
   await openApp(page);
   await seedLocalData(page, WORKSPACE);
   await page.goto('/');
-  await page.getByRole('link', { name: 'Roadmap' }).focus();
+  await (await sidebar(page)).getByRole('link', { name: 'Roadmap' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Roadmap' })).toBeVisible();
   const website = page.getByRole('list', { name: 'Scheduled items in Website' });
