@@ -17,8 +17,9 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#1e6b45',
+        // The light theme's background, so the splash screen and the title bar match the app.
+        background_color: '#fbfbf7',
+        theme_color: '#fbfbf7',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },

@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import {
   applyAppearance,
   DEFAULT_PREFERENCES,
   preferredLocale,
   readPreferences,
+  THEME_COLORS,
   themeAttribute,
   writePreferences,
   type Preferences,
@@ -105,5 +108,53 @@ describe('applyAppearance', () => {
     expect(root.dataset.density).toBeUndefined();
     expect(root.dataset.motion).toBeUndefined();
     expect(root.dataset.sidebar).toBeUndefined();
+  });
+
+  it.each([
+    ['system', 'system', [], '#fbfbf7'],
+    ['system', 'system', ['(prefers-color-scheme: dark)'], '#0c130f'],
+    ['dark', 'system', [], '#0c130f'],
+    ['light', 'system', ['(prefers-color-scheme: dark)'], '#fbfbf7'],
+    ['system', 'more', ['(prefers-color-scheme: dark)'], '#000000'],
+    ['light', 'system', ['(prefers-contrast: more)'], '#ffffff'],
+    ['dark', 'standard', ['(prefers-contrast: more)'], '#0c130f'],
+  ] as const)(
+    'paints the browser chrome in the background of theme %s, contrast %s with %j',
+    (theme, contrast, queries, color) => {
+      const metas = ['(prefers-color-scheme: light)', '(prefers-color-scheme: dark)'].map(
+        (media) => {
+          const meta = document.createElement('meta');
+          meta.name = 'theme-color';
+          meta.media = media;
+          meta.content = '#123456';
+          document.head.append(meta);
+          return meta;
+        },
+      );
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: (queries as readonly string[]).includes(query),
+      }));
+      try {
+        applyAppearance({ ...DEFAULT_PREFERENCES, theme, contrast });
+        expect(metas.map((meta) => meta.content)).toEqual([color, color]);
+      } finally {
+        vi.unstubAllGlobals();
+        for (const meta of metas) meta.remove();
+      }
+    },
+  );
+
+  it('keeps the theme colours equal to the background tokens', () => {
+    const tokens = readFileSync(
+      join(process.cwd(), '../../packages/ui/src/tokens/tokens.css'),
+      'utf8',
+    );
+    const background = (selector: string) =>
+      new RegExp(
+        `${selector.replaceAll(/[[\]]/g, '\\$&')} \\{[^}]*--mb-color-bg: (#[0-9a-f]+);`,
+      ).exec(tokens)?.[1];
+    for (const [theme, color] of Object.entries(THEME_COLORS)) {
+      expect(background(`:root[data-theme='${theme}']`), theme).toBe(color);
+    }
   });
 });

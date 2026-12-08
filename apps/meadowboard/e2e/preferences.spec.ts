@@ -20,6 +20,9 @@ test('keyboard only: choose a dark theme, more contrast and comfortable density'
   await page.keyboard.press('ArrowRight');
   await expect(theme.getByRole('radio', { name: 'Dark' })).toBeChecked();
   await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+  // The browser chrome (and the installed app's title bar) follows the chosen theme.
+  const themeColor = page.locator('meta[name="theme-color"]');
+  await expect(themeColor.first()).toHaveAttribute('content', '#0c130f');
 
   await page.keyboard.press('Tab');
   const contrast = page.getByRole('group', { name: 'Contrast' });
@@ -29,6 +32,7 @@ test('keyboard only: choose a dark theme, more contrast and comfortable density'
   await page.keyboard.press('ArrowRight');
   await expect(contrast.getByRole('radio', { name: 'More' })).toBeChecked();
   await expect(html(page)).toHaveAttribute('data-theme', 'high-contrast-dark');
+  await expect(themeColor.first()).toHaveAttribute('content', '#000000');
 
   await page.keyboard.press('Tab');
   await page.keyboard.press('ArrowLeft');
