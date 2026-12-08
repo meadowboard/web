@@ -247,6 +247,21 @@ test('the sidebar leads to changes and counts what waits for review', async ({ p
   await expect(page.getByRole('heading', { level: 1, name: 'Changes' })).toBeVisible();
 });
 
+test('on a phone the menu button says when changes wait for review', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await fakeServer(page);
+  await page.goto('/');
+  const menu = page.getByRole('button', { name: 'Open menu, 1 change waiting for review' });
+  await expect(menu).toBeVisible();
+  await expectNoAxeViolations(page);
+  await menu.click();
+  await page
+    .getByRole('dialog', { name: 'Menu' })
+    .getByRole('link', { name: 'Changes 1 waiting for review' })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Changes' })).toBeVisible();
+});
+
 test('keyboard only: switch tabs and open a change set', async ({ page }) => {
   await fakeServer(page);
   await openChanges(page);

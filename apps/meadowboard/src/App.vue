@@ -228,15 +228,22 @@ useRouter().afterEach(async (to, from) => {
   <UpdatePrompt />
   <div class="app-shell">
     <header class="app-header">
-      <MbIconButton
-        v-if="phone"
-        ref="drawerButton"
-        class="drawer-button"
-        icon="sidebar"
-        :label="t('nav.openMenu')"
-        aria-haspopup="dialog"
-        @click="openDrawer"
-      />
+      <!-- Review lives in the drawer, so changes waiting for review show as a dot on its button. -->
+      <span v-if="phone" class="drawer-toggle">
+        <MbIconButton
+          ref="drawerButton"
+          class="drawer-button"
+          icon="sidebar"
+          :label="
+            openChanges.waiting.value > 0
+              ? t('nav.openMenuWaiting', { count: openChanges.waiting.value })
+              : t('nav.openMenu')
+          "
+          aria-haspopup="dialog"
+          @click="openDrawer"
+        />
+        <span v-if="openChanges.waiting.value > 0" class="drawer-dot" aria-hidden="true"></span>
+      </span>
       <div class="identity">
         <span class="brand" translate="no">
           <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" width="26" height="26">
@@ -1023,6 +1030,24 @@ useRouter().afterEach(async (to, from) => {
   overflow-wrap: anywhere;
 }
 
+.drawer-toggle {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.drawer-dot {
+  position: absolute;
+  inset-block-start: 0.1875rem;
+  inset-inline-end: 0.1875rem;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border: 2px solid var(--mb-color-surface);
+  border-radius: 50%;
+  background-color: var(--mb-color-accent);
+  pointer-events: none;
+}
+
 /* The drawer: the whole sidebar as a modal panel from the inline start. */
 .drawer {
   box-sizing: border-box;
@@ -1088,6 +1113,10 @@ useRouter().afterEach(async (to, from) => {
 
   .drawer {
     border-inline-end: 1px solid CanvasText;
+  }
+
+  .drawer-dot {
+    background-color: Highlight;
   }
 }
 

@@ -13,6 +13,7 @@
   "nav.main": "Main",
   "nav.menu": "Menu",
   "nav.openMenu": "Open menu",
+  "nav.openMenuWaiting": "{count, plural, one {Open menu, # change waiting for review} other {Open menu, # changes waiting for review}}",
   "nav.closeMenu": "Close menu",
   "nav.breadcrumb": "Breadcrumb",
   "nav.projects": "Your projects",
