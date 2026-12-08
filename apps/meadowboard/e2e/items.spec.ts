@@ -89,6 +89,41 @@ test('the list fits a narrow screen without sideways scrolling', async ({ page }
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test('on a phone a row keeps its title readable beside a blocked note', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB/items/i2');
+  const links = page.getByRole('region', { name: 'Links' });
+  await links.getByRole('combobox', { name: 'Relation' }).selectOption({ label: 'Blocked by' });
+  await links.getByRole('combobox', { name: 'Item' }).fill('WEB-3');
+  await links.getByRole('button', { name: 'Add link' }).click();
+  await expect(page.getByText('Blocked by WEB-3')).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Website' })
+    .click();
+  const row = itemRow(page, 'Pick the hero illustration');
+  await expect(row).toContainText('Blocked by WEB-3');
+  // The title takes the first line; the note (its icon and the blockers) and the other details
+  // move to a second line.
+  const title = row.getByRole('link', { name: 'Pick the hero illustration' });
+  const titleBox = (await title.boundingBox())!;
+  const rowBox = (await row.boundingBox())!;
+  expect(titleBox.width).toBeGreaterThan(rowBox.width / 2);
+  const shortNote = row.getByRole('paragraph').filter({ hasText: 'Blocked by WEB-3' });
+  await expect(shortNote).toBeVisible();
+  const note = (await shortNote.boundingBox())!;
+  // Wide enough for the icon and "WEB-3" in full.
+  expect(note.width).toBeGreaterThanOrEqual(70);
+  expect(note.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 1);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  await expectNoAxeViolations(page);
+});
+
 for (const theme of THEMES) {
   test(`the item list has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);

@@ -82,6 +82,8 @@ test('keyboard only: move an item into the next cycle and undo it', async ({ pag
 test('drag an item into an empty cycle', async ({ page }) => {
   await openBacklog(page);
   const row = backlog(page).locator('li.row', { hasText: 'Draft the privacy notice' });
+  // Start away from the window's edges, where a drag scrolls the page under the pointer.
+  await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   const box = (await row.boundingBox())!;
   const target = (await section(page, 'Next sprint').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
