@@ -65,6 +65,7 @@ async function submit() {
         :error="nameError"
         required
         autocomplete="off"
+        autocapitalize="words"
       />
       <MbTextField
         v-model="key"

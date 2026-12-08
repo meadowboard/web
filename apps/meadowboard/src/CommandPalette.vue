@@ -234,6 +234,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
       :empty-text="t('palette.empty')"
       inline
       autofocus
+      autocapitalize="off"
+      enterkeyhint="go"
       @select="go"
     />
   </MbDialog>

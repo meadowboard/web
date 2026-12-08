@@ -171,6 +171,8 @@ async function submit() {
         :error="error"
         required
         autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
       <div v-if="account" class="duplicates">
         <MbButton variant="quiet" size="sm" :busy="checking" @click="checkDuplicates">{{

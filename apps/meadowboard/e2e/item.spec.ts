@@ -69,6 +69,32 @@ test('keyboard only: add and remove labels, shown in the list', async ({ page })
   await expect(row.locator('.labels li')).toHaveText(['Launch blocker']);
 });
 
+test('fields tell on-screen keyboards how to capitalise and what Enter does', async ({ page }) => {
+  await openItem(page);
+  const title = page.getByRole('textbox', { name: 'Title' });
+  await expect(title).toHaveAttribute('autocapitalize', 'sentences');
+  await expect(title).toHaveAttribute('enterkeyhint', 'done');
+  const comment = page
+    .getByRole('region', { name: 'Comments' })
+    .getByRole('textbox', { name: 'Add a comment' });
+  await expect(comment).toHaveAttribute('autocapitalize', 'sentences');
+
+  await page.goto('/projects/WEB');
+  await page.getByRole('button', { name: 'New item' }).click();
+  const newTitle = page
+    .getByRole('dialog', { name: 'New item in Website' })
+    .getByRole('textbox', { name: 'Title' });
+  await expect(newTitle).toHaveAttribute('autocapitalize', 'sentences');
+  await expect(newTitle).toHaveAttribute('enterkeyhint', 'done');
+  await page.keyboard.press('Escape');
+
+  await page.goto('/search');
+  await expect(page.getByRole('searchbox', { name: 'Search all items' })).toHaveAttribute(
+    'enterkeyhint',
+    'search',
+  );
+});
+
 test('keyboard only: read and add comments', async ({ page }) => {
   await openItem(page);
   const comments = page.getByRole('region', { name: 'Comments' });

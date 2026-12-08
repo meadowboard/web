@@ -141,6 +141,8 @@ async function resend() {
         :label="t('signIn.email')"
         :error="errorText"
         autocomplete="email"
+        autocapitalize="off"
+        enterkeyhint="go"
         required
         autofocus
       />
