@@ -146,9 +146,21 @@ function setActive(index: number) {
   );
 }
 
+/**
+ * Below 40rem the popup opens as a bottom sheet in the top layer, above everything else and
+ * clear of any scrolling or contained ancestor.
+ */
+const sheet = ref(false);
+const SHEET_QUERY = '(width < 40rem)';
+
 function place() {
   flip.value = { block: false, inline: false };
+  sheet.value = globalThis.matchMedia?.(SHEET_QUERY).matches ?? false;
   void nextTick(() => {
+    if (sheet.value) {
+      popup.value?.showPopover?.();
+      return;
+    }
     const box = popup.value?.getBoundingClientRect();
     const anchor = trigger.value?.getBoundingClientRect();
     if (!box || !anchor) return;
@@ -255,6 +267,11 @@ function onFocusout(event: FocusEvent) {
 }
 
 function onDocumentPointerDown(event: PointerEvent) {
+  // A press on a sheet's backdrop is aimed at the popup itself, outside its box.
+  if (sheet.value && event.target === popup.value) {
+    if (event.clientY < popup.value.getBoundingClientRect().top) hide(false);
+    return;
+  }
   if (!root.value?.contains(event.target as Node)) hide(false);
 }
 
@@ -297,10 +314,11 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
       ref="popup"
       role="dialog"
       :aria-labelledby="labelId"
+      :popover="sheet ? 'manual' : undefined"
       :class="[
         'mb-picker__popup',
         `mb-picker__popup--${(align === 'end') !== flip.inline ? 'end' : 'start'}`,
-        { 'mb-picker__popup--above': flip.block },
+        { 'mb-picker__popup--above': flip.block, 'mb-picker__popup--sheet': sheet },
       ]"
       @keydown="onPopupKeydown"
     >
@@ -482,6 +500,61 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
   inset-inline-end: 0;
 }
 
+/*
+ * The bottom sheet (below 40rem): full width at the bottom of the window, above the safe area,
+ * with the filter on top and larger options for touch. The list scrolls inside it.
+ */
+.mb-picker__popup--sheet {
+  position: fixed;
+  inset: auto 0 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 2.5rem - env(safe-area-inset-top));
+  margin: 0;
+  padding-block: 0 env(safe-area-inset-bottom);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  border-block-end: 0;
+  border-inline: 0;
+  border-radius: var(--mb-radius-xl) var(--mb-radius-xl) 0 0;
+  box-shadow: var(--mb-shadow-3);
+  color: var(--mb-color-text);
+}
+
+/* The grab bar is drawn, not read. */
+.mb-picker__popup--sheet::before {
+  display: block;
+  flex: none;
+  inline-size: 2.25rem;
+  block-size: 0.25rem;
+  margin-block: var(--mb-space-2);
+  margin-inline: auto;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-status-track);
+  content: '' / '';
+}
+
+.mb-picker__popup--sheet::backdrop {
+  background-color: rgb(10 17 13 / 0.55);
+}
+
+.mb-picker__popup--sheet .mb-picker__filter {
+  min-block-size: 3rem;
+  padding-inline: var(--mb-space-4);
+  font-size: var(--mb-font-size-md);
+}
+
+.mb-picker__popup--sheet .mb-picker__listbox {
+  flex: 1 1 auto;
+  max-block-size: none;
+  min-block-size: 0;
+  padding-inline: var(--mb-space-2);
+}
+
+.mb-picker__popup--sheet .mb-picker__option {
+  min-block-size: 3rem;
+  font-size: var(--mb-font-size-md);
+}
+
 .mb-picker__filter {
   box-sizing: border-box;
   inline-size: 100%;
@@ -655,6 +728,10 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
   .mb-picker__trigger,
   .mb-picker__popup {
     border-color: CanvasText;
+  }
+
+  .mb-picker__popup--sheet::before {
+    background-color: CanvasText;
   }
 
   .mb-picker__option--active {

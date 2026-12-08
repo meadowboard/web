@@ -86,3 +86,32 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page, '#picker');
   });
 }
+
+test('below 40rem it opens as a bottom sheet that the backdrop closes', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openPlayground(page);
+  const trigger = page.getByRole('button', { name: 'Status To do' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Status' });
+  await expect(page.getByRole('combobox', { name: 'Status' })).toBeFocused();
+
+  const box = await sheet.boundingBox();
+  expect(box?.x).toBe(0);
+  expect(box?.width).toBe(375);
+  expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(667);
+  const option = await page.getByRole('option', { name: 'To do' }).boundingBox();
+  expect(option?.height).toBeGreaterThanOrEqual(44);
+  await expectNoAxeViolations(page);
+
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(sheet).toBeVisible();
+  await page.mouse.click(187, 20);
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('picked-status')).not.toHaveText('doing');
+});
