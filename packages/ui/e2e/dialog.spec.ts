@@ -65,6 +65,18 @@ test('fits a 320px wide viewport', async ({ page }) => {
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
 });
 
+test('below 40rem it is a bottom sheet with its actions in view', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const { dialog } = await openDialog(page);
+  const box = (await dialog.boundingBox())!;
+  expect(box.x).toBe(0);
+  expect(box.width).toBe(375);
+  expect(Math.round(box.y + box.height)).toBe(667);
+  await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport();
+  // The grab bar is decorative.
+  await expect(dialog.locator('.mb-dialog__grab')).toHaveAttribute('aria-hidden', 'true');
+});
+
 for (const theme of THEMES) {
   test(`dialog has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
