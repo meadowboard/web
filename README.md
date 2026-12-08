@@ -55,6 +55,12 @@ With the global `vp` CLI installed, drop the `pnpm exec` prefix.
 
 The built client is published as a GitHub release on each `vX.Y.Z` tag, and the Meadowboard server embeds a pinned release. See [docs/releases.md](docs/releases.md).
 
+## Translations
+
+[![Translation status](https://hosted.weblate.org/widget/meadowboard/web/svg-badge.svg)](https://hosted.weblate.org/projects/meadowboard/web/)
+
+Translations are managed on [Hosted Weblate](https://hosted.weblate.org/engage/meadowboard/). English (`locales/en/`) is the source language. Czech and German are translated in Weblate only, and Weblate sends the changes back as pull requests. To help translate, sign up on Weblate and pick a language. Please don't edit the translated catalogues here by hand.
+
 ## License
 
 Licensed under the Apache License 2.0.
