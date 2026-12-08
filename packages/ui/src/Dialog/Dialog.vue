@@ -90,6 +90,7 @@ function requestClose() {
     @cancel.prevent="requestClose"
     @keydown="onKeydown"
   >
+    <span class="mb-dialog__grab" aria-hidden="true"></span>
     <div class="mb-dialog__header">
       <h2 :id="titleId" class="mb-dialog__title">{{ title }}</h2>
       <MbButton
@@ -166,9 +167,73 @@ function requestClose() {
   margin-block-start: var(--mb-space-6);
 }
 
+/* The grab bar only shows on a sheet; it is decorative. */
+.mb-dialog__grab {
+  display: none;
+}
+
+/*
+ * Below 40rem the dialog is a bottom sheet: full width, docked to the bottom above the safe
+ * area, with rounded top corners and a grab bar. Long content scrolls inside it, and the
+ * actions stay in view at its bottom edge.
+ */
+@media (width < 40rem) {
+  .mb-dialog {
+    inline-size: 100%;
+    max-inline-size: none;
+    max-block-size: calc(100dvh - 2.5rem - env(safe-area-inset-top));
+    margin-block: auto 0;
+    margin-inline: 0;
+    padding-block: 0 max(var(--mb-space-4), env(safe-area-inset-bottom));
+    padding-inline: max(var(--mb-space-4), env(safe-area-inset-left))
+      max(var(--mb-space-4), env(safe-area-inset-right));
+    border-block-end: 0;
+    border-inline: 0;
+    border-start-start-radius: var(--mb-radius-xl);
+    border-start-end-radius: var(--mb-radius-xl);
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    overscroll-behavior: contain;
+  }
+
+  .mb-dialog__grab {
+    display: block;
+    inline-size: 2.25rem;
+    block-size: 0.25rem;
+    margin-block: var(--mb-space-2) var(--mb-space-2);
+    margin-inline: auto;
+    border-radius: var(--mb-radius-pill);
+    background-color: var(--mb-color-status-track);
+  }
+
+  /* Only the body scrolls, so the header and the actions stay in view and nothing slides
+     under them. */
+  .mb-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .mb-dialog__body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mb-dialog__actions {
+    flex: none;
+    margin-block-start: var(--mb-space-4);
+  }
+}
+
 @media (forced-colors: active) {
   .mb-dialog {
     border-color: CanvasText;
+  }
+
+  .mb-dialog__grab {
+    background-color: CanvasText;
   }
 }
 </style>
