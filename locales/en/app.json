@@ -2215,6 +2215,7 @@
   "shortcuts.goPeople": "People and agents",
   "shortcuts.goSettings": "Settings",
   "shortcuts.undo": "Undo the newest change",
+  "shortcuts.regions": "Next or previous part of the page",
   "shortcuts.help": "Show this list",
   "shortcuts.list.nextPrevious": "Next or previous item",
   "shortcuts.list.firstLast": "First or last item",

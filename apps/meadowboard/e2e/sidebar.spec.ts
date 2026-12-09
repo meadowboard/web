@@ -215,3 +215,32 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: F6 moves between the sidebar and the main content', async ({ page }) => {
+  await open(page);
+  await page.goto('/projects');
+  await expect(nav(page).getByRole('link', { name: 'Projects' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const main = page.getByRole('main');
+  await main.focus();
+  await page.keyboard.press('F6');
+  await expect(nav(page).getByRole('link', { name: 'Projects' })).toBeFocused();
+  await page.keyboard.press('F6');
+  await expect(main).toBeFocused();
+  await page.keyboard.press('Shift+F6');
+  await expect(nav(page).getByRole('link', { name: 'Projects' })).toBeFocused();
+});
+
+test('keyboard only: on a phone F6 also reaches the bottom bar', async ({ page }) => {
+  await openOnPhone(page);
+  const main = page.getByRole('main');
+  await main.focus();
+  await page.keyboard.press('F6');
+  await expect(nav(page).getByRole('link').first()).toBeFocused();
+  await page.keyboard.press('F6');
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
+  await page.keyboard.press('Shift+F6');
+  await expect(nav(page).getByRole('link').first()).toBeFocused();
+});

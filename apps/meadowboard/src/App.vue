@@ -55,6 +55,40 @@ function onNewItemKey(event: KeyboardEvent) {
   newItem.value?.start();
 }
 onMounted(() => document.addEventListener('keydown', onNewItemKey));
+
+// F6 and Shift+F6 move focus between the page's regions: the sidebar (or the phone's top bar),
+// the main content, the phone's bottom bar and, when any are showing, the notifications.
+const header = ref<HTMLElement>();
+const bottomBar = ref<HTMLElement>();
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled])';
+function regionTarget(region: HTMLElement): HTMLElement | null {
+  if (region === main.value) return region;
+  return (
+    region.querySelector<HTMLElement>('[aria-current="page"]') ??
+    region.querySelector<HTMLElement>(FOCUSABLE)
+  );
+}
+function onRegionKey(event: KeyboardEvent) {
+  if (event.key !== 'F6' || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+  const toasts = document.querySelector<HTMLElement>('.mb-toast-region');
+  const regions = [header.value, main.value, bottomBar.value, toasts].filter(
+    (region): region is HTMLElement => !!region && regionTarget(region) !== null,
+  );
+  if (regions.length === 0) return;
+  event.preventDefault();
+  const current = regions.findIndex((region) => region.contains(document.activeElement));
+  const step = event.shiftKey ? -1 : 1;
+  const next =
+    current === -1
+      ? event.shiftKey
+        ? regions.length - 1
+        : 0
+      : (current + step + regions.length) % regions.length;
+  regionTarget(regions[next]!)?.focus();
+}
+onMounted(() => document.addEventListener('keydown', onRegionKey));
+onUnmounted(() => document.removeEventListener('keydown', onRegionKey));
 onUnmounted(() => document.removeEventListener('keydown', onNewItemKey));
 /** Pages with their own main action get a secondary New item, keeping one lime action. */
 const PAGES_WITH_MAIN_ACTION = new Set([
@@ -259,7 +293,7 @@ useRouter().afterEach(async (to, from) => {
   <a class="skip-link" href="#main">{{ t('app.skipToMain') }}</a>
   <UpdatePrompt />
   <div class="app-shell">
-    <header class="app-header">
+    <header ref="header" class="app-header">
       <!-- Review lives in the drawer, so changes waiting for review show as a dot on its button. -->
       <span v-if="phone" class="drawer-toggle">
         <MbIconButton
@@ -519,7 +553,7 @@ useRouter().afterEach(async (to, from) => {
       <MbToastRegion :label="t('toast.region')" :close-label="t('toast.close')" />
     </main>
     <!-- The phone bar: the three main destinations and New item, an action drawn as a lime circle. -->
-    <nav v-if="phone" :aria-label="t('nav.main')" class="bottom-bar">
+    <nav v-if="phone" ref="bottomBar" :aria-label="t('nav.main')" class="bottom-bar">
       <ul>
         <li>
           <RouterLink :to="{ name: 'inbox' }">
