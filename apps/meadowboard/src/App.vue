@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   announce,
+  MbButton,
   MbIcon,
   MbIconButton,
   MbLiveRegion,
@@ -18,7 +19,7 @@ import { trackRecent } from './recent.ts';
 import { useFavorites } from './views/favorites.ts';
 import { useInbox } from './views/inbox.ts';
 import { LAYOUT_ICONS, viewLocation } from './views/saved-views.ts';
-import { onUndoKey } from './undo.ts';
+import { isTyping, onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
 import NewItemButton from './views/NewItemButton.vue';
 import SyncState from './SyncState.vue';
@@ -41,6 +42,30 @@ const preferences = usePreferences();
 onUnmounted(syncPreferences(preferences, useEngine()));
 // Ctrl+Z (⌘Z) undoes the newest change made on this device, anywhere outside a field.
 const undoKey = (event: KeyboardEvent) => void onUndoKey(event, t);
+
+// New item: in the sidebar (or the phone bar), and on `C` anywhere outside a field or dialog.
+const newItem = ref<{ start: () => void }>();
+function onNewItemKey(event: KeyboardEvent) {
+  if (event.key.toLowerCase() !== 'c' || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.defaultPrevented || event.repeat || isTyping(event.target)) return;
+  // Not while a dialog, menu or sheet is open (they are only rendered while open).
+  if (document.querySelector('dialog[open], [role="menu"], [popover]')) return;
+  event.preventDefault();
+  newItem.value?.start();
+}
+onMounted(() => document.addEventListener('keydown', onNewItemKey));
+onUnmounted(() => document.removeEventListener('keydown', onNewItemKey));
+/** Pages with their own main action get a secondary New item, keeping one lime action. */
+const PAGES_WITH_MAIN_ACTION = new Set([
+  'projects',
+  'change-set',
+  'setup',
+  'playbook',
+  'setup-assistant',
+]);
+const newItemVariant = computed(() =>
+  PAGES_WITH_MAIN_ACTION.has(String(route.name)) ? 'secondary' : 'highlight',
+);
 onMounted(() => document.addEventListener('keydown', undoKey));
 onUnmounted(() => document.removeEventListener('keydown', undoKey));
 
@@ -264,6 +289,20 @@ useRouter().afterEach(async (to, from) => {
         </p>
       </div>
       <CommandPalette />
+      <NewItemButton v-if="!phone" ref="newItem" :project="projectOnScreen">
+        <template #trigger="{ start }">
+          <MbButton
+            :variant="newItemVariant"
+            icon="plus"
+            class="sidebar-new"
+            aria-keyshortcuts="C"
+            @click="start"
+          >
+            {{ t('newItem.button') }}
+            <kbd translate="no" aria-hidden="true">C</kbd>
+          </MbButton>
+        </template>
+      </NewItemButton>
       <!-- On a phone the navigation moves into the drawer. -->
       <Teleport defer :to="`#${navId}-drawer`" :disabled="!phone">
         <nav :aria-label="phone ? t('nav.menu') : t('nav.main')" class="app-nav">
@@ -505,7 +544,7 @@ useRouter().afterEach(async (to, from) => {
           </RouterLink>
         </li>
         <li>
-          <NewItemButton :project="projectOnScreen">
+          <NewItemButton ref="newItem" :project="projectOnScreen">
             <template #trigger="{ start }">
               <button type="button" class="bottom-new" @click="start">
                 <span class="bottom-new-circle"><MbIcon name="plus" /></span>
@@ -573,6 +612,16 @@ useRouter().afterEach(async (to, from) => {
 
 .app-header {
   grid-area: sidebar;
+}
+
+.sidebar-new {
+  inline-size: 100%;
+}
+
+.sidebar-new kbd {
+  margin-inline-start: auto;
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
 }
 
 .app-main {
