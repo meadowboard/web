@@ -1,4 +1,5 @@
 import { inject, type App, type InjectionKey } from 'vue';
+import { clearAppIcon } from '../app-badge.ts';
 import { accountDatabase, API_BASE, forgetAccount, type Account } from './server.ts';
 
 /** Databases to delete on the next start, once nothing has them open. */
@@ -62,6 +63,7 @@ export async function signOut(
     return 'unreachable';
   }
   forgetAccount();
+  clearAppIcon();
   schedulePurge(accountDatabase(account));
   return 'signed-out';
 }
