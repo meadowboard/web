@@ -121,6 +121,72 @@ test('no horizontal page scroll on a phone', async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test('on a phone the board shows one column at a time, with a row of column names', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await openBoard(page);
+  const pager = page.getByRole('navigation', { name: 'Columns' });
+  const names = pager.getByRole('link');
+  await expect(names).toHaveText([
+    /^Backlog\s*1$/,
+    /^To do\s*2$/,
+    /^In progress\s*1$/,
+    /^In review\s*0$/,
+    /^Done\s*1$/,
+  ]);
+  await expect(names.first()).toHaveAttribute('aria-current', 'true');
+  // One column fills most of the screen; the next one peeks in at the edge.
+  const first = (await column(page, 'Backlog').boundingBox())!;
+  expect(first.width).toBeGreaterThan(375 * 0.75);
+  await expect(column(page, 'In progress')).not.toBeInViewport();
+
+  // A name brings its column into view, takes focus there, and becomes the current one.
+  await names.filter({ hasText: 'In progress' }).click();
+  await expect(column(page, 'In progress')).toBeInViewport({ ratio: 0.9 });
+  await expect(column(page, 'In progress').getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(names.filter({ hasText: 'In progress' })).toHaveAttribute('aria-current', 'true');
+  await expect(names.first()).not.toHaveAttribute('aria-current');
+
+  // Scrolling the board moves the current name along.
+  await page.evaluate(() => {
+    const board = document.querySelector('.board')!;
+    board.scrollTo({ left: board.scrollWidth, behavior: 'instant' });
+  });
+  await expect(names.filter({ hasText: 'Done' })).toHaveAttribute('aria-current', 'true');
+  await expect(names.filter({ hasText: 'Done' })).toBeInViewport();
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('keyboard only: on a phone a card moves to another column from its menu', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await openBoard(page);
+  await page.getByRole('button', { name: 'Move Register the domain' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await chooseMenuItem(page, 'To In progress');
+  await expect(
+    column(page, 'In progress').getByRole('heading', { name: 'Register the domain' }),
+  ).toBeVisible();
+  // Focus stays on the card's menu button, now in its new column, which scrolls into view.
+  await expect(page.getByRole('button', { name: 'Move Register the domain' })).toBeFocused();
+  await expect(column(page, 'In progress')).toBeInViewport({ ratio: 0.9 });
+  await expect(
+    page.getByRole('navigation', { name: 'Columns' }).getByRole('link', { name: /In progress/ }),
+  ).toHaveAttribute('aria-current', 'true');
+});
+
+test('a wide window shows every column and no column names row', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openBoard(page);
+  await expect(page.getByRole('navigation', { name: 'Columns' })).toHaveCount(0);
+  await expect(column(page, 'Done')).toBeInViewport();
+});
+
 for (const theme of THEMES) {
   test(`the board has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);

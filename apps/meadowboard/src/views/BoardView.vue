@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { announce, MbIcon, MbMenuButton, type MenuItem } from '@meadowboard/ui';
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -242,6 +242,55 @@ usePageTitle(() =>
 
 const board = ref<HTMLElement>();
 
+// On a phone (below 40rem) a board shows one column at a time and scrolls sideways, with a row
+// of column names above it that follows the scroll and brings a column into view.
+const phoneQuery = globalThis.matchMedia?.('(width < 40rem)');
+const phone = ref(phoneQuery?.matches ?? false);
+const onPhoneChange = (event: MediaQueryListEvent) => (phone.value = event.matches);
+onMounted(() => phoneQuery?.addEventListener?.('change', onPhoneChange));
+onBeforeUnmount(() => phoneQuery?.removeEventListener?.('change', onPhoneChange));
+
+const columnId = (groupId: string, statusId: string) => `column-${groupId}-${statusId}`;
+/** The column on screen in each group (swimlane), by status id. */
+const currentColumn = reactive(new Map<string, string>());
+let columnObserver: IntersectionObserver | undefined;
+function observeColumns() {
+  columnObserver?.disconnect();
+  columnObserver = undefined;
+  if (!phone.value || !board.value || typeof IntersectionObserver === 'undefined') return;
+  columnObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.intersectionRatio < 0.6) continue;
+        const { group, status } = (entry.target as HTMLElement).dataset;
+        if (!group || !status || currentColumn.get(group) === status) continue;
+        currentColumn.set(group, status);
+        document
+          .querySelector(`.column-pager a[href="#${columnId(group, status)}"]`)
+          ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    },
+    { threshold: [0.6] },
+  );
+  for (const section of board.value.querySelectorAll<HTMLElement>('.column')) {
+    columnObserver.observe(section);
+  }
+}
+watch([phone, groups, board], () => nextTick(observeColumns), { immediate: true });
+onBeforeUnmount(() => columnObserver?.disconnect());
+
+const isCurrent = (groupId: string, statusId: string, index: number) =>
+  (currentColumn.get(groupId) ?? (index === 0 ? statusId : undefined)) === statusId;
+
+/** Brings a column into view and moves focus to its heading. */
+function showColumn(groupId: string, statusId: string) {
+  const heading = document.getElementById(columnId(groupId, statusId));
+  if (!heading) return;
+  heading.closest('.column')?.scrollIntoView({ block: 'nearest', inline: 'start' });
+  heading.focus({ preventScroll: true });
+  currentColumn.set(groupId, statusId);
+}
+
 const UP = 'order:up';
 const DOWN = 'order:down';
 
@@ -332,17 +381,37 @@ const blockersOf = useOpenBlockers();
           {{ group.name }}
           <span class="count">{{ t('board.column.count', { count: group.count }) }}</span>
         </h2>
+        <nav
+          v-if="phone && group.columns.length > 1"
+          class="column-pager"
+          :aria-label="t('board.columns')"
+        >
+          <ul>
+            <li v-for="(column, index) in group.columns" :key="column.status.id">
+              <a
+                :href="`#${columnId(group.id, column.status.id)}`"
+                :aria-current="isCurrent(group.id, column.status.id, index) ? 'true' : undefined"
+                @click.prevent="showColumn(group.id, column.status.id)"
+                >{{ column.name }}
+                <span class="pager-count">{{ numberFormat.format(column.items.length) }}</span></a
+              >
+            </li>
+          </ul>
+        </nav>
         <div class="board">
           <section
             v-for="column in group.columns"
             :key="`${group.id}-${column.status.id}`"
             class="column"
-            :aria-labelledby="`column-${group.id}-${column.status.id}`"
+            :data-group="group.id"
+            :data-status="column.status.id"
+            :aria-labelledby="columnId(group.id, column.status.id)"
           >
             <component
               :is="lanesBy ? 'h3' : 'h2'"
-              :id="`column-${group.id}-${column.status.id}`"
+              :id="columnId(group.id, column.status.id)"
               class="column-heading"
+              tabindex="-1"
             >
               <StatusGlyph :category="column.status.category" />{{ column.name }}
               <span class="count">{{
@@ -451,6 +520,79 @@ const blockersOf = useOpenBlockers();
   grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
   align-items: start;
   gap: var(--mb-space-3);
+}
+
+/* Phones: one column at a time, scrolling sideways with snap points; the next column peeks in.
+   Menus open as sheets on phones, so the sideways scroll clips none of them. */
+@media (width < 40rem) {
+  .board {
+    grid-template-columns: none;
+    grid-auto-columns: 85%;
+    grid-auto-flow: column;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline mandatory;
+    scroll-padding-inline: 0;
+    padding-block-end: var(--mb-space-2);
+  }
+
+  .column {
+    scroll-snap-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion]) .board {
+    scroll-behavior: smooth;
+  }
+}
+
+.column-pager ul {
+  display: flex;
+  gap: var(--mb-space-1);
+  margin: 0;
+  margin-block-end: var(--mb-space-3);
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.column-pager a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: 2.75rem;
+  padding-inline: var(--mb-space-3);
+  border-radius: var(--mb-radius-pill);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.column-pager a[aria-current='true'] {
+  background-color: var(--mb-color-surface);
+  color: var(--mb-color-text);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px var(--mb-color-border);
+}
+
+.pager-count {
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.column-heading:focus {
+  outline: none;
+}
+
+.column-heading:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: 2px;
 }
 
 .column {
