@@ -16,7 +16,7 @@ import {
   type Project,
   type Proposal,
 } from '../workspace/index.ts';
-import { decision, useInbox } from './inbox.ts';
+import { decision, markRead, useInbox } from './inbox.ts';
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -144,9 +144,7 @@ async function decide(proposal: Proposal, approve: boolean) {
 }
 
 async function open(notification: Notification) {
-  if (!notification.read_at) {
-    await engine.mutate('markNotificationsRead', { notification_ids: [notification.id] });
-  }
+  if (!notification.read_at) await markRead(engine, [notification.id]);
 }
 
 async function markAllRead() {

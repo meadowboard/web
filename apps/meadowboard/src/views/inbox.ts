@@ -35,6 +35,29 @@ export function decision(eventType: string): 'approved' | 'rejected' | 'conflict
   }
 }
 
+/** Notifications already being marked read, by any part of the app. */
+const markedRead = new Set<string>();
+
+/**
+ * Marks notifications read, each only once: opening a notification from the inbox and the page it
+ * opens both mark it, often before the first mark has reached the local records. A mark that
+ * fails to send may be tried again.
+ */
+export async function markRead(
+  engine: ReturnType<typeof useEngine>,
+  ids: readonly string[],
+): Promise<void> {
+  const fresh = ids.filter((id) => !markedRead.has(id));
+  if (fresh.length === 0) return;
+  for (const id of fresh) markedRead.add(id);
+  try {
+    await engine.mutate('markNotificationsRead', { notification_ids: fresh });
+  } catch (error) {
+    for (const id of fresh) markedRead.delete(id);
+    throw error;
+  }
+}
+
 /**
  * Marks the unread notifications about a subject read while its page is open, including ones that
  * arrive then: opening the page is reading them.
@@ -42,17 +65,14 @@ export function decision(eventType: string): 'approved' | 'rejected' | 'conflict
 export function useMarkSubjectRead(subjectId: () => string): void {
   const engine = useEngine();
   const records = useRecords<Notification>('notification');
-  // Sent once each: the records change again before the read mark lands.
-  const sent = new Set<string>();
+  // Sent once each (see markRead): the records change again before the read mark lands.
   watch(
     () =>
       records.value
-        .filter((n) => !n.read_at && !sent.has(n.id) && n.event.subject.id === subjectId())
+        .filter((n) => !n.read_at && !markedRead.has(n.id) && n.event.subject.id === subjectId())
         .map((n) => n.id),
     (ids) => {
-      if (ids.length === 0) return;
-      for (const id of ids) sent.add(id);
-      void engine.mutate('markNotificationsRead', { notification_ids: ids });
+      if (ids.length > 0) markRead(engine, ids).catch(() => undefined);
     },
     { immediate: true },
   );
