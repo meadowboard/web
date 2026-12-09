@@ -1056,6 +1056,39 @@ useRouter().afterEach(async (to, from) => {
   background-color: var(--mb-color-bg);
 }
 
+/* The on-screen keyboard takes much of the screen, so the bar steps aside while a text field has
+   focus on a touch screen, and the field keeps the room. Fields in dialogs and popovers are left
+   out: those cover the bar already, and New item's dialog lives inside the bar. The bar comes back
+   a moment after the field loses focus, once the keyboard has gone, so a tap on a button just
+   above the keyboard is not caught by the bar appearing under the finger. */
+@media (pointer: coarse) {
+  .bottom-bar {
+    transition: visibility 0s 0.25s;
+  }
+
+  .app-shell:has(
+      :is(
+          input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='range'],
+            [type='color'],
+            [type='file'],
+            [type='button'],
+            [type='submit'],
+            [type='reset'],
+            [type='image']
+          ),
+          textarea,
+          [contenteditable]:not([contenteditable='false'])
+        ):focus:not(dialog *, [popover] *, .bottom-bar *)
+    )
+    .bottom-bar {
+    visibility: hidden;
+    transition-delay: 0s;
+  }
+}
+
 .bottom-bar ul {
   display: grid;
   grid-auto-columns: 1fr;

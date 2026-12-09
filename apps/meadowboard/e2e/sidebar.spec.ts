@@ -244,3 +244,32 @@ test('keyboard only: on a phone F6 also reaches the bottom bar', async ({ page }
   await page.keyboard.press('Shift+F6');
   await expect(nav(page).getByRole('link').first()).toBeFocused();
 });
+
+test.describe('with a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('the phone bar steps aside while a text field has the on-screen keyboard', async ({
+    page,
+  }) => {
+    await openOnPhone(page);
+    const bar = nav(page);
+    await bar.getByRole('link', { name: 'Search' }).click();
+    const field = page.getByRole('searchbox', { name: 'Search all items' });
+    await field.focus();
+    await expect(bar).toBeHidden();
+    await page.getByRole('heading', { level: 1 }).focus();
+    await expect(bar).toBeVisible();
+  });
+});
+
+test.describe('without a touch screen', () => {
+  test.use({ hasTouch: false });
+
+  test('a narrow window keeps the phone bar while typing', async ({ page }) => {
+    await openOnPhone(page);
+    const bar = nav(page);
+    await bar.getByRole('link', { name: 'Search' }).click();
+    await page.getByRole('searchbox', { name: 'Search all items' }).focus();
+    await expect(bar).toBeVisible();
+  });
+});
