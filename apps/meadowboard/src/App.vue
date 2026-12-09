@@ -21,6 +21,7 @@ import { useInbox } from './views/inbox.ts';
 import { LAYOUT_ICONS, viewLocation } from './views/saved-views.ts';
 import { isTyping, onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
+import KeyboardShortcuts from './shortcuts/KeyboardShortcuts.vue';
 import NewItemButton from './views/NewItemButton.vue';
 import SyncState from './SyncState.vue';
 import UpdatePrompt from './UpdatePrompt.vue';
@@ -303,6 +304,7 @@ useRouter().afterEach(async (to, from) => {
           </MbButton>
         </template>
       </NewItemButton>
+      <KeyboardShortcuts />
       <!-- On a phone the navigation moves into the drawer. -->
       <Teleport defer :to="`#${navId}-drawer`" :disabled="!phone">
         <nav :aria-label="phone ? t('nav.menu') : t('nav.main')" class="app-nav">
