@@ -11,6 +11,7 @@ import {
 } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
+import { showCountOnAppIcon } from './app-badge.ts';
 import { useOpenChanges } from './changes/open-changes.ts';
 import { useAccount } from './connection/account.ts';
 import { loadMessages, useI18n } from './i18n/index.ts';
@@ -123,6 +124,8 @@ const route = useRoute();
 const account = useAccount();
 trackRecent(route);
 const { unread } = useInbox();
+// An installed app shows the unread Inbox count on its icon, where the system supports it.
+showCountOnAppIcon(unread);
 const openChanges = useOpenChanges(() => Boolean(account));
 // The workspace's name lives on the server, so only a signed-in client shows it.
 const workspaceName = account ? useWorkspaceName().label : undefined;

@@ -6,6 +6,20 @@ const ACCOUNT = { host: 'acme.test', actorId: 'a1' };
 afterEach(() => localStorage.clear());
 
 describe('signOut', () => {
+  it('clears the unread count from the app icon', async () => {
+    const clearAppBadge = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clearAppBadge });
+    const fetchFn = vi.fn(
+      async () => new Response(null, { status: 204 }),
+    ) as unknown as typeof fetch;
+    try {
+      expect(await signOut(ACCOUNT, fetchFn)).toBe('signed-out');
+      expect(clearAppBadge).toHaveBeenCalled();
+    } finally {
+      delete (navigator as { clearAppBadge?: unknown }).clearAppBadge;
+    }
+  });
+
   it('ends the session, forgets the account and deletes its data on the next start', async () => {
     rememberAccount(ACCOUNT);
     const fetchFn = vi.fn(
