@@ -40,6 +40,16 @@ export async function openApp(
 }
 
 export async function expectNoAxeViolations(page: Page): Promise<void> {
+  // Check the settled page: a colour transition caught halfway (for example a button changing
+  // variant after a navigation) mixes two colour pairs that are each fine on their own.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
   const results = await new AxeBuilder({ page }).withTags(WCAG_AA_TAGS).analyze();
   const summary = results.violations.map((violation) => ({
     id: violation.id,
