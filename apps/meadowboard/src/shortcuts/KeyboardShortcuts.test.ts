@@ -1,0 +1,70 @@
+import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { flush, mountApp } from '../test-utils.ts';
+import { shortcutsOpen } from './state.ts';
+
+function press(key: string, target: EventTarget = document.body) {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+}
+
+describe('keyboard shortcuts', () => {
+  afterEach(() => {
+    shortcutsOpen.value = false;
+    document.body.replaceChildren();
+  });
+
+  it('opens the list on ?, grouped by where the keys work', async () => {
+    const { wrapper } = await mountApp();
+    press('?');
+    await flush();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.text()).toContain('Keyboard shortcuts');
+    expect(dialog.findAll('h3').map((h) => h.text())).toEqual(['Anywhere', 'Lists', 'Change sets']);
+    const rows = dialog.findAll('.row').map((row) => [row.get('dt').text(), row.get('dd').text()]);
+    expect(rows).toContainEqual(['Inbox', 'GthenI']);
+    expect(rows).toContainEqual(['Next or previous item', 'J/K']);
+    wrapper.unmount();
+  });
+
+  it('goes to a page with G then a letter', async () => {
+    const { wrapper, router } = await mountApp();
+    press('g');
+    press('i');
+    await flush();
+    expect(router.currentRoute.value.name).toBe('inbox');
+    press('G');
+    press('p');
+    await flush();
+    expect(router.currentRoute.value.name).toBe('projects');
+    wrapper.unmount();
+  });
+
+  it('ends a G sequence on any other key, which does nothing else', async () => {
+    const { wrapper, router } = await mountApp();
+    press('g');
+    press('c');
+    press('i');
+    await flush();
+    expect(router.currentRoute.value.name).toBe('projects');
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('goes to Search on /', async () => {
+    const { wrapper, router } = await mountApp();
+    press('/');
+    await flush();
+    expect(router.currentRoute.value.name).toBe('search');
+    wrapper.unmount();
+  });
+
+  it('leaves the keys to text fields', async () => {
+    const { wrapper, router } = await mountApp();
+    const field = document.createElement('input');
+    document.body.append(field);
+    for (const key of ['?', '/', 'g', 'i']) press(key, field);
+    await flush();
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    expect(router.currentRoute.value.name).toBe('projects');
+    wrapper.unmount();
+  });
+});

@@ -6,6 +6,7 @@ import { negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import NotificationSettings from './NotificationSettings.vue';
 import SecuritySettings from './SecuritySettings.vue';
+import { shortcutsOpen } from '../shortcuts/state.ts';
 import {
   CONTRAST_CHOICES,
   DENSITY_CHOICES,
@@ -174,6 +175,14 @@ watch(i18n.locale, (locale) => {
         </option>
       </select>
     </div>
+  </section>
+
+  <section :aria-labelledby="`${id}-keyboard`">
+    <h2 :id="`${id}-keyboard`">{{ t('preferences.keyboard') }}</h2>
+    <p class="hint">{{ t('preferences.keyboard.hint') }}</p>
+    <MbButton variant="secondary" aria-keyshortcuts="?" @click="shortcutsOpen = true">{{
+      t('shortcuts.open')
+    }}</MbButton>
   </section>
 
   <section v-if="account" :aria-labelledby="`${id}-account`">
