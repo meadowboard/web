@@ -32,6 +32,7 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
       { keys: [['C']], label: 'shortcuts.newItem' },
       ...GO_TO.map((go) => ({ keys: [['G', go.key]], label: go.label })),
       { keys: [[`${ctrl}+Z`]], label: 'shortcuts.undo' },
+      { keys: [['F6'], ['Shift+F6']], label: 'shortcuts.regions' },
       { keys: [['?']], label: 'shortcuts.help' },
     ],
   },
