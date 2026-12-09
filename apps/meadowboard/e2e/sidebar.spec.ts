@@ -273,3 +273,36 @@ test.describe('without a touch screen', () => {
     await expect(bar).toBeVisible();
   });
 });
+
+for (const width of [320, 360, 390, 430]) {
+  test(`on a ${width}px phone nothing in the top bar overlaps`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await openApp(page);
+    await seedLocalData(page, WORKSPACE);
+    const header = page.getByRole('banner');
+    const parts = [
+      header.getByRole('button', { name: /^Open menu/ }),
+      header.locator('.brand svg'),
+      header.getByRole('button', { name: /^Go to/ }),
+    ];
+    const boxes: { x: number; width: number }[] = [];
+    for (const part of parts) {
+      await expect(part).toBeVisible();
+      boxes.push((await part.boundingBox())!);
+    }
+    const [menu, mark, goTo] = boxes as [
+      { x: number; width: number },
+      { x: number; width: number },
+      { x: number; width: number },
+    ];
+    // In order along the line, each ends before the next begins, and all stay on screen.
+    expect(menu.x + menu.width).toBeLessThanOrEqual(mark.x);
+    expect(mark.x + mark.width).toBeLessThanOrEqual(goTo.x);
+    const wordmark = header.locator('.brand > span');
+    if (await wordmark.isVisible()) {
+      const box = (await wordmark.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(goTo.x);
+    }
+    expect(goTo.x + goTo.width).toBeLessThanOrEqual(width);
+  });
+}

@@ -968,6 +968,22 @@ useRouter().afterEach(async (to, from) => {
     inline-size: auto;
     margin-inline-start: auto;
   }
+
+  /* Ctrl K means little on a phone, and the wordmark needs the room. */
+  .app-header :deep(.palette-button kbd) {
+    display: none;
+  }
+
+  .identity {
+    min-inline-size: 0;
+  }
+}
+
+/* On the narrowest phones the mark stands for the name. */
+@media (width < 22.5rem) {
+  .brand > span {
+    display: none;
+  }
 }
 
 /* Between phone and desktop widths the destinations sit in the top bar. */
