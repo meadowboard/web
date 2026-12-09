@@ -214,8 +214,9 @@ function onDrawerClick(event: MouseEvent) {
 // After client-side navigation, move focus to the new page's heading so screen readers
 // announce it and keyboard users start from the top of the new content.
 useRouter().afterEach(async (to, from) => {
-  // Following a link in the drawer closes it; the new page's heading then takes focus.
-  closeDrawer(false);
+  // Following a link in the drawer closes it; the new page's heading then takes focus. The
+  // first navigation (when the app loads) leaves a drawer opened in the meantime alone.
+  if (from.matched.length) closeDrawer(false);
   // A query-only change (such as a filter) is not a new page; leave focus where it is.
   if (!from.matched.length || to.path === from.path) return;
   await nextTick();
