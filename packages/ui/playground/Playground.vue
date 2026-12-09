@@ -203,6 +203,7 @@ const automationOn = ref(true);
 const digestOn = ref(false);
 const rtlSwitch = ref(false);
 const renameOpen = ref(false);
+const notesOpen = ref(false);
 const projectName = ref('Meadow');
 const renamed = ref('Meadow');
 function saveRename() {
@@ -259,6 +260,7 @@ function saveRename() {
       <h2 id="dialog-heading">Dialog</h2>
       <div class="row">
         <MbButton variant="secondary" @click="renameOpen = true">Rename project</MbButton>
+        <MbButton variant="secondary" @click="notesOpen = true">Release notes</MbButton>
       </div>
       <p>Name: <output data-testid="project-name">{{ renamed }}</output></p>
       <MbDialog
@@ -272,6 +274,9 @@ function saveRename() {
           <MbButton variant="secondary" @click="renameOpen = false">Cancel</MbButton>
           <MbButton @click="saveRename">Save</MbButton>
         </template>
+      </MbDialog>
+      <MbDialog v-model:open="notesOpen" title="Release notes" close-label="Close">
+        <p v-for="n in 30" :key="n">Change {{ n }}: a line of notes with nothing to press in it.</p>
       </MbDialog>
     </section>
 
