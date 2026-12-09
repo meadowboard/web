@@ -141,3 +141,29 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page, '#menu-button');
   });
 }
+
+test('below 40rem it opens as a bottom sheet that the backdrop closes', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openPlayground(page);
+  const trigger = page.getByRole('button', { name: 'Actions' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'Actions' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Rename' })).toBeFocused();
+
+  const box = await menu.boundingBox();
+  expect(box?.x).toBe(0);
+  expect(box?.width).toBe(375);
+  expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(667);
+  const item = await menu.getByRole('menuitem', { name: 'Rename' }).boundingBox();
+  expect(item?.height).toBeGreaterThanOrEqual(44);
+
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Archive' })).toBeFocused();
+  await expectNoAxeViolations(page);
+
+  await page.mouse.click(187, 20);
+  await expect(menu).toBeHidden();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});

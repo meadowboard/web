@@ -104,10 +104,22 @@ function focusItem(index: number) {
   );
 }
 
+/**
+ * Below 40rem the menu opens as a bottom sheet in the top layer, above everything else and
+ * clear of any scrolling or contained ancestor.
+ */
+const sheet = ref(false);
+const SHEET_QUERY = '(width < 40rem)';
+
 /** Keeps the open menu inside the window: above the trigger or from its other edge if needed. */
 function place() {
   flip.value = { block: false, inline: false };
+  sheet.value = globalThis.matchMedia?.(SHEET_QUERY).matches ?? false;
   void nextTick(() => {
+    if (sheet.value) {
+      menu.value?.showPopover?.();
+      return;
+    }
     const box = menu.value?.getBoundingClientRect();
     const anchor = trigger.value?.getBoundingClientRect();
     if (!box || !anchor) return;
@@ -200,6 +212,12 @@ defineExpose({
 
 function onDocumentPointerDown(event: PointerEvent) {
   const target = event.target as Node;
+  // A press on a sheet's backdrop is aimed at the menu itself, outside its box.
+  if (target === menu.value && sheet.value) {
+    const box = menu.value.getBoundingClientRect();
+    if (event.clientY < box.top) hide(false);
+    return;
+  }
   if (!menu.value?.contains(target) && !trigger.value?.contains(target)) hide(false);
 }
 
@@ -240,10 +258,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       :id="menuId"
       ref="menu"
       role="menu"
+      :popover="sheet ? 'manual' : undefined"
       :class="[
         'mb-menu-button__menu',
         `mb-menu-button__menu--${(align === 'end') !== flip.inline ? 'end' : 'start'}`,
-        { 'mb-menu-button__menu--above': flip.block },
+        { 'mb-menu-button__menu--above': flip.block, 'mb-menu-button__menu--sheet': sheet },
       ]"
       :aria-labelledby="triggerId"
       @keydown="onMenuKeydown"
@@ -416,6 +435,48 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   inset-inline-end: 0;
 }
 
+/*
+ * The bottom sheet (below 40rem): full width at the bottom of the window, above the safe area,
+ * with larger items for touch. Long menus scroll inside it.
+ */
+.mb-menu-button__menu--sheet {
+  position: fixed;
+  inset: auto 0 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 2.5rem - env(safe-area-inset-top));
+  margin: 0;
+  padding-block: 0 max(var(--mb-space-3), env(safe-area-inset-bottom));
+  padding-inline: max(var(--mb-space-2), env(safe-area-inset-left))
+    max(var(--mb-space-2), env(safe-area-inset-right));
+  border-block-end: 0;
+  border-inline: 0;
+  border-radius: var(--mb-radius-xl) var(--mb-radius-xl) 0 0;
+  box-shadow: var(--mb-shadow-3);
+  color: var(--mb-color-text);
+}
+
+/* The grab bar is drawn, not read. */
+.mb-menu-button__menu--sheet::before {
+  display: block;
+  inline-size: 2.25rem;
+  block-size: 0.25rem;
+  margin-block: var(--mb-space-2) var(--mb-space-2);
+  margin-inline: auto;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-status-track);
+  content: '' / '';
+}
+
+.mb-menu-button__menu--sheet::backdrop {
+  background-color: rgb(10 17 13 / 0.55);
+}
+
+.mb-menu-button__menu--sheet .mb-menu-button__item {
+  min-block-size: 3rem;
+  font-size: var(--mb-font-size-md);
+}
+
 .mb-menu-button__items {
   margin: 0;
   padding: 0;
@@ -522,6 +583,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 
   .mb-menu-button__separator {
     border-color: CanvasText;
+  }
+
+  .mb-menu-button__menu--sheet::before {
+    background-color: CanvasText;
   }
 
   .mb-menu-button__item:focus {
