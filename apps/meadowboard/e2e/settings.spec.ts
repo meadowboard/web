@@ -112,7 +112,8 @@ test('keyboard only: archive and restore the project', async ({ page }) => {
   await expect(confirm).toBeHidden();
   await expect(page.getByRole('button', { name: 'Restore project' })).toBeFocused();
   await expect(page.getByText('Archived', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'New item' })).toHaveCount(0);
+  // The project offers no New item (on a phone the bar's New item asks for another project).
+  await expect(page.getByRole('main').getByRole('button', { name: 'New item' })).toHaveCount(0);
 
   await page.goto('/projects');
   await expect(page.getByRole('link', { name: /Website/ })).toBeHidden();

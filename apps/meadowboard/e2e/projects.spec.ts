@@ -4,6 +4,7 @@ import {
   openApp,
   SAMPLE_PROJECTS,
   seedLocalData,
+  sidebar,
   THEMES,
 } from './fixtures.ts';
 
@@ -43,9 +44,7 @@ test('keyboard: open a project, land on its heading, and go back through the bre
 
 test('the main navigation marks the current section', async ({ page }) => {
   await openApp(page);
-  const link = page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Projects' });
+  const link = (await sidebar(page)).getByRole('link', { name: 'Projects' });
   await expect(link).toHaveAttribute('aria-current', 'page');
 });
 

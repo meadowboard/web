@@ -20,6 +20,7 @@ import { useInbox } from './views/inbox.ts';
 import { LAYOUT_ICONS, viewLocation } from './views/saved-views.ts';
 import { onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
+import NewItemButton from './views/NewItemButton.vue';
 import SyncState from './SyncState.vue';
 import UpdatePrompt from './UpdatePrompt.vue';
 import { useWorkspaceName } from './workspace-name.ts';
@@ -89,6 +90,10 @@ const inWorkspace = computed(() => WORKSPACE_PAGES.has(String(route.name)));
 
 // Active projects, for quick switching from the sidebar.
 const allProjects = useRecords<Project>('project');
+/** The open project on screen, if any: New item in the phone bar adds to it without asking. */
+const projectOnScreen = computed(() =>
+  allProjects.value.find((p) => p.key === route.params.projectKey && !p.archived_at),
+);
 const projects = computed(() => {
   const collator = new Intl.Collator(locale.value);
   return allProjects.value
@@ -263,13 +268,13 @@ useRouter().afterEach(async (to, from) => {
       <Teleport defer :to="`#${navId}-drawer`" :disabled="!phone">
         <nav :aria-label="phone ? t('nav.menu') : t('nav.main')" class="app-nav">
           <ul class="nav-list">
-            <li>
+            <li class="in-bar">
               <RouterLink :to="{ name: 'home' }">
                 <MbIcon name="my-work" />
                 {{ t('home.heading') }}
               </RouterLink>
             </li>
-            <li>
+            <li class="in-bar">
               <RouterLink :to="{ name: 'inbox' }">
                 <MbIcon name="inbox" />
                 {{ t('inbox.heading') }}
@@ -285,7 +290,7 @@ useRouter().afterEach(async (to, from) => {
                 {{ t('projects.heading') }}
               </RouterLink>
             </li>
-            <li>
+            <li class="in-bar">
               <RouterLink :to="{ name: 'search' }">
                 <MbIcon name="search" />
                 {{ t('search.heading') }}
@@ -472,14 +477,9 @@ useRouter().afterEach(async (to, from) => {
       <RouterView />
       <MbToastRegion :label="t('toast.region')" :close-label="t('toast.close')" />
     </main>
+    <!-- The phone bar: the three main destinations and New item, an action drawn as a lime circle. -->
     <nav v-if="phone" :aria-label="t('nav.main')" class="bottom-bar">
       <ul>
-        <li>
-          <RouterLink :to="{ name: 'home' }">
-            <MbIcon name="my-work" />
-            <span class="bottom-label">{{ t('home.heading') }}</span>
-          </RouterLink>
-        </li>
         <li>
           <RouterLink :to="{ name: 'inbox' }">
             <span class="bottom-icon">
@@ -493,9 +493,9 @@ useRouter().afterEach(async (to, from) => {
           </RouterLink>
         </li>
         <li>
-          <RouterLink :to="{ name: 'projects' }" :class="{ 'is-current': inProjects }">
-            <MbIcon name="project" />
-            <span class="bottom-label">{{ t('projects.heading') }}</span>
+          <RouterLink :to="{ name: 'home' }">
+            <MbIcon name="my-work" />
+            <span class="bottom-label">{{ t('home.heading') }}</span>
           </RouterLink>
         </li>
         <li>
@@ -503,6 +503,16 @@ useRouter().afterEach(async (to, from) => {
             <MbIcon name="search" />
             <span class="bottom-label">{{ t('search.heading') }}</span>
           </RouterLink>
+        </li>
+        <li>
+          <NewItemButton :project="projectOnScreen">
+            <template #trigger="{ start }">
+              <button type="button" class="bottom-new" @click="start">
+                <span class="bottom-new-circle"><MbIcon name="plus" /></span>
+                <span class="bottom-label">{{ t('newItem.button') }}</span>
+              </button>
+            </template>
+          </NewItemButton>
         </li>
       </ul>
     </nav>
@@ -987,6 +997,58 @@ useRouter().afterEach(async (to, from) => {
   background-color: var(--mb-color-pressed);
 }
 
+/* New item is an action, not a destination: a lime circle with a plus, its label beneath. */
+.bottom-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  inline-size: 100%;
+  min-block-size: var(--mb-bottom-bar-height);
+  margin: 0;
+  padding-block: 0.25rem;
+  padding-inline: var(--mb-space-1);
+  border: 0;
+  background: none;
+  color: var(--mb-color-text-muted);
+  font: inherit;
+  font-size: var(--mb-font-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  --mb-icon-size: 1.25rem;
+}
+
+.bottom-new-circle {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  margin-block-start: -0.875rem;
+  border-radius: 50%;
+  background-color: var(--mb-color-highlight);
+  box-shadow:
+    inset 0 0 0 1px var(--mb-color-highlight-edge),
+    0 0 0 0.25rem var(--mb-color-bg);
+  color: var(--mb-color-on-highlight);
+}
+
+.bottom-new:active .bottom-new-circle {
+  background-color: var(--mb-color-highlight-hover);
+}
+
+.bottom-new:focus-visible {
+  outline: none;
+}
+
+.bottom-new:focus-visible .bottom-new-circle {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: 2px;
+}
+
 /* The current destination: ink, weight and a short accent bar above the icon. */
 .bottom-bar a.router-link-active,
 .bottom-bar a.is-current {
@@ -1096,8 +1158,8 @@ useRouter().afterEach(async (to, from) => {
   gap: var(--mb-space-5);
 }
 
-/* The bottom bar already has the first destinations. */
-.drawer-body .app-nav > .nav-list:first-child {
+/* The bottom bar already has these destinations. */
+.drawer-body .in-bar {
   display: none;
 }
 
@@ -1118,6 +1180,12 @@ useRouter().afterEach(async (to, from) => {
 
   .drawer-dot {
     background-color: Highlight;
+  }
+
+  .bottom-new-circle {
+    border: 1px solid ButtonText;
+    background-color: ButtonFace;
+    color: ButtonText;
   }
 }
 

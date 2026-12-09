@@ -103,7 +103,10 @@ async function onMore(id: string) {
     />
     <p v-if="project.archived_at" class="archived">{{ t('project.archivedBadge') }}</p>
     <div class="actions">
-      <NewItemButton v-if="!project.archived_at && !page" :project="project" />
+      <!-- On a phone, New item sits in the bottom bar instead: one lime action per screen. -->
+      <span v-if="!project.archived_at && !page" class="new-item">
+        <NewItemButton :project="project" />
+      </span>
       <MbMenuButton :items="moreItems" variant="quiet" align="end" @select="onMore">
         <MbIcon name="more" />
         <span class="mb-visually-hidden">{{ t('project.more') }}</span>
@@ -333,6 +336,15 @@ async function onMore(id: string) {
 @media (forced-colors: active) {
   .views a.current {
     border: 2px solid Highlight;
+  }
+}
+.new-item {
+  display: contents;
+}
+
+@media (width < 40rem) {
+  .new-item {
+    display: none;
   }
 }
 </style>

@@ -97,7 +97,8 @@ async function openOnPhone(page: Page) {
 test('on a phone the main destinations sit in a bar at the bottom', async ({ page }) => {
   await openOnPhone(page);
   const bar = nav(page);
-  await expect(bar.getByRole('link')).toHaveText(['For you', 'Inbox', 'Projects', 'Search']);
+  await expect(bar.getByRole('link')).toHaveText(['Inbox', 'For you', 'Search']);
+  await expect(bar.getByRole('button', { name: 'New item' })).toBeVisible();
   const box = (await bar.boundingBox())!;
   expect(box.y + box.height).toBeCloseTo(740, 0);
   await bar.getByRole('link', { name: 'Inbox' }).click();
@@ -107,6 +108,39 @@ test('on a phone the main destinations sit in a bar at the bottom', async ({ pag
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('keyboard only: New item in the phone bar adds to the project on screen', async ({ page }) => {
+  await openOnPhone(page);
+  const newItem = nav(page).getByRole('button', { name: 'New item' });
+  expect((await newItem.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // The header's New item steps aside, so the bar holds the one main action.
+  await expect(page.getByRole('main').getByRole('button', { name: 'New item' })).toBeHidden();
+  await newItem.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New item in Website' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('combobox', { name: 'Project' })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(newItem).toBeFocused();
+});
+
+test('keyboard only: outside a project, New item asks which project', async ({ page }) => {
+  await openOnPhone(page);
+  await nav(page).getByRole('link', { name: 'For you' }).click();
+  await nav(page).getByRole('button', { name: 'New item' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New item' });
+  const project = dialog.getByRole('combobox', { name: 'Project' });
+  await expect(project).toHaveValue('p2');
+  await expectNoAxeViolations(page);
+  await project.selectOption({ label: 'Website' });
+  await dialog.getByRole('textbox', { name: 'Title' }).fill('Rate limits per app');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await page.goto('/projects/WEB');
+  await expect(page.getByRole('link', { name: 'Rate limits per app' }).first()).toBeVisible();
 });
 
 test('keyboard only: on a phone the menu opens as a drawer and closes with Escape', async ({

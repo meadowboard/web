@@ -21,10 +21,13 @@ test('starts on For you, and the sidebar leads there and back', async ({ page })
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('For you');
   await expect(page).toHaveTitle('For you · Meadowboard');
   await expect(page.getByRole('main')).toContainText('Nothing assigned to you');
-  const nav = page.getByRole('navigation', { name: 'Main' });
-  await nav.getByRole('link', { name: 'Projects' }).click();
+  await (await sidebar(page)).getByRole('link', { name: 'Projects' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects');
-  await nav.getByRole('link', { name: 'For you' }).focus();
+  // For you is in the main navigation everywhere: the sidebar, or the bar on a phone.
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'For you' })
+    .focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'For you' })).toBeFocused();
 });

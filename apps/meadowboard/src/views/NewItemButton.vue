@@ -13,8 +13,15 @@ import { cycleDates, useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
 import { statusName } from './status-name.ts';
 
-/** With `parent`, the item is created as a sub-item of it. */
-const props = defineProps<{ project: Project; parent?: Item }>();
+/**
+ * With `parent`, the item is created as a sub-item of it. Without `project` (as in the phone
+ * bar), the dialog asks for one, starting with the project on screen.
+ */
+const props = defineProps<{ project?: Project; parent?: Item }>();
+defineSlots<{
+  /** Replaces the default button; call `start` to open the dialog. */
+  trigger?(props: { start: () => void }): unknown;
+}>();
 const i18n = useI18n();
 const { t } = i18n;
 const route = useRoute();
@@ -24,11 +31,24 @@ const engine = useEngine();
 const MAX_TITLE = 500;
 const PRIORITIES = [0, 1, 2, 3, 4] as const;
 
-const cycles = useProjectCycles(() => props.project.id);
+const projects = useRecords<Project>('project');
+/** The projects an item can be added to, by name. */
+const openProjects = computed(() =>
+  projects.value
+    .filter((p) => !p.archived_at)
+    .toSorted((a, b) => a.name.localeCompare(b.name, i18n.locale.value)),
+);
+const chosenProjectId = ref('');
+const projectId = computed(() => props.project?.id ?? chosenProjectId.value);
+const project = computed(
+  () => props.project ?? projects.value.find((p) => p.id === chosenProjectId.value),
+);
+
+const cycles = useProjectCycles(() => projectId.value);
 const allStatuses = useRecords<Status>('status');
 const statuses = computed(() =>
   allStatuses.value
-    .filter((s) => s.project_id === props.project.id)
+    .filter((s) => s.project_id === projectId.value)
     .toSorted((a, b) => a.position - b.position),
 );
 /** What createItem picks without a status_id: the first backlog status, else the first to do. */
@@ -45,7 +65,7 @@ const statusId = ref('');
 const assigneeId = ref('');
 const { groups: assigneeGroups, byId: actorById } = useActorGroups();
 const { byProject } = useItemLabels();
-const labels = computed(() => byProject(props.project.id));
+const labels = computed(() => byProject(projectId.value));
 const labelIds = ref<string[]>([]);
 
 const open = ref(false);
@@ -57,7 +77,6 @@ const account = useAccount();
 const duplicates = ref<SimilarItem[]>();
 const duplicatesProblem = ref<string>();
 const checking = ref(false);
-const projects = useRecords<Project>('project');
 const percent = computed(
   () => new Intl.NumberFormat(formattingLocale(i18n.locale.value), { style: 'percent' }),
 );
@@ -70,7 +89,7 @@ async function checkDuplicates() {
   if (!text || checking.value) return;
   checking.value = true;
   duplicatesProblem.value = undefined;
-  const answer = await findSimilarItems({ text, project: props.project.id }, { limit: 3 });
+  const answer = await findSimilarItems({ text, project: projectId.value }, { limit: 3 });
   checking.value = false;
   if (answer.kind === 'problem') {
     duplicates.value = undefined;
@@ -91,7 +110,24 @@ const error = ref<string>();
 const form = ref<HTMLFormElement>();
 const formId = useId();
 
+/** Starts with the project on screen, else the first one. */
+function startProject() {
+  if (props.project) return;
+  const key = route.params.projectKey;
+  const onScreen = openProjects.value.find((p) => p.key === key);
+  chosenProjectId.value = (onScreen ?? openProjects.value[0])?.id ?? '';
+}
+
+/** Choosing another project starts over with its defaults. */
+function onProjectChange() {
+  statusId.value = defaultStatusId.value;
+  cycleId.value = '';
+  labelIds.value = [];
+  duplicates.value = undefined;
+}
+
 function start() {
+  startProject();
   title.value = '';
   error.value = undefined;
   priority.value = '0';
@@ -121,9 +157,12 @@ function validate(value: string): string | undefined {
   if (value.length > MAX_TITLE) return t('newItem.error.tooLong', { max: MAX_TITLE });
   return undefined;
 }
+const projectError = ref<string>();
 
 async function submit() {
   const value = title.value.trim();
+  projectError.value = projectId.value ? undefined : t('newItem.error.noProject');
+  if (projectError.value) return;
   error.value = validate(value);
   if (error.value) {
     // Focus the field so the error, which it references, is read out.
@@ -132,7 +171,7 @@ async function submit() {
   }
   await engine.mutate('createItem', {
     item_id: uuidv7(),
-    project_id: props.project.id,
+    project_id: projectId.value,
     title: value,
     ...(props.parent ? { parent_item_id: props.parent.id } : {}),
     ...(statusId.value && statusId.value !== defaultStatusId.value
@@ -151,20 +190,39 @@ async function submit() {
 </script>
 
 <template>
-  <MbButton :variant="parent ? 'secondary' : 'highlight'" @click="start">{{
-    parent ? t('newItem.subItemButton') : t('newItem.button')
-  }}</MbButton>
+  <slot name="trigger" :start="start">
+    <MbButton :variant="parent ? 'secondary' : 'highlight'" @click="start">{{
+      parent ? t('newItem.subItemButton') : t('newItem.button')
+    }}</MbButton>
+  </slot>
   <MbDialog
     v-model:open="open"
     :title="
       parent
         ? t('newItem.subItemTitle', { title: parent.title })
-        : t('newItem.title', { project: project.name })
+        : project && props.project
+          ? t('newItem.title', { project: project.name })
+          : t('newItem.titleAnyProject')
     "
     :close-label="t('newItem.close')"
   >
     <!-- Rendered only while open, so a closed dialog adds no fields to the page. -->
     <form v-if="open" :id="formId" ref="form" class="fields" novalidate @submit.prevent="submit">
+      <div v-if="!props.project" class="field">
+        <label :for="`${formId}-project`">{{ t('item.field.project') }}</label>
+        <select
+          :id="`${formId}-project`"
+          v-model="chosenProjectId"
+          :aria-invalid="projectError ? 'true' : undefined"
+          :aria-describedby="projectError ? `${formId}-project-error` : undefined"
+          @change="onProjectChange"
+        >
+          <option v-for="p in openProjects" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+        <p v-if="projectError" :id="`${formId}-project-error`" class="hint" role="alert">
+          {{ projectError }}
+        </p>
+      </div>
       <MbTextField
         v-model="title"
         :label="t('newItem.field.title')"

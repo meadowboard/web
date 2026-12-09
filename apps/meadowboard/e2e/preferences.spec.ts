@@ -54,10 +54,7 @@ test('comfortable density makes the targets 44px, compact 28px', async ({ page }
   await openPreferences(page);
   const density = page.getByRole('group', { name: 'Density' });
   const newProject = async () => {
-    await page
-      .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Projects' })
-      .click();
+    await (await sidebar(page)).getByRole('link', { name: 'Projects' }).click();
     return (await page.getByRole('button', { name: 'New project' }).boundingBox())?.height ?? 0;
   };
   await density.getByRole('radio', { name: 'Compact' }).check();
