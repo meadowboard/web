@@ -31,7 +31,9 @@ const records = [
 
 async function openDialog() {
   const mounted = await mountApp({ path: '/projects/WEB', records });
-  const button = mounted.wrapper.findAll('button').find((b) => b.text() === 'New item');
+  const button = mounted.wrapper
+    .findAll('button')
+    .find((b) => b.attributes('aria-keyshortcuts') === 'C');
   await button!.trigger('click');
   await flush();
   return mounted;
@@ -89,7 +91,7 @@ describe('New item', () => {
     });
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'New item')!
+      .find((b) => b.attributes('aria-keyshortcuts') === 'C')!
       .trigger('click');
     await flush();
     const cycle = wrapper.get('dialog[open] select[id$="-cycle"]');
@@ -136,7 +138,7 @@ describe('New item', () => {
     const plain = await mountApp({ path: '/projects/WEB', records: withTodo });
     await plain.wrapper
       .findAll('button')
-      .find((b) => b.text() === 'New item')!
+      .find((b) => b.attributes('aria-keyshortcuts') === 'C')!
       .trigger('click');
     await flush();
     const select = plain.wrapper.get('dialog[open] select[id$="-status"]');
@@ -152,7 +154,7 @@ describe('New item', () => {
     const filtered = await mountApp({ path: '/projects/WEB?status=s2', records: withTodo });
     await filtered.wrapper
       .findAll('button')
-      .find((b) => b.text() === 'New item')!
+      .find((b) => b.attributes('aria-keyshortcuts') === 'C')!
       .trigger('click');
     await flush();
     const preset = filtered.wrapper.get('dialog[open] select[id$="-status"]');
@@ -169,7 +171,7 @@ describe('New item', () => {
     const plain = await mountApp({ path: '/projects/WEB', records: withActors });
     await plain.wrapper
       .findAll('button')
-      .find((b) => b.text() === 'New item')!
+      .find((b) => b.attributes('aria-keyshortcuts') === 'C')!
       .trigger('click');
     await flush();
     const select = plain.wrapper.get('dialog[open] select[id$="-assignee"]');
@@ -193,7 +195,7 @@ describe('New item', () => {
       const filtered = await mountApp({ path: `/projects/WEB?${query}`, records: withActors });
       await filtered.wrapper
         .findAll('button')
-        .find((b) => b.text() === 'New item')!
+        .find((b) => b.attributes('aria-keyshortcuts') === 'C')!
         .trigger('click');
       await flush();
       const preset = filtered.wrapper.get('dialog[open] select[id$="-assignee"]');
@@ -212,7 +214,7 @@ describe('New item', () => {
     const filtered = await mountApp({ path: '/projects/WEB?label=l1', records: withLabels });
     await filtered.wrapper
       .findAll('button')
-      .find((b) => b.text() === 'New item')!
+      .find((b) => b.attributes('aria-keyshortcuts') === 'C')!
       .trigger('click');
     await flush();
     const fieldset = filtered.wrapper.get('dialog[open] fieldset');
@@ -233,6 +235,65 @@ describe('New item', () => {
   it('shows no labels when the project has none', async () => {
     const { wrapper } = await openDialog();
     expect(wrapper.find('dialog fieldset').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('opens on C outside fields, in the project on screen', async () => {
+    // Earlier tests leave their open dialogs behind, and C does nothing while one is open.
+    document.body.replaceChildren();
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+    await flush();
+    expect(wrapper.get('dialog[open]').text()).toContain('New item in Website');
+    expect(wrapper.find('dialog[open] select[id$="-project"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('leaves C alone while typing', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+    await flush();
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    field.remove();
+    wrapper.unmount();
+  });
+
+  it('asks for the project outside one, and adds the item to the chosen project', async () => {
+    const twoProjects = [
+      ...records,
+      { kind: 'project', record: { id: 'p2', key: 'API', name: 'API gateway', archived_at: null } },
+    ];
+    const { wrapper, engine } = await mountApp({ path: '/', records: twoProjects });
+    const button = wrapper
+      .findAll('button')
+      .find((b) => b.attributes('aria-keyshortcuts') === 'C')!;
+    expect(button.classes()).toContain('mb-button--highlight');
+    await button.trigger('click');
+    await flush();
+    const project = wrapper.get('dialog[open] select[id$="-project"]');
+    expect(project.findAll('option').map((o) => o.text())).toEqual(['API gateway', 'Website']);
+    expect((project.element as HTMLSelectElement).value).toBe('p2');
+    await project.setValue('p1');
+    await wrapper
+      .get('dialog[open] input[type="text"], dialog[open] input:not([type])')
+      .setValue('Plan');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'createItem',
+      args: { project_id: 'p1', title: 'Plan' },
+    });
+    wrapper.unmount();
+  });
+
+  it('steps down to secondary where the page has its own main action', async () => {
+    const { wrapper } = await mountApp({ path: '/projects', records });
+    const button = wrapper
+      .findAll('button')
+      .find((b) => b.attributes('aria-keyshortcuts') === 'C')!;
+    expect(button.classes()).toContain('mb-button--secondary');
     wrapper.unmount();
   });
 });

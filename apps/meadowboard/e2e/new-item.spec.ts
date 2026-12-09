@@ -38,6 +38,20 @@ test('keyboard only: create an item, see it listed, and get focus back', async (
   await expect(itemRow(page, 'Write the launch post')).toBeVisible();
 });
 
+test('keyboard only: C opens New item for the project on screen, but not while typing', async ({
+  page,
+}) => {
+  await openProject(page);
+  await page.getByRole('button', { name: 'Go to…' }).focus();
+  await page.keyboard.press('c');
+  const dialog = page.getByRole('dialog', { name: 'New item in Website' });
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.type('crop the cover');
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveValue('crop the cover');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
 test('Escape and Cancel close without creating anything', async ({ page }) => {
   await openProject(page);
   const trigger = page.getByRole('button', { name: 'New item' });

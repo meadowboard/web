@@ -45,7 +45,7 @@ async function openDialog(account = true) {
   await flush();
   await mounted.wrapper
     .findAll('button')
-    .find((b) => b.text() === 'New item')!
+    .find((b) => b.attributes('aria-keyshortcuts') === 'C')!
     .trigger('click');
   await flush();
   return mounted;

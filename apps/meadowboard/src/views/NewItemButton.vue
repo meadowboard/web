@@ -187,6 +187,8 @@ async function submit() {
   open.value = false;
   announce(t('newItem.created', { title: value }));
 }
+
+defineExpose({ start });
 </script>
 
 <template>
@@ -195,7 +197,9 @@ async function submit() {
       parent ? t('newItem.subItemButton') : t('newItem.button')
     }}</MbButton>
   </slot>
+  <!-- Rendered only while open, so the always-present sidebar button adds no dialog to pages. -->
   <MbDialog
+    v-if="open"
     v-model:open="open"
     :title="
       parent
