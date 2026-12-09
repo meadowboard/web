@@ -41,6 +41,7 @@ import { listPlaybooks } from '../connection/playbooks.ts';
 import { describeChangeSet } from './describe.ts';
 import { stepOfEntry, stepsWithout } from './remove-step.ts';
 import { ago } from './when.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 
 const props = defineProps<{ changeSetId: string }>();
 useMarkSubjectRead(() => props.changeSetId);
@@ -260,6 +261,7 @@ const confirmingDiscard = ref(false);
  */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!singleKeyShortcuts.value) return;
   const target = event.target as HTMLElement | null;
   if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
     return;

@@ -110,6 +110,8 @@
   "preferences.heading": "Preferences",
   "preferences.keyboard": "Keyboard",
   "preferences.keyboard.hint": "Most pages can be used from the keyboard alone. Press ? anywhere outside a text field for the list.",
+  "preferences.keyboard.singleKeys": "Single-key shortcuts",
+  "preferences.keyboard.singleKeysHint": "Keys such as C, J and K act on their own. Turn this off if you use speech input or press keys by accident. On this device only; shortcuts with Ctrl, ⌘ or Alt, and F6, always work.",
   "preferences.intro": "How Meadowboard looks and which language it speaks. Your choices follow you to every device you sign in on.",
   "preferences.appearance": "Appearance",
   "preferences.theme": "Theme",

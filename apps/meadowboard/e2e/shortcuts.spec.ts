@@ -45,3 +45,23 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: single-key shortcuts can be turned off on this device', async ({ page }) => {
+  await openApp(page);
+  await (await sidebar(page)).getByRole('link', { name: 'Preferences' }).click();
+  const toggle = page.getByRole('switch', { name: 'Single-key shortcuts' });
+  await expect(toggle).toBeChecked();
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(toggle).not.toBeChecked();
+
+  // It stays off after a reload, and ? no longer opens the list.
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Single-key shortcuts' })).not.toBeChecked();
+  await page.getByRole('heading', { level: 1, name: 'Preferences' }).focus();
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveCount(0);
+  // The button still opens it.
+  await page.getByRole('button', { name: 'Show keyboard shortcuts' }).click();
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+});

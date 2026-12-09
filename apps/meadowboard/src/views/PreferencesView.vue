@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { announce, MbButton } from '@meadowboard/ui';
+import { announce, MbButton, MbSwitch } from '@meadowboard/ui';
 import { computed, ref, useId, watch } from 'vue';
 import { useAccount } from '../connection/account.ts';
 import { negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import NotificationSettings from './NotificationSettings.vue';
 import SecuritySettings from './SecuritySettings.vue';
-import { shortcutsOpen } from '../shortcuts/state.ts';
+import { shortcutsOpen, singleKeyShortcuts } from '../shortcuts/state.ts';
 import {
   CONTRAST_CHOICES,
   DENSITY_CHOICES,
@@ -177,9 +177,14 @@ watch(i18n.locale, (locale) => {
     </div>
   </section>
 
-  <section :aria-labelledby="`${id}-keyboard`">
+  <section :aria-labelledby="`${id}-keyboard`" class="keyboard">
     <h2 :id="`${id}-keyboard`">{{ t('preferences.keyboard') }}</h2>
     <p class="hint">{{ t('preferences.keyboard.hint') }}</p>
+    <MbSwitch
+      v-model="singleKeyShortcuts"
+      :label="t('preferences.keyboard.singleKeys')"
+      :description="t('preferences.keyboard.singleKeysHint')"
+    />
     <MbButton variant="secondary" aria-keyshortcuts="?" @click="shortcutsOpen = true">{{
       t('shortcuts.open')
     }}</MbButton>
@@ -232,6 +237,17 @@ section {
 
 section + section {
   margin-block-start: var(--mb-space-8);
+}
+
+.keyboard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mb-space-4);
+}
+
+.keyboard .hint {
+  margin: 0;
 }
 
 h2 {
