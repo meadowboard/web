@@ -84,3 +84,27 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page, '#dialog');
   });
 }
+
+test('a sheet whose body scrolls without controls can be scrolled from the keyboard', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openPlayground(page);
+  await page.getByRole('button', { name: 'Release notes' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Release notes' });
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+  const body = dialog.getByRole('region', { name: 'Release notes' });
+  await page.keyboard.press('Tab');
+  await expect(body).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(dialog.getByText('Change 30:')).toBeInViewport();
+  await expectNoAxeViolations(page);
+});
+
+test('a body that fits, or holds controls, is not a separate stop', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openPlayground(page);
+  await page.getByRole('button', { name: 'Rename project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rename project' });
+  await expect(dialog.getByRole('region')).toHaveCount(0);
+});

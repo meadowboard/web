@@ -57,6 +57,37 @@ onMounted(() => {
 });
 onBeforeUnmount(hide);
 
+/*
+ * A body that scrolls (on narrow screens only the body does) but holds no control could not be
+ * scrolled from the keyboard. Then it becomes a focusable region named by the title.
+ */
+const body = ref<HTMLElement>();
+const scrollable = ref(false);
+function measure() {
+  const el = body.value;
+  if (!el) return;
+  const overflows = el.scrollHeight > el.clientHeight + 1;
+  const hasControl = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].some((node) => node !== el);
+  scrollable.value = overflows && !hasControl;
+}
+let resizes: ResizeObserver | undefined;
+let changes: MutationObserver | undefined;
+onMounted(() => {
+  if (!body.value) return;
+  if (typeof ResizeObserver === 'function') {
+    resizes = new ResizeObserver(measure);
+    resizes.observe(body.value);
+  }
+  if (typeof MutationObserver === 'function') {
+    changes = new MutationObserver(measure);
+    changes.observe(body.value, { childList: true, subtree: true });
+  }
+});
+onBeforeUnmount(() => {
+  resizes?.disconnect();
+  changes?.disconnect();
+});
+
 /** Wraps Tab at the ends so focus never leaves for the browser's own UI. */
 function onKeydown(event: KeyboardEvent) {
   const el = dialog.value;
@@ -110,7 +141,15 @@ function requestClose() {
       </MbButton>
     </div>
     <p v-if="description" :id="descriptionId" class="mb-dialog__description">{{ description }}</p>
-    <div class="mb-dialog__body"><slot /></div>
+    <div
+      ref="body"
+      class="mb-dialog__body"
+      :tabindex="scrollable ? 0 : undefined"
+      :role="scrollable ? 'region' : undefined"
+      :aria-labelledby="scrollable ? titleId : undefined"
+    >
+      <slot />
+    </div>
     <div v-if="$slots.actions" class="mb-dialog__actions"><slot name="actions" /></div>
   </dialog>
 </template>
@@ -157,6 +196,11 @@ function requestClose() {
 
 .mb-dialog__body {
   margin-block-start: var(--mb-space-4);
+}
+
+.mb-dialog__body:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: 2px;
 }
 
 .mb-dialog__actions {
