@@ -137,6 +137,28 @@ test('keyboard only: on a phone the menu opens as a drawer and closes with Escap
   await expect(page.getByRole('heading', { level: 1, name: 'Preferences' })).toBeFocused();
 });
 
+test('a drawer opened while the app is still loading its first page stays open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  // Hold back the first page's code, so the first navigation finishes after the drawer opens.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/assets\/ProjectsView-[^/]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/projects');
+  const menu = page.getByRole('button', { name: 'Open menu' });
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  const drawer = page.getByRole('dialog', { name: 'Menu' });
+  await expect(drawer).toBeVisible();
+  release();
+  await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeAttached();
+  await expect(drawer).toBeVisible();
+});
+
 test('single pointer: on a phone a tap beside the drawer closes it', async ({ page }) => {
   await openOnPhone(page);
   await page.getByRole('button', { name: 'Open menu' }).click();
