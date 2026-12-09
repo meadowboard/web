@@ -22,6 +22,7 @@ import { LAYOUT_ICONS, viewLocation } from './views/saved-views.ts';
 import { isTyping, onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
 import KeyboardShortcuts from './shortcuts/KeyboardShortcuts.vue';
+import { singleKeyShortcuts } from './shortcuts/state.ts';
 import NewItemButton from './views/NewItemButton.vue';
 import SyncState from './SyncState.vue';
 import UpdatePrompt from './UpdatePrompt.vue';
@@ -49,6 +50,7 @@ const newItem = ref<{ start: () => void }>();
 function onNewItemKey(event: KeyboardEvent) {
   if (event.key.toLowerCase() !== 'c' || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.defaultPrevented || event.repeat || isTyping(event.target)) return;
+  if (!singleKeyShortcuts.value) return;
   // Not while a dialog, menu or sheet is open (they are only rendered while open).
   if (document.querySelector('dialog[open], [role="menu"], [popover]')) return;
   event.preventDefault();

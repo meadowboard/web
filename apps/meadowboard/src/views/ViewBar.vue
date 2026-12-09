@@ -43,6 +43,7 @@ import {
 } from './saved-views.ts';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 
 /**
  * The bar above a project's list or board: a Filter menu that adds a filter, one chip per active
@@ -276,6 +277,7 @@ function onTitleKeydown(event: KeyboardEvent) {
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'f' && event.key !== 'F') return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+  if (!singleKeyShortcuts.value) return;
   if (isTyping(event.target) || document.querySelector('[role="dialog"][aria-modal="true"]'))
     return;
   event.preventDefault();

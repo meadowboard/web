@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { flush, mountApp } from '../test-utils.ts';
-import { shortcutsOpen } from './state.ts';
+import { shortcutsOpen, singleKeyShortcuts } from './state.ts';
 
 function press(key: string, target: EventTarget = document.body) {
   target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -62,6 +62,25 @@ describe('keyboard shortcuts', () => {
     const field = document.createElement('input');
     document.body.append(field);
     for (const key of ['?', '/', 'g', 'i']) press(key, field);
+    await flush();
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    expect(router.currentRoute.value.name).toBe('projects');
+    wrapper.unmount();
+  });
+});
+
+describe('single-key shortcuts turned off', () => {
+  afterEach(() => {
+    singleKeyShortcuts.value = true;
+    document.body.replaceChildren();
+  });
+
+  it('leaves ?, /, G sequences and C alone, and remembers the choice on this device', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects' });
+    singleKeyShortcuts.value = false;
+    await flush();
+    expect(localStorage.getItem('meadowboard.singleKeyShortcuts')).toBe('off');
+    for (const key of ['?', '/', 'g', 'i', 'c']) press(key);
     await flush();
     expect(wrapper.find('dialog[open]').exists()).toBe(false);
     expect(router.currentRoute.value.name).toBe('projects');

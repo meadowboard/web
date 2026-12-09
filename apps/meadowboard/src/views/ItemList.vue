@@ -28,6 +28,7 @@ import FieldValue from '../fields/FieldValue.vue';
 import { workspaceValue } from '../fields/item-fields.ts';
 import { formatDay } from './releases.ts';
 import { formattingLocale } from '../i18n/locales.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 
 /**
  * Items as a list grouped by status, in workflow order: a `<section>` with a heading and a
@@ -365,11 +366,13 @@ function onKeydown(event: KeyboardEvent) {
   }
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const onTitle = target.matches('a.title');
+  const letters = singleKeyShortcuts.value;
   const links = titleLinks();
   const current = links.indexOf(target.closest('li.row')!.querySelector('a.title')!);
   let next: number | undefined;
-  if (event.key === 'j' || (onTitle && event.key === 'ArrowDown')) next = current + 1;
-  else if (event.key === 'k' || (onTitle && event.key === 'ArrowUp')) next = current - 1;
+  if ((letters && event.key === 'j') || (onTitle && event.key === 'ArrowDown')) next = current + 1;
+  else if ((letters && event.key === 'k') || (onTitle && event.key === 'ArrowUp'))
+    next = current - 1;
   else if (onTitle && event.key === 'Home') next = 0;
   else if (onTitle && event.key === 'End') next = links.length - 1;
   if (next === undefined) return;
@@ -380,7 +383,7 @@ function onKeydown(event: KeyboardEvent) {
 /** J or K with nothing focused puts focus on the first title, so the cursor is one key away. */
 function onDocumentKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.key !== 'j' && event.key !== 'k') return;
+  if ((event.key !== 'j' && event.key !== 'k') || !singleKeyShortcuts.value) return;
   const active = document.activeElement;
   if (active && active !== document.body && active !== document.documentElement) return;
   const first = titleLinks()[0];

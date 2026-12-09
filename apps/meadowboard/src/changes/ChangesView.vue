@@ -9,6 +9,7 @@ import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useRecords, useServerEvents, type Actor } from '../workspace/index.ts';
 import { ago } from './when.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 
 const { t, locale } = useI18n();
 usePageTitle(() => t('changes.heading'));
@@ -109,6 +110,7 @@ const intro = computed(() =>
 /** J and K move between change sets, from anywhere on the page but a field; Enter opens one. */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!singleKeyShortcuts.value) return;
   const key = event.key.toLowerCase();
   if (key !== 'j' && key !== 'k') return;
   const target = event.target as HTMLElement | null;

@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useRouter, type RouteLocationRaw } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { isApple, isTyping } from '../undo.ts';
-import { shortcutsOpen } from './state.ts';
+import { shortcutsOpen, singleKeyShortcuts } from './state.ts';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -87,7 +87,7 @@ function onKeydown(event: KeyboardEvent) {
     if (go && !event.shiftKey) void router.push(go.to);
     return;
   }
-  if (event.repeat || busy(event)) return;
+  if (event.repeat || !singleKeyShortcuts.value || busy(event)) return;
   if (event.key === '?') {
     event.preventDefault();
     shortcutsOpen.value = true;
