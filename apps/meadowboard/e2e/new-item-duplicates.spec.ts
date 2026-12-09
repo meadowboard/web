@@ -125,8 +125,9 @@ for (const theme of THEMES) {
 test('duplicate check is fully translated in the pseudo-locale', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/projects/WEB?locale=en-XA');
-  // Names are accented here, so find the controls by their classes.
-  await page.locator('.mb-button--highlight').first().click();
+  // Names are accented here, so find the controls by their classes. On a phone, New item is in
+  // the bottom bar.
+  await page.locator('.mb-button--highlight:visible, .bottom-new:visible').first().click();
   await page.locator('dialog[open] input').first().fill('Safari sign-in broken');
   const region = page.locator('dialog[open] .duplicates');
   await region.locator('button').click();
