@@ -1061,6 +1061,13 @@ useRouter().afterEach(async (to, from) => {
   --mb-bottom-bar-height: 3.5rem;
 }
 
+/* Toasts rise above the phone bar instead of covering it. */
+@media (width < 40rem) {
+  .app-shell {
+    --mb-toast-offset: var(--mb-bottom-bar-height);
+  }
+}
+
 .bottom-bar {
   position: fixed;
   inset-block-end: 0;

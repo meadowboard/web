@@ -562,3 +562,19 @@ test('keyboard only: show due dates and estimates in the list, and save them as 
     .click();
   await expect(itemRow(page, 'Set up the contact form')).toContainText('Estimate 5');
 });
+
+test('on a phone a toast sits above the bottom bar, not over it', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const bulk = page.getByRole('group', { name: 'Change several items' });
+  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await bulk.getByRole('combobox', { name: 'Priority' }).selectOption({ label: 'Low' });
+  await bulk.getByRole('button', { name: 'Set priority' }).click();
+  const toast = page.getByRole('region', { name: 'Notifications' }).getByText(/^Set 1 item/);
+  await expect(toast).toBeVisible();
+  const box = (await toast.boundingBox())!;
+  const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+});
