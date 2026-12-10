@@ -35,7 +35,25 @@ async function press(key: string) {
   await tick();
 }
 
-afterEach(() => wrapper?.unmount());
+/** Stands in for the browser's CloseWatcher: `requestClose` is what back on Android does. */
+class FakeCloseWatcher {
+  static last: FakeCloseWatcher | undefined;
+  onclose: (() => void) | null = null;
+  constructor() {
+    FakeCloseWatcher.last = this;
+  }
+  destroy() {
+    this.onclose = null;
+  }
+  requestClose() {
+    this.onclose?.();
+  }
+}
+
+afterEach(() => {
+  wrapper?.unmount();
+  vi.unstubAllGlobals();
+});
 
 describe('MbMenuButton', () => {
   it('describes the closed menu on the trigger', () => {
@@ -220,6 +238,16 @@ describe('MbMenuButton', () => {
     await tick();
     expect(wrapper.get('[role="menu"]').classes()).toContain('mb-menu-button__menu--above');
     vi.restoreAllMocks();
+  });
+
+  it('closes on back (a close request) and returns focus to the trigger', async () => {
+    vi.stubGlobal('CloseWatcher', FakeCloseWatcher);
+    mountMenu();
+    await openWith('ArrowDown');
+    FakeCloseWatcher.last!.requestClose();
+    await tick();
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(trigger().element);
   });
 
   it('Escape does not reach a surrounding dialog', async () => {

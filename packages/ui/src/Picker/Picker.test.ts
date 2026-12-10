@@ -46,6 +46,21 @@ const activeLabel = () => {
 const value = () => (wrapper.props() as Record<string, unknown>).modelValue;
 const optionLabels = () => wrapper.findAll('.mb-picker__label').map((o) => o.text());
 
+/** Stands in for the browser's CloseWatcher: `requestClose` is what back on Android does. */
+class FakeCloseWatcher {
+  static last: FakeCloseWatcher | undefined;
+  onclose: (() => void) | null = null;
+  constructor() {
+    FakeCloseWatcher.last = this;
+  }
+  destroy() {
+    this.onclose = null;
+  }
+  requestClose() {
+    this.onclose?.();
+  }
+}
+
 async function open() {
   await trigger().trigger('click');
   await tick();
@@ -179,6 +194,17 @@ describe('MbPicker', () => {
     await wrapper.get('.mb-picker__clear').trigger('click');
     expect(value()).toEqual([]);
     expect(document.activeElement).toBe(input().element);
+  });
+
+  it('closes on back (a close request) and returns focus to the trigger', async () => {
+    vi.stubGlobal('CloseWatcher', FakeCloseWatcher);
+    mountPicker();
+    await open();
+    FakeCloseWatcher.last!.requestClose();
+    await tick();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(trigger().element);
+    vi.unstubAllGlobals();
   });
 
   it('Escape closes, returns focus, and does not reach a surrounding dialog', async () => {
