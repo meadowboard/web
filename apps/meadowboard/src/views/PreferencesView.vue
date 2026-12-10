@@ -3,6 +3,7 @@ import { announce, MbButton, MbSwitch } from '@meadowboard/ui';
 import { computed, ref, useId, watch } from 'vue';
 import { useAccount } from '../connection/account.ts';
 import { negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
+import { useInstall } from '../install.ts';
 import { usePageTitle } from '../page-title.ts';
 import NotificationSettings from './NotificationSettings.vue';
 import SecuritySettings from './SecuritySettings.vue';
@@ -55,6 +56,11 @@ async function signOut() {
   signOutError.value = true;
   announce(t('preferences.account.signOutFailed'), { politeness: 'assertive' });
 }
+
+const { offer: installOffer, installed, install } = useInstall();
+watch(installed, (value) => {
+  if (value) announce(t('preferences.device.installed'));
+});
 
 const browserLocale = computed(() => negotiateLocale(navigator.languages));
 
@@ -190,6 +196,17 @@ watch(i18n.locale, (locale) => {
     }}</MbButton>
   </section>
 
+  <section v-if="installOffer || installed" :aria-labelledby="`${id}-device`" class="device">
+    <h2 :id="`${id}-device`">{{ t('preferences.device') }}</h2>
+    <p v-if="installed" class="hint">{{ t('preferences.device.installed') }}</p>
+    <template v-else>
+      <p class="hint">{{ t('preferences.device.installHint') }}</p>
+      <MbButton variant="secondary" @click="install">{{
+        t('preferences.device.install')
+      }}</MbButton>
+    </template>
+  </section>
+
   <section v-if="account" :aria-labelledby="`${id}-account`">
     <h2 :id="`${id}-account`">{{ t('preferences.account') }}</h2>
     <div class="setting">
@@ -239,7 +256,8 @@ section + section {
   margin-block-start: var(--mb-space-8);
 }
 
-.keyboard {
+.keyboard,
+.device {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
