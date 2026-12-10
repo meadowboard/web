@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
-import { computed, ref, useId, watch } from 'vue';
+import { computed, ref, shallowRef, useId, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { findSimilarItems, type SimilarItem } from '../connection/similar.ts';
@@ -39,9 +39,21 @@ const openProjects = computed(() =>
     .toSorted((a, b) => a.name.localeCompare(b.name, i18n.locale.value)),
 );
 const chosenProjectId = ref('');
-const projectId = computed(() => props.project?.id ?? chosenProjectId.value);
+/**
+ * The project given when the dialog opened. It stays fixed while the dialog is open, so a page
+ * that finishes loading meanwhile (and so gives a project) doesn't take the Project field away
+ * from under the person, or the focus with it.
+ */
+const fixedProject = shallowRef(props.project);
+watch(
+  () => props.project,
+  (value) => {
+    if (!open.value) fixedProject.value = value;
+  },
+);
+const projectId = computed(() => fixedProject.value?.id ?? chosenProjectId.value);
 const project = computed(
-  () => props.project ?? projects.value.find((p) => p.id === chosenProjectId.value),
+  () => fixedProject.value ?? projects.value.find((p) => p.id === chosenProjectId.value),
 );
 
 const cycles = useProjectCycles(() => projectId.value);
@@ -112,6 +124,7 @@ const formId = useId();
 
 /** Starts with the project on screen, else the first one. */
 function startProject() {
+  fixedProject.value = props.project;
   if (props.project) return;
   const key = route.params.projectKey;
   const onScreen = openProjects.value.find((p) => p.key === key);
@@ -204,7 +217,7 @@ defineExpose({ start });
     :title="
       parent
         ? t('newItem.subItemTitle', { title: parent.title })
-        : project && props.project
+        : project && fixedProject
           ? t('newItem.title', { project: project.name })
           : t('newItem.titleAnyProject')
     "
@@ -212,7 +225,7 @@ defineExpose({ start });
   >
     <!-- Rendered only while open, so a closed dialog adds no fields to the page. -->
     <form v-if="open" :id="formId" ref="form" class="fields" novalidate @submit.prevent="submit">
-      <div v-if="!props.project" class="field">
+      <div v-if="!fixedProject" class="field">
         <label :for="`${formId}-project`">{{ t('item.field.project') }}</label>
         <select
           :id="`${formId}-project`"
@@ -231,6 +244,7 @@ defineExpose({ start });
         v-model="title"
         :label="t('newItem.field.title')"
         :error="error"
+        autofocus
         required
         autocomplete="off"
         autocapitalize="sentences"
