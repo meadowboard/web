@@ -182,3 +182,48 @@ test('every string on the preferences page is translated in the pseudo-locale', 
   });
   expect(untranslated).toEqual([]);
 });
+
+/** Offers installing the app, as browsers that support it do, and records what happens. */
+async function offerInstall(page: Page, outcome: 'accepted' | 'dismissed') {
+  await page.evaluate((choice) => {
+    const event = new Event('beforeinstallprompt', { cancelable: true }) as Event & {
+      prompt: () => Promise<void>;
+      userChoice: Promise<{ outcome: string }>;
+    };
+    (window as unknown as { prompted: number }).prompted = 0;
+    event.prompt = async () => {
+      (window as unknown as { prompted: number }).prompted++;
+      if (choice === 'accepted') setTimeout(() => window.dispatchEvent(new Event('appinstalled')));
+    };
+    event.userChoice = Promise.resolve({ outcome: choice });
+    window.dispatchEvent(event);
+  }, outcome);
+}
+
+test('keyboard only: install the app from This device', async ({ page }) => {
+  await openPreferences(page);
+  const device = page.getByRole('region', { name: 'This device' });
+  await expect(device).toHaveCount(0);
+  await offerInstall(page, 'accepted');
+  const install = device.getByRole('button', { name: 'Install app' });
+  await expect(install).toBeVisible();
+  await expectNoAxeViolations(page);
+  await install.focus();
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { prompted: number }).prompted))
+    .toBe(1);
+  await expect(device.getByText('Meadowboard is installed on this device.')).toBeVisible();
+  await expect(install).toHaveCount(0);
+});
+
+test('declining the install keeps the offer for later', async ({ page }) => {
+  await openPreferences(page);
+  await offerInstall(page, 'dismissed');
+  const install = page.getByRole('button', { name: 'Install app' });
+  await install.click();
+  // Browsers offer the prompt only once per event; the button waits for the next offer.
+  await expect(install).toHaveCount(0);
+  await offerInstall(page, 'dismissed');
+  await expect(install).toBeVisible();
+});

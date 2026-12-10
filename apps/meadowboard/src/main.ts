@@ -9,6 +9,7 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import { createI18n, loadMessages, negotiateLocale } from './i18n/index.ts';
 import { preferredLocale, usePreferences } from './preferences.ts';
+import { listenForInstallOffer } from './install.ts';
 import { registerServiceWorker } from './pwa.ts';
 import { createAppRouter } from './router.ts';
 import { provideAccount, purgeSignedOutData, signOut } from './connection/account.ts';
@@ -24,6 +25,9 @@ import {
 } from './connection/server.ts';
 import { openDemoEngine, openLocalEngine } from './workspace/local.ts';
 import { createWorkspace } from './workspace/index.ts';
+
+// The browser offers installing the app soon after load; keep the offer for Preferences.
+listenForInstallOffer();
 
 // Theme and density apply before the first paint, so the page doesn't flash.
 const preferences = usePreferences();
