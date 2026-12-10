@@ -306,3 +306,26 @@ for (const width of [320, 360, 390, 430]) {
     expect(goTo.x + goTo.width).toBeLessThanOrEqual(width);
   });
 }
+
+test('on a phone the bottom bar never hides the focused control', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone layout');
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB/items/i2');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const covered: string[] = [];
+  for (let step = 0; step < 60; step++) {
+    await page.keyboard.press('Tab');
+    const hidden = await page.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null;
+      const bar = document.querySelector('.bottom-bar');
+      if (!active || !bar || bar.contains(active)) return undefined;
+      const box = active.getBoundingClientRect();
+      if (box.height === 0) return undefined;
+      const barTop = bar.getBoundingClientRect().top;
+      return box.top >= barTop - 1 ? active.outerHTML.slice(0, 80) : undefined;
+    });
+    if (hidden) covered.push(hidden);
+  }
+  expect(covered).toEqual([]);
+});

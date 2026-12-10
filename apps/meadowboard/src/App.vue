@@ -1057,10 +1057,6 @@ useRouter().afterEach(async (to, from) => {
   }
 }
 
-.app-shell {
-  --mb-bottom-bar-height: 3.5rem;
-}
-
 /* Toasts rise above the phone bar instead of covering it. */
 @media (width < 40rem) {
   .app-shell {
