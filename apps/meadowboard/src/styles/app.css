@@ -10,11 +10,18 @@
 }
 
 /* On a phone that bar covers the end of the viewport, so a control scrolled into view when it
-   takes focus stops above it instead of under it (WCAG 2.4.11). */
+   takes focus stops above it instead of under it (WCAG 2.4.11).
+   A bar docked above it, such as a change set's decision bar, adds its height as
+   --mb-docked-end (see docked-end.ts), on every screen size. */
+html {
+  scroll-padding-block-end: calc(var(--mb-docked-end, 0px) + var(--mb-space-2));
+}
+
 @media (width < 40rem) {
   html:has(.bottom-bar) {
     scroll-padding-block-end: calc(
-      var(--mb-bottom-bar-height) + env(safe-area-inset-bottom) + var(--mb-space-2)
+      var(--mb-bottom-bar-height) + env(safe-area-inset-bottom) + var(--mb-docked-end, 0px) +
+        var(--mb-space-2)
     );
   }
 }
