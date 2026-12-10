@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import MbButton from '../Button/Button.vue';
+import { useSheetDrag } from '../sheet-drag.ts';
 
 defineProps<{
   /** Visible heading; also the dialog's accessible name. */
@@ -110,6 +111,14 @@ function onKeydown(event: KeyboardEvent) {
 function requestClose() {
   open.value = false;
 }
+
+// Below 40rem the dialog is a sheet that can be pulled down by its grab bar or header.
+useSheetDrag(dialog, {
+  isSheet: () => globalThis.matchMedia?.('(width < 40rem)').matches ?? false,
+  isHandle: (event) =>
+    (event.target as Element | null)?.closest('.mb-dialog__grab, .mb-dialog__header') !== null,
+  dismiss: requestClose,
+});
 </script>
 
 <template>
@@ -224,6 +233,8 @@ function requestClose() {
 @media (width < 40rem) {
   .mb-dialog {
     inline-size: 100%;
+    /* A sheet let go of after a short pull springs back. */
+    transition: translate var(--mb-duration-fast) var(--mb-ease-standard);
     max-inline-size: none;
     max-block-size: calc(100dvh - 2.5rem - env(safe-area-inset-top));
     margin-block: auto 0;
@@ -240,14 +251,28 @@ function requestClose() {
     overscroll-behavior: contain;
   }
 
+  /* Pulling the grab bar or the header down closes the sheet; the grab bar's hit area is
+     taller than the bar. */
   .mb-dialog__grab {
+    display: block;
+    flex: none;
+    padding-block: var(--mb-space-2);
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .mb-dialog__grab::before {
     display: block;
     inline-size: 2.25rem;
     block-size: 0.25rem;
-    margin-block: var(--mb-space-2) var(--mb-space-2);
     margin-inline: auto;
     border-radius: var(--mb-radius-pill);
     background-color: var(--mb-color-status-track);
+    content: '';
+  }
+
+  .mb-dialog__header {
+    touch-action: none;
   }
 
   /* Only the body scrolls, so the header and the actions stay in view and nothing slides
@@ -276,7 +301,7 @@ function requestClose() {
     border-color: CanvasText;
   }
 
-  .mb-dialog__grab {
+  .mb-dialog__grab::before {
     background-color: CanvasText;
   }
 }

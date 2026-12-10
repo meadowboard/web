@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations, openPlayground, THEMES } from './fixtures.ts';
+import { expectNoAxeViolations, openPlayground, THEMES, pullDown } from './fixtures.ts';
 
 async function openDialog(page: Page) {
   await openPlayground(page);
@@ -75,6 +75,20 @@ test('below 40rem it is a bottom sheet with its actions in view', async ({ page 
   await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport();
   // The grab bar is decorative.
   await expect(dialog.locator('.mb-dialog__grab')).toHaveAttribute('aria-hidden', 'true');
+});
+
+test('below 40rem pulling the sheet down closes it; a short pull springs back', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const { trigger, dialog } = await openDialog(page);
+  const grab = dialog.locator('.mb-dialog__grab');
+  await pullDown(page, grab, 30);
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => dialog.evaluate((el) => el.style.translate)).toBe('');
+  await pullDown(page, dialog.getByRole('heading', { name: 'Rename project' }), 300);
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 for (const theme of THEMES) {

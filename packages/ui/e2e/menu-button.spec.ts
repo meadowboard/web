@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DENSITIES, expectNoAxeViolations, openPlayground, THEMES } from './fixtures.ts';
+import { DENSITIES, expectNoAxeViolations, openPlayground, THEMES, pullDown } from './fixtures.ts';
 
 test('keyboard only: open, move, typeahead and activate', async ({ page }) => {
   await openPlayground(page);
@@ -141,6 +141,21 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page, '#menu-button');
   });
 }
+
+test('below 40rem pulling the sheet down by its grab bar closes it', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openPlayground(page);
+  const trigger = page.getByRole('button', { name: 'Actions' });
+  await trigger.click();
+  const menu = page.getByRole('menu', { name: 'Actions' });
+  await expect(menu).toBeVisible();
+  const grab = menu.locator('.mb-menu-button__grab');
+  await pullDown(page, grab, 20);
+  await expect(menu).toBeVisible();
+  await pullDown(page, grab, 250);
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
 
 test('below 40rem it opens as a bottom sheet that the backdrop closes', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import MbIcon from '../Icon/Icon.vue';
 import { useCloseRequest } from '../close-request.ts';
+import { useSheetDrag } from '../sheet-drag.ts';
 import type { IconName } from '../Icon/icons.ts';
 import MbKbd from '../Kbd/Kbd.vue';
 
@@ -148,6 +149,13 @@ function hide(returnFocus: boolean) {
 // Back on Android (and Escape) closes the open list, as it would a dialog.
 useCloseRequest(open, () => hide(true));
 
+// A sheet can be pulled down by its grab bar to close it.
+useSheetDrag(menu, {
+  isSheet: () => sheet.value,
+  isHandle: (event) => (event.target as Element | null)?.closest('.mb-menu-button__grab') !== null,
+  dismiss: () => hide(true),
+});
+
 function onTriggerClick() {
   if (open.value) hide(true);
   else show('first');
@@ -271,6 +279,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       :aria-labelledby="triggerId"
       @keydown="onMenuKeydown"
     >
+      <li v-if="sheet" role="none" aria-hidden="true" class="mb-menu-button__grab"></li>
       <template v-for="(section, number) in sections" :key="number">
         <li v-if="number > 0" role="separator" class="mb-menu-button__separator"></li>
         <li
@@ -445,6 +454,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
  */
 .mb-menu-button__menu--sheet {
   position: fixed;
+  /* A sheet let go of after a short pull springs back. */
+  transition: translate var(--mb-duration-fast) var(--mb-ease-standard);
   inset: auto 0 0;
   inline-size: 100%;
   max-inline-size: none;
@@ -460,16 +471,23 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   color: var(--mb-color-text);
 }
 
-/* The grab bar is drawn, not read. */
-.mb-menu-button__menu--sheet::before {
+/* The grab bar is drawn, not read; pulling it down closes the sheet. Its hit area is taller
+   than the bar. */
+.mb-menu-button__grab {
+  display: block;
+  padding-block: var(--mb-space-2);
+  touch-action: none;
+  cursor: grab;
+}
+
+.mb-menu-button__grab::before {
   display: block;
   inline-size: 2.25rem;
   block-size: 0.25rem;
-  margin-block: var(--mb-space-2) var(--mb-space-2);
   margin-inline: auto;
   border-radius: var(--mb-radius-pill);
   background-color: var(--mb-color-status-track);
-  content: '' / '';
+  content: '';
 }
 
 .mb-menu-button__menu--sheet::backdrop {
@@ -589,7 +607,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
     border-color: CanvasText;
   }
 
-  .mb-menu-button__menu--sheet::before {
+  .mb-menu-button__grab::before {
     background-color: CanvasText;
   }
 

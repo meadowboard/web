@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import MbIcon from '../Icon/Icon.vue';
 import { useCloseRequest } from '../close-request.ts';
+import { useSheetDrag } from '../sheet-drag.ts';
 
 export interface PickerOption {
   id: string;
@@ -194,6 +195,13 @@ function hide(returnFocus: boolean) {
 // Back on Android (and Escape) closes the open list, as it would a dialog.
 useCloseRequest(open, () => hide(true));
 
+// A sheet can be pulled down by its grab bar to close it.
+useSheetDrag(popup, {
+  isSheet: () => sheet.value,
+  isHandle: (event) => (event.target as Element | null)?.closest('.mb-picker__grab') !== null,
+  dismiss: () => hide(true),
+});
+
 function choose(index: number) {
   const option = rows.value[index];
   if (!option) return;
@@ -326,6 +334,7 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
       ]"
       @keydown="onPopupKeydown"
     >
+      <div v-if="sheet" aria-hidden="true" class="mb-picker__grab"></div>
       <label :for="inputId" class="mb-visually-hidden">{{ label }}</label>
       <input
         :id="inputId"
@@ -510,6 +519,8 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
  */
 .mb-picker__popup--sheet {
   position: fixed;
+  /* A sheet let go of after a short pull springs back. */
+  transition: translate var(--mb-duration-fast) var(--mb-ease-standard);
   inset: auto 0 0;
   inline-size: 100%;
   max-inline-size: none;
@@ -524,17 +535,23 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
   color: var(--mb-color-text);
 }
 
-/* The grab bar is drawn, not read. */
-.mb-picker__popup--sheet::before {
-  display: block;
+/* The grab bar is drawn, not read; pulling it down closes the sheet. Its hit area is taller
+   than the bar. */
+.mb-picker__grab {
   flex: none;
+  padding-block: var(--mb-space-2);
+  touch-action: none;
+  cursor: grab;
+}
+
+.mb-picker__grab::before {
+  display: block;
   inline-size: 2.25rem;
   block-size: 0.25rem;
-  margin-block: var(--mb-space-2);
   margin-inline: auto;
   border-radius: var(--mb-radius-pill);
   background-color: var(--mb-color-status-track);
-  content: '' / '';
+  content: '';
 }
 
 .mb-picker__popup--sheet::backdrop {
@@ -734,7 +751,7 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
     border-color: CanvasText;
   }
 
-  .mb-picker__popup--sheet::before {
+  .mb-picker__grab::before {
     background-color: CanvasText;
   }
 
