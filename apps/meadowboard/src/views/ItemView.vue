@@ -443,13 +443,6 @@ function noteEditing(event: FocusEvent) {
             <MbButton type="submit">{{ t('item.save') }}</MbButton>
           </div>
         </form>
-        <ItemLinks :item="item" :read-only="archived" />
-        <ItemSimilar v-if="account" :item-id="item.id" :read-only="archived" />
-        <ItemHierarchy :item="item" :project="project" :read-only="archived" />
-        <ItemAttachments :item-id="item.id" :read-only="archived" />
-        <ItemComments :item-id="item.id" :read-only="archived" />
-        <ItemActivity v-if="account" :item="item" />
-        <ItemAppPanels v-if="account" :item="item" :actor-id="account.account.actorId" />
       </div>
 
       <section class="properties" :aria-labelledby="`${id}-properties`">
@@ -673,6 +666,16 @@ function noteEditing(event: FocusEvent) {
           }}</MbButton>
         </div>
       </section>
+
+      <div class="more">
+        <ItemLinks :item="item" :read-only="archived" />
+        <ItemSimilar v-if="account" :item-id="item.id" :read-only="archived" />
+        <ItemHierarchy :item="item" :project="project" :read-only="archived" />
+        <ItemAttachments :item-id="item.id" :read-only="archived" />
+        <ItemComments :item-id="item.id" :read-only="archived" />
+        <ItemActivity v-if="account" :item="item" />
+        <ItemAppPanels v-if="account" :item="item" :actor-id="account.account.actorId" />
+      </div>
     </div>
     <MbDialog
       v-model:open="confirmingDelete"
@@ -742,9 +745,27 @@ h1 {
   align-items: start;
 }
 
+/* The properties follow the title and description, so on a narrow screen they come before
+   links, comments and the rest; on a wide one they stand in a column beside both. */
 @media (min-width: 48rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr) 16rem;
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'main properties'
+      'more properties';
+  }
+
+  .main-column {
+    grid-area: main;
+  }
+
+  .more {
+    grid-area: more;
+  }
+
+  .properties {
+    grid-area: properties;
   }
 }
 
@@ -772,7 +793,8 @@ h1 {
   border-block-start: 1px solid var(--mb-color-border);
 }
 
-.main-column {
+.main-column,
+.more {
   display: flex;
   flex-direction: column;
   gap: var(--mb-space-6);

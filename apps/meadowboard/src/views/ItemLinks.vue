@@ -294,4 +294,17 @@ async function remove(row: Row) {
 .target-field {
   flex: 1 1 12rem;
 }
+
+/* On a phone the relation takes a row of its own; the item and the button share the next, as
+   with the parent item. */
+@media (width < 40rem) {
+  .add > .field {
+    flex: 1 1 100%;
+  }
+
+  .target-field {
+    flex-basis: 0;
+    min-inline-size: 0;
+  }
+}
 </style>
