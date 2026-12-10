@@ -556,3 +556,40 @@ test('keyboard only: make an item confidential and put it under embargo', async 
   await expect(page.getByLabel('Embargo until')).toHaveValue('2099-03-01T09:30');
   await expect(page.getByRole('checkbox', { name: 'Confidential' })).not.toBeChecked();
 });
+
+test('on a phone the properties follow the description and the pager fits', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone layout');
+  await openItem(page);
+  const properties = page.getByRole('region', { name: 'Properties' });
+  const links = page.getByRole('heading', { level: 2, name: 'Links' });
+  const save = page.getByRole('button', { name: 'Save changes' });
+  const [saveBox, propertiesBox, linksBox] = await Promise.all([
+    save.boundingBox(),
+    properties.boundingBox(),
+    links.boundingBox(),
+  ]);
+  expect(propertiesBox!.y).toBeGreaterThan(saveBox!.y);
+  expect(linksBox!.y).toBeGreaterThan(propertiesBox!.y + propertiesBox!.height);
+  // Keyboard order matches: Status comes before the link form.
+  const order = await page.evaluate(() => {
+    const status = document.querySelector('select[id$="-status"]')!;
+    const relation = [...document.querySelectorAll('label')].find(
+      (label) => label.textContent?.trim() === 'Relation',
+    )!;
+    return status.compareDocumentPosition(relation) & Node.DOCUMENT_POSITION_FOLLOWING;
+  });
+  expect(order).toBeTruthy();
+
+  const pager = page.getByRole('navigation', { name: 'Previous and next item' });
+  const box = await pager.boundingBox();
+  const width = page.viewportSize()!.width;
+  expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+  const [previous, next] = await Promise.all([
+    pager.getByRole('link', { name: /Previous/ }).boundingBox(),
+    pager.getByRole('link', { name: /Next/ }).boundingBox(),
+  ]);
+  // Side by side in one row.
+  expect(Math.abs(previous!.y - next!.y)).toBeLessThan(2);
+});

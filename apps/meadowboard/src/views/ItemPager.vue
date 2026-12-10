@@ -94,6 +94,30 @@ const to = (item: Item) => ({
   white-space: nowrap;
 }
 
+/* On a phone the pager takes its own row: previous at the start, next at the end, each in half
+   the width with its title cut short. */
+@media (width < 40rem) {
+  .pager {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    inline-size: 100%;
+    margin-inline-start: 0;
+  }
+
+  .link {
+    max-inline-size: none;
+    min-inline-size: 0;
+  }
+
+  .next {
+    grid-column: 2;
+  }
+
+  .target {
+    min-inline-size: 0;
+  }
+}
+
 .link:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
