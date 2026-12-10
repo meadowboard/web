@@ -172,3 +172,28 @@ test('keyboard only: add labels while creating an item', async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(itemRow(page, 'Tidy the footer')).toContainText(name);
 });
+
+test('keyboard only: New item opened while the project page is still loading keeps its fields and focus', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  // Hold back the app's code, so the project page arrives after the dialog has opened.
+  await page.route(/\/assets\/.*\.js$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.continue();
+  });
+  await page.goto('/projects/WEB');
+  await page.getByRole('button', { name: 'New item' }).first().click();
+  const dialog = page.getByRole('dialog', { name: /^New item/ });
+  const title = dialog.getByRole('textbox', { name: 'Title' });
+  await expect(title).toBeFocused();
+  const fields = await dialog.getByRole('combobox').count();
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeAttached();
+  // The page arriving changes nothing in the open dialog.
+  await expect(dialog.getByRole('combobox')).toHaveCount(fields);
+  await expect(title).toBeFocused();
+  await page.keyboard.type('Loaded late');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+});
