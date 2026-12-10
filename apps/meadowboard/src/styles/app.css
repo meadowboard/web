@@ -4,6 +4,21 @@
  * views share. Logical properties only.
  */
 
+/* The height of the bar of main destinations at the bottom of a phone screen. */
+:root {
+  --mb-bottom-bar-height: 3.5rem;
+}
+
+/* On a phone that bar covers the end of the viewport, so a control scrolled into view when it
+   takes focus stops above it instead of under it (WCAG 2.4.11). */
+@media (width < 40rem) {
+  html:has(.bottom-bar) {
+    scroll-padding-block-end: calc(
+      var(--mb-bottom-bar-height) + env(safe-area-inset-bottom) + var(--mb-space-2)
+    );
+  }
+}
+
 select {
   box-sizing: border-box;
   min-block-size: var(--mb-control-md);
