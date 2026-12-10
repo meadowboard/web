@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import MbIcon from '../Icon/Icon.vue';
+import { useCloseRequest } from '../close-request.ts';
 import type { IconName } from '../Icon/icons.ts';
 import MbKbd from '../Kbd/Kbd.vue';
 
@@ -143,6 +144,9 @@ function hide(returnFocus: boolean) {
   active.value = -1;
   if (returnFocus) trigger.value?.focus();
 }
+
+// Back on Android (and Escape) closes the open list, as it would a dialog.
+useCloseRequest(open, () => hide(true));
 
 function onTriggerClick() {
   if (open.value) hide(true);
