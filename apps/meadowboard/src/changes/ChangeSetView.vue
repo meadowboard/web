@@ -42,6 +42,7 @@ import { describeChangeSet } from './describe.ts';
 import { stepOfEntry, stepsWithout } from './remove-step.ts';
 import { ago } from './when.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
+import { useDockedEnd } from '../docked-end.ts';
 
 const props = defineProps<{ changeSetId: string }>();
 useMarkSubjectRead(() => props.changeSetId);
@@ -149,6 +150,10 @@ function onVisible() {
   if (stale.value && !previewing.value) previewWhenVisible();
 }
 document.addEventListener('visibilitychange', onVisible);
+// The decision bar is sticky at the end of the viewport; focus scrolls to stop above it.
+const decision = ref<HTMLElement>();
+useDockedEnd(decision);
+
 onBeforeUnmount(() => {
   clearTimeout(staleTimer);
   document.removeEventListener('visibilitychange', onVisible);
@@ -632,7 +637,7 @@ const byline = computed(() => {
           </MbMenuButton>
         </template>
       </MbDiffList>
-      <div v-if="stateText" class="decision">
+      <div v-if="stateText" ref="decision" class="decision">
         <p :id="`state-${set.id}`" ref="stateElement" class="state" role="status" tabindex="-1">
           {{ stateText }}
         </p>

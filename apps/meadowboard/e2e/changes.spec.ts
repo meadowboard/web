@@ -481,3 +481,32 @@ test('on a phone the decision bar stays above the bottom bar', async ({ page }) 
   const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
 });
+
+test('the decision bar never hides the focused control', async ({ page }) => {
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 600 });
+  await fakeServer(page);
+  await openChanges(page);
+  await page.getByRole('link', { name: /Set up a support desk/ }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Set up a support desk' }),
+  ).toBeVisible();
+  const covered: string[] = [];
+  for (let step = 0; step < 60; step++) {
+    await page.keyboard.press('Tab');
+    const hidden = await page.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null;
+      const bars = [...document.querySelectorAll('.decision, .bottom-bar')];
+      if (!active || bars.some((bar) => bar.contains(active))) return undefined;
+      const box = active.getBoundingClientRect();
+      if (box.height === 0) return undefined;
+      // Hidden when it lies wholly below the top of a bar that spans it.
+      const under = bars.some((bar) => {
+        const b = bar.getBoundingClientRect();
+        return box.top >= b.top - 1 && box.left >= b.left - 1 && box.right <= b.right + 1;
+      });
+      return under ? active.outerHTML.slice(0, 120) : undefined;
+    });
+    if (hidden) covered.push(hidden);
+  }
+  expect(covered).toEqual([]);
+});
