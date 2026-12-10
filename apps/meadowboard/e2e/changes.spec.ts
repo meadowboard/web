@@ -460,3 +460,24 @@ test('changes are fully translated in the pseudo-locale', async ({ page }) => {
   await expect(page.locator('.mb-diff')).toBeVisible();
   expect(await untranslated(page)).toEqual([]);
 });
+
+test('on a phone the decision bar stays above the bottom bar', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await fakeServer(page);
+  await openChanges(page);
+  await page.getByRole('link', { name: /Set up a support desk/ }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Set up a support desk' }),
+  ).toBeVisible();
+  const apply = page.getByRole('button', { name: /^Apply/ });
+  await expect(apply).toBeInViewport();
+  // The button is what a tap at its centre reaches, not the bar of destinations over it.
+  const box = (await apply.boundingBox())!;
+  const hit = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent?.trim() ?? '',
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+  expect(hit).toMatch(/^Apply/);
+  const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+});
