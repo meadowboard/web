@@ -578,3 +578,37 @@ test('on a phone a toast sits above the bottom bar, not over it', async ({ page 
   const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
 });
+
+test('moving focus back up the list never leaves it under the sticky headers', async ({ page }) => {
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  await openAllGroups(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await itemList(page).locator('a.title').last().focus();
+  const covered: string[] = [];
+  for (let step = 0; step < 40; step++) {
+    await page.keyboard.press('Shift+Tab');
+    const hidden = await page.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null;
+      if (!active || active.closest('.top-bar, .group-header')) return undefined;
+      if (!active.closest('main')) return undefined;
+      const box = active.getBoundingClientRect();
+      if (box.height === 0) return undefined;
+      // Hidden when a sticky header, drawn over the list, covers it wholly.
+      const under = [...document.querySelectorAll('.top-bar, .group-header')].some((bar) => {
+        const b = bar.getBoundingClientRect();
+        return (
+          box.bottom <= b.bottom + 1 &&
+          box.top >= b.top - 1 &&
+          box.left >= b.left - 1 &&
+          box.right <= b.right + 1
+        );
+      });
+      return under ? active.outerHTML.slice(0, 120) : undefined;
+    });
+    if (hidden) covered.push(hidden);
+  }
+  expect(covered).toEqual([]);
+});

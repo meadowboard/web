@@ -42,3 +42,16 @@ input[type='checkbox'],
 input[type='radio'] {
   accent-color: var(--mb-color-accent);
 }
+
+/* A project page's top bar sticks to the top, and a list's group headers stick below it. A
+   control scrolled into view when it takes focus, such as one reached with Shift+Tab, stops
+   below them instead of under them (WCAG 2.4.11). */
+html:has(.top-bar) {
+  scroll-padding-block-start: calc(var(--mb-top-bar-height) + var(--mb-space-2));
+}
+
+html:has(.top-bar):has(.group-header) {
+  scroll-padding-block-start: calc(
+    var(--mb-top-bar-height) + var(--mb-control-lg) + var(--mb-space-2)
+  );
+}
