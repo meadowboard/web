@@ -838,6 +838,13 @@ const byline = computed(() => {
 }
 
 @media (width < 40rem) {
+  /* The bar of destinations is fixed to the bottom of a phone screen (above the safe area);
+     dock above it. */
+  .decision {
+    inset-block-end: calc(var(--mb-bottom-bar-height, 0px) + env(safe-area-inset-bottom, 0px));
+    padding-block-end: var(--mb-space-3);
+  }
+
   .actions {
     flex: 1 1 100%;
   }
