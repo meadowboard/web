@@ -166,7 +166,8 @@ function onKeydown(event: KeyboardEvent, toast: Toast) {
 .mb-toast-region {
   position: fixed;
   z-index: 900;
-  inset-block-end: calc(1rem + env(safe-area-inset-bottom));
+  /* An app with its own fixed bar at the bottom sets --mb-toast-offset to that bar's height. */
+  inset-block-end: calc(1rem + var(--mb-toast-offset, 0px) + env(safe-area-inset-bottom));
   inset-inline: 1rem;
   display: flex;
   flex-direction: column;
