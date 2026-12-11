@@ -193,6 +193,33 @@ test('a drawer opened while the app is still loading its first page stays open',
   await expect(drawer).toBeVisible();
 });
 
+/** Drags one finger from (x, y) by dx and dy, in steps, as a touch screen would report it. */
+async function touchDrag(page: Page, x: number, y: number, dx: number, dy: number) {
+  const cdp = await page.context().newCDPSession(page);
+  const at = (step: number) => [{ x: x + (dx * step) / 8, y: y + (dy * step) / 8 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (let step = 1; step <= 8; step++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(step) });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+test('on a phone, swiping in from the inline-start edge opens the drawer', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'touch screen');
+  await openOnPhone(page);
+  const drawer = page.getByRole('dialog', { name: 'Menu' });
+  // A swipe that starts away from the edge, or runs mostly down, leaves it closed.
+  await touchDrag(page, 120, 400, 120, 10);
+  await touchDrag(page, 4, 300, 30, 160);
+  await expect(drawer).toBeHidden();
+  await touchDrag(page, 4, 400, 120, 10);
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Close menu' })).toBeFocused();
+});
+
 test('single pointer: on a phone a tap beside the drawer closes it', async ({ page }) => {
   await openOnPhone(page);
   await page.getByRole('button', { name: 'Open menu' }).click();
