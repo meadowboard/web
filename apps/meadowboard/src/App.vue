@@ -11,6 +11,7 @@ import {
 } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
+import { useEdgeSwipe } from './edge-swipe.ts';
 import { showCountOnAppIcon } from './app-badge.ts';
 import { useOpenChanges } from './changes/open-changes.ts';
 import { useAccount } from './connection/account.ts';
@@ -268,8 +269,10 @@ function onPhoneChange(event: MediaQueryListEvent) {
 onMounted(() => phoneQuery?.addEventListener?.('change', onPhoneChange));
 onUnmounted(() => phoneQuery?.removeEventListener?.('change', onPhoneChange));
 function openDrawer() {
-  drawer.value?.showModal();
+  if (!drawer.value?.open) drawer.value?.showModal();
 }
+// A swipe in from the inline-start edge opens the drawer too.
+useEdgeSwipe({ enabled: () => phone.value, open: openDrawer });
 /** Closes the drawer; focus goes back to the menu button unless a new page takes it. */
 function closeDrawer(returnFocus = true) {
   if (!drawer.value?.open) return;
