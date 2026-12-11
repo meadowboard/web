@@ -192,6 +192,41 @@ test('keyboard only: plan start and due days and an estimate', async ({ page }) 
   await expect(estimate).toHaveValue('5');
 });
 
+test('keyboard only: quick dates set today, tomorrow or next week, or clear the day', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-11T10:00:00'));
+  await openItem(page);
+  const due = page.getByLabel('Due', { exact: true });
+  const quick = page.getByRole('button', { name: 'Quick dates for Due' });
+  await quick.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Tomorrow' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Due Dec 12, 2026.');
+  await expect(due).toHaveValue('2026-12-12');
+  await expect(quick).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Next week' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(due).toHaveValue('2026-12-18');
+
+  const start = page.getByRole('button', { name: 'Quick dates for Start' });
+  await start.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Today' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Start', { exact: true })).toHaveValue('2026-12-11');
+
+  await quick.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'No date' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Due date removed.');
+  await expect(due).toHaveValue('');
+});
+
 test('keyboard only: assign an agent, then unassign', async ({ page }) => {
   await openItem(page);
   const assignee = page.getByRole('combobox', { name: 'Assignee' });

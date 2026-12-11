@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbTabs, MbTextField } from '@meadowboard/ui';
+import {
+  announce,
+  MbButton,
+  MbDialog,
+  MbIcon,
+  MbMenuButton,
+  MbTabs,
+  MbTextField,
+} from '@meadowboard/ui';
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
@@ -257,6 +265,35 @@ async function setDay(field: 'start_on' | 'due_on', input: HTMLInputElement) {
   const day = input.value === '' ? null : input.value;
   // A year before 1000 is a year still being typed.
   if (day && Number(day.slice(0, 4)) < 1000) return;
+  await saveDay(field, day);
+}
+
+/** Quick choices beside each date field, so a common day takes two taps instead of a calendar. */
+const quickDays = computed(() => [
+  { id: 'today', label: t('item.quickDay.today') },
+  { id: 'tomorrow', label: t('item.quickDay.tomorrow') },
+  { id: 'nextWeek', label: t('item.quickDay.nextWeek') },
+  { id: 'none', label: t('item.quickDay.none') },
+]);
+
+/** The local calendar day `offset` days from today, as YYYY-MM-DD. */
+function dayFromToday(offset: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function quickDay(field: 'start_on' | 'due_on', choice: string) {
+  clearTimeout(pendingDay[field]);
+  pendingDay[field] = undefined;
+  const offset = { today: 0, tomorrow: 1, nextWeek: 7 }[choice];
+  void saveDay(field, offset === undefined ? null : dayFromToday(offset));
+}
+
+async function saveDay(field: 'start_on' | 'due_on', day: string | null) {
+  const current = item.value;
+  if (!current) return;
   if ((current[field] ?? null) === day) return;
   const start = field === 'start_on' ? day : (current.start_on ?? null);
   const due = field === 'due_on' ? day : (current.due_on ?? null);
@@ -514,21 +551,38 @@ function noteEditing(event: FocusEvent) {
             <label :for="`${id}-${field}`">{{
               t(field === 'start_on' ? 'item.field.start' : 'item.field.due')
             }}</label>
-            <input
-              :id="`${id}-${field}`"
-              type="date"
-              :value="item[field] ?? ''"
-              :min="field === 'due_on' ? (item.start_on ?? undefined) : undefined"
-              :max="field === 'start_on' ? (item.due_on ?? undefined) : undefined"
-              :disabled="archived"
-              :aria-invalid="scheduleError?.field === field || undefined"
-              :aria-describedby="
-                scheduleError?.field === field ? `${id}-schedule-error` : undefined
-              "
-              @change="dayChanged(field, $event)"
-              @blur="settleDay(field, $event)"
-              @keydown.enter="settleDay(field, $event)"
-            />
+            <div class="day">
+              <input
+                :id="`${id}-${field}`"
+                type="date"
+                :value="item[field] ?? ''"
+                :min="field === 'due_on' ? (item.start_on ?? undefined) : undefined"
+                :max="field === 'start_on' ? (item.due_on ?? undefined) : undefined"
+                :disabled="archived"
+                :aria-invalid="scheduleError?.field === field || undefined"
+                :aria-describedby="
+                  scheduleError?.field === field ? `${id}-schedule-error` : undefined
+                "
+                @change="dayChanged(field, $event)"
+                @blur="settleDay(field, $event)"
+                @keydown.enter="settleDay(field, $event)"
+              />
+              <MbMenuButton
+                v-if="!archived"
+                :items="quickDays"
+                variant="quiet"
+                align="end"
+                class="quick-day"
+                @select="quickDay(field, $event)"
+              >
+                <MbIcon name="more" />
+                <span class="mb-visually-hidden">{{
+                  t('item.quickDay.label', {
+                    field: t(field === 'start_on' ? 'item.field.start' : 'item.field.due'),
+                  })
+                }}</span>
+              </MbMenuButton>
+            </div>
             <p
               v-if="scheduleError?.field === field"
               :id="`${id}-schedule-error`"
@@ -915,9 +969,24 @@ h1 {
   }
 }
 
+.day {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+}
+
+.day input {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.quick-day {
+  flex: none;
+}
+
 .dates {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--mb-space-3);
 }
 
