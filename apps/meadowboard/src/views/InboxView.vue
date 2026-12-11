@@ -144,26 +144,55 @@ async function decide(proposal: Proposal, approve: boolean) {
   (next ?? document.getElementById(`${id}-review`))?.focus();
 }
 
-async function open(notification: Notification) {
-  if (!notification.read_at) await markRead(engine, [notification.id]);
+/**
+ * One row per item: its notifications collapse into the newest one, which says how many earlier
+ * updates it stands for. Notifications without an item (change sets) keep a row each.
+ */
+interface NotificationRow {
+  key: string;
+  newest: Notification;
+  earlier: number;
+  unreadIds: string[];
+}
+const rows = computed(() => {
+  const byKey = new Map<string, NotificationRow>();
+  for (const notification of notifications.value) {
+    const key = notification.item_id ? `item:${notification.item_id}` : notification.id;
+    let row = byKey.get(key);
+    if (row) row.earlier += 1;
+    else
+      byKey.set(
+        key,
+        (row = { key: notification.id, newest: notification, earlier: 0, unreadIds: [] }),
+      );
+    if (!notification.read_at) row.unreadIds.push(notification.id);
+  }
+  return [...byKey.values()];
+});
+
+async function open(row: NotificationRow) {
+  if (row.unreadIds.length) await markRead(engine, row.unreadIds);
 }
 
 const notificationList = ref<HTMLElement>();
 const phone = globalThis.matchMedia?.('(width < 40rem)');
-const unreadId = (id: string | undefined) =>
-  notifications.value.find((notification) => notification.id === id && !notification.read_at)?.id;
-// On a phone, swiping an unread notification toward the inline end marks it read.
+const unreadRow = (key: string | undefined) =>
+  rows.value.find((row) => row.key === key && row.unreadIds.length > 0);
+// On a phone, swiping an unread row toward the inline end marks it read.
 const { revealed } = useRowSwipe(notificationList, {
   enabled: () => phone?.matches ?? false,
-  rowKey: (row) => unreadId(row.dataset.swipeRow),
-  commit: (key) => void markRead(engine, [key]),
+  rowKey: (element) => unreadRow(element.dataset.swipeRow)?.key,
+  commit: (key) => {
+    const row = unreadRow(key);
+    if (row) void markRead(engine, row.unreadIds);
+  },
 });
 
-/** Marks one notification read from its button, then moves focus to the notification. */
-async function markOne(notification: Notification) {
-  await markRead(engine, [notification.id]);
+/** Marks a row read from its button, then moves focus to the notification. */
+async function markOne(row: NotificationRow) {
+  await markRead(engine, row.unreadIds);
   await nextTick();
-  const text = document.getElementById(`${id}-n-${notification.id}`);
+  const text = document.getElementById(`${id}-n-${row.key}`);
   (text?.matches('a[href]') ? text : document.getElementById(`${id}-notifications`))?.focus();
 }
 
@@ -227,49 +256,51 @@ async function markAllRead() {
     <p v-if="notifications.length === 0" class="muted">{{ t('inbox.notifications.empty') }}</p>
     <ul v-else ref="notificationList" class="list">
       <li
-        v-for="notification in notifications"
-        :key="notification.id"
+        v-for="row in rows"
+        :key="row.key"
         class="notification"
-        :class="{ unread: !notification.read_at, revealed: revealed === notification.id }"
-        :data-swipe-row="notification.id"
+        :class="{ unread: row.unreadIds.length > 0, revealed: revealed === row.key }"
+        :data-swipe-row="row.key"
       >
         <button
-          v-if="!notification.read_at"
+          v-if="row.unreadIds.length > 0"
           type="button"
           class="swipe-action"
           data-swipe-action
-          :aria-describedby="`${id}-n-${notification.id}`"
+          :aria-describedby="`${id}-n-${row.key}`"
         >
           <MbIcon name="check" />{{ t('inbox.markRead') }}
         </button>
         <div class="row" data-swipe-body>
-          <span v-if="!notification.read_at" class="dot" aria-hidden="true"></span>
-          <span v-if="!notification.read_at" class="mb-visually-hidden">{{
+          <span v-if="row.unreadIds.length > 0" class="dot" aria-hidden="true"></span>
+          <span v-if="row.unreadIds.length > 0" class="mb-visually-hidden">{{
             t('inbox.unread')
           }}</span>
-          <RouterLink
-            v-if="notificationLink(notification)"
-            :id="`${id}-n-${notification.id}`"
-            :to="notificationLink(notification)!"
-            class="text"
-            draggable="false"
-            @click="open(notification)"
-            >{{ notificationText(notification) }}</RouterLink
-          >
-          <span v-else :id="`${id}-n-${notification.id}`" class="text">{{
-            notificationText(notification)
-          }}</span>
-          <time :datetime="notification.created_at" class="when">{{
-            ago(notification.created_at)
+          <span class="body">
+            <component
+              :is="notificationLink(row.newest) ? RouterLink : 'span'"
+              :id="`${id}-n-${row.key}`"
+              :to="notificationLink(row.newest)"
+              class="text"
+              :draggable="notificationLink(row.newest) ? 'false' : undefined"
+              @click="notificationLink(row.newest) && open(row)"
+              >{{ notificationText(row.newest) }}</component
+            >
+            <span v-if="row.earlier > 0" class="earlier">{{
+              t('inbox.earlierUpdates', { count: row.earlier })
+            }}</span>
+          </span>
+          <time :datetime="row.newest.created_at" class="when">{{
+            ago(row.newest.created_at)
           }}</time>
           <MbIconButton
-            v-if="!notification.read_at"
+            v-if="row.unreadIds.length > 0"
             icon="check"
             size="sm"
             class="mark"
             :label="t('inbox.markRead')"
-            :aria-describedby="`${id}-n-${notification.id}`"
-            @click="markOne(notification)"
+            :aria-describedby="`${id}-n-${row.key}`"
+            @click="markOne(row)"
           />
         </div>
       </li>
@@ -381,9 +412,16 @@ h2 {
   transition: none;
 }
 
-.notification .text {
+.body {
   flex: 1;
   overflow-wrap: anywhere;
+}
+
+/* "2 earlier updates" under the newest notification of an item. */
+.earlier {
+  display: block;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
 }
 
 .mark {

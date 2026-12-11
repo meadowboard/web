@@ -37,6 +37,7 @@ const SNAPSHOT = {
   preferences: {},
   items: [
     { id: 'i1', project_id: 'p1', number: 1, title: 'Fix login', status_id: 's1', version: 1 },
+    { id: 'i2', project_id: 'p1', number: 2, title: 'Dark mode', status_id: 's1', version: 1 },
   ],
   item_links: [],
   comments: [],
@@ -97,10 +98,10 @@ const NOTIFICATIONS = [
     event: {
       type: 'comment.added',
       actor: { id: 'bot', kind: 'agent' },
-      subject: { kind: 'item', id: 'i1' },
+      subject: { kind: 'item', id: 'i2' },
       occurred_at: ago(60),
     },
-    item_id: 'i1',
+    item_id: 'i2',
     created_at: ago(60),
     read_at: ago(30),
   },

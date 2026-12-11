@@ -173,15 +173,40 @@ describe('InboxView', () => {
   it('writes each notification from its reason, marks unread ones, and links the item', async () => {
     const { wrapper } = await open();
     const rows = wrapper.findAll('.notification');
+    // The two notifications about Fix login collapse into the newer one.
     expect(rows.map((r) => r.get('.text').text())).toEqual([
       'Zoe commented on Fix login',
       "Your agent's proposal for an item was rejected",
-      'Zoe assigned Fix login to you',
     ]);
-    expect(rows.map((r) => r.classes('unread'))).toEqual([true, true, false]);
+    expect(rows[0]!.get('.earlier').text()).toBe('1 earlier update');
+    expect(rows[1]!.find('.earlier').exists()).toBe(false);
+    expect(rows.map((r) => r.classes('unread'))).toEqual([true, true]);
     expect(rows[0]!.text()).toContain('Unread');
     expect(rows[1]!.find('a').exists()).toBe(false);
     expect(rows[0]!.get('time').text()).toBe('2 minutes ago');
+    wrapper.unmount();
+  });
+
+  it('marks every unread notification about an item read from its row', async () => {
+    // Ids of their own: a notification is only ever marked read once per page load.
+    const records = RECORDS.map((r) =>
+      r.record.id === 'n1' || r.record.id === 'n3'
+        ? { ...r, record: { ...r.record, id: `g${r.record.id}`, read_at: null } }
+        : r,
+    );
+    const { wrapper, engine } = await mountApp({
+      path: '/inbox',
+      records: records as never[],
+      account: ACCOUNT,
+      actorId: 'me',
+    });
+    const row = wrapper.findAll('.notification')[0]!;
+    await row.get('button.mark').trigger('click');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'markNotificationsRead',
+      args: { notification_ids: ['gn1', 'gn3'] },
+    });
     wrapper.unmount();
   });
 
