@@ -103,6 +103,21 @@ test('below 40rem pulling the sheet down by its grab bar closes it', async ({ pa
   await expect(page.getByTestId('picked-status')).not.toHaveText('doing');
 });
 
+test('below 40rem a short list keeps the on-screen keyboard down until the filter is tapped', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openPlayground(page);
+  await page.getByRole('button', { name: 'Status To do' }).click();
+  const filter = page.getByRole('combobox', { name: 'Status' });
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveAttribute('inputmode', 'none');
+  await filter.click();
+  await expect(filter).not.toHaveAttribute('inputmode');
+  await page.keyboard.type('prog');
+  await expect(page.locator('#picker').getByRole('option')).toHaveCount(1);
+});
+
 test('below 40rem it opens as a bottom sheet that the backdrop closes', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await openPlayground(page);

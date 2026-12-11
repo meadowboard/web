@@ -250,3 +250,46 @@ describe('MbPicker', () => {
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
 });
+
+describe('MbPicker as a bottom sheet', () => {
+  afterEach(() => {
+    wrapper?.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  function asSheet() {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(width < 40rem)',
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+  }
+
+  it('keeps the on-screen keyboard down for a short list until the field is tapped', async () => {
+    asSheet();
+    mountPicker();
+    await trigger().trigger('click');
+    await tick();
+    expect(document.activeElement).toBe(input().element);
+    expect(input().attributes('inputmode')).toBe('none');
+    await input().trigger('pointerdown');
+    expect(input().attributes('inputmode')).toBeUndefined();
+  });
+
+  it('brings the keyboard up at once for a list longer than eight', async () => {
+    asSheet();
+    const many = Array.from({ length: 9 }, (_, i) => ({ id: `o${i}`, label: `Option ${i}` }));
+    mountPicker({ options: many, modelValue: null });
+    await trigger().trigger('click');
+    await tick();
+    expect(document.activeElement).toBe(input().element);
+    expect(input().attributes('inputmode')).toBeUndefined();
+  });
+
+  it('never holds the keyboard back for a popup beside its trigger', async () => {
+    mountPicker();
+    await trigger().trigger('click');
+    await tick();
+    expect(input().attributes('inputmode')).toBeUndefined();
+  });
+});
