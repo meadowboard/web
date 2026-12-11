@@ -22,10 +22,14 @@ export function useDockedEnd(element: Ref<HTMLElement | null | undefined>): void
     element,
     (el) => {
       stop();
-      if (!el || typeof ResizeObserver === 'undefined') return;
-      observer = new ResizeObserver(() => {
+      if (!el) return;
+      const measure = () =>
         root.style.setProperty(PROPERTY, `${el.getBoundingClientRect().height}px`);
-      });
+      // Measured at once, so focus moved before the first resize callback already stops above
+      // the bar; the observer keeps it current as the bar wraps or changes.
+      measure();
+      if (typeof ResizeObserver === 'undefined') return;
+      observer = new ResizeObserver(measure);
       observer.observe(el);
     },
     { immediate: true, flush: 'post' },

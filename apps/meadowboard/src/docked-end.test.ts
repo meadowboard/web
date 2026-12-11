@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { useDockedEnd } from './docked-end.ts';
@@ -26,5 +26,18 @@ describe('useDockedEnd', () => {
     await nextTick();
     wrapper.unmount();
     expect(root.style.getPropertyValue('--mb-docked-end')).toBe('');
+  });
+
+  it('sets the height as soon as the bar appears, before any resize is observed', async () => {
+    const root = document.documentElement;
+    root.style.removeProperty('--mb-docked-end');
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ height: 64 } as DOMRect);
+    const wrapper = mount(Bar, { props: { shown: true } });
+    await nextTick();
+    expect(root.style.getPropertyValue('--mb-docked-end')).toBe('64px');
+    wrapper.unmount();
+    rect.mockRestore();
   });
 });
