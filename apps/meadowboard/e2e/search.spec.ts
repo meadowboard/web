@@ -7,6 +7,23 @@ import {
   THEMES,
 } from './fixtures.ts';
 
+test('a page opened while the first page is still loading takes focus on its heading', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  // Hold back the app's code, so Search is chosen before the projects page has arrived.
+  await page.route(/\/assets\/.*\.js$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.continue();
+  });
+  await page.goto('/projects');
+  const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Search' });
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeFocused();
+});
+
 test('keyboard only: search every project and open a result', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
