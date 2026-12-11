@@ -1335,6 +1335,7 @@
   "inbox.notifications.empty": "You're all caught up.",
   "inbox.markAllRead": "Mark all as read",
   "inbox.markRead": "Mark as read",
+  "inbox.earlierUpdates": "{count, plural, one {# earlier update} other {# earlier updates}}",
   "inbox.markedAllRead": "Marked all notifications as read.",
   "inbox.unread": "Unread",
   "inbox.anItem": "an item",
