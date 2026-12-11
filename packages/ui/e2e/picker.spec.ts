@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DENSITIES, expectNoAxeViolations, openPlayground, THEMES } from './fixtures.ts';
+import { DENSITIES, expectNoAxeViolations, openPlayground, THEMES, pullDown } from './fixtures.ts';
 
 test('keyboard only: open, filter, choose, and focus returns to the trigger', async ({ page }) => {
   await openPlayground(page);
@@ -86,6 +86,22 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page, '#picker');
   });
 }
+
+test('below 40rem pulling the sheet down by its grab bar closes it', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openPlayground(page);
+  const trigger = page.getByRole('button', { name: 'Status To do' });
+  await trigger.click();
+  const sheet = page.getByRole('dialog', { name: 'Status' });
+  await expect(sheet).toBeVisible();
+  const grab = sheet.locator('.mb-picker__grab');
+  await pullDown(page, grab, 20);
+  await expect(sheet).toBeVisible();
+  await pullDown(page, grab, 250);
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByTestId('picked-status')).not.toHaveText('doing');
+});
 
 test('below 40rem it opens as a bottom sheet that the backdrop closes', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
