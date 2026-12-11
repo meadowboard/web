@@ -1334,6 +1334,7 @@
   "inbox.notifications.heading": "Notifications",
   "inbox.notifications.empty": "You're all caught up.",
   "inbox.markAllRead": "Mark all as read",
+  "inbox.markRead": "Mark as read",
   "inbox.markedAllRead": "Marked all notifications as read.",
   "inbox.unread": "Unread",
   "inbox.anItem": "an item",

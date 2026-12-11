@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoAxeViolations, THEMES } from './fixtures.ts';
 
 // These tests fake the server with page.route, which a service worker's own requests bypass,
@@ -178,6 +178,67 @@ test('keyboard only: open a decided change set from the inbox, which marks it re
         .map((m) => m!.args),
     )
     .toEqual([{ notification_ids: ['n2'] }]);
+});
+
+const readMarks = (sent: unknown[]) =>
+  sent
+    .map((m) => (m as { mutation?: { name: string; args: unknown } }).mutation)
+    .filter((m) => m?.name === 'markNotificationsRead')
+    .map((m) => m!.args);
+
+test('keyboard only: mark one notification read without opening it', async ({ page }) => {
+  const sent = await signedIn(page);
+  const mark = page.getByRole('button', { name: 'Mark as read' }).first();
+  await expect(mark).toHaveAccessibleDescription('Triage bot proposed a change to Fix login');
+  await mark.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => readMarks(sent)).toEqual([{ notification_ids: ['n1'] }]);
+  await expect(page.getByRole('button', { name: 'Mark as read' })).toHaveCount(1);
+  await expect(
+    page.getByRole('link', { name: 'Triage bot proposed a change to Fix login' }),
+  ).toBeFocused();
+});
+
+/** Drags a row sideways by `share` of its width, pausing before letting go. */
+async function swipe(page: Page, row: Locator, share: number) {
+  const box = (await row.boundingBox())!;
+  const x = box.x + box.width * 0.3;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step++) {
+    await page.mouse.move(x + (box.width * share * step) / 10, y);
+  }
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+}
+
+test('on a phone, swiping an unread notification toward the end marks it read', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone layout');
+  const sent = await signedIn(page);
+  const row = page.getByRole('listitem').filter({ hasText: 'applied your change set' });
+  await swipe(page, row, 0.6);
+  await expect.poll(() => readMarks(sent)).toEqual([{ notification_ids: ['n2'] }]);
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(row.getByText('Unread')).toHaveCount(0);
+});
+
+test('on a phone, a short swipe leaves the mark read button showing to tap', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone layout');
+  const sent = await signedIn(page);
+  const row = page.getByRole('listitem').filter({ hasText: 'applied your change set' });
+  await swipe(page, row, 0.25);
+  await expect(page).toHaveURL(/\/inbox$/);
+  expect(readMarks(sent)).toEqual([]);
+  const revealed = row.locator('[data-swipe-action]');
+  await expect(revealed).toBeVisible();
+  await revealed.click();
+  await expect.poll(() => readMarks(sent)).toEqual([{ notification_ids: ['n2'] }]);
+  await expect(revealed).toBeHidden();
 });
 
 for (const theme of THEMES) {
