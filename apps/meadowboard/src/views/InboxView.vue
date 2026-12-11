@@ -17,6 +17,7 @@ import {
   type Project,
   type Proposal,
 } from '../workspace/index.ts';
+import ActorAvatar from './ActorAvatar.vue';
 import { decision, markRead, useInbox } from './inbox.ts';
 
 const i18n = useI18n();
@@ -34,6 +35,12 @@ const actorById = computed(() => new Map(actors.value.map((a) => [a.id, a])));
 const itemById = computed(() => new Map(items.value.map((i) => [i.id, i])));
 const projectById = computed(() => new Map(projects.value.map((p) => [p.id, p])));
 
+/** The actor shown beside a notification: who did it (by kind alone when not synced here). */
+const avatarOf = (notification: Notification): Pick<Actor, 'kind' | 'display_name'> =>
+  actorById.value.get(notification.event.actor.id) ?? {
+    kind: notification.event.actor.kind as Actor['kind'],
+    display_name: actorName(notification.event.actor.id),
+  };
 const actorName = (actorId: string | null | undefined) =>
   (actorId && actorById.value.get(actorId)?.display_name) || t('inbox.someone');
 const itemTitle = (itemId: string | null | undefined) =>
@@ -276,6 +283,7 @@ async function markAllRead() {
           <span v-if="row.unreadIds.length > 0" class="mb-visually-hidden">{{
             t('inbox.unread')
           }}</span>
+          <ActorAvatar :actor="avatarOf(row.newest)" size="sm" />
           <span class="body">
             <component
               :is="notificationLink(row.newest) ? RouterLink : 'span'"
