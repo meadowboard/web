@@ -332,10 +332,17 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.meta,
-.when {
+.meta {
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
+}
+
+.when {
+  flex: none;
+  color: var(--mb-color-text-muted);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .meta {
@@ -425,7 +432,13 @@ h2 {
   }
 }
 
+/* Unread notifications read in full text colour at weight 600; read ones step back. */
+.notification:not(.unread) .text {
+  color: var(--mb-color-text-muted);
+}
+
 .unread .text {
+  color: var(--mb-color-text);
   font-weight: 600;
 }
 
@@ -434,7 +447,8 @@ h2 {
   inline-size: 0.5rem;
   block-size: 0.5rem;
   border-radius: 50%;
-  background-color: var(--mb-color-accent);
+  background-color: var(--mb-color-highlight);
+  box-shadow: inset 0 0 0 1px var(--mb-color-highlight-edge);
 }
 
 @media (forced-colors: active) {

@@ -90,6 +90,20 @@ const NOTIFICATIONS = [
     created_at: ago(7),
     read_at: null,
   },
+  // A read notification, so the checks below cover how read rows look too.
+  {
+    id: 'n3',
+    reason: 'commented',
+    event: {
+      type: 'comment.added',
+      actor: { id: 'bot', kind: 'agent' },
+      subject: { kind: 'item', id: 'i1' },
+      occurred_at: ago(60),
+    },
+    item_id: 'i1',
+    created_at: ago(60),
+    read_at: ago(30),
+  },
 ];
 const CHANGE_SET = {
   id: 'cs1',
