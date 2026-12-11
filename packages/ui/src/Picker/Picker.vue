@@ -173,11 +173,21 @@ function place() {
   });
 }
 
+/**
+ * A sheet with a short list (eight options or fewer) keeps the on-screen keyboard down when it
+ * opens, so the list is not pushed up out of reach: the filter field has focus as always (arrow
+ * keys, typing on a hardware keyboard and screen readers work the same), but with `inputmode`
+ * "none" until it is tapped.
+ */
+const holdKeyboard = ref(false);
+const SHORT_LIST = 8;
+
 function show() {
   if (props.disabled) return;
   query.value = '';
   open.value = true;
   place();
+  holdKeyboard.value = sheet.value && props.options.length <= SHORT_LIST;
   // Start on the current value, so Enter keeps it and arrows move from it.
   const current = rows.value.findIndex((option) => chosen.value.has(option.id));
   setActive(current >= 0 ? current : rows.value.length > 0 ? 0 : -1);
@@ -352,6 +362,8 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
         :aria-controls="listboxId"
         :aria-activedescendant="activeDescendant"
         :placeholder="filterPlaceholder"
+        :inputmode="holdKeyboard ? 'none' : undefined"
+        @pointerdown="holdKeyboard = false"
         @input="onInput"
         @keydown="onInputKeydown"
       />
