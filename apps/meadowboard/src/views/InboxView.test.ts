@@ -224,7 +224,14 @@ describe('InboxView', () => {
 });
 
 describe('InboxView change sets', () => {
-  const changeSetNotification = (id: string, reason: string, type: string, setId: string) => ({
+  // Each a minute older than the one before, so the inbox (newest first) lists them in this order.
+  const changeSetNotification = (
+    id: string,
+    reason: string,
+    type: string,
+    setId: string,
+    minutes: number,
+  ) => ({
     kind: 'notification',
     record: {
       id,
@@ -233,19 +240,19 @@ describe('InboxView change sets', () => {
         type,
         actor: { id: 'zoe', kind: 'human' },
         subject: { kind: 'change_set', id: setId },
-        occurred_at: minutesAgo(1),
+        occurred_at: minutesAgo(minutes),
       },
       item_id: null,
-      created_at: minutesAgo(1),
+      created_at: minutesAgo(minutes),
       read_at: null,
     },
   });
   const records = [
     { kind: 'actor', record: { id: 'me', kind: 'human', display_name: 'Jana' } },
     { kind: 'actor', record: { id: 'zoe', kind: 'human', display_name: 'Zoe' } },
-    changeSetNotification('n1', 'change_set_waiting', 'change_set.created', 'cs1'),
-    changeSetNotification('n2', 'change_set_decided', 'change_set.applied', 'cs2'),
-    changeSetNotification('n3', 'change_set_decided', 'change_set.discarded', 'cs3'),
+    changeSetNotification('n1', 'change_set_waiting', 'change_set.created', 'cs1', 1),
+    changeSetNotification('n2', 'change_set_decided', 'change_set.applied', 'cs2', 2),
+    changeSetNotification('n3', 'change_set_decided', 'change_set.discarded', 'cs3', 3),
   ];
 
   it('names each change set, links it, and marks it read when opened', async () => {
