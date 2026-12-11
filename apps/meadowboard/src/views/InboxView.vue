@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton } from '@meadowboard/ui';
+import { announce, MbButton, MbIcon, MbIconButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
@@ -7,6 +7,7 @@ import { getChangeSet } from '../connection/change-sets.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
+import { useRowSwipe } from '../row-swipe.ts';
 import {
   useEngine,
   useRecords,
@@ -147,6 +148,25 @@ async function open(notification: Notification) {
   if (!notification.read_at) await markRead(engine, [notification.id]);
 }
 
+const notificationList = ref<HTMLElement>();
+const phone = globalThis.matchMedia?.('(width < 40rem)');
+const unreadId = (id: string | undefined) =>
+  notifications.value.find((notification) => notification.id === id && !notification.read_at)?.id;
+// On a phone, swiping an unread notification toward the inline end marks it read.
+const { revealed } = useRowSwipe(notificationList, {
+  enabled: () => phone?.matches ?? false,
+  rowKey: (row) => unreadId(row.dataset.swipeRow),
+  commit: (key) => void markRead(engine, [key]),
+});
+
+/** Marks one notification read from its button, then moves focus to the notification. */
+async function markOne(notification: Notification) {
+  await markRead(engine, [notification.id]);
+  await nextTick();
+  const text = document.getElementById(`${id}-n-${notification.id}`);
+  (text?.matches('a[href]') ? text : document.getElementById(`${id}-notifications`))?.focus();
+}
+
 async function markAllRead() {
   const newest = notifications.value[0];
   if (!newest) return;
@@ -199,32 +219,59 @@ async function markAllRead() {
 
   <section :aria-labelledby="`${id}-notifications`">
     <div class="section-head">
-      <h2 :id="`${id}-notifications`">{{ t('inbox.notifications.heading') }}</h2>
+      <h2 :id="`${id}-notifications`" tabindex="-1">{{ t('inbox.notifications.heading') }}</h2>
       <MbButton v-if="unread > 0" variant="quiet" size="sm" @click="markAllRead">{{
         t('inbox.markAllRead')
       }}</MbButton>
     </div>
     <p v-if="notifications.length === 0" class="muted">{{ t('inbox.notifications.empty') }}</p>
-    <ul v-else class="list">
+    <ul v-else ref="notificationList" class="list">
       <li
         v-for="notification in notifications"
         :key="notification.id"
         class="notification"
-        :class="{ unread: !notification.read_at }"
+        :class="{ unread: !notification.read_at, revealed: revealed === notification.id }"
+        :data-swipe-row="notification.id"
       >
-        <span v-if="!notification.read_at" class="dot" aria-hidden="true"></span>
-        <span v-if="!notification.read_at" class="mb-visually-hidden">{{ t('inbox.unread') }}</span>
-        <RouterLink
-          v-if="notificationLink(notification)"
-          :to="notificationLink(notification)!"
-          class="text"
-          @click="open(notification)"
-          >{{ notificationText(notification) }}</RouterLink
+        <button
+          v-if="!notification.read_at"
+          type="button"
+          class="swipe-action"
+          data-swipe-action
+          :aria-describedby="`${id}-n-${notification.id}`"
         >
-        <span v-else class="text">{{ notificationText(notification) }}</span>
-        <time :datetime="notification.created_at" class="when">{{
-          ago(notification.created_at)
-        }}</time>
+          <MbIcon name="check" />{{ t('inbox.markRead') }}
+        </button>
+        <div class="row" data-swipe-body>
+          <span v-if="!notification.read_at" class="dot" aria-hidden="true"></span>
+          <span v-if="!notification.read_at" class="mb-visually-hidden">{{
+            t('inbox.unread')
+          }}</span>
+          <RouterLink
+            v-if="notificationLink(notification)"
+            :id="`${id}-n-${notification.id}`"
+            :to="notificationLink(notification)!"
+            class="text"
+            draggable="false"
+            @click="open(notification)"
+            >{{ notificationText(notification) }}</RouterLink
+          >
+          <span v-else :id="`${id}-n-${notification.id}`" class="text">{{
+            notificationText(notification)
+          }}</span>
+          <time :datetime="notification.created_at" class="when">{{
+            ago(notification.created_at)
+          }}</time>
+          <MbIconButton
+            v-if="!notification.read_at"
+            icon="check"
+            size="sm"
+            class="mark"
+            :label="t('inbox.markRead')"
+            :aria-describedby="`${id}-n-${notification.id}`"
+            @click="markOne(notification)"
+          />
+        </div>
       </li>
     </ul>
   </section>
@@ -309,17 +356,73 @@ h2 {
 }
 
 .notification {
+  position: relative;
+  border-block-end: 1px solid var(--mb-color-hairline);
+}
+
+.row {
   display: flex;
   align-items: baseline;
   gap: var(--mb-space-2);
   min-block-size: var(--mb-control-md);
   padding-block: var(--mb-space-2);
-  border-block-end: 1px solid var(--mb-color-hairline);
+  background-color: var(--mb-color-bg);
+  transition: translate var(--mb-duration-fast) var(--mb-ease-standard);
+}
+
+[data-swiping] .row {
+  transition: none;
 }
 
 .notification .text {
   flex: 1;
   overflow-wrap: anywhere;
+}
+
+.mark {
+  flex: none;
+  align-self: center;
+}
+
+/* Uncovered by swiping the row toward the inline end (phones only). */
+.swipe-action {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  padding-inline: var(--mb-space-4);
+  border: 0;
+  background-color: var(--mb-color-accent);
+  color: var(--mb-color-on-accent);
+  font: inherit;
+  font-weight: 600;
+  visibility: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Clipped only while swiped, so focus rings at the row's edges stay whole otherwise. */
+.revealed {
+  overflow: hidden;
+}
+
+.revealed .swipe-action {
+  visibility: visible;
+}
+
+.swipe-action:focus-visible {
+  outline: 2px solid var(--mb-color-focus);
+  outline-offset: -4px;
+}
+
+@media (width < 40rem) {
+  .notification {
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
 }
 
 .unread .text {
@@ -335,6 +438,12 @@ h2 {
 }
 
 @media (forced-colors: active) {
+  .swipe-action {
+    border: 1px solid ButtonText;
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+
   .dot {
     background-color: CanvasText;
   }
