@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import MbIcon from '../Icon/Icon.vue';
 import { useCloseRequest } from '../close-request.ts';
 import { useSheetDrag } from '../sheet-drag.ts';
+import { followScroll, insetStyle, placeBeside, showInTopLayer, type Insets } from '../anchored.ts';
 import type { IconName } from '../Icon/icons.ts';
 import MbKbd from '../Kbd/Kbd.vue';
 
@@ -113,44 +114,13 @@ function focusItem(index: number) {
  */
 const sheet = ref(false);
 const SHEET_QUERY = '(width < 40rem)';
-/** Where the menu sits in the window, as logical insets, while it is not a sheet. */
-const at = ref<{ block: number; inline: number }>();
-const GAP = 4;
+/** Where the menu sits in the window while it is not a sheet. */
+const at = ref<Insets>();
 
-function showInTopLayer() {
-  try {
-    menu.value?.showPopover?.();
-  } catch {
-    // Already open.
-  }
-}
-
-/**
- * Puts the open menu below its trigger, lined up with the requested edge, and keeps it inside
- * the window: above the trigger or from its other edge if needed.
- */
+/** Places the open menu beside its trigger (see `placeBeside`). */
 function position() {
-  const box = menu.value?.getBoundingClientRect();
-  const anchor = trigger.value?.getBoundingClientRect();
-  if (!open.value || sheet.value || !box || !anchor || !trigger.value) return;
-  const width = document.documentElement.clientWidth || window.innerWidth;
-  const height = window.innerHeight;
-  const rtl = getComputedStyle(trigger.value).direction === 'rtl';
-  const block = box.height + anchor.bottom + GAP > height && anchor.top > height - anchor.bottom;
-  // Physical left edges for a menu lined up with the trigger's inline start or end.
-  const fromStart = rtl ? anchor.right - box.width : anchor.left;
-  const fromEnd = rtl ? anchor.left : anchor.right - box.width;
-  const fits = (left: number) => left >= 0 && left + box.width <= width;
-  const wanted = props.align === 'end' ? fromEnd : fromStart;
-  const other = props.align === 'end' ? fromStart : fromEnd;
-  const inline = !fits(wanted) && fits(other);
-  const left = Math.min(
-    Math.max(inline ? other : wanted, GAP),
-    Math.max(GAP, width - box.width - GAP),
-  );
-  const top = block ? Math.max(GAP, anchor.top - GAP - box.height) : anchor.bottom + GAP;
-  flip.value = { block, inline };
-  at.value = { block: top, inline: rtl ? width - left - box.width : left };
+  if (!open.value || sheet.value || !menu.value || !trigger.value) return;
+  ({ flip: flip.value, at: at.value } = placeBeside(trigger.value, menu.value, props.align));
 }
 
 function place() {
@@ -158,7 +128,7 @@ function place() {
   at.value = undefined;
   sheet.value = globalThis.matchMedia?.(SHEET_QUERY).matches ?? false;
   void nextTick(() => {
-    showInTopLayer();
+    showInTopLayer(menu.value);
     position();
   });
 }
@@ -269,18 +239,15 @@ function onDocumentPointerDown(event: PointerEvent) {
   if (!menu.value?.contains(target) && !trigger.value?.contains(target)) hide(false);
 }
 
-const SCROLL = { capture: true, passive: true } as const;
+let stopFollowing: (() => void) | undefined;
 
 function listen(on: boolean) {
+  stopFollowing?.();
+  stopFollowing = undefined;
   if (on) {
     document.addEventListener('pointerdown', onDocumentPointerDown, true);
-    document.addEventListener('scroll', follow, SCROLL);
-    window.addEventListener('resize', follow);
-  } else {
-    document.removeEventListener('pointerdown', onDocumentPointerDown, true);
-    document.removeEventListener('scroll', follow, SCROLL);
-    window.removeEventListener('resize', follow);
-  }
+    stopFollowing = followScroll(follow);
+  } else document.removeEventListener('pointerdown', onDocumentPointerDown, true);
 }
 
 watch(open, (value) => listen(value));
@@ -318,11 +285,7 @@ onBeforeUnmount(() => listen(false));
       ref="menu"
       role="menu"
       popover="manual"
-      :style="
-        at && !sheet
-          ? { insetBlockStart: `${at.block}px`, insetInlineStart: `${at.inline}px` }
-          : undefined
-      "
+      :style="sheet ? undefined : insetStyle(at)"
       :class="[
         'mb-menu-button__menu',
         `mb-menu-button__menu--${(align === 'end') !== flip.inline ? 'end' : 'start'}`,
@@ -469,7 +432,7 @@ onBeforeUnmount(() => listen(false));
   color: var(--mb-color-text);
 }
 
-/* In the top layer, placed by the script beside the trigger (see position()). */
+/* In the top layer, placed beside the trigger by the script (see placeBeside). */
 .mb-menu-button__menu {
   position: fixed;
   inset: auto;
