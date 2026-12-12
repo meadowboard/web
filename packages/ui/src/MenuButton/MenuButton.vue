@@ -107,29 +107,65 @@ function focusItem(index: number) {
 }
 
 /**
- * Below 40rem the menu opens as a bottom sheet in the top layer, above everything else and
- * clear of any scrolling or contained ancestor.
+ * The menu opens in the top layer, above everything else and clear of any scrolling or
+ * clipping ancestor (such as a board that scrolls sideways). Below 40rem it is a bottom sheet;
+ * otherwise it is placed by the trigger.
  */
 const sheet = ref(false);
 const SHEET_QUERY = '(width < 40rem)';
+/** Where the menu sits in the window, as logical insets, while it is not a sheet. */
+const at = ref<{ block: number; inline: number }>();
+const GAP = 4;
 
-/** Keeps the open menu inside the window: above the trigger or from its other edge if needed. */
+function showInTopLayer() {
+  try {
+    menu.value?.showPopover?.();
+  } catch {
+    // Already open.
+  }
+}
+
+/**
+ * Puts the open menu below its trigger, lined up with the requested edge, and keeps it inside
+ * the window: above the trigger or from its other edge if needed.
+ */
+function position() {
+  const box = menu.value?.getBoundingClientRect();
+  const anchor = trigger.value?.getBoundingClientRect();
+  if (!open.value || sheet.value || !box || !anchor || !trigger.value) return;
+  const width = document.documentElement.clientWidth || window.innerWidth;
+  const height = window.innerHeight;
+  const rtl = getComputedStyle(trigger.value).direction === 'rtl';
+  const block = box.height + anchor.bottom + GAP > height && anchor.top > height - anchor.bottom;
+  // Physical left edges for a menu lined up with the trigger's inline start or end.
+  const fromStart = rtl ? anchor.right - box.width : anchor.left;
+  const fromEnd = rtl ? anchor.left : anchor.right - box.width;
+  const fits = (left: number) => left >= 0 && left + box.width <= width;
+  const wanted = props.align === 'end' ? fromEnd : fromStart;
+  const other = props.align === 'end' ? fromStart : fromEnd;
+  const inline = !fits(wanted) && fits(other);
+  const left = Math.min(
+    Math.max(inline ? other : wanted, GAP),
+    Math.max(GAP, width - box.width - GAP),
+  );
+  const top = block ? Math.max(GAP, anchor.top - GAP - box.height) : anchor.bottom + GAP;
+  flip.value = { block, inline };
+  at.value = { block: top, inline: rtl ? width - left - box.width : left };
+}
+
 function place() {
   flip.value = { block: false, inline: false };
+  at.value = undefined;
   sheet.value = globalThis.matchMedia?.(SHEET_QUERY).matches ?? false;
   void nextTick(() => {
-    if (sheet.value) {
-      menu.value?.showPopover?.();
-      return;
-    }
-    const box = menu.value?.getBoundingClientRect();
-    const anchor = trigger.value?.getBoundingClientRect();
-    if (!box || !anchor) return;
-    flip.value = {
-      block: box.bottom > window.innerHeight && anchor.top > window.innerHeight - anchor.bottom,
-      inline: box.right > window.innerWidth || box.left < 0,
-    };
+    showInTopLayer();
+    position();
   });
+}
+
+/** Keeps a placed menu with its trigger when anything scrolls or the window resizes. */
+function follow() {
+  if (!sheet.value) position();
 }
 
 function show(at: 'first' | 'last') {
@@ -233,11 +269,22 @@ function onDocumentPointerDown(event: PointerEvent) {
   if (!menu.value?.contains(target) && !trigger.value?.contains(target)) hide(false);
 }
 
-watch(open, (value) => {
-  if (value) document.addEventListener('pointerdown', onDocumentPointerDown, true);
-  else document.removeEventListener('pointerdown', onDocumentPointerDown, true);
-});
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointerDown, true));
+const SCROLL = { capture: true, passive: true } as const;
+
+function listen(on: boolean) {
+  if (on) {
+    document.addEventListener('pointerdown', onDocumentPointerDown, true);
+    document.addEventListener('scroll', follow, SCROLL);
+    window.addEventListener('resize', follow);
+  } else {
+    document.removeEventListener('pointerdown', onDocumentPointerDown, true);
+    document.removeEventListener('scroll', follow, SCROLL);
+    window.removeEventListener('resize', follow);
+  }
+}
+
+watch(open, (value) => listen(value));
+onBeforeUnmount(() => listen(false));
 </script>
 
 <template>
@@ -270,7 +317,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       :id="menuId"
       ref="menu"
       role="menu"
-      :popover="sheet ? 'manual' : undefined"
+      popover="manual"
+      :style="
+        at && !sheet
+          ? { insetBlockStart: `${at.block}px`, insetInlineStart: `${at.inline}px` }
+          : undefined
+      "
       :class="[
         'mb-menu-button__menu',
         `mb-menu-button__menu--${(align === 'end') !== flip.inline ? 'end' : 'start'}`,
@@ -417,10 +469,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   color: var(--mb-color-text);
 }
 
+/* In the top layer, placed by the script beside the trigger (see position()). */
 .mb-menu-button__menu {
-  position: absolute;
-  z-index: 10;
-  inset-block-start: calc(100% + 0.25rem);
+  position: fixed;
+  inset: auto;
+  color: inherit;
   box-sizing: border-box;
   min-inline-size: 12rem;
   max-inline-size: min(20rem, calc(100vw - 2 * var(--mb-space-4)));
@@ -434,18 +487,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   background-color: var(--mb-color-overlay);
   box-shadow: var(--mb-shadow-2);
   overscroll-behavior: contain;
-}
-
-.mb-menu-button__menu--above {
-  inset-block: auto calc(100% + 0.25rem);
-}
-
-.mb-menu-button__menu--start {
-  inset-inline-start: 0;
-}
-
-.mb-menu-button__menu--end {
-  inset-inline-end: 0;
 }
 
 /*
