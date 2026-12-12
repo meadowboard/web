@@ -323,6 +323,18 @@ input[type='radio'] {
   gap: var(--mb-space-3);
 }
 
+/* On a phone the three themes share one row, rather than leaving Dark alone on a second. */
+@media (width < 40rem) {
+  .themes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--mb-space-2);
+  }
+
+  .theme-choice {
+    padding: var(--mb-space-1);
+  }
+}
+
 .theme-choice {
   position: relative;
   display: flex;
