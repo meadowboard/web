@@ -416,9 +416,11 @@ const hasItems = computed(() =>
 }
 
 .scroller {
-  --title: 14rem;
+  /* Narrower titles on small screens, so the days stay readable. */
+  --title: clamp(8rem, 38vw, 14rem);
   --day: 2rem;
 
+  container-type: inline-size;
   overflow-x: auto;
   border: 1px solid var(--mb-color-hairline);
   border-radius: var(--mb-radius-lg);
@@ -627,8 +629,13 @@ const hasItems = computed(() =>
   rotate: 45deg;
 }
 
+/* Stays in view and wraps within the visible part of the timeline, however far it scrolls. */
 .none {
+  position: sticky;
+  inset-inline-start: 0;
   display: block;
+  box-sizing: border-box;
+  inline-size: 100cqi;
   margin: 0;
   padding: var(--mb-space-4);
   padding-inline-start: calc(var(--title) + var(--mb-space-3));
