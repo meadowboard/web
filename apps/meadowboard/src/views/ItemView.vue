@@ -925,6 +925,11 @@ h1 {
   border: 0;
 }
 
+/* Space the embargo field from the confidential help text above it, like the other fields. */
+.visibility .field {
+  margin-block-start: var(--mb-space-3);
+}
+
 .label-choices legend,
 .visibility legend {
   margin-block-end: var(--mb-space-1);
