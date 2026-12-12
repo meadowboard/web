@@ -132,6 +132,43 @@ test('opens above its trigger near the bottom of the window', async ({ page }) =
   expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(triggerBox!.y);
 });
 
+test('opens in the top layer, so a clipping or scrolling ancestor cuts none of it', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'phone', 'Phones open the menu as a bottom sheet.');
+  await openPlayground(page);
+  const trigger = page.getByRole('button', { name: 'Actions' });
+  // Put the trigger in a short box that clips everything past it, as a scrolling board does.
+  await trigger.evaluate((element) => {
+    const box = element.closest('.mb-menu-button')!.parentElement!;
+    box.style.overflow = 'hidden';
+    box.style.blockSize = '3rem';
+  });
+  await trigger.click();
+  const menu = page.getByRole('menu', { name: 'Actions' });
+  await expect(menu).toBeVisible();
+  expect(await menu.evaluate((element) => element.matches(':popover-open'))).toBe(true);
+  // The last item, far below the clipping box, is still the topmost element where it is drawn.
+  const last = menu.getByRole('menuitem', { name: 'Delete' });
+  const box = (await last.boundingBox())!;
+  const hit = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[role="menuitem"]')?.textContent,
+    [box.x + box.width / 2, box.y + box.height / 2],
+  );
+  expect(hit?.trim()).toBe('Delete');
+  // It sits just below its trigger, lined up with its start edge.
+  const triggerBox = (await trigger.boundingBox())!;
+  const menuBox = (await menu.boundingBox())!;
+  expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+  expect(menuBox.y).toBeLessThan(triggerBox.y + triggerBox.height + 12);
+  expect(Math.abs(menuBox.x - triggerBox.x)).toBeLessThan(2);
+  // Scrolling the page keeps it with its trigger.
+  await page.mouse.wheel(0, 40);
+  await expect
+    .poll(async () => (await menu.boundingBox())!.y - (await trigger.boundingBox())!.y)
+    .toBeCloseTo(menuBox.y - triggerBox.y, 0);
+});
+
 for (const theme of THEMES) {
   test(`grouped menu has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
