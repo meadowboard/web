@@ -514,26 +514,25 @@ const blockersOf = useOpenBlockers();
 </template>
 
 <style scoped>
+/* The columns stand side by side in one row, as the work flows, and the row scrolls sideways
+   when they don't fit. Menus open in the top layer, so the scrolling clips none of them. */
 .board {
-  /* Columns wrap instead of scrolling sideways, so nothing clips the move menus. */
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+  grid-auto-columns: minmax(13rem, 1fr);
+  grid-auto-flow: column;
   align-items: start;
   gap: var(--mb-space-3);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding-block-end: var(--mb-space-2);
 }
 
-/* Phones: one column at a time, scrolling sideways with snap points; the next column peeks in.
-   Menus open as sheets on phones, so the sideways scroll clips none of them. */
+/* Phones: one column at a time, with snap points; the next column peeks in. */
 @media (width < 40rem) {
   .board {
-    grid-template-columns: none;
     grid-auto-columns: 85%;
-    grid-auto-flow: column;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
     scroll-snap-type: inline mandatory;
     scroll-padding-inline: 0;
-    padding-block-end: var(--mb-space-2);
   }
 
   .column {

@@ -180,11 +180,47 @@ test('keyboard only: on a phone a card moves to another column from its menu', a
   ).toHaveAttribute('aria-current', 'true');
 });
 
-test('a wide window shows every column and no column names row', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+test('a wide window shows the columns side by side in one row, and no column names row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 800 });
   await openBoard(page);
   await expect(page.getByRole('navigation', { name: 'Columns' })).toHaveCount(0);
   await expect(column(page, 'Done')).toBeInViewport();
+  const tops = await page
+    .locator('.column')
+    .evaluateAll((columns) => columns.map((element) => element.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+});
+
+test('keyboard only: a narrower window scrolls the row of columns sideways, and a card menu at the far end is not cut off', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await openBoard(page);
+  const tops = await page
+    .locator('.column')
+    .evaluateAll((columns) => columns.map((element) => element.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+
+  const move = page.getByRole('button', { name: 'Move Register the domain' });
+  await move.focus();
+  await expect(column(page, 'Done')).toBeInViewport();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'Move Register the domain' });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  const last = menu.getByRole('menuitem').last();
+  const box = (await last.boundingBox())!;
+  const hit = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[role="menuitem"]')?.textContent,
+    [box.x + box.width / 2, box.y + box.height / 2],
+  );
+  expect(hit?.trim()).toBe((await last.textContent())?.trim());
 });
 
 for (const theme of THEMES) {
