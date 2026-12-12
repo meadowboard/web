@@ -121,6 +121,26 @@ test('no horizontal page scroll on a phone; the timeline scrolls in its own regi
   await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
 });
 
+test('on a phone the titles leave most of the timeline for the days', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await openTimeline(page);
+  const region = page.getByRole('region', { name: /\d/ }).first();
+  const title = scheduled(page).first().locator('.row-title');
+  const regionWidth = (await region.boundingBox())!.width;
+  const titleWidth = (await title.boundingBox())!.width;
+  expect(titleWidth / regionWidth).toBeLessThanOrEqual(0.45);
+  await expect(title.getByRole('link')).toBeVisible();
+
+  // With nothing in the window, the message wraps inside the visible part of the timeline.
+  await page.getByRole('button', { name: 'Later' }).click();
+  await page.getByRole('button', { name: 'Later' }).click();
+  const none = page.getByText('Nothing is scheduled', { exact: false });
+  await expect(none).toBeVisible();
+  const box = (await none.boundingBox())!;
+  const regionBox = (await region.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(regionBox.x + regionBox.width + 1);
+});
+
 for (const theme of THEMES) {
   test(`the timeline has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
