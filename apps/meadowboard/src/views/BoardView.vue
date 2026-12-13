@@ -369,7 +369,12 @@ const blockersOf = useOpenBlockers();
       @cleared="onCleared"
       @display="onDisplay"
     />
-    <div v-if="columns.length > 0" ref="board" :class="{ lanes: lanesBy }">
+    <div
+      v-if="columns.length > 0"
+      ref="board"
+      :class="{ lanes: lanesBy }"
+      :style="{ '--columns': columns.length }"
+    >
       <component
         :is="lanesBy ? 'section' : 'div'"
         v-for="group in groups"
@@ -758,6 +763,28 @@ const blockersOf = useOpenBlockers();
   display: flex;
   flex-direction: column;
   gap: var(--mb-space-5);
+}
+
+/* Wider screens: the lanes scroll sideways together, so their columns stay lined up, and the
+   lane names stay at the start edge. (Phones page through each lane's columns on their own.) */
+@media (width >= 40rem) {
+  .lanes {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding-block-end: var(--mb-space-2);
+  }
+
+  .lanes .board {
+    min-inline-size: calc(var(--columns) * 13rem + (var(--columns) - 1) * var(--mb-space-3));
+    overflow-x: visible;
+    padding-block-end: 0;
+  }
+
+  .lane-heading {
+    position: sticky;
+    inset-inline-start: 0;
+    inline-size: fit-content;
+  }
 }
 
 .lane-heading {

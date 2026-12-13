@@ -318,6 +318,34 @@ test('keyboard only: split the board into swimlanes by priority, and save it as 
   await expect(lanes).toHaveCount(5);
 });
 
+test('swimlanes scroll sideways together, so their columns stay lined up', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'phone', 'Phones show one column of each lane at a time.');
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await openBoard(page);
+  await page.getByRole('button', { name: 'Display' }).click();
+  await chooseMenuItem(page, 'By priority');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(5);
+
+  const lefts = (status: string) =>
+    page
+      .locator(`.column[data-status="${status}"]`)
+      .evaluateAll((columns) => columns.map((element) => element.getBoundingClientRect().left));
+  const done = await page.locator('.column').last().getAttribute('data-status');
+  const before = await lefts(done!);
+  expect(new Set(before).size).toBe(1);
+
+  // Bringing a card in the last column of one lane into view moves every lane with it.
+  await page.getByRole('button', { name: 'Move Register the domain' }).focus();
+  await expect(page.getByRole('button', { name: 'Move Register the domain' })).toBeInViewport();
+  const after = await lefts(done!);
+  expect(after[0]).toBeLessThan(before[0]!);
+  expect(new Set(after).size).toBe(1);
+  // The card's lane keeps its name in view at the start edge.
+  await expect(page.getByRole('heading', { level: 2, name: /^No priority/ })).toBeInViewport();
+});
+
 test('keyboard only: show due dates and estimates on cards, and save it as a view', async ({
   page,
 }) => {
