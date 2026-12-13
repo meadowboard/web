@@ -20,6 +20,35 @@ test('keyboard only: open, filter, choose, and focus returns to the trigger', as
   await expect(page.getByRole('button', { name: 'Status In progress' })).toBeFocused();
 });
 
+test('opens in the top layer, so a clipping or scrolling ancestor cuts none of it', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'phone', 'Phones open the picker as a bottom sheet.');
+  await openPlayground(page);
+  const trigger = page.getByRole('button', { name: 'Status To do' });
+  await trigger.evaluate((element) => {
+    const box = element.closest('.mb-picker')!.parentElement!;
+    box.style.overflow = 'hidden';
+    box.style.blockSize = '3rem';
+  });
+  await trigger.click();
+  const popup = page.locator('.mb-picker__popup');
+  await expect(popup).toBeVisible();
+  expect(await popup.evaluate((element) => element.matches(':popover-open'))).toBe(true);
+  const last = page.locator('#picker').getByRole('option').last();
+  const box = (await last.boundingBox())!;
+  const hit = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[role="option"]')?.id,
+    [box.x + box.width / 2, box.y + box.height / 2],
+  );
+  expect(hit).toBe(await last.getAttribute('id'));
+  const triggerBox = (await trigger.boundingBox())!;
+  const popupBox = (await popup.boundingBox())!;
+  expect(popupBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+  expect(popupBox.y).toBeLessThan(triggerBox.y + triggerBox.height + 12);
+  expect(Math.abs(popupBox.x - triggerBox.x)).toBeLessThan(2);
+});
+
 test('Escape closes without choosing; Tab leaves and closes', async ({ page }) => {
   await openPlayground(page);
   const trigger = page.getByRole('button', { name: 'Status To do' });

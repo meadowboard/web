@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import MbIcon from '../Icon/Icon.vue';
 import { useCloseRequest } from '../close-request.ts';
 import { useSheetDrag } from '../sheet-drag.ts';
+import { followScroll, insetStyle, placeBeside, showInTopLayer, type Insets } from '../anchored.ts';
 
 export interface PickerOption {
   id: string;
@@ -149,28 +150,33 @@ function setActive(index: number) {
 }
 
 /**
- * Below 40rem the popup opens as a bottom sheet in the top layer, above everything else and
- * clear of any scrolling or contained ancestor.
+ * The popup opens in the top layer, above everything else and clear of any scrolling or
+ * clipping ancestor. Below 40rem it is a bottom sheet; otherwise it is placed by the trigger.
  */
 const sheet = ref(false);
 const SHEET_QUERY = '(width < 40rem)';
+/** Where the popup sits in the window while it is not a sheet. */
+const at = ref<Insets>();
+
+/** Places the open popup beside its trigger (see `placeBeside`). */
+function position() {
+  if (!open.value || sheet.value || !popup.value || !trigger.value) return;
+  ({ flip: flip.value, at: at.value } = placeBeside(trigger.value, popup.value, props.align));
+}
 
 function place() {
   flip.value = { block: false, inline: false };
+  at.value = undefined;
   sheet.value = globalThis.matchMedia?.(SHEET_QUERY).matches ?? false;
   void nextTick(() => {
-    if (sheet.value) {
-      popup.value?.showPopover?.();
-      return;
-    }
-    const box = popup.value?.getBoundingClientRect();
-    const anchor = trigger.value?.getBoundingClientRect();
-    if (!box || !anchor) return;
-    flip.value = {
-      block: box.bottom > window.innerHeight && anchor.top > window.innerHeight - anchor.bottom,
-      inline: box.right > window.innerWidth || box.left < 0,
-    };
+    showInTopLayer(popup.value);
+    position();
   });
+}
+
+/** Keeps a placed popup with its trigger when anything scrolls or the window resizes. */
+function follow() {
+  if (!sheet.value) position();
 }
 
 /**
@@ -297,11 +303,19 @@ function onDocumentPointerDown(event: PointerEvent) {
   if (!root.value?.contains(event.target as Node)) hide(false);
 }
 
-watch(open, (value) => {
-  if (value) document.addEventListener('pointerdown', onDocumentPointerDown, true);
-  else document.removeEventListener('pointerdown', onDocumentPointerDown, true);
-});
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointerDown, true));
+let stopFollowing: (() => void) | undefined;
+
+function listen(on: boolean) {
+  stopFollowing?.();
+  stopFollowing = undefined;
+  if (on) {
+    document.addEventListener('pointerdown', onDocumentPointerDown, true);
+    stopFollowing = followScroll(follow);
+  } else document.removeEventListener('pointerdown', onDocumentPointerDown, true);
+}
+
+watch(open, (value) => listen(value));
+onBeforeUnmount(() => listen(false));
 
 defineExpose({
   /** Opens the popup, as a click on the trigger would; for "Filter by status" and shortcuts. */
@@ -336,7 +350,8 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
       ref="popup"
       role="dialog"
       :aria-labelledby="labelId"
-      :popover="sheet ? 'manual' : undefined"
+      popover="manual"
+      :style="sheet ? undefined : insetStyle(at)"
       :class="[
         'mb-picker__popup',
         `mb-picker__popup--${(align === 'end') !== flip.inline ? 'end' : 'start'}`,
@@ -497,10 +512,13 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
   cursor: not-allowed;
 }
 
+/* In the top layer, placed beside the trigger by the script (see placeBeside). */
 .mb-picker__popup {
-  position: absolute;
-  z-index: 10;
-  inset-block-start: calc(100% + 0.25rem);
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  color: inherit;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -511,18 +529,6 @@ const status = computed(() => (open.value && rows.value.length === 0 ? props.emp
   background-color: var(--mb-color-overlay);
   box-shadow: var(--mb-shadow-2);
   overflow: hidden;
-}
-
-.mb-picker__popup--above {
-  inset-block: auto calc(100% + 0.25rem);
-}
-
-.mb-picker__popup--start {
-  inset-inline-start: 0;
-}
-
-.mb-picker__popup--end {
-  inset-inline-end: 0;
 }
 
 /*
