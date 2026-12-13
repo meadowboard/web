@@ -9,6 +9,7 @@ import {
   type ComputedRef,
   type InjectionKey,
 } from 'vue';
+import { dependOn } from '../depend-on';
 
 export interface Workspace {
   readonly engine: SyncEngine;
@@ -52,7 +53,7 @@ export function useEngine(): SyncEngine {
 export function useRecords<T extends LocalRecord = LocalRecord>(kind: string): ComputedRef<T[]> {
   const { engine, revision } = useState();
   return computed(() => {
-    void revision.value;
+    dependOn(revision.value);
     return engine.list(kind) as T[];
   });
 }
@@ -61,7 +62,7 @@ export function useRecords<T extends LocalRecord = LocalRecord>(kind: string): C
 export function usePendingCount(): ComputedRef<number> {
   const { engine, revision } = useState();
   return computed(() => {
-    void revision.value;
+    dependOn(revision.value);
     return engine.pendingMutations.length;
   });
 }

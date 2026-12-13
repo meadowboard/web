@@ -2,6 +2,7 @@ import { IntlMessageFormat, type PrimitiveType } from 'intl-messageformat';
 import { inject, readonly, ref, type App, type InjectionKey, type Ref } from 'vue';
 import type { Messages } from './catalog.ts';
 import { formattingLocale, type AppLocale } from './locales.ts';
+import { dependOn } from '../depend-on';
 
 export type MessageValues = Record<string, PrimitiveType>;
 
@@ -43,7 +44,7 @@ export function createI18n(options: { locale: AppLocale; messages: Messages }): 
     locale: readonly(locale),
     t(key, values) {
       // Reading the ref makes templates re-render when the locale changes.
-      void locale.value;
+      dependOn(locale.value);
       const message = formatter(key);
       if (!message) {
         if (import.meta.env.DEV) console.warn(`Missing message: ${key}`);
@@ -52,7 +53,7 @@ export function createI18n(options: { locale: AppLocale; messages: Messages }): 
       return String(message.format(values));
     },
     has(key) {
-      void locale.value;
+      dependOn(locale.value);
       return messages[key] !== undefined;
     },
     n(value, numberOptions) {
