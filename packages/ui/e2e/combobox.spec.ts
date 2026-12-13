@@ -24,6 +24,53 @@ test('keyboard only: filter, move and choose', async ({ page }) => {
   await expect(input).toBeFocused();
 });
 
+test('the listbox opens in the top layer, as wide as the input, and above it near the bottom of the window', async ({
+  page,
+}) => {
+  await openPlayground(page);
+  const input = page.getByRole('combobox', { name: 'Fruit' });
+  // A short box that clips everything past the input, as a dialog body or a scroller does.
+  await input.evaluate((element) => {
+    const box = element.closest('.mb-combobox')!.parentElement!;
+    box.style.overflow = 'hidden';
+    box.style.blockSize = '6rem';
+    // Room to scroll the input up to the top of the window.
+    document.body.style.paddingBlockEnd = '100vh';
+    window.scrollBy(0, element.getBoundingClientRect().top - 100);
+  });
+  await input.focus();
+  await page.keyboard.type('a');
+  const listbox = page.getByRole('listbox', { name: 'Fruit' });
+  await expect(listbox).toBeVisible();
+  expect(await listbox.evaluate((element) => element.matches(':popover-open'))).toBe(true);
+  const last = listbox.getByRole('option').last();
+  const box = (await last.boundingBox())!;
+  const hit = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[role="option"]')?.id,
+    [box.x + box.width / 2, box.y + box.height / 2],
+  );
+  expect(hit).toBe(await last.getAttribute('id'));
+  const inputBox = (await input.boundingBox())!;
+  let listBox = (await listbox.boundingBox())!;
+  expect(listBox.y).toBeGreaterThanOrEqual(inputBox.y + inputBox.height);
+  expect(Math.abs(listBox.x - inputBox.x)).toBeLessThan(2);
+  expect(Math.abs(listBox.width - inputBox.width)).toBeLessThan(2);
+
+  // Near the bottom of the window, it opens above the input instead.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  const height = page.viewportSize()!.height;
+  await input.evaluate((element, top) => {
+    window.scrollBy(0, element.getBoundingClientRect().top - top);
+  }, height - 60);
+  expect((await input.boundingBox())!.y).toBeGreaterThan(height - 100);
+  await page.keyboard.type('a');
+  await expect(listbox).toBeVisible();
+  listBox = (await listbox.boundingBox())!;
+  const below = (await input.boundingBox())!;
+  expect(listBox.y + listBox.height).toBeLessThanOrEqual(below.y);
+});
+
 test('keyboard only: Escape collapses, then clears', async ({ page }) => {
   await openPlayground(page);
   const input = page.getByRole('combobox', { name: 'Fruit' });
