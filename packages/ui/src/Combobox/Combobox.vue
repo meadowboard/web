@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { followScroll, insetStyle, placeBeside, showInTopLayer, type Insets } from '../anchored.ts';
 
 export interface ComboboxOption {
   id: string;
@@ -81,6 +82,7 @@ const open = ref(false);
 const active = ref(-1);
 const root = ref<HTMLElement>();
 const listbox = ref<HTMLElement>();
+const input = ref<HTMLInputElement>();
 
 const expanded = computed(() => props.inline || open.value);
 const activeDescendant = computed(() =>
@@ -181,7 +183,55 @@ watch(open, (value) => {
   if (value) document.addEventListener('pointerdown', onDocumentPointerDown, true);
   else document.removeEventListener('pointerdown', onDocumentPointerDown, true);
 });
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointerDown, true));
+
+/**
+ * Outside `inline` mode the listbox opens in the top layer, clear of any scrolling or clipping
+ * ancestor, as wide as the input: below it, or above it when there is more room there.
+ */
+const popup = computed(() => !props.inline && expanded.value && props.options.length > 0);
+const at = ref<Insets>();
+const width = ref<number>();
+let stopFollowing: (() => void) | undefined;
+
+function position() {
+  if (!popup.value || !listbox.value || !input.value) return;
+  width.value = input.value.getBoundingClientRect().width;
+  listbox.value.style.inlineSize = `${width.value}px`;
+  at.value = placeBeside(input.value, listbox.value, 'start').at;
+}
+
+const listboxStyle = computed(() =>
+  props.inline
+    ? undefined
+    : { ...insetStyle(at.value), inlineSize: width.value ? `${width.value}px` : undefined },
+);
+
+watch(popup, (value) => {
+  stopFollowing?.();
+  stopFollowing = undefined;
+  if (!value) {
+    at.value = undefined;
+    return;
+  }
+  void nextTick(() => {
+    showInTopLayer(listbox.value);
+    position();
+  });
+  stopFollowing = followScroll(position);
+});
+
+// A shorter or longer list after typing may need to sit somewhere else.
+watch(
+  () => props.options.length,
+  () => {
+    if (popup.value) void nextTick(position);
+  },
+);
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true);
+  stopFollowing?.();
+});
 </script>
 
 <template>
@@ -197,6 +247,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
     <input
       v-bind="$attrs"
       :id="inputId"
+      ref="input"
       v-model="query"
       class="mb-combobox__input"
       type="text"
@@ -220,6 +271,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       ref="listbox"
       role="listbox"
       class="mb-combobox__listbox"
+      :popover="inline ? undefined : 'manual'"
+      :style="listboxStyle"
       :aria-labelledby="labelId"
       @pointerdown.prevent
     >
@@ -321,11 +374,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
   font-weight: 600;
 }
 
+/* In the top layer, placed below or above the input by the script (see placeBeside). */
 .mb-combobox__listbox {
-  position: absolute;
-  z-index: 10;
-  inset-block-start: calc(100% + var(--mb-space-1));
-  inset-inline: 0;
+  position: fixed;
+  inset: auto;
+  color: inherit;
   box-sizing: border-box;
   max-block-size: min(20rem, 60vh);
   margin: 0;
@@ -340,6 +393,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 
 .mb-combobox--inline .mb-combobox__listbox {
   position: static;
+  inset: auto;
   /* The listbox is a flex item, where z-index applies even unpositioned. */
   z-index: auto;
   box-shadow: none;
