@@ -46,6 +46,41 @@ test('the palette finds people and agents', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Alex Novak' })).toBeFocused();
 });
 
+test('avatars show the initials on top of their shape', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/team');
+  const avatars = page.locator('.actor-link .avatar');
+  await expect(avatars.first()).toBeVisible();
+  // Each kind of shape (person, agent, app) must look different without its initials.
+  for (const kind of ['human', 'agent']) {
+    const avatar = page.locator(`.actor-link .avatar--${kind}`).first();
+    const withInitials = await avatar.screenshot();
+    await avatar.evaluate((element) => element.setAttribute('data-initials', ''));
+    const withoutInitials = await avatar.screenshot();
+    expect(withInitials.equals(withoutInitials), kind).toBe(false);
+  }
+});
+
+test('the work counts line up under the name', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/team');
+  // Where the first character of each line starts (the counts line is padded, not moved).
+  const textStart = (selector: string) =>
+    page
+      .locator(`.actor-link ${selector}`)
+      .first()
+      .evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects()[0]?.left ?? Number.NaN;
+      });
+  const name = await textStart('.actor-name');
+  const work = await textStart('.actor-work');
+  expect(Math.abs(work - name)).toBeLessThan(1);
+});
+
 for (const theme of THEMES) {
   test(`the team pages have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);

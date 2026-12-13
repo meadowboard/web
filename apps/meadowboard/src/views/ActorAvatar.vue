@@ -54,6 +54,8 @@ const title = computed(() => props.actor.display_name);
 <style scoped>
 .avatar {
   position: relative;
+  /* Keeps the initials' z-index inside the avatar. */
+  isolation: isolate;
   display: inline-grid;
   flex: none;
   place-items: center;
@@ -85,8 +87,10 @@ const title = computed(() => props.actor.display_name);
   overflow: visible;
 }
 
+/* Drawn above the shape, which comes later in the markup. */
 .avatar::before {
   position: relative;
+  z-index: 1;
   content: attr(data-initials);
 }
 
