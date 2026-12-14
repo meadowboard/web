@@ -1,14 +1,6 @@
 <script setup lang="ts">
-import {
-  announce,
-  MbButton,
-  MbDialog,
-  MbIcon,
-  MbMenuButton,
-  MbTabs,
-  MbTextField,
-} from '@meadowboard/ui';
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { announce, MbButton, MbDialog, MbIcon, MbMenuButton, MbTabs } from '@meadowboard/ui';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -83,6 +75,19 @@ const blockersOf = useOpenBlockers();
 const title = ref('');
 const body = ref('');
 const titleError = ref<string>();
+const titleInput = ref<HTMLTextAreaElement>();
+/** Grows the title field to fit its text, so a long title wraps instead of scrolling. */
+function fitTitle() {
+  const el = titleInput.value;
+  if (!el) return;
+  // A title is one line of text: a pasted line break becomes a space.
+  if (el.value.includes('\n')) title.value = el.value.replace(/\s*\n\s*/g, ' ');
+  el.style.blockSize = 'auto';
+  el.style.blockSize = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+}
+watch(title, () => nextTick(fitTitle), { flush: 'post' });
+onMounted(() => window.addEventListener('resize', fitTitle));
+onBeforeUnmount(() => window.removeEventListener('resize', fitTitle));
 const form = ref<HTMLFormElement>();
 const descriptionTab = ref('write');
 const descriptionTabs = computed(() => [
@@ -138,7 +143,7 @@ async function save() {
         ? t('item.error.titleTooLong', { max: MAX_TITLE })
         : undefined;
   if (titleError.value) {
-    form.value?.querySelector('input')?.focus();
+    titleInput.value?.focus();
     return;
   }
   const fields: Record<string, unknown> = {};
@@ -396,8 +401,8 @@ const editingField = ref<string>();
 function noteEditing(event: FocusEvent) {
   const target = event.target;
   if (archived.value) return;
-  if (target instanceof HTMLTextAreaElement) editingField.value = 'body_md';
-  else if (target instanceof HTMLInputElement) editingField.value = 'title';
+  if (target === titleInput.value) editingField.value = 'title';
+  else if (target instanceof HTMLTextAreaElement) editingField.value = 'body_md';
   else editingField.value = undefined;
 }
 </script>
@@ -415,7 +420,8 @@ function noteEditing(event: FocusEvent) {
       />
       <ItemPager :project="project" :item="item" />
     </div>
-    <h1 tabindex="-1">{{ item.title }}</h1>
+    <!-- The title field below shows the title; the heading names the page for screen readers. -->
+    <h1 tabindex="-1" class="mb-visually-hidden">{{ item.title }}</h1>
     <ItemPresence v-if="account" :item-id="item.id" :editing="editingField" />
     <BlockedNote class="blocked-note" :blockers="blockersOf(item)" />
     <p v-if="archived" class="archived-note">{{ t('item.archivedNote') }}</p>
@@ -437,16 +443,30 @@ function noteEditing(event: FocusEvent) {
           @focusin="noteEditing"
           @focusout="editingField = undefined"
         >
-          <MbTextField
-            v-model="title"
-            :label="t('item.field.title')"
-            :error="titleError"
-            :readonly="archived"
-            required
-            autocomplete="off"
-            autocapitalize="sentences"
-            enterkeyhint="done"
-          />
+          <div class="title-field" :class="{ invalid: titleError }">
+            <label :for="`${id}-title`" class="mb-visually-hidden">{{
+              t('item.field.title')
+            }}</label>
+            <textarea
+              :id="`${id}-title`"
+              ref="titleInput"
+              v-model="title"
+              class="title-input"
+              rows="1"
+              :readonly="archived"
+              required
+              autocomplete="off"
+              autocapitalize="sentences"
+              enterkeyhint="done"
+              :aria-invalid="titleError ? 'true' : undefined"
+              :aria-describedby="titleError ? `${id}-title-error` : undefined"
+              @input="fitTitle"
+              @keydown.enter.exact.prevent="form?.requestSubmit()"
+            ></textarea>
+            <p v-if="titleError" :id="`${id}-title-error`" class="title-error">
+              {{ titleError }}
+            </p>
+          </div>
           <MbTabs
             v-model="descriptionTab"
             :tabs="descriptionTabs"
@@ -764,9 +784,72 @@ function noteEditing(event: FocusEvent) {
   margin-block-end: var(--mb-space-2);
 }
 
-h1 {
-  margin-block: 0 var(--mb-space-4);
-  overflow-wrap: break-word;
+/*
+ * The title is edited where it is read: a heading-sized field that wraps like a heading. Its edge
+ * shows on hover and focus, so it reads as text until you reach for it.
+ */
+.title-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-1);
+  /* Set here, so the touch-screen rule that keeps fields at 16px or more (1em) keeps this size. */
+  font-size: var(--mb-font-size-xl);
+}
+
+.title-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--mb-control-md);
+  margin: 0;
+  margin-inline-start: calc(-1 * var(--mb-space-2));
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-2);
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--mb-radius-md);
+  background-color: transparent;
+  color: var(--mb-color-text);
+  font: inherit;
+  font-size: 1em;
+  font-weight: 600;
+  line-height: var(--mb-line-height-xl);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+
+@media (hover: hover) {
+  .title-input:hover:not(:read-only) {
+    border-color: var(--mb-color-border);
+  }
+}
+
+.title-input:focus-visible,
+.title-input:focus {
+  border-color: var(--mb-color-border);
+  background-color: var(--mb-color-raised);
+}
+
+.title-field.invalid .title-input {
+  border-width: 3px;
+  border-color: var(--mb-color-danger);
+}
+
+.title-error {
+  margin: 0;
+  color: var(--mb-color-danger);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .title-input {
+    border-color: FieldText;
+  }
+
+  .title-field.invalid .title-input {
+    border-color: Mark;
+  }
 }
 
 .layout {
@@ -848,7 +931,7 @@ h1 {
 .properties h2 {
   margin: 0;
   font-size: var(--mb-font-size-xs);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--mb-color-text-muted);
 }
 

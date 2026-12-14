@@ -46,6 +46,31 @@ test('keyboard only: rename an item and change its status and priority', async (
   ).toHaveText('Urgent');
 });
 
+test('the title is shown once, as the field you edit, and long titles wrap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openItem(page);
+  // The heading stays for screen readers and focus; sighted people see the field.
+  const heading = page.getByRole('heading', { level: 1 });
+  expect((await heading.boundingBox())!.width).toBeLessThanOrEqual(1);
+  const title = page.getByRole('textbox', { name: 'Title' });
+  await expect(title).toHaveValue('Pick the hero illustration');
+  const oneLine = (await title.boundingBox())!.height;
+
+  await title.fill(
+    'Pick the hero illustration for the spring launch page, its social image and the printed flyer for the shop window',
+  );
+  expect((await title.boundingBox())!.height).toBeGreaterThan(oneLine * 1.5);
+  // Enter saves; a title never gets a line break.
+  await title.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Changes saved.');
+  await expect(title).toHaveValue(
+    'Pick the hero illustration for the spring launch page, its social image and the printed flyer for the shop window',
+  );
+  await expect(heading).toHaveText(
+    'Pick the hero illustration for the spring launch page, its social image and the printed flyer for the shop window',
+  );
+});
+
 test('keyboard only: add and remove labels, shown in the list', async ({ page }) => {
   await openItem(page);
   const labels = page.getByRole('group', { name: 'Labels' });

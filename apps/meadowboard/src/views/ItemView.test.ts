@@ -98,8 +98,10 @@ describe('ItemView', () => {
     const { wrapper } = await open();
     expect(wrapper.get('h1').text()).toBe('Write copy');
     expect(wrapper.get('[aria-current="page"]').text()).toBe('WEB-7');
-    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('Write copy');
-    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('First draft');
+    expect((wrapper.get('.title-input').element as HTMLTextAreaElement).value).toBe('Write copy');
+    expect((wrapper.get('textarea[id$="-body"]').element as HTMLTextAreaElement).value).toBe(
+      'First draft',
+    );
     const [status, priority] = wrapper.get('.properties').findAll('select');
     expect((status!.element as HTMLSelectElement).value).toBe('s1');
     expect(status!.findAll('option').map((o) => o.text())).toEqual(['To do', 'Doing']);
@@ -109,7 +111,7 @@ describe('ItemView', () => {
 
   it('saves only changed fields, with the confirmed version as base', async () => {
     const { wrapper, engine } = await open();
-    await wrapper.get('input').setValue('  Write the copy ');
+    await wrapper.get('.title-input').setValue('  Write the copy ');
     await wrapper.get('form').trigger('submit');
     await flush();
     expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
@@ -124,11 +126,11 @@ describe('ItemView', () => {
 
   it('refuses an empty title', async () => {
     const { wrapper, engine } = await open();
-    await wrapper.get('input').setValue(' ');
+    await wrapper.get('.title-input').setValue(' ');
     await wrapper.get('form').trigger('submit');
     await flush();
     expect(engine.pendingMutations).toEqual([]);
-    expect(wrapper.get('input').attributes('aria-invalid')).toBe('true');
+    expect(wrapper.get('.title-input').attributes('aria-invalid')).toBe('true');
   });
 
   it('changes status and priority', async () => {
@@ -520,8 +522,8 @@ describe('ItemView in an archived project', () => {
       "This item's project is archived, so the item can't be changed.",
     );
     const main = wrapper.get('main');
-    expect(main.get('input').attributes()).toHaveProperty('readonly');
-    expect(main.get('textarea').attributes()).toHaveProperty('readonly');
+    expect(main.get('.title-input').attributes()).toHaveProperty('readonly');
+    expect(main.get('textarea[id$="-body"]').attributes()).toHaveProperty('readonly');
     for (const select of main.findAll('select')) {
       expect((select.element as HTMLSelectElement).disabled).toBe(true);
     }
