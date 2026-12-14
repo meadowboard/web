@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbIcon, MbMenuButton, MbTabs } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { announce, MbButton, MbDialog, MbIcon, MbMenuButton } from '@meadowboard/ui';
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
-import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
@@ -21,6 +20,7 @@ import ItemWatch from './ItemWatch.vue';
 import ItemAppPanels from '../app-ui/ItemAppPanels.vue';
 import ItemPager from './ItemPager.vue';
 import ItemTitle from './ItemTitle.vue';
+import ItemDescription from './ItemDescription.vue';
 import PageCrumbs from './PageCrumbs.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
@@ -74,8 +74,6 @@ usePageTitle(() => item.value?.title ?? t('notFound.heading'));
 
 const blockersOf = useOpenBlockers();
 
-// The description form starts from the item and is reset when another item is shown.
-const body = ref('');
 const titleEditor = ref<InstanceType<typeof ItemTitle>>();
 
 /** E edits the title, from anywhere on the page but a field or a dialog. */
@@ -92,19 +90,6 @@ function onKeydown(event: KeyboardEvent) {
 }
 onMounted(() => document.addEventListener('keydown', onKeydown));
 onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
-const descriptionTab = ref('write');
-const descriptionTabs = computed(() => [
-  { id: 'write', label: t('item.description.write') },
-  { id: 'preview', label: t('item.description.preview') },
-]);
-watch(
-  () => item.value?.id,
-  () => {
-    body.value = typeof item.value?.body_md === 'string' ? item.value.body_md : '';
-  },
-  { immediate: true },
-);
-
 /** Sends the confirmed version, so the server can detect a conflicting change. */
 function base(): { base?: Record<string, unknown> } {
   const confirmed = engine.getConfirmed('item', props.itemId);
@@ -131,22 +116,6 @@ async function deleteItem() {
   await router.push({ name: 'project', params: { projectKey: currentProject.key } });
   await engine.mutate('deleteItem', { item_id: current.id }, options);
   announce(t('item.deleted', { title: current.title }));
-}
-
-async function save() {
-  const current = item.value;
-  if (!current) return;
-  const oldBody = typeof current.body_md === 'string' ? current.body_md : '';
-  if (body.value === oldBody) {
-    announce(t('item.noChanges'));
-    return;
-  }
-  await engine.mutate(
-    'updateItemFields',
-    { item_id: current.id, fields: { body_md: body.value } },
-    base(),
-  );
-  announce(t('item.saved'));
 }
 
 async function setStatus(event: Event) {
@@ -418,10 +387,8 @@ const editingField = ref<string>();
 function noteEditing(event: FocusEvent) {
   const target = event.target;
   if (archived.value) return;
-  if (target instanceof HTMLElement && target.dataset.editing === 'title')
-    editingField.value = 'title';
-  else if (target instanceof HTMLTextAreaElement) editingField.value = 'body_md';
-  else editingField.value = undefined;
+  const field = target instanceof HTMLElement ? target.dataset.editing : undefined;
+  editingField.value = field === 'title' || field === 'body_md' ? field : undefined;
 }
 </script>
 
@@ -481,43 +448,8 @@ function noteEditing(event: FocusEvent) {
     </p>
 
     <div class="layout">
-      <div class="main-column">
-        <form
-          class="details"
-          novalidate
-          @submit.prevent="save"
-          @focusin="noteEditing"
-          @focusout="editingField = undefined"
-        >
-          <MbTabs
-            v-model="descriptionTab"
-            :tabs="descriptionTabs"
-            :label="t('item.field.description')"
-          >
-            <template #write>
-              <div class="field">
-                <label :for="`${id}-body`">{{ t('item.field.description') }}</label>
-                <p :id="`${id}-body-help`" class="help">{{ t('item.description.help') }}</p>
-                <textarea
-                  :id="`${id}-body`"
-                  v-model="body"
-                  rows="8"
-                  autocapitalize="sentences"
-                  maxlength="100000"
-                  :readonly="archived"
-                  :aria-describedby="`${id}-body-help`"
-                ></textarea>
-              </div>
-            </template>
-            <template #preview>
-              <MarkdownView v-if="body.trim()" class="description" :source="body" />
-              <p v-else class="help">{{ t('item.description.empty') }}</p>
-            </template>
-          </MbTabs>
-          <div v-if="!archived">
-            <MbButton type="submit">{{ t('item.saveDescription') }}</MbButton>
-          </div>
-        </form>
+      <div class="main-column" @focusin="noteEditing" @focusout="editingField = undefined">
+        <ItemDescription :item="item" :read-only="archived" />
       </div>
 
       <section class="properties" :aria-labelledby="`${id}-properties`">
@@ -906,7 +838,6 @@ function noteEditing(event: FocusEvent) {
   min-inline-size: 0;
 }
 
-.details,
 .properties {
   display: flex;
   flex-direction: column;
@@ -943,13 +874,8 @@ function noteEditing(event: FocusEvent) {
   font-size: var(--mb-font-size-sm);
 }
 
-.description {
-  min-block-size: var(--mb-control-md);
-}
-
 .field select,
-.field input,
-.field textarea {
+.field input {
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: var(--mb-control-md);
@@ -960,11 +886,6 @@ function noteEditing(event: FocusEvent) {
   background-color: var(--mb-color-raised);
   color: var(--mb-color-text);
   font: inherit;
-}
-
-.field textarea {
-  resize: vertical;
-  line-height: 1.6;
 }
 
 .label-choices,
@@ -1053,8 +974,7 @@ function noteEditing(event: FocusEvent) {
 }
 
 .field select:focus-visible,
-.field input:focus-visible,
-.field textarea:focus-visible {
+.field input:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
 }
