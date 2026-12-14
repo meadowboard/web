@@ -21,8 +21,12 @@ const records = [
   attachment('f3', 'javascript:alert(1)', 'Sneaky', '2026-11-30T11:00:00Z'),
 ];
 
-const section = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
-  wrapper.get('section.attachments');
+type Wrapper = Awaited<ReturnType<typeof mountApp>>['wrapper'];
+const section = (wrapper: Wrapper) => wrapper.get('section.attachments');
+async function openForm(wrapper: Wrapper) {
+  await section(wrapper).get('[data-attachment-start]').trigger('click');
+  await flush();
+}
 
 describe('Item attachments', () => {
   it('lists attachments oldest first, and links only https addresses', async () => {
@@ -46,6 +50,7 @@ describe('Item attachments', () => {
       path: '/projects/WEB/items/i1',
       records: [project(null), item],
     });
+    await openForm(wrapper);
     await section(wrapper)
       .get('[data-field="url"]')
       .setValue('https://files.example/a/Q3%20plan.pdf');
@@ -74,6 +79,7 @@ describe('Item attachments', () => {
       path: '/projects/WEB/items/i1',
       records: [project(null), item],
     });
+    await openForm(wrapper);
     await section(wrapper).get('[data-field="url"]').setValue(url);
     await section(wrapper).get('form').trigger('submit');
     await flush();
@@ -93,6 +99,38 @@ describe('Item attachments', () => {
     const remaining = section(wrapper).findAll('[data-attachment-remove]');
     expect(remaining).toHaveLength(2);
     expect(document.activeElement).toBe(remaining[0]!.element);
+    wrapper.unmount();
+  });
+
+  it('keeps the add form folded behind Add attachment, and Cancel folds it again', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records });
+    expect(section(wrapper).find('form').exists()).toBe(false);
+    const start = section(wrapper).get('[data-attachment-start]');
+    expect(start.text()).toBe('Add attachment');
+    await openForm(wrapper);
+    expect(document.activeElement).toBe(section(wrapper).get('[data-field="url"]').element);
+    await section(wrapper).get('[data-field="url"]').setValue('https://files.example/x.pdf');
+    const cancel = section(wrapper)
+      .findAll('form button')
+      .find((b) => b.text() === 'Cancel')!;
+    await cancel.trigger('click');
+    await flush();
+    expect(section(wrapper).find('form').exists()).toBe(false);
+    expect(document.activeElement).toBe(section(wrapper).get('[data-attachment-start]').element);
+    await openForm(wrapper);
+    expect((section(wrapper).get('[data-field="url"]').element as HTMLInputElement).value).toBe('');
+    wrapper.unmount();
+  });
+
+  it('moves focus to Add attachment when the last attachment is removed', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: [project(null), item, records[2]!],
+    });
+    await section(wrapper).get('[data-attachment-remove]').trigger('click');
+    await flush();
+    expect(section(wrapper).text()).toContain('No attachments.');
+    expect(document.activeElement).toBe(section(wrapper).get('[data-attachment-start]').element);
     wrapper.unmount();
   });
 
