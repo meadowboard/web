@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbIcon, MbTextField } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
 import { computed, nextTick, ref, useId } from 'vue';
 import AppAttachmentSources from '../app-ui/AppAttachmentSources.vue';
@@ -42,6 +42,23 @@ const name = ref('');
 const urlError = ref<string>();
 const nameError = ref<string>();
 
+/** The add form stays folded behind one button until someone wants to add an attachment. */
+const adding = ref(false);
+async function startAdding() {
+  adding.value = true;
+  await nextTick();
+  section.value?.querySelector<HTMLElement>('[data-field="url"]')?.focus();
+}
+async function stopAdding() {
+  adding.value = false;
+  url.value = '';
+  name.value = '';
+  urlError.value = undefined;
+  nameError.value = undefined;
+  await nextTick();
+  section.value?.querySelector<HTMLElement>('[data-attachment-start]')?.focus();
+}
+
 async function add() {
   const parsed = httpsUrl(url.value);
   urlError.value =
@@ -75,19 +92,30 @@ async function remove(attachment: Attachment) {
   const index = attachments.value.indexOf(attachment);
   await engine.mutate('removeAttachment', { attachment_id: attachment.id });
   announce(t('attachments.removed', { name: attachment.name }));
-  // Focus the next attachment's Remove button, or the URL field when none is left.
+  // Focus the next Remove button, or the open form's URL field or Add attachment when none is left.
   await nextTick();
   const buttons = section.value?.querySelectorAll<HTMLElement>('[data-attachment-remove]');
   (
     buttons?.[Math.min(index, buttons.length - 1)] ??
-    section.value?.querySelector<HTMLElement>('[data-field="url"]')
+    section.value?.querySelector<HTMLElement>('[data-field="url"], [data-attachment-start]')
   )?.focus();
 }
 </script>
 
 <template>
   <section ref="section" class="attachments" :aria-labelledby="`${id}-heading`">
-    <h2 :id="`${id}-heading`">{{ t('attachments.heading') }}</h2>
+    <div class="head">
+      <h2 :id="`${id}-heading`">{{ t('attachments.heading') }}</h2>
+      <MbButton
+        v-if="!readOnly && !adding"
+        variant="quiet"
+        data-attachment-start
+        @click="startAdding"
+      >
+        <MbIcon name="plus" />
+        {{ t('attachments.add') }}
+      </MbButton>
+    </div>
     <p v-if="attachments.length === 0" class="empty">{{ t('attachments.empty') }}</p>
     <ul v-else class="list">
       <li v-for="attachment in attachments" :key="attachment.id" class="attachment">
@@ -110,7 +138,7 @@ async function remove(attachment: Attachment) {
         </MbButton>
       </li>
     </ul>
-    <form v-if="!readOnly" class="add" novalidate @submit.prevent="add">
+    <form v-if="!readOnly && adding" class="add" novalidate @submit.prevent="add">
       <MbTextField
         v-model="url"
         type="url"
@@ -129,8 +157,9 @@ async function remove(attachment: Attachment) {
         autocomplete="off"
         data-field="name"
       />
-      <div>
+      <div class="actions">
         <MbButton type="submit" variant="secondary">{{ t('attachments.add') }}</MbButton>
+        <MbButton variant="quiet" @click="stopAdding">{{ t('attachments.cancel') }}</MbButton>
       </div>
     </form>
     <AppAttachmentSources v-if="!readOnly" :item-id="itemId" />
@@ -142,6 +171,14 @@ async function remove(attachment: Attachment) {
   display: flex;
   flex-direction: column;
   gap: var(--mb-space-3);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2) var(--mb-space-3);
 }
 
 .attachments h2 {
@@ -184,6 +221,12 @@ async function remove(attachment: Attachment) {
 .host {
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
 }
 
 .add {

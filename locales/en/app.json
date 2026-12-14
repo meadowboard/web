@@ -786,6 +786,7 @@
   "attachments.field.name": "Name",
   "attachments.field.nameHelp": "Optional. Without one, the file name from the link is used.",
   "attachments.add": "Add attachment",
+  "attachments.cancel": "Cancel",
   "attachments.remove": "Remove attachment",
   "attachments.added": "Attached {name}.",
   "attachments.fromApp": "Add from {source}",

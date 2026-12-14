@@ -388,8 +388,11 @@ test('keyboard only: attach a link to a file, then remove it', async ({ page }) 
   const attachments = page.getByRole('region', { name: 'Attachments' });
   await expect(attachments.getByText('No attachments.')).toBeVisible();
 
+  const start = attachments.getByRole('button', { name: 'Add attachment' });
+  await start.focus();
+  await page.keyboard.press('Enter');
   const url = attachments.getByRole('textbox', { name: 'Link to the file' });
-  await url.focus();
+  await expect(url).toBeFocused();
   await page.keyboard.type('http://files.example/hero.png');
   await page.keyboard.press('Enter');
   await expect(url).toBeFocused();
@@ -411,6 +414,11 @@ test('keyboard only: attach a link to a file, then remove it', async ({ page }) 
   await expect(attachments.getByText('No attachments.')).toBeVisible();
   await expect(url).toBeFocused();
   await expectNoAxeViolations(page);
+
+  await attachments.getByRole('button', { name: 'Cancel' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(url).toBeHidden();
+  await expect(start).toBeFocused();
 });
 
 test('keyboard only: preview a Markdown description; comments render Markdown', async ({
