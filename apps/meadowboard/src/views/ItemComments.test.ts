@@ -132,4 +132,32 @@ describe('Comment editing', () => {
     expect(typed.defaultPrevented).toBe(false);
     wrapper.unmount();
   });
+
+  it('sends the comment with Ctrl+Enter and says so beside the button', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB/items/i1', records });
+    const field = wrapper.get('.new textarea');
+    expect(field.attributes('aria-keyshortcuts')).toBe('Control+Enter Meta+Enter');
+    const hint = wrapper.get(`#${field.attributes('aria-describedby')}`);
+    expect(hint.text()).toBe('Ctrl+Enter to send');
+    await field.setValue('Quick note');
+    await field.trigger('keydown', { key: 'Enter', ctrlKey: true });
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args.body_md])).toEqual([
+      ['addComment', 'Quick note'],
+    ]);
+    expect((field.element as HTMLTextAreaElement).value).toBe('');
+    wrapper.unmount();
+  });
+
+  it('starts as one line and grows with the comment', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records });
+    const field = wrapper.get('.new textarea');
+    expect(field.attributes('rows')).toBe('1');
+    const element = field.element as HTMLTextAreaElement;
+    Object.defineProperty(element, 'scrollHeight', { configurable: true, get: () => 120 });
+    await field.setValue('One\nTwo\nThree\nFour');
+    await flush();
+    expect(element.style.blockSize).toMatch(/^\d+px$/);
+    wrapper.unmount();
+  });
 });

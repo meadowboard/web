@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
+import { isApple } from '../undo.ts';
 import { useEngine, useRecords } from '../workspace/index.ts';
 import type { Actor, Comment } from '../workspace/index.ts';
 
@@ -58,6 +59,17 @@ function onKeydown(event: KeyboardEvent) {
 }
 onMounted(() => document.addEventListener('keydown', onKeydown));
 onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
+
+/** The composer starts as one line and grows with the comment, up to a limit set in CSS. */
+function fitComposer() {
+  const el = textarea.value;
+  if (!el) return;
+  el.style.blockSize = 'auto';
+  el.style.blockSize = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+}
+watch(body, () => nextTick(fitComposer), { flush: 'post' });
+
+const sendKeys = `${isApple ? '⌘' : 'Ctrl'}+Enter`;
 
 function validate(value: string): string | undefined {
   if (value.trim().length === 0) return t('comments.error.required');
@@ -225,14 +237,18 @@ async function deleteComment() {
         :id="`${id}-body`"
         ref="textarea"
         v-model="body"
-        rows="4"
+        rows="1"
         autocapitalize="sentences"
+        aria-keyshortcuts="Control+Enter Meta+Enter"
         :aria-invalid="error ? 'true' : undefined"
-        :aria-describedby="error ? `${id}-error` : undefined"
+        :aria-describedby="error ? `${id}-error ${id}-hint` : `${id}-hint`"
+        @keydown.enter.ctrl.exact.prevent="submit"
+        @keydown.enter.meta.exact.prevent="submit"
       ></textarea>
       <p v-if="error" :id="`${id}-error`" class="error">{{ error }}</p>
-      <div>
-        <MbButton type="submit" variant="secondary">{{ t('comments.submit') }}</MbButton>
+      <div class="send">
+        <MbButton type="submit">{{ t('comments.submit') }}</MbButton>
+        <span :id="`${id}-hint`" class="hint">{{ t('comments.hint', { keys: sendKeys }) }}</span>
       </div>
     </form>
     <MbDialog
@@ -371,7 +387,22 @@ async function deleteComment() {
   color: var(--mb-color-danger);
 }
 
-.new > div {
+.new textarea {
+  min-block-size: 2.75rem;
+  max-block-size: 20rem;
+  resize: none;
+}
+
+.send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-3);
   margin-block-start: var(--mb-space-2);
+}
+
+.hint {
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-xs);
 }
 </style>
