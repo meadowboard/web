@@ -129,7 +129,10 @@ test('in right-to-left the sidebar starts on the right', async ({ page }) => {
 
 test('keyboard only: switch the language, and the whole interface follows', async ({ page }) => {
   await openPreferences(page);
-  const select = page.getByRole('combobox', { name: 'Language of the interface' });
+  // Once German is chosen, the select's own label is translated as well.
+  const select = page.getByRole('combobox', {
+    name: /^(Language of the interface|Sprache der Oberfläche)$/,
+  });
   await select.focus();
   await select.selectOption('de');
   await expect(html(page)).toHaveAttribute('lang', 'de');
