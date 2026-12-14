@@ -47,6 +47,10 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
     ],
   },
   {
+    title: 'shortcuts.section.item',
+    rows: [{ keys: [['J'], ['K']], label: 'shortcuts.item.nextPrevious' }],
+  },
+  {
     title: 'shortcuts.section.changeSets',
     rows: [
       { keys: [['J'], ['K']], label: 'shortcuts.changeSet.nextPrevious' },

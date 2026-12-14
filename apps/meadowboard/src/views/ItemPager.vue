@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { compareRank, useRecords, type Item, type Project } from '../workspace/index.ts';
 
 const props = defineProps<{ project: Project; item: Item }>();
 const { t } = useI18n();
+const router = useRouter();
 const items = useRecords<Item>('item');
 
 /** The items next to this one in the project's own order (rank), as on the list and board. */
@@ -25,6 +27,26 @@ const to = (item: Item) => ({
   name: 'item',
   params: { projectKey: props.project.key, itemId: item.id },
 });
+
+/**
+ * J and K go to the next and previous item, as they move through a list. Fields, dialogs, menus
+ * and pickers keep their own keys.
+ */
+function onKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.repeat || !singleKeyShortcuts.value) return;
+  if (event.key !== 'j' && event.key !== 'k') return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
+    return;
+  if (document.querySelector('dialog[open], [role="menu"], [popover]:popover-open')) return;
+  const item = event.key === 'j' ? neighbours.value.next : neighbours.value.previous;
+  if (!item) return;
+  event.preventDefault();
+  void router.push(to(item));
+}
+onMounted(() => document.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
