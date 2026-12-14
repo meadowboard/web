@@ -154,7 +154,11 @@ async function onMore(id: string) {
   z-index: 2;
   inset-block-start: 0;
   display: flex;
-  flex-wrap: wrap;
+  /*
+   * One row: a breadcrumb too long for it wraps inside itself, so the star and More stay beside
+   * it instead of dropping to a row of their own.
+   */
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--mb-space-2) var(--mb-space-3);
   box-sizing: border-box;

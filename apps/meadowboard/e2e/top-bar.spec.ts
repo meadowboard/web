@@ -61,3 +61,24 @@ test('no horizontal page scroll on a narrow phone', async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('a long breadcrumb wraps inside the top bar, so the actions stay on its first row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await seedLocalData(
+    page,
+    SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'project' && row.record.key === 'WEB'
+        ? { kind: 'project', record: { ...row.record, name: 'Field notes app' } }
+        : row,
+    ),
+  );
+  await page.goto('/projects/WEB/releases');
+  await expect(page.getByRole('heading', { level: 1, name: 'Releases' })).toBeVisible();
+  const trail = await crumbs(page).boundingBox();
+  const more = await page.getByRole('button', { name: 'More project actions' }).boundingBox();
+  // More sits beside the breadcrumb, not on a row of its own below it.
+  expect(more?.y ?? Infinity).toBeLessThan((trail?.y ?? 0) + (trail?.height ?? 0));
+});
