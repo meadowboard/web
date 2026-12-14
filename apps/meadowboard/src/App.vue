@@ -97,6 +97,8 @@ onUnmounted(() => document.removeEventListener('keydown', onNewItemKey));
 /** Pages with their own main action get a secondary New item, keeping one lime action. */
 const PAGES_WITH_MAIN_ACTION = new Set([
   'projects',
+  'teams',
+  'releases',
   'change-set',
   'setup',
   'playbook',
