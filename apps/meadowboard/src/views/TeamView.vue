@@ -67,52 +67,69 @@ h2 {
   font-weight: 650;
 }
 
+/* Rows, not cards: one line per person, agent or app, with the counts in a column. */
 .actor-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
-  gap: var(--mb-space-2);
   margin: 0;
   padding: 0;
+  border-block-start: 1px solid var(--mb-color-hairline);
   list-style: none;
 }
 
+.actor-list li {
+  border-block-end: 1px solid var(--mb-color-hairline);
+}
+
 .actor-link {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 16rem);
   align-items: center;
   gap: var(--mb-space-1) var(--mb-space-3);
-  min-block-size: var(--mb-control-md);
-  padding-block: var(--mb-space-3);
-  padding-inline: var(--mb-space-4);
-  border: 1px solid var(--mb-color-hairline);
-  border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-raised);
-  box-shadow: var(--mb-shadow-raised);
+  min-block-size: var(--mb-row-height);
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-2);
   color: var(--mb-color-text);
   text-decoration: none;
 }
 
-.actor-link:hover {
-  border-color: var(--mb-color-border);
+@media (hover: hover) {
+  .actor-link:hover {
+    background-color: var(--mb-color-hover);
+  }
+
+  .actor-link:hover .actor-name {
+    text-decoration: underline;
+  }
 }
 
-.actor-work {
-  flex-basis: 100%;
-  padding-inline-start: calc(var(--mb-avatar-md) + var(--mb-space-3));
-}
-
-.actor-link:hover .actor-name {
-  text-decoration: underline;
+.actor-link:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: calc(-1 * var(--mb-focus-ring-width));
 }
 
 .actor-name {
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .actor-work {
-  margin-block-start: calc(-1 * var(--mb-space-2));
+  overflow: hidden;
   color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-sm);
+  font-size: var(--mb-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On a phone the counts go under the name. */
+@media (width < 40rem) {
+  .actor-link {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-block: var(--mb-space-2);
+  }
+
+  .actor-work {
+    grid-column: 2;
+  }
 }
 </style>
