@@ -26,8 +26,7 @@ const records = [
 type Wrapper = Awaited<ReturnType<typeof mountApp>>['wrapper'];
 
 const open = () => mountApp({ path: '/projects/WEB/items/i1', records });
-const section = (wrapper: Wrapper) =>
-  wrapper.findAll('section').find((s) => s.find('h2').text() === 'Links')!;
+const section = (wrapper: Wrapper) => wrapper.get('section.links');
 const groups = (wrapper: Wrapper) =>
   section(wrapper)
     .findAll('h3')
@@ -147,7 +146,9 @@ describe('Item links', () => {
       await section(wrapper).get('[data-link-remove]').trigger('click');
       await flush();
     }
-    expect(section(wrapper).text()).toContain('No linked items.');
+    // With no links left the section folds to its Add link button.
+    expect(section(wrapper).classes()).toContain('compact');
+    expect(section(wrapper).text()).toBe('Add link');
     expect(document.activeElement).toBe(section(wrapper).get('[data-link-start]').element);
     wrapper.unmount();
   });

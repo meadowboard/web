@@ -501,10 +501,13 @@ function noteEditing(event: FocusEvent) {
       </section>
 
       <div class="more">
-        <ItemLinks :item="item" :read-only="archived" />
+        <!-- Empty, each of these is a quiet button, and the buttons share one row. -->
+        <div class="relations">
+          <ItemHierarchy :item="item" :project="project" :read-only="archived" />
+          <ItemLinks :item="item" :read-only="archived" />
+          <ItemAttachments :item-id="item.id" :read-only="archived" />
+        </div>
         <ItemSimilar v-if="account" :item-id="item.id" :read-only="archived" />
-        <ItemHierarchy :item="item" :project="project" :read-only="archived" />
-        <ItemAttachments :item-id="item.id" :read-only="archived" />
         <ItemComments :item-id="item.id" :read-only="archived" />
         <ItemActivity v-if="account" :item="item" />
         <ItemAppPanels v-if="account" :item="item" :actor-id="account.account.actorId" />
@@ -540,9 +543,6 @@ function noteEditing(event: FocusEvent) {
 }
 
 .top-bar {
-  position: sticky;
-  z-index: 2;
-  inset-block-start: 0;
   display: flex;
   /* One row: a long breadcrumb wraps inside itself, so the pager and More stay beside it. */
   flex-wrap: nowrap;
@@ -556,6 +556,15 @@ function noteEditing(event: FocusEvent) {
   padding-inline: var(--mb-page-gutter);
   border-block-end: 1px solid var(--mb-color-hairline);
   background-color: var(--mb-color-bg);
+}
+
+/* Beside a wide page the bar stays in view; on a phone it scrolls away, leaving room to read. */
+@media (width >= 40rem) {
+  .top-bar {
+    position: sticky;
+    z-index: 2;
+    inset-block-start: 0;
+  }
 }
 
 .crumbs {
@@ -629,6 +638,32 @@ function noteEditing(event: FocusEvent) {
   .properties {
     grid-area: properties;
   }
+}
+
+.relations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-6) var(--mb-space-1);
+}
+
+/* A section with content takes the whole row; empty ones sit side by side as buttons. */
+.relations > :not(.compact) {
+  flex: 1 0 100%;
+}
+
+.relations > .compact {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-1);
+  /* Quiet buttons line their text up with the text above. */
+  margin-inline-start: calc(-1 * var(--mb-space-3));
+}
+
+.relations > .compact + .compact {
+  margin-inline-start: 0;
 }
 
 .history {

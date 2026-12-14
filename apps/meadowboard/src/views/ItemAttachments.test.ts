@@ -129,7 +129,9 @@ describe('Item attachments', () => {
     });
     await section(wrapper).get('[data-attachment-remove]').trigger('click');
     await flush();
-    expect(section(wrapper).text()).toContain('No attachments.');
+    // With no attachments left the section folds to its Add attachment button.
+    expect(section(wrapper).classes()).toContain('compact');
+    expect(section(wrapper).text()).toBe('Add attachment');
     expect(document.activeElement).toBe(section(wrapper).get('[data-attachment-start]').element);
     wrapper.unmount();
   });

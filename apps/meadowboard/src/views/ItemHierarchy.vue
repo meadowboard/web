@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbIcon, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -115,6 +115,13 @@ async function removeParent() {
 
 /** The parent form stays folded behind one button until someone wants to set a parent. */
 const choosing = ref(false);
+/**
+ * With no parent, no sub-items and no form open, the section is just its two buttons, Set parent
+ * and New sub-item, in the row of quiet buttons under the description.
+ */
+const compact = computed(
+  () => !props.readOnly && !parent.value && !choosing.value && children.value.length === 0,
+);
 async function startChoosing() {
   choosing.value = true;
   await nextTick();
@@ -130,10 +137,19 @@ async function stopChoosing() {
 </script>
 
 <template>
-  <section ref="section" class="hierarchy" :aria-labelledby="headingId">
-    <h2 :id="headingId">{{ t('hierarchy.heading') }}</h2>
+  <section
+    ref="section"
+    class="hierarchy"
+    :class="{ compact }"
+    :aria-labelledby="compact ? undefined : headingId"
+  >
+    <h2 v-if="!compact" :id="headingId">{{ t('hierarchy.heading') }}</h2>
+    <MbButton v-if="compact" variant="quiet" data-parent-start @click="startChoosing">
+      <MbIcon name="sub-item" />
+      {{ t('hierarchy.setParent') }}
+    </MbButton>
     <!-- The form's field is labelled "Parent item" already, so the heading is shown only without it. -->
-    <h3 v-if="parent || readOnly || !choosing">{{ t('hierarchy.parent') }}</h3>
+    <h3 v-if="!compact && (parent || readOnly || !choosing)">{{ t('hierarchy.parent') }}</h3>
     <div v-if="parent" class="row">
       <span class="target">
         <span v-if="reference(parent)" class="reference" translate="no">{{
@@ -151,13 +167,13 @@ async function stopChoosing() {
       </MbButton>
     </div>
     <p v-else-if="readOnly" class="empty">{{ t('hierarchy.noParent') }}</p>
-    <div v-else-if="!choosing" class="row">
+    <div v-else-if="!choosing && !compact" class="row">
       <p class="empty">{{ t('hierarchy.noParent') }}</p>
       <MbButton variant="quiet" data-parent-start @click="startChoosing">{{
         t('hierarchy.setParent')
       }}</MbButton>
     </div>
-    <form v-else class="add" novalidate @submit.prevent="setParent">
+    <form v-else-if="choosing" class="add" novalidate @submit.prevent="setParent">
       <div class="target-field">
         <MbTextField
           v-model="target"
@@ -177,7 +193,7 @@ async function stopChoosing() {
         <MbButton variant="quiet" @click="stopChoosing">{{ t('hierarchy.cancel') }}</MbButton>
       </div>
     </form>
-    <h3>{{ t('hierarchy.children') }}</h3>
+    <h3 v-if="!compact">{{ t('hierarchy.children') }}</h3>
     <div v-if="childProgress.total > 0" class="progress">
       <p class="summary">{{ t('hierarchy.progress', childProgress) }}</p>
       <!-- The text above says the same, so the bar is hidden from assistive technology. -->
@@ -187,7 +203,7 @@ async function stopChoosing() {
         aria-hidden="true"
       ></progress>
     </div>
-    <p v-if="children.length === 0" class="empty">{{ t('hierarchy.noChildren') }}</p>
+    <p v-if="children.length === 0 && !compact" class="empty">{{ t('hierarchy.noChildren') }}</p>
     <ul v-else class="list">
       <li v-for="child in children" :key="child.id" class="row">
         <span class="target">
@@ -206,8 +222,16 @@ async function stopChoosing() {
         }}</span>
       </li>
     </ul>
+    <!-- Patched in place, never remounted, so its dialog survives the section growing. -->
     <div v-if="!readOnly">
-      <NewItemButton :project="project" :parent="item" />
+      <NewItemButton :project="project" :parent="item">
+        <template #trigger="{ start }">
+          <MbButton :variant="compact ? 'quiet' : 'secondary'" @click="start">
+            <MbIcon v-if="compact" name="plus" />
+            {{ t('newItem.subItemButton') }}
+          </MbButton>
+        </template>
+      </NewItemButton>
     </div>
   </section>
 </template>
