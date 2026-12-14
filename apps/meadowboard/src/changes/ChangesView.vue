@@ -2,6 +2,7 @@
 import { MbButton, MbTabs } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { useAccount } from '../connection/account.ts';
 import { listChangeSets, type ChangeSet, type ChangeSetStatus } from '../connection/change-sets.ts';
 import { canApplyChanges, useMe } from '../connection/me.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -16,6 +17,7 @@ usePageTitle(() => t('changes.heading'));
 const route = useRoute();
 const router = useRouter();
 const me = useMe();
+const account = useAccount();
 const actors = useRecords<Actor>('actor');
 const actorById = computed(() => new Map(actors.value.map((a) => [a.id, a])));
 
@@ -40,6 +42,7 @@ const loadingMore = ref(false);
 const waitingCount = ref<number>();
 
 async function load() {
+  if (!account) return;
   const answer = await listChangeSets({ status: status.value });
   failed.value = answer.kind === 'problem';
   if (answer.kind !== 'ok') return;
@@ -48,7 +51,7 @@ async function load() {
   if (status.value === 'open') waitingCount.value = answer.value.change_sets.length;
 }
 async function loadWaitingCount() {
-  if (status.value === 'open') return;
+  if (!account || status.value === 'open') return;
   const answer = await listChangeSets({ status: 'open', limit: 100 });
   if (answer.kind === 'ok') waitingCount.value = answer.value.change_sets.length;
 }
@@ -135,7 +138,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 <template>
   <h1 tabindex="-1">{{ t('changes.heading') }}</h1>
   <p class="intro">{{ intro }}</p>
-  <MbTabs v-model="tab" :tabs="tabs" :label="t('changes.tabs')">
+  <p v-if="!account" class="hint">{{ t('changes.noServer') }}</p>
+  <MbTabs v-else v-model="tab" :tabs="tabs" :label="t('changes.tabs')">
     <template v-for="item in TABS" :key="item.id" #[item.id]>
       <template v-if="item.id !== tab" />
       <p v-else-if="failed" class="hint">{{ t('changes.loadFailed') }}</p>
