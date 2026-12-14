@@ -94,6 +94,7 @@ async function setParent() {
     base(),
   );
   target.value = '';
+  choosing.value = false;
   announce(t('hierarchy.parentSet', { title: candidate.title }));
   // The form is replaced by the parent and its Remove button; keep focus there.
   await nextTick();
@@ -109,7 +110,22 @@ async function removeParent() {
   );
   announce(t('hierarchy.parentRemoved', { title: old?.title ?? '' }));
   await nextTick();
+  section.value?.querySelector<HTMLElement>('[data-parent-start]')?.focus();
+}
+
+/** The parent form stays folded behind one button until someone wants to set a parent. */
+const choosing = ref(false);
+async function startChoosing() {
+  choosing.value = true;
+  await nextTick();
   section.value?.querySelector<HTMLElement>('form input')?.focus();
+}
+async function stopChoosing() {
+  choosing.value = false;
+  target.value = '';
+  targetError.value = undefined;
+  await nextTick();
+  section.value?.querySelector<HTMLElement>('[data-parent-start]')?.focus();
 }
 </script>
 
@@ -117,7 +133,7 @@ async function removeParent() {
   <section ref="section" class="hierarchy" :aria-labelledby="headingId">
     <h2 :id="headingId">{{ t('hierarchy.heading') }}</h2>
     <!-- The form's field is labelled "Parent item" already, so the heading is shown only without it. -->
-    <h3 v-if="parent || readOnly">{{ t('hierarchy.parent') }}</h3>
+    <h3 v-if="parent || readOnly || !choosing">{{ t('hierarchy.parent') }}</h3>
     <div v-if="parent" class="row">
       <span class="target">
         <span v-if="reference(parent)" class="reference" translate="no">{{
@@ -135,6 +151,12 @@ async function removeParent() {
       </MbButton>
     </div>
     <p v-else-if="readOnly" class="empty">{{ t('hierarchy.noParent') }}</p>
+    <div v-else-if="!choosing" class="row">
+      <p class="empty">{{ t('hierarchy.noParent') }}</p>
+      <MbButton variant="quiet" data-parent-start @click="startChoosing">{{
+        t('hierarchy.setParent')
+      }}</MbButton>
+    </div>
     <form v-else class="add" novalidate @submit.prevent="setParent">
       <div class="target-field">
         <MbTextField
@@ -150,6 +172,9 @@ async function removeParent() {
       </div>
       <div>
         <MbButton type="submit" variant="secondary">{{ t('hierarchy.setParent') }}</MbButton>
+      </div>
+      <div>
+        <MbButton variant="quiet" @click="stopChoosing">{{ t('hierarchy.cancel') }}</MbButton>
       </div>
     </form>
     <h3>{{ t('hierarchy.children') }}</h3>

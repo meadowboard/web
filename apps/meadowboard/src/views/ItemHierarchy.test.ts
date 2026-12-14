@@ -62,6 +62,11 @@ const section = (wrapper: Wrapper) => wrapper.get('section.hierarchy');
 const text = (el: { text(): string }) => el.text().replace(/\s+/g, ' ').trim();
 
 async function setParent(wrapper: Wrapper, value: string) {
+  const start = section(wrapper).find('[data-parent-start]');
+  if (start.exists()) {
+    await start.trigger('click');
+    await flush();
+  }
   await section(wrapper).get('form input').setValue(value);
   await section(wrapper).get('form').trigger('submit');
   await flush();
@@ -92,7 +97,26 @@ describe('ItemHierarchy', () => {
         { item_version: 2 },
       ],
     ]);
+    // The form stays folded; focus moves to the button that opens it.
+    expect(section(wrapper).find('form').exists()).toBe(false);
+    expect(document.activeElement).toBe(section(wrapper).get('[data-parent-start]').element);
+    wrapper.unmount();
+  });
+
+  it('keeps the parent form folded behind Set parent, and Cancel folds it again', async () => {
+    const { wrapper } = await open('i5');
+    expect(section(wrapper).find('form').exists()).toBe(false);
+    expect(section(wrapper).text()).toContain('No parent item.');
+    await section(wrapper).get('[data-parent-start]').trigger('click');
+    await flush();
     expect(document.activeElement).toBe(section(wrapper).get('form input').element);
+    const cancel = section(wrapper)
+      .findAll('form button')
+      .find((b) => b.text() === 'Cancel')!;
+    await cancel.trigger('click');
+    await flush();
+    expect(section(wrapper).find('form').exists()).toBe(false);
+    expect(document.activeElement).toBe(section(wrapper).get('[data-parent-start]').element);
     wrapper.unmount();
   });
 

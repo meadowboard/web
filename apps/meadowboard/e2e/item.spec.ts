@@ -485,8 +485,12 @@ test('keyboard only: set a parent, see the sub-item there, and remove the parent
 }) => {
   await openItem(page);
   const hierarchy = page.getByRole('region', { name: 'Parent and sub-items' });
+  await expect(hierarchy.getByRole('textbox', { name: 'Parent item' })).toHaveCount(0);
+  // The form is folded behind Set parent, which opens it and moves focus into it.
+  await hierarchy.getByRole('button', { name: 'Set parent' }).focus();
+  await page.keyboard.press('Enter');
   const field = hierarchy.getByRole('textbox', { name: 'Parent item' });
-  await field.focus();
+  await expect(field).toBeFocused();
   await page.keyboard.type('WEB-2');
   await page.keyboard.press('Enter');
   await expect(field).toBeFocused();
@@ -507,7 +511,7 @@ test('keyboard only: set a parent, see the sub-item there, and remove the parent
   const again = page.getByRole('region', { name: 'Parent and sub-items' });
   await again.getByRole('button', { name: 'Remove parent Register the domain' }).focus();
   await page.keyboard.press('Enter');
-  await expect(again.getByRole('textbox', { name: 'Parent item' })).toBeFocused();
+  await expect(again.getByRole('button', { name: 'Set parent' })).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('Removed parent Register the domain.');
   await expectNoAxeViolations(page);
 });
