@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageCrumbs from '../views/PageCrumbs.vue';
 import {
   announce,
   MbButton,
@@ -531,9 +532,10 @@ const byline = computed(() => {
 <template>
   <NotFoundView v-if="notFound" />
   <div v-else class="change-set">
-    <nav class="crumbs" :aria-label="t('changes.detail.breadcrumb')">
-      <RouterLink :to="{ name: 'changes' }">{{ t('changes.heading') }}</RouterLink>
-    </nav>
+    <PageCrumbs
+      class="crumbs"
+      :links="[{ label: t('changes.heading'), to: { name: 'changes' } }]"
+    />
     <p v-if="failed" class="hint">{{ t('changes.loadFailed') }}</p>
     <p v-else-if="!set" class="hint" aria-busy="true">{{ t('changes.loading') }}</p>
     <template v-else>
@@ -720,7 +722,6 @@ const byline = computed(() => {
 
 .crumbs {
   margin-block-end: var(--mb-space-2);
-  font-size: var(--mb-font-size-sm);
 }
 
 .heading {

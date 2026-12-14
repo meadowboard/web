@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import PageCrumbs from '../views/PageCrumbs.vue';
 import { MbButton, MbDiffList, type DiffListLabels } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { createChangeSet, getChangeSet, updateChangeSet } from '../connection/change-sets.ts';
 import {
@@ -235,9 +236,7 @@ const submitLabel = computed(() =>
 <template>
   <NotFoundView v-if="notFound" />
   <SettingsLayout v-else :show-nav="Boolean(account)">
-    <nav class="crumbs" :aria-label="t('changes.detail.breadcrumb')">
-      <RouterLink :to="{ name: 'setup' }">{{ t('setup.heading') }}</RouterLink>
-    </nav>
+    <PageCrumbs class="crumbs" :links="[{ label: t('setup.heading'), to: { name: 'setup' } }]" />
     <p v-if="failed" class="hint">{{ t('setup.loadFailed') }}</p>
     <p v-else-if="!playbook" class="hint" aria-busy="true">{{ t('setup.loading') }}</p>
     <template v-else>
@@ -313,7 +312,6 @@ const submitLabel = computed(() =>
 <style scoped>
 .crumbs {
   margin-block-end: var(--mb-space-2);
-  font-size: var(--mb-font-size-sm);
 }
 
 .intro,

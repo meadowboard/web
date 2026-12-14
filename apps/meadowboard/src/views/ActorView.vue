@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageCrumbs from './PageCrumbs.vue';
 import { computed, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -73,14 +74,12 @@ const finishedCount = computed(() =>
 
 <template>
   <template v-if="actor">
-    <nav :aria-label="t('nav.breadcrumb')" class="breadcrumb">
-      <ol>
-        <li>
-          <RouterLink :to="{ name: 'team' }">{{ t('team.heading') }}</RouterLink>
-        </li>
-        <li aria-current="page">{{ actor.display_name }}</li>
-      </ol>
-    </nav>
+    <PageCrumbs
+      class="crumbs"
+      :links="[{ label: t('team.heading'), to: { name: 'team' } }]"
+      :current="actor.display_name"
+      :current-translate="false"
+    />
     <h1 tabindex="-1">{{ actor.display_name }}</h1>
     <p class="summary">
       <span class="kind">{{ t(`team.kind.${actor.kind}`) }}</span>
@@ -138,32 +137,8 @@ const finishedCount = computed(() =>
 </template>
 
 <style scoped>
-.breadcrumb ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
-  margin: 0 0 var(--mb-space-2);
-  padding: 0;
-  list-style: none;
-}
-
-.breadcrumb li + li::before {
-  content: '/';
-  margin-inline-end: var(--mb-space-2);
-  color: var(--mb-color-text-muted);
-}
-
-.breadcrumb a {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--mb-control-md);
-  color: var(--mb-color-link);
-}
-
-.breadcrumb li[aria-current='page'] {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--mb-control-md);
+.crumbs {
+  margin-block-end: var(--mb-space-2);
 }
 
 .summary {

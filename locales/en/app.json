@@ -1744,7 +1744,6 @@
   "changes.status.open": "Waiting for review",
   "changes.status.applied": "Applied",
   "changes.status.discarded": "Discarded",
-  "changes.detail.breadcrumb": "Breadcrumb",
   "changes.detail.byline": "Drafted by {author} · {when}",
   "changes.detail.bylineFor": "Drafted by {author} for {principal} · {when}",
   "changes.detail.why": "Why",
