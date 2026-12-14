@@ -4,6 +4,8 @@ import {
   itemRow,
   itemTitles,
   openApp,
+  pickProperty,
+  propertyButton,
   SAMPLE_WORKSPACE,
   seedLocalData,
   THEMES,
@@ -164,7 +166,7 @@ test('an archived project offers no changes on the board or item page', async ({
 
   await page.getByRole('link', { name: 'Register the domain' }).click();
   await expect(page.getByText("This item's project is archived")).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'Status' })).toBeDisabled();
+  await expect(propertyButton(page, 'Status')).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Save description' })).toHaveCount(0);
   await page.getByRole('button', { name: 'More item actions' }).click();
   await expect(page.getByRole('menuitem')).toHaveText(['Copy link']);
@@ -244,14 +246,10 @@ test('keyboard only: create a cycle, put an item in it, then delete the cycle', 
   await expect(
     page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
   ).toBeFocused();
-  const cycle = page.getByRole('combobox', { name: 'Cycle' });
-  await cycle.focus();
-  await cycle.selectOption({ label: 'Launch sprint (Dec 7 – 20, 2026)' });
+  await pickProperty(page, 'Cycle', 'Launch sprint');
   await expect(page.getByRole('status')).toHaveText('Cycle set to Launch sprint.');
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Cycle' }).locator('option:checked')).toHaveText(
-    'Launch sprint (Dec 7 – 20, 2026)',
-  );
+  await expect(propertyButton(page, 'Cycle')).toHaveAccessibleName(/^Cycle\s+Launch sprint$/);
 
   await page.goto('/projects/WEB/settings');
   const cycleLink = cycles.getByRole('link', { name: 'Launch sprint' });
@@ -275,9 +273,7 @@ test('keyboard only: create a cycle, put an item in it, then delete the cycle', 
 
   await page.goto('/projects/WEB');
   await page.getByRole('link', { name: 'Pick the hero illustration' }).click();
-  await expect(page.getByRole('combobox', { name: 'Cycle' }).locator('option:checked')).toHaveText(
-    'No cycle',
-  );
+  await expect(propertyButton(page, 'Cycle')).toHaveAccessibleName(/^Cycle\s+No cycle$/);
 });
 
 test('the new cycle dialog has no axe violations', async ({ page }) => {
