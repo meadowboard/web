@@ -1351,7 +1351,7 @@
   "inbox.decided": "{decision, select, approved {Your agent's proposal for {item} was approved} rejected {Your agent's proposal for {item} was rejected} conflict {Your agent's proposal for {item} no longer fits: the item changed} other {Your agent's proposal for {item} was decided}}",
   "inbox.changeSet.waiting": "{named, select, yes {{actor} drafted the change set “{title}” for your review} other {{actor} drafted a change set for your review}}",
   "inbox.changeSet.decided": "{decision, select, applied {{named, select, yes {{actor} applied your change set “{title}”} other {{actor} applied your change set}}} discarded {{named, select, yes {{actor} discarded your change set “{title}”} other {{actor} discarded your change set}}} other {{named, select, yes {Your change set “{title}” was decided} other {Your change set was decided}}}}",
-  "inbox.offline": "The inbox fills in once Meadowboard is connected to a server.",
+  "inbox.noServer": "The inbox is kept on the server. Sign in to a workspace to see it.",
   "authorize.title": "Connect an app",
   "authorize.heading": "Let {client} use Meadowboard for you?",
   "authorize.client.host": "Published at {host}",

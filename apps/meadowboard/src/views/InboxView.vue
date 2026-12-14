@@ -214,106 +214,108 @@ async function markAllRead() {
 <template>
   <h1 tabindex="-1">{{ t('inbox.heading') }}</h1>
   <p class="intro">{{ t('inbox.intro') }}</p>
-  <p v-if="!account" class="muted offline">{{ t('inbox.offline') }}</p>
+  <p v-if="!account" class="muted">{{ t('inbox.noServer') }}</p>
 
-  <section :aria-labelledby="`${id}-review`">
-    <h2 :id="`${id}-review`" tabindex="-1">{{ t('inbox.review.heading') }}</h2>
-    <p v-if="proposals.length === 0" class="muted">{{ t('inbox.review.empty') }}</p>
-    <ul v-else ref="reviewList" class="list">
-      <li v-for="proposal in proposals" :key="proposal.id" class="proposal">
-        <p class="change">
-          <RouterLink v-if="itemLink(proposal.item_id)" :to="itemLink(proposal.item_id)!">{{
-            changeText(proposal)
-          }}</RouterLink>
-          <template v-else>{{ changeText(proposal) }}</template>
-        </p>
-        <p class="meta">
-          {{
-            proposal.on_behalf_of_actor_id
-              ? t('inbox.review.byOnBehalf', {
-                  proposer: actorName(proposal.proposer_actor_id),
-                  principal: actorName(proposal.on_behalf_of_actor_id),
-                })
-              : t('inbox.review.by', { proposer: actorName(proposal.proposer_actor_id) })
-          }}
-          · <time :datetime="proposal.created_at">{{ ago(proposal.created_at) }}</time>
-        </p>
-        <p v-if="proposal.rationale_md" class="rationale">{{ proposal.rationale_md }}</p>
-        <div class="actions">
-          <MbButton data-approve @click="decide(proposal, true)">
-            {{ t('inbox.review.approve') }}
-            <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
-          </MbButton>
-          <MbButton variant="secondary" @click="decide(proposal, false)">
-            {{ t('inbox.review.reject') }}
-            <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
-          </MbButton>
-        </div>
-      </li>
-    </ul>
-  </section>
+  <template v-else>
+    <section :aria-labelledby="`${id}-review`">
+      <h2 :id="`${id}-review`" tabindex="-1">{{ t('inbox.review.heading') }}</h2>
+      <p v-if="proposals.length === 0" class="muted">{{ t('inbox.review.empty') }}</p>
+      <ul v-else ref="reviewList" class="list">
+        <li v-for="proposal in proposals" :key="proposal.id" class="proposal">
+          <p class="change">
+            <RouterLink v-if="itemLink(proposal.item_id)" :to="itemLink(proposal.item_id)!">{{
+              changeText(proposal)
+            }}</RouterLink>
+            <template v-else>{{ changeText(proposal) }}</template>
+          </p>
+          <p class="meta">
+            {{
+              proposal.on_behalf_of_actor_id
+                ? t('inbox.review.byOnBehalf', {
+                    proposer: actorName(proposal.proposer_actor_id),
+                    principal: actorName(proposal.on_behalf_of_actor_id),
+                  })
+                : t('inbox.review.by', { proposer: actorName(proposal.proposer_actor_id) })
+            }}
+            · <time :datetime="proposal.created_at">{{ ago(proposal.created_at) }}</time>
+          </p>
+          <p v-if="proposal.rationale_md" class="rationale">{{ proposal.rationale_md }}</p>
+          <div class="actions">
+            <MbButton data-approve @click="decide(proposal, true)">
+              {{ t('inbox.review.approve') }}
+              <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
+            </MbButton>
+            <MbButton variant="secondary" @click="decide(proposal, false)">
+              {{ t('inbox.review.reject') }}
+              <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
+            </MbButton>
+          </div>
+        </li>
+      </ul>
+    </section>
 
-  <section :aria-labelledby="`${id}-notifications`">
-    <div class="section-head">
-      <h2 :id="`${id}-notifications`" tabindex="-1">{{ t('inbox.notifications.heading') }}</h2>
-      <MbButton v-if="unread > 0" variant="quiet" size="sm" @click="markAllRead">{{
-        t('inbox.markAllRead')
-      }}</MbButton>
-    </div>
-    <p v-if="notifications.length === 0" class="muted">{{ t('inbox.notifications.empty') }}</p>
-    <ul v-else ref="notificationList" class="list">
-      <li
-        v-for="row in rows"
-        :key="row.key"
-        class="notification"
-        :class="{ unread: row.unreadIds.length > 0, revealed: revealed === row.key }"
-        :data-swipe-row="row.key"
-      >
-        <button
-          v-if="row.unreadIds.length > 0"
-          type="button"
-          class="swipe-action"
-          data-swipe-action
-          :aria-describedby="`${id}-n-${row.key}`"
+    <section :aria-labelledby="`${id}-notifications`">
+      <div class="section-head">
+        <h2 :id="`${id}-notifications`" tabindex="-1">{{ t('inbox.notifications.heading') }}</h2>
+        <MbButton v-if="unread > 0" variant="quiet" size="sm" @click="markAllRead">{{
+          t('inbox.markAllRead')
+        }}</MbButton>
+      </div>
+      <p v-if="notifications.length === 0" class="muted">{{ t('inbox.notifications.empty') }}</p>
+      <ul v-else ref="notificationList" class="list">
+        <li
+          v-for="row in rows"
+          :key="row.key"
+          class="notification"
+          :class="{ unread: row.unreadIds.length > 0, revealed: revealed === row.key }"
+          :data-swipe-row="row.key"
         >
-          <MbIcon name="check" />{{ t('inbox.markRead') }}
-        </button>
-        <div class="row" data-swipe-body>
-          <span v-if="row.unreadIds.length > 0" class="dot" aria-hidden="true"></span>
-          <span v-if="row.unreadIds.length > 0" class="mb-visually-hidden">{{
-            t('inbox.unread')
-          }}</span>
-          <ActorAvatar :actor="avatarOf(row.newest)" size="sm" />
-          <span class="body">
-            <component
-              :is="notificationLink(row.newest) ? RouterLink : 'span'"
-              :id="`${id}-n-${row.key}`"
-              :to="notificationLink(row.newest)"
-              class="text"
-              :draggable="notificationLink(row.newest) ? 'false' : undefined"
-              @click="notificationLink(row.newest) && open(row)"
-              >{{ notificationText(row.newest) }}</component
-            >
-            <span v-if="row.earlier > 0" class="earlier">{{
-              t('inbox.earlierUpdates', { count: row.earlier })
-            }}</span>
-          </span>
-          <time :datetime="row.newest.created_at" class="when">{{
-            ago(row.newest.created_at)
-          }}</time>
-          <MbIconButton
+          <button
             v-if="row.unreadIds.length > 0"
-            icon="check"
-            size="sm"
-            class="mark"
-            :label="t('inbox.markRead')"
+            type="button"
+            class="swipe-action"
+            data-swipe-action
             :aria-describedby="`${id}-n-${row.key}`"
-            @click="markOne(row)"
-          />
-        </div>
-      </li>
-    </ul>
-  </section>
+          >
+            <MbIcon name="check" />{{ t('inbox.markRead') }}
+          </button>
+          <div class="row" data-swipe-body>
+            <span v-if="row.unreadIds.length > 0" class="dot" aria-hidden="true"></span>
+            <span v-if="row.unreadIds.length > 0" class="mb-visually-hidden">{{
+              t('inbox.unread')
+            }}</span>
+            <ActorAvatar :actor="avatarOf(row.newest)" size="sm" />
+            <span class="body">
+              <component
+                :is="notificationLink(row.newest) ? RouterLink : 'span'"
+                :id="`${id}-n-${row.key}`"
+                :to="notificationLink(row.newest)"
+                class="text"
+                :draggable="notificationLink(row.newest) ? 'false' : undefined"
+                @click="notificationLink(row.newest) && open(row)"
+                >{{ notificationText(row.newest) }}</component
+              >
+              <span v-if="row.earlier > 0" class="earlier">{{
+                t('inbox.earlierUpdates', { count: row.earlier })
+              }}</span>
+            </span>
+            <time :datetime="row.newest.created_at" class="when">{{
+              ago(row.newest.created_at)
+            }}</time>
+            <MbIconButton
+              v-if="row.unreadIds.length > 0"
+              icon="check"
+              size="sm"
+              class="mark"
+              :label="t('inbox.markRead')"
+              :aria-describedby="`${id}-n-${row.key}`"
+              @click="markOne(row)"
+            />
+          </div>
+        </li>
+      </ul>
+    </section>
+  </template>
 </template>
 
 <style scoped>

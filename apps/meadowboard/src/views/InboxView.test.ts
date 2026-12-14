@@ -237,13 +237,14 @@ describe('InboxView', () => {
     second.wrapper.unmount();
   });
 
-  it('explains the empty inbox without a server', async () => {
+  it('says the inbox needs a server, instead of claiming nothing is waiting', async () => {
     const { wrapper } = await mountApp({ path: '/inbox' });
-    expect(wrapper.text()).toContain('Nothing is waiting for your review.');
-    expect(wrapper.text()).toContain("You're all caught up.");
     expect(wrapper.text()).toContain(
-      'The inbox fills in once Meadowboard is connected to a server.',
+      'The inbox is kept on the server. Sign in to a workspace to see it.',
     );
+    expect(wrapper.text()).not.toContain('Nothing is waiting for your review.');
+    expect(wrapper.text()).not.toContain("You're all caught up.");
+    expect(wrapper.text()).not.toContain('Waiting for your review');
     wrapper.unmount();
   });
 });
