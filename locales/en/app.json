@@ -744,6 +744,7 @@
   "hierarchy.field.parent": "Parent item",
   "hierarchy.field.parentHelp": "An item of this project, such as {key}-12.",
   "hierarchy.setParent": "Set parent",
+  "hierarchy.cancel": "Cancel",
   "hierarchy.removeParent": "Remove parent",
   "hierarchy.children": "Sub-items",
   "hierarchy.progress": "{done, number} of {total, number} done",
