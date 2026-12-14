@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbIcon, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbIconButton, MbIcon, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -161,10 +161,14 @@ async function stopChoosing() {
           >{{ parent.title }}</RouterLink
         >
       </span>
-      <MbButton v-if="!readOnly" variant="secondary" data-parent-remove @click="removeParent">
-        {{ t('hierarchy.removeParent') }}
-        <span class="mb-visually-hidden">{{ parent.title }}</span>
-      </MbButton>
+      <MbIconButton
+        v-if="!readOnly"
+        icon="close"
+        size="sm"
+        :label="t('hierarchy.removeParentLabel', { title: parent.title })"
+        data-parent-remove
+        @click="removeParent"
+      />
     </div>
     <p v-else-if="readOnly" class="empty">{{ t('hierarchy.noParent') }}</p>
     <div v-else-if="!choosing && !compact" class="row">

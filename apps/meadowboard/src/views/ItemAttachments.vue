@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbIcon, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbIconButton, MbIcon, MbTextField } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
 import { computed, nextTick, ref, useId } from 'vue';
 import AppAttachmentSources from '../app-ui/AppAttachmentSources.vue';
@@ -134,15 +134,14 @@ async function remove(attachment: Attachment) {
           {{ ' ' }}
           <span v-if="host(attachment)" class="host" translate="no">{{ host(attachment) }}</span>
         </span>
-        <MbButton
+        <MbIconButton
           v-if="!readOnly"
-          variant="secondary"
+          icon="close"
+          size="sm"
+          :label="t('attachments.removeLabel', { name: attachment.name })"
           data-attachment-remove
           @click="remove(attachment)"
-        >
-          {{ t('attachments.remove') }}
-          <span class="mb-visually-hidden">{{ attachment.name }}</span>
-        </MbButton>
+        />
       </li>
     </ul>
     <form v-if="!readOnly && adding" class="add" novalidate @submit.prevent="add">

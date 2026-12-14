@@ -126,7 +126,7 @@ describe('Item links', () => {
   it('removes a link and moves focus to the next Remove button', async () => {
     const { wrapper, engine } = await open();
     const remove = section(wrapper).findAll('[data-link-remove]');
-    expect(remove[0]!.text().replace(/\s+/g, ' ')).toBe('Remove link Buy domain');
+    expect(remove[0]!.attributes('aria-label')).toBe('Remove link Buy domain');
     await remove[0]!.trigger('click');
     await flush();
     expect(engine.pendingMutations[0]).toMatchObject({
@@ -134,9 +134,7 @@ describe('Item links', () => {
       args: { from_item_id: 'i2', to_item_id: 'i1', kind: 'blocks' },
     });
     expect(groups(wrapper).map((g) => g.heading)).toEqual(['Related to', 'Duplicated by']);
-    expect(document.activeElement?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Remove link Contact endpoint',
-    );
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove link Contact endpoint');
     wrapper.unmount();
   });
 
