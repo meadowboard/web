@@ -211,11 +211,17 @@ const TYPE_ICONS: Record<
       <p v-if="!canEdit" class="hint">{{ t(text.readOnly) }}</p>
     </div>
 
-    <div v-if="active.length === 0" class="empty">
+    <!-- Without a server nothing is known about the fields, so there is no empty state. -->
+    <div v-if="active.length === 0 && account" class="empty">
       <p class="empty-title">{{ t('fields.empty.title') }}</p>
       <p v-if="canEdit">{{ t(text.empty) }}</p>
     </div>
-    <div v-else ref="dragRoot" @pointerdown="drag.onPointerdown" @dragstart.prevent>
+    <div
+      v-else-if="active.length > 0"
+      ref="dragRoot"
+      @pointerdown="drag.onPointerdown"
+      @dragstart.prevent
+    >
       <ul ref="list" class="rows" data-group-key="fields" :aria-label="t(text.list)">
         <li
           v-for="(field, index) in active"
