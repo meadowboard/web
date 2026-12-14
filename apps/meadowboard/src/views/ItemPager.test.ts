@@ -29,10 +29,11 @@ describe('Item pager', () => {
   it('links to the items before and after in the project order', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/items/i2', records });
     const links = pager(wrapper).findAll('a');
-    expect(links.map((a) => [a.attributes('href'), a.text().replace(/\s+/g, ' ')])).toEqual([
-      ['/projects/WEB/items/i1', 'Previous WEB-1 First'],
-      ['/projects/WEB/items/i3', 'Next WEB-3 Third'],
+    expect(links.map((a) => [a.attributes('href'), a.attributes('aria-label')])).toEqual([
+      ['/projects/WEB/items/i1', 'Previous item: WEB-1 First'],
+      ['/projects/WEB/items/i3', 'Next item: WEB-3 Third'],
     ]);
+    expect(pager(wrapper).get('.position').text()).toBe('2 of 3');
     wrapper.unmount();
   });
 
@@ -41,14 +42,14 @@ describe('Item pager', () => {
     expect(
       pager(first.wrapper)
         .findAll('a')
-        .map((a) => a.text()),
+        .map((a) => a.attributes('aria-label')),
     ).toEqual([expect.stringContaining('Next')]);
     first.wrapper.unmount();
     const last = await mountApp({ path: '/projects/WEB/items/i3', records });
     expect(
       pager(last.wrapper)
         .findAll('a')
-        .map((a) => a.text()),
+        .map((a) => a.attributes('aria-label')),
     ).toEqual([expect.stringContaining('Previous')]);
     last.wrapper.unmount();
   });

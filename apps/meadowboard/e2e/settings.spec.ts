@@ -165,8 +165,10 @@ test('an archived project offers no changes on the board or item page', async ({
   await page.getByRole('link', { name: 'Register the domain' }).click();
   await expect(page.getByText("This item's project is archived")).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Status' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Delete item' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save description' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More item actions' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Copy link']);
+  await page.keyboard.press('Escape');
   await expectNoAxeViolations(page);
 });
 

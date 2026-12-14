@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog, MbIcon, MbMenuButton, MbTabs } from '@meadowboard/ui';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -20,6 +20,7 @@ import ItemPresence from './ItemPresence.vue';
 import ItemWatch from './ItemWatch.vue';
 import ItemAppPanels from '../app-ui/ItemAppPanels.vue';
 import ItemPager from './ItemPager.vue';
+import ItemTitle from './ItemTitle.vue';
 import PageCrumbs from './PageCrumbs.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
@@ -30,6 +31,9 @@ import { cycleDates, useProjectCycles } from './cycles.ts';
 import { formatDay, useProjectReleases } from './releases.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
+import { ago } from '../changes/when.ts';
+import { formattingLocale } from '../i18n/locales.ts';
+import ActorAvatar from './ActorAvatar.vue';
 import { statusName } from './status-name.ts';
 
 const props = defineProps<{ projectKey: string; itemId: string }>();
@@ -39,8 +43,6 @@ const { t } = i18n;
 const engine = useEngine();
 const id = useId();
 
-/** The createItem and updateItemFields specs allow 1–500 characters after trimming. */
-const MAX_TITLE = 500;
 const PRIORITIES = [0, 1, 2, 3, 4] as const;
 
 const projects = useRecords<Project>('project');
@@ -72,25 +74,11 @@ usePageTitle(() => item.value?.title ?? t('notFound.heading'));
 
 const blockersOf = useOpenBlockers();
 
-// The edit form starts from the item and is reset when another item is shown.
-const title = ref('');
+// The description form starts from the item and is reset when another item is shown.
 const body = ref('');
-const titleError = ref<string>();
-const titleInput = ref<HTMLTextAreaElement>();
-/** Grows the title field to fit its text, so a long title wraps instead of scrolling. */
-function fitTitle() {
-  const el = titleInput.value;
-  if (!el) return;
-  // A title is one line of text: a pasted line break becomes a space.
-  if (el.value.includes('\n')) title.value = el.value.replace(/\s*\n\s*/g, ' ');
-  el.style.blockSize = 'auto';
-  el.style.blockSize = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
-}
-watch(title, () => nextTick(fitTitle), { flush: 'post' });
-onMounted(() => window.addEventListener('resize', fitTitle));
-onBeforeUnmount(() => window.removeEventListener('resize', fitTitle));
+const titleEditor = ref<InstanceType<typeof ItemTitle>>();
 
-/** E puts the cursor at the end of the title, from anywhere on the page but a field or a dialog. */
+/** E edits the title, from anywhere on the page but a field or a dialog. */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.repeat || event.key !== 'e' || !singleKeyShortcuts.value || archived.value) return;
@@ -98,15 +86,12 @@ function onKeydown(event: KeyboardEvent) {
   if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
     return;
   if (document.querySelector('dialog[open], [role="menu"], [popover]:popover-open')) return;
-  const field = titleInput.value;
-  if (!field) return;
+  if (!titleEditor.value) return;
   event.preventDefault();
-  field.focus();
-  field.setSelectionRange(field.value.length, field.value.length);
+  void titleEditor.value.edit();
 }
 onMounted(() => document.addEventListener('keydown', onKeydown));
 onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
-const form = ref<HTMLFormElement>();
 const descriptionTab = ref('write');
 const descriptionTabs = computed(() => [
   { id: 'write', label: t('item.description.write') },
@@ -115,9 +100,7 @@ const descriptionTabs = computed(() => [
 watch(
   () => item.value?.id,
   () => {
-    title.value = item.value?.title ?? '';
     body.value = typeof item.value?.body_md === 'string' ? item.value.body_md : '';
-    titleError.value = undefined;
   },
   { immediate: true },
 );
@@ -153,27 +136,16 @@ async function deleteItem() {
 async function save() {
   const current = item.value;
   if (!current) return;
-  const newTitle = title.value.trim();
-  titleError.value =
-    newTitle.length === 0
-      ? t('item.error.titleRequired')
-      : newTitle.length > MAX_TITLE
-        ? t('item.error.titleTooLong', { max: MAX_TITLE })
-        : undefined;
-  if (titleError.value) {
-    titleInput.value?.focus();
-    return;
-  }
-  const fields: Record<string, unknown> = {};
-  if (newTitle !== current.title) fields.title = newTitle;
   const oldBody = typeof current.body_md === 'string' ? current.body_md : '';
-  if (body.value !== oldBody) fields.body_md = body.value;
-  if (Object.keys(fields).length === 0) {
+  if (body.value === oldBody) {
     announce(t('item.noChanges'));
     return;
   }
-  await engine.mutate('updateItemFields', { item_id: current.id, fields }, base());
-  title.value = newTitle;
+  await engine.mutate(
+    'updateItemFields',
+    { item_id: current.id, fields: { body_md: body.value } },
+    base(),
+  );
   announce(t('item.saved'));
 }
 
@@ -211,6 +183,33 @@ const history = computed(() => {
 });
 const formatTime = (iso: string) =>
   i18n.d(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
+const since = (iso: string) => ago(iso, formattingLocale(i18n.locale.value));
+
+/** The page's More menu: what you do with the item as a whole. */
+const moreItems = computed(() => [
+  { id: 'copy-link', label: t('item.copyLink'), icon: 'link' as const },
+  ...(archived.value
+    ? []
+    : [
+        ...(moveTargets.value.length > 0
+          ? [{ id: 'move', label: t('item.move.button'), icon: 'project' as const }]
+          : []),
+        { id: 'delete', label: t('item.delete.button'), icon: 'trash' as const, danger: true },
+      ]),
+]);
+
+async function onMore(choice: string) {
+  if (choice === 'move') moving.value = true;
+  else if (choice === 'delete') confirmingDelete.value = true;
+  else {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      announce(t('item.linkCopied'));
+    } catch {
+      announce(t('item.linkNotCopied'));
+    }
+  }
+}
 
 async function setAssignee(event: Event) {
   const value = (event.target as HTMLSelectElement).value;
@@ -419,7 +418,8 @@ const editingField = ref<string>();
 function noteEditing(event: FocusEvent) {
   const target = event.target;
   if (archived.value) return;
-  if (target === titleInput.value) editingField.value = 'title';
+  if (target instanceof HTMLElement && target.dataset.editing === 'title')
+    editingField.value = 'title';
   else if (target instanceof HTMLTextAreaElement) editingField.value = 'body_md';
   else editingField.value = undefined;
 }
@@ -427,8 +427,9 @@ function noteEditing(event: FocusEvent) {
 
 <template>
   <template v-if="project && item">
-    <div class="top">
+    <div class="top-bar">
       <PageCrumbs
+        class="crumbs"
         :links="[
           { label: t('projects.heading'), to: { name: 'projects' } },
           { label: project.name, to: { name: 'project', params: { projectKey: project.key } } },
@@ -436,12 +437,40 @@ function noteEditing(event: FocusEvent) {
         :current="displayId"
         :current-translate="false"
       />
-      <ItemPager :project="project" :item="item" />
+      <div class="actions">
+        <ItemPager :project="project" :item="item" />
+        <MbMenuButton :items="moreItems" variant="quiet" align="end" @select="onMore">
+          <MbIcon name="more" />
+          <span class="mb-visually-hidden">{{ t('item.more') }}</span>
+        </MbMenuButton>
+      </div>
     </div>
-    <!-- The title field below shows the title; the heading names the page for screen readers. -->
-    <h1 tabindex="-1" class="mb-visually-hidden">{{ item.title }}</h1>
-    <ItemPresence v-if="account" :item-id="item.id" :editing="editingField" />
     <BlockedNote class="blocked-note" :blockers="blockersOf(item)" />
+    <div class="heading" @focusin="noteEditing" @focusout="editingField = undefined">
+      <ItemTitle ref="titleEditor" :item="item" :read-only="archived" />
+      <p v-if="history" class="byline">
+        <span>
+          <ActorAvatar
+            v-if="history.creator"
+            :actor="history.creator"
+            size="xs"
+            class="byline-avatar"
+          />
+          {{
+            history.creator
+              ? t('item.byline.createdBy', {
+                  name: history.creator.display_name,
+                  time: since(history.created),
+                })
+              : t('item.byline.created', { time: since(history.created) })
+          }}
+        </span>
+        <span v-if="history.updated" class="byline-part">{{
+          t('item.byline.updated', { time: since(history.updated) })
+        }}</span>
+      </p>
+    </div>
+    <ItemPresence v-if="account" :item-id="item.id" :editing="editingField" />
     <p v-if="archived" class="archived-note">{{ t('item.archivedNote') }}</p>
     <p v-if="item.confidential || embargoed" class="restricted-note">
       {{
@@ -454,37 +483,12 @@ function noteEditing(event: FocusEvent) {
     <div class="layout">
       <div class="main-column">
         <form
-          ref="form"
           class="details"
           novalidate
           @submit.prevent="save"
           @focusin="noteEditing"
           @focusout="editingField = undefined"
         >
-          <div class="title-field" :class="{ invalid: titleError }">
-            <label :for="`${id}-title`" class="mb-visually-hidden">{{
-              t('item.field.title')
-            }}</label>
-            <textarea
-              :id="`${id}-title`"
-              ref="titleInput"
-              v-model="title"
-              class="title-input"
-              rows="1"
-              :readonly="archived"
-              required
-              autocomplete="off"
-              autocapitalize="sentences"
-              enterkeyhint="done"
-              :aria-invalid="titleError ? 'true' : undefined"
-              :aria-describedby="titleError ? `${id}-title-error` : undefined"
-              @input="fitTitle"
-              @keydown.enter.exact.prevent="form?.requestSubmit()"
-            ></textarea>
-            <p v-if="titleError" :id="`${id}-title-error`" class="title-error">
-              {{ titleError }}
-            </p>
-          </div>
           <MbTabs
             v-model="descriptionTab"
             :tabs="descriptionTabs"
@@ -511,7 +515,7 @@ function noteEditing(event: FocusEvent) {
             </template>
           </MbTabs>
           <div v-if="!archived">
-            <MbButton type="submit">{{ t('item.save') }}</MbButton>
+            <MbButton type="submit">{{ t('item.saveDescription') }}</MbButton>
           </div>
         </form>
       </div>
@@ -745,14 +749,6 @@ function noteEditing(event: FocusEvent) {
             <dd>{{ formatTime(history.updated) }}</dd>
           </div>
         </dl>
-        <div v-if="!archived" class="danger">
-          <MbButton v-if="moveTargets.length > 0" variant="secondary" @click="moving = true">{{
-            t('item.move.button')
-          }}</MbButton>
-          <MbButton variant="secondary" @click="confirmingDelete = true">{{
-            t('item.delete.button')
-          }}</MbButton>
-        </div>
       </section>
 
       <div class="more">
@@ -785,7 +781,7 @@ function noteEditing(event: FocusEvent) {
 
 <style scoped>
 .blocked-note {
-  margin-block: calc(-1 * var(--mb-space-2)) var(--mb-space-4);
+  margin-block: 0 var(--mb-space-2);
 }
 
 .archived-note,
@@ -794,80 +790,65 @@ function noteEditing(event: FocusEvent) {
   color: var(--mb-color-text-muted);
 }
 
-.top {
+.top-bar {
+  position: sticky;
+  z-index: 2;
+  inset-block-start: 0;
+  display: flex;
+  /* One row: a long breadcrumb wraps inside itself, so the pager and More stay beside it. */
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-3);
+  box-sizing: border-box;
+  min-block-size: var(--mb-top-bar-height);
+  /* Spans the main area edge to edge; the page gutter comes from App.vue. */
+  margin-block: calc(-1 * var(--mb-page-gutter-block)) var(--mb-space-5);
+  margin-inline: calc(-1 * var(--mb-page-gutter));
+  padding-inline: var(--mb-page-gutter);
+  border-block-end: 1px solid var(--mb-color-hairline);
+  background-color: var(--mb-color-bg);
+}
+
+.crumbs {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mb-space-2);
+  margin-inline-start: auto;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-block-end: var(--mb-space-5);
+}
+
+.byline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mb-space-2) var(--mb-space-4);
-  margin-block-end: var(--mb-space-2);
+  gap: var(--mb-space-1) var(--mb-space-2);
+  margin: 0;
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-xs);
 }
 
-/*
- * The title is edited where it is read: a heading-sized field that wraps like a heading. Its edge
- * shows on hover and focus, so it reads as text until you reach for it.
- */
-.title-field {
-  display: flex;
-  flex-direction: column;
+.byline > span {
+  display: inline-flex;
+  align-items: center;
   gap: var(--mb-space-1);
-  /* Set here, so the touch-screen rule that keeps fields at 16px or more (1em) keeps this size. */
-  font-size: var(--mb-font-size-xl);
 }
 
-.title-input {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: var(--mb-control-md);
-  margin: 0;
-  margin-inline-start: calc(-1 * var(--mb-space-2));
-  padding-block: var(--mb-space-1);
-  padding-inline: var(--mb-space-2);
-  overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: var(--mb-radius-md);
-  background-color: transparent;
-  color: var(--mb-color-text);
-  font: inherit;
-  font-size: 1em;
-  font-weight: 600;
-  line-height: var(--mb-line-height-xl);
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-  resize: none;
-}
-
-@media (hover: hover) {
-  .title-input:hover:not(:read-only) {
-    border-color: var(--mb-color-border);
-  }
-}
-
-.title-input:focus-visible,
-.title-input:focus {
-  border-color: var(--mb-color-border);
-  background-color: var(--mb-color-raised);
-}
-
-.title-field.invalid .title-input {
-  border-width: 3px;
-  border-color: var(--mb-color-danger);
-}
-
-.title-error {
-  margin: 0;
-  color: var(--mb-color-danger);
-  font-size: var(--mb-font-size-sm);
-  font-weight: 600;
-}
-
-@media (forced-colors: active) {
-  .title-input {
-    border-color: FieldText;
-  }
-
-  .title-field.invalid .title-input {
-    border-color: Mark;
-  }
+/* A dot between the parts, drawn so it is not read aloud. */
+.byline-part::before {
+  content: '·' / '';
+  margin-inline-end: var(--mb-space-2);
 }
 
 .layout {
@@ -915,14 +896,6 @@ function noteEditing(event: FocusEvent) {
 
 .history dd {
   margin: 0;
-}
-
-.danger {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
-  padding-block-start: var(--mb-space-4);
-  border-block-start: 1px solid var(--mb-color-border);
 }
 
 .main-column,

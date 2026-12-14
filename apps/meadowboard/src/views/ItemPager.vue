@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MbIcon, MbTooltip } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -6,7 +7,7 @@ import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { compareRank, useRecords, type Item, type Project } from '../workspace/index.ts';
 
 const props = defineProps<{ project: Project; item: Item }>();
-const { t } = useI18n();
+const { t, n } = useI18n();
 const router = useRouter();
 const items = useRecords<Item>('item');
 
@@ -17,12 +18,14 @@ const neighbours = computed(() => {
     .toSorted(compareRank);
   const index = ordered.findIndex((i) => i.id === props.item.id);
   return index < 0
-    ? { previous: undefined, next: undefined }
-    : { previous: ordered[index - 1], next: ordered[index + 1] };
+    ? { previous: undefined, next: undefined, index, total: ordered.length }
+    : { previous: ordered[index - 1], next: ordered[index + 1], index, total: ordered.length };
 });
 
 const displayId = (item: Item) =>
   item.number != null ? `${props.project.key}-${item.number}` : t('items.numberPending');
+const name = (direction: 'previous' | 'next', item: Item) =>
+  t(`item.pager.${direction}Item`, { id: displayId(item), title: item.title });
 const to = (item: Item) => ({
   name: 'item',
   params: { projectKey: props.project.key, itemId: item.id },
@@ -55,93 +58,91 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     class="pager"
     :aria-label="t('item.pager.label')"
   >
-    <RouterLink v-if="neighbours.previous" class="link previous" :to="to(neighbours.previous)">
-      <span class="direction">{{ t('item.pager.previous') }}</span>{{ ' ' }}
-      <span class="target"
-        ><span class="id" translate="no">{{ displayId(neighbours.previous) }}</span>{{ ' '
-        }}<span class="title">{{ neighbours.previous.title }}</span></span
+    <span class="position">{{
+      t('item.pager.position', { index: n(neighbours.index + 1), total: n(neighbours.total) })
+    }}</span>
+    <template v-for="direction in ['previous', 'next'] as const" :key="direction">
+      <MbTooltip
+        v-if="neighbours[direction]"
+        :text="name(direction, neighbours[direction]!)"
+        mode="label"
+        :keys="[[direction === 'previous' ? 'K' : 'J']]"
       >
-    </RouterLink>
-    <RouterLink v-if="neighbours.next" class="link next" :to="to(neighbours.next)">
-      <span class="direction">{{ t('item.pager.next') }}</span>{{ ' ' }}
-      <span class="target"
-        ><span class="id" translate="no">{{ displayId(neighbours.next) }}</span>{{ ' '
-        }}<span class="title">{{ neighbours.next.title }}</span></span
-      >
-    </RouterLink>
+        <RouterLink
+          :class="['link', direction]"
+          :to="to(neighbours[direction]!)"
+          :aria-label="name(direction, neighbours[direction]!)"
+          :aria-keyshortcuts="direction === 'previous' ? 'K' : 'J'"
+        >
+          <MbIcon :name="direction === 'previous' ? 'arrow-up' : 'arrow-down'" />
+        </RouterLink>
+      </MbTooltip>
+      <!-- The missing end keeps its place, so the other arrow does not jump. -->
+      <span v-else :class="['link', 'none', direction]" aria-hidden="true">
+        <MbIcon :name="direction === 'previous' ? 'arrow-up' : 'arrow-down'" />
+      </span>
+    </template>
   </nav>
 </template>
 
 <style scoped>
 .pager {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2) var(--mb-space-4);
-  margin-inline-start: auto;
-}
-
-.link {
-  display: inline-flex;
-  flex-direction: column;
-  justify-content: center;
-  min-block-size: var(--mb-control-md);
-  max-inline-size: 16rem;
-  color: var(--mb-color-link);
-}
-
-.next {
-  align-items: flex-end;
-  text-align: end;
-}
-
-.direction {
-  color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-sm);
-}
-
-.target {
-  display: flex;
-  gap: var(--mb-space-2);
-  max-inline-size: 100%;
-}
-
-.id {
   flex: none;
-  font-family: ui-monospace, monospace;
+  align-items: center;
+  gap: var(--mb-space-1);
 }
 
-.title {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.position {
+  margin-inline-end: var(--mb-space-1);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* On a phone the pager takes its own row: previous at the start, next at the end, each in half
-   the width with its title cut short. */
+/* On a phone the breadcrumb needs the room; the arrows stay. */
 @media (width < 40rem) {
-  .pager {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    inline-size: 100%;
-    margin-inline-start: 0;
+  .position {
+    display: none;
   }
+}
 
-  .link {
-    max-inline-size: none;
-    min-inline-size: 0;
-  }
+.link {
+  --mb-icon-size: 1rem;
 
-  .next {
-    grid-column: 2;
-  }
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: var(--mb-control-md);
+  block-size: var(--mb-control-md);
+  border-radius: var(--mb-radius-pill);
+  color: var(--mb-color-text-muted);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
 
-  .target {
-    min-inline-size: 0;
+@media (hover: hover) {
+  a.link:hover {
+    background-color: var(--mb-color-hover);
+    color: var(--mb-color-text);
   }
+}
+
+.none {
+  opacity: 0.4;
 }
 
 .link:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
+}
+
+@media (forced-colors: active) {
+  .none {
+    color: GrayText;
+    opacity: 1;
+  }
 }
 </style>
