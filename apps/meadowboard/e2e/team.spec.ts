@@ -81,6 +81,18 @@ test('the work counts line up under the name', async ({ page }) => {
   expect(Math.abs(work - name)).toBeLessThan(1);
 });
 
+test("an avatar's shape fills the avatar, also in an item row", async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/projects/WEB');
+  const avatar = page.locator('.slot .avatar').first();
+  await expect(avatar).toBeVisible();
+  const box = await avatar.boundingBox();
+  const shape = await avatar.locator('.shape').boundingBox();
+  expect(shape?.width).toBeCloseTo(box?.width ?? 0, 0);
+  expect(shape?.height).toBeCloseTo(box?.height ?? 0, 0);
+});
+
 for (const theme of THEMES) {
   test(`the team pages have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
