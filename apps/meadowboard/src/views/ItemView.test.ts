@@ -125,9 +125,9 @@ describe('ItemView', () => {
     // The heading is the title, and a button in it starts editing.
     expect(wrapper.get('h1 button').text()).toBe('Write copy');
     expect(wrapper.find('h1 textarea').exists()).toBe(false);
-    expect((wrapper.get('textarea[id$="-body"]').element as HTMLTextAreaElement).value).toBe(
-      'First draft',
-    );
+    // The description is read as rendered Markdown until someone edits it.
+    expect(wrapper.get('.item-description .prose').text()).toBe('First draft');
+    expect(wrapper.find('.item-description textarea').exists()).toBe(false);
     const [status, priority] = wrapper.get('.properties').findAll('select');
     expect((status!.element as HTMLSelectElement).value).toBe('s1');
     expect(status!.findAll('option').map((o) => o.text())).toEqual(['To do', 'Doing']);
@@ -188,10 +188,16 @@ describe('ItemView', () => {
     expect(wrapper.get(`#${field.attributes('aria-describedby')}`).text()).toBe('Enter a title.');
   });
 
-  it('saves the description on its own', async () => {
+  it('edits the description in place and saves it', async () => {
     const { wrapper, engine } = await open();
-    await wrapper.get('textarea[id$="-body"]').setValue('Second draft');
-    await wrapper.get('form').trigger('submit');
+    const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)!;
+    await button('Edit description').trigger('click');
+    await flush();
+    const field = wrapper.get('.item-description textarea');
+    expect(document.activeElement).toBe(field.element);
+    expect((field.element as HTMLTextAreaElement).value).toBe('First draft');
+    await field.setValue('Second draft');
+    await field.trigger('keydown', { key: 'Enter', ctrlKey: true });
     await flush();
     expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
       [
@@ -200,6 +206,40 @@ describe('ItemView', () => {
         { item_version: 4 },
       ],
     ]);
+    expect(wrapper.find('.item-description textarea').exists()).toBe(false);
+    expect(document.activeElement).toBe(button('Edit description').element);
+  });
+
+  it('cancels a description edit, and Escape leaves typed text alone', async () => {
+    const { wrapper, engine } = await open();
+    const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)!;
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'E', ctrlKey: true, shiftKey: true, bubbles: true }),
+    );
+    await flush();
+    const field = wrapper.get('.item-description textarea');
+    expect(document.activeElement).toBe(field.element);
+    await field.setValue('Typed');
+    await field.trigger('keydown', { key: 'Escape' });
+    await flush();
+    expect(wrapper.find('.item-description textarea').exists()).toBe(true);
+    await button('Cancel').trigger('click');
+    await flush();
+    expect(wrapper.find('.item-description textarea').exists()).toBe(false);
+    expect(wrapper.get('.item-description .prose').text()).toBe('First draft');
+    expect(engine.pendingMutations).toEqual([]);
+  });
+
+  it('offers to add a description when there is none', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: records.map((r) =>
+        r.kind === 'item' ? { ...r, record: { ...r.record, body_md: '' } } : r,
+      ),
+    });
+    expect(wrapper.find('.item-description .prose').exists()).toBe(false);
+    expect(wrapper.get('.item-description button').text()).toBe('Add a description');
+    wrapper.unmount();
   });
 
   it('puts the cursor at the end of the title on E', async () => {
@@ -602,7 +642,8 @@ describe('ItemView in an archived project', () => {
     // The title is plain heading text: nothing to click to edit it.
     expect(main.get('h1').text()).toBe('Write copy');
     expect(main.find('h1 button').exists()).toBe(false);
-    expect(main.get('textarea[id$="-body"]').attributes()).toHaveProperty('readonly');
+    expect(main.get('.item-description .prose').text()).toBe('First draft');
+    expect(main.find('.item-description button').exists()).toBe(false);
     for (const select of main.findAll('select')) {
       expect((select.element as HTMLSelectElement).disabled).toBe(true);
     }

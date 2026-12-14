@@ -450,11 +450,14 @@ test('keyboard only: attach a link to a file, then remove it', async ({ page }) 
   await expect(start).toBeFocused();
 });
 
-test('keyboard only: preview a Markdown description; comments render Markdown', async ({
+test('keyboard only: write, preview and save a Markdown description; comments render Markdown', async ({
   page,
 }) => {
   await openItem(page);
+  const region = page.getByRole('region', { name: 'Description' });
+  await page.keyboard.press('Control+Shift+E');
   const description = page.getByRole('textbox', { name: 'Description' });
+  await expect(description).toBeFocused();
   await description.fill(
     '# Goals\n\n- [x] Pick a style\n- [ ] Draw it\n\n| Size | Use |\n| - | - |\n| 2x | Retina |\n\n<script>alert(1)</script> [bad](javascript:alert(1))',
   );
@@ -473,6 +476,13 @@ test('keyboard only: preview a Markdown description; comments render Markdown', 
 
   await page.keyboard.press('ArrowLeft');
   await expect(description).toBeVisible();
+  await description.focus();
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByRole('status')).toHaveText('Description saved.');
+  await expect(description).toHaveCount(0);
+  // Saved, the description is read as rendered Markdown, and focus is on its Edit button.
+  await expect(region.getByRole('heading', { level: 3, name: 'Goals' })).toBeVisible();
+  await expect(region.getByRole('button', { name: 'Edit description' })).toBeFocused();
 
   const comments = page.getByRole('region', { name: 'Comments' });
   await comments
@@ -697,7 +707,9 @@ test('on a phone the properties follow the description and the top bar fits', as
   await openItem(page);
   const properties = page.getByRole('region', { name: 'Properties' });
   const links = page.getByRole('heading', { level: 2, name: 'Links' });
-  const save = page.getByRole('button', { name: 'Save description' });
+  const save = page
+    .getByRole('region', { name: 'Description' })
+    .getByRole('button', { name: /description/ });
   const [saveBox, propertiesBox, linksBox] = await Promise.all([
     save.boundingBox(),
     properties.boundingBox(),
