@@ -1,4 +1,5 @@
-import { readonly, ref, type Ref } from 'vue';
+import { hasInjectionContext, readonly, ref, type Ref } from 'vue';
+import { useAccount } from './account.ts';
 import { call } from './http.ts';
 import type { Me } from './server.ts';
 
@@ -9,9 +10,11 @@ let loading: Promise<void> | undefined;
 
 /**
  * The signed-in caller (`GET /v1/me`), loaded once per session and shared. Undefined until
- * loaded, or when there is no server.
+ * loaded, or when there is no server: called from a component's setup without a signed-in
+ * account, it isn't asked for at all.
  */
 export function useMe(fetchFn: typeof fetch = fetch): Readonly<Ref<Me | undefined>> {
+  if (hasInjectionContext() && !useAccount()) return readonly(me) as Readonly<Ref<Me | undefined>>;
   loading ??= getMe(fetchFn).then((answer) => {
     if (answer.kind === 'ok') me.value = answer.value;
     else loading = undefined;

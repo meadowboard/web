@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { LocalRecord } from '@meadowboard/sync-core';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Field } from '../connection/config.ts';
-import { useAccount } from '../connection/account.ts';
 import { useMe } from '../connection/me.ts';
 import { useI18n } from '../i18n/index.ts';
 import { useRecords, type Project } from '../workspace/index.ts';
@@ -18,7 +17,7 @@ const props = defineProps<{ project: Project; readOnly: boolean }>();
 
 const { t } = useI18n();
 // Without a server there is no one to ask, and nothing to change.
-const me = useAccount() ? useMe() : ref(undefined);
+const me = useMe();
 const all = useRecords<Field & LocalRecord>('field');
 const workspaceFields = computed(() => fieldsOf(all.value, null).filter((f) => !f.archived_at));
 // The server decides who may manage a project; guests never may.
