@@ -133,6 +133,10 @@ export const ICONS = {
     { d: 'M9.5 2.5h4v4M13.5 2.5l-6 6' },
     { d: 'M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3' },
   ],
+  lock: [
+    { d: 'M3.5 8a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v4.5a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1Z' },
+    { d: 'M5.5 7V5a2.5 2.5 0 0 1 5 0v2' },
+  ],
   history: [{ d: 'M2.5 8a5.5 5.5 0 1 0 1.6-3.9' }, { d: 'M2.5 2.5v3h3M8 5v3l2 1.5' }],
 } satisfies Record<string, IconStroke[]>;
 

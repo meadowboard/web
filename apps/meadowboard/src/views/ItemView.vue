@@ -17,6 +17,7 @@ import ItemLinks from './ItemLinks.vue';
 import ItemSimilar from './ItemSimilar.vue';
 import ItemPresence from './ItemPresence.vue';
 import ItemWatch from './ItemWatch.vue';
+import ItemVisibility from './ItemVisibility.vue';
 import ItemAppPanels from '../app-ui/ItemAppPanels.vue';
 import ItemPager from './ItemPager.vue';
 import ItemTitle from './ItemTitle.vue';
@@ -249,56 +250,11 @@ async function setEstimate(event: Event) {
   announce(estimate === null ? t('item.estimateCleared') : t('item.estimateSet', { estimate }));
 }
 
-/** The embargo as a `datetime-local` value, in the device's time zone. */
-const embargoInput = computed(() => {
-  const at = item.value?.embargo_until;
-  if (!at) return '';
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-});
 /** An embargo that has not passed yet, by this device's clock. */
 const embargoed = computed(() => {
   const at = item.value?.embargo_until;
   return Boolean(at && new Date(at).getTime() > Date.now());
 });
-
-async function setConfidentiality(confidential: boolean, embargoUntil: string | null) {
-  const current = item.value;
-  if (!current) return;
-  if (
-    Boolean(current.confidential) === confidential &&
-    (current.embargo_until ?? null) === embargoUntil
-  )
-    return;
-  await engine.mutate(
-    'setConfidential',
-    { item_id: current.id, confidential, embargo_until: embargoUntil },
-    base(),
-  );
-}
-
-async function toggleConfidential(event: Event) {
-  const confidential = (event.target as HTMLInputElement).checked;
-  await setConfidentiality(confidential, item.value?.embargo_until ?? null);
-  announce(t(confidential ? 'item.confidentialSet' : 'item.confidentialCleared'));
-}
-
-async function setEmbargo(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const value = input.value;
-  const date = value ? new Date(value) : null;
-  if (date && Number.isNaN(date.getTime())) return;
-  const embargoUntil = date ? date.toISOString() : null;
-  if (embargoUntil && item.value?.embargo_until && embargoInput.value === value) return;
-  await setConfidentiality(Boolean(item.value?.confidential), embargoUntil);
-  announce(
-    embargoUntil
-      ? t('item.embargoSet', { date: formatTime(embargoUntil) })
-      : t('item.embargoCleared'),
-  );
-}
 
 /** The title or description the user is typing in, which others see as presence. */
 const editingField = ref<string>();
@@ -447,33 +403,7 @@ function noteEditing(event: FocusEvent) {
         </div>
         <ItemFields :item="item" :read-only="archived" />
         <ItemCustomFields v-if="account" :item="item" :read-only="archived" />
-        <fieldset class="visibility">
-          <legend>{{ t('item.field.visibility') }}</legend>
-          <div class="choice">
-            <input
-              :id="`${id}-confidential`"
-              type="checkbox"
-              :checked="Boolean(item.confidential)"
-              :disabled="archived"
-              :aria-describedby="`${id}-confidential-help`"
-              @change="toggleConfidential"
-            />
-            <label :for="`${id}-confidential`">{{ t('item.field.confidential') }}</label>
-          </div>
-          <p :id="`${id}-confidential-help`" class="help">{{ t('item.confidentialHelp') }}</p>
-          <div class="field">
-            <label :for="`${id}-embargo`">{{ t('item.field.embargo') }}</label>
-            <p :id="`${id}-embargo-help`" class="help">{{ t('item.embargoHelp') }}</p>
-            <input
-              :id="`${id}-embargo`"
-              type="datetime-local"
-              :value="embargoInput"
-              :disabled="archived"
-              :aria-describedby="`${id}-embargo-help`"
-              @change="setEmbargo"
-            />
-          </div>
-        </fieldset>
+        <ItemVisibility :item="item" :read-only="archived" />
         <ItemAccess
           v-if="account && (item.confidential || embargoed)"
           :item="item"
@@ -718,95 +648,6 @@ function noteEditing(event: FocusEvent) {
   }
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mb-space-1);
-}
-
-.field label {
-  font-size: var(--mb-font-size-sm);
-  font-weight: 600;
-}
-
-.help {
-  margin: 0;
-  color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-sm);
-}
-
-.field select,
-.field input {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: var(--mb-control-md);
-  padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-3);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-raised);
-  color: var(--mb-color-text);
-  font: inherit;
-}
-
-.label-choices,
-.visibility {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-/* Space the embargo field from the confidential help text above it, like the other fields. */
-.visibility .field {
-  margin-block-start: var(--mb-space-3);
-}
-
-.label-choices legend,
-.visibility legend {
-  margin-block-end: var(--mb-space-1);
-  padding: 0;
-  font-size: var(--mb-font-size-sm);
-  font-weight: 600;
-}
-
-.choice {
-  display: flex;
-  align-items: center;
-  gap: var(--mb-space-2);
-  min-block-size: var(--mb-control-md);
-}
-
-.choice input {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  margin: 0;
-  accent-color: var(--mb-color-accent);
-}
-
-.choice label {
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--mb-space-2);
-  min-block-size: var(--mb-control-md);
-}
-
-.swatch {
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border-radius: 0.125rem;
-  flex: none;
-}
-
-@media (forced-colors: active) {
-  .swatch {
-    forced-color-adjust: none;
-    border: 1px solid CanvasText;
-  }
-}
-
 .day {
   display: flex;
   align-items: center;
@@ -887,11 +728,5 @@ function noteEditing(event: FocusEvent) {
   margin: 0;
   color: var(--mb-color-danger);
   font-size: var(--mb-font-size-sm);
-}
-
-.field select:focus-visible,
-.field input:focus-visible {
-  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
-  outline-offset: var(--mb-focus-ring-offset);
 }
 </style>

@@ -703,25 +703,37 @@ test('the sub-items show how many are done', async ({ page }) => {
 
 test('keyboard only: make an item confidential and put it under embargo', async ({ page }) => {
   await openItem(page);
-  const confidential = page.getByRole('checkbox', { name: 'Confidential' });
-  await confidential.focus();
-  await page.keyboard.press('Space');
-  await expect(confidential).toBeChecked();
+  await pickProperty(page, 'Visibility', 'Confidential');
   await expect(page.getByRole('status')).toHaveText('The item is now confidential.');
   await expect(page.getByText('This item is confidential.')).toBeVisible();
+  await expect(propertyButton(page, 'Visibility')).toBeFocused();
+  await expect(propertyButton(page, 'Visibility')).toContainText('Confidential');
   await expectNoAxeViolations(page);
 
-  await page.keyboard.press('Space');
+  await pickProperty(page, 'Visibility', 'Everyone in the project');
   await expect(page.getByRole('status')).toHaveText('The item is no longer confidential.');
+
+  const open = page.getByRole('button', { name: 'Embargo: No embargo' });
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(open).toHaveAttribute('aria-expanded', 'true');
   const embargo = page.getByLabel('Embargo until');
+  await expect(embargo).toBeFocused();
   await embargo.fill('2099-03-01T09:30');
   await embargo.press('Tab');
   await expect(page.getByRole('status')).toHaveText(/^The item is under embargo until /);
   await expect(page.getByText(/This item is under embargo until/)).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Done' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(embargo).toBeHidden();
+  const set = page.getByRole('button', { name: /^Embargo: Mar 1, 2099/ });
+  await expect(set).toBeFocused();
 
   await page.reload();
+  await page.getByRole('button', { name: /^Embargo: Mar 1, 2099/ }).click();
   await expect(page.getByLabel('Embargo until')).toHaveValue('2099-03-01T09:30');
-  await expect(page.getByRole('checkbox', { name: 'Confidential' })).not.toBeChecked();
+  await expect(propertyButton(page, 'Visibility')).toContainText('Everyone in the project');
 });
 
 test('on a phone the properties follow the description and the top bar fits', async ({
