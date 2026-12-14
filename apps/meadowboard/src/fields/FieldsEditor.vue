@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { announce, MbButton, MbIcon, MbMenuButton, toast, type MenuItem } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
+import { useAccount } from '../connection/account.ts';
 import type { Field } from '../connection/config.ts';
 import { submitMutation } from '../connection/mutation.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -19,6 +20,7 @@ const props = defineProps<{ projectId: string | null; canEdit: boolean }>();
 
 const { t } = useI18n();
 const online = useOnline();
+const account = useAccount();
 const all = useRecords<Field & LocalRecord>('field');
 const items = useRecords<Item>('item');
 
@@ -31,9 +33,13 @@ const unavailableId = useId();
 /** Message keys that differ between the workspace's fields and a project's. */
 const text = computed(() =>
   props.projectId === null
-    ? { readOnly: 'fields.readOnly', empty: 'fields.empty.body', list: 'fields.listLabel' }
+    ? {
+        readOnly: account ? 'fields.readOnly' : 'fields.noServer',
+        empty: 'fields.empty.body',
+        list: 'fields.listLabel',
+      }
     : {
-        readOnly: 'fields.project.readOnly',
+        readOnly: account ? 'fields.project.readOnly' : 'fields.noServer',
         empty: 'fields.project.empty',
         list: 'fields.project.listLabel',
       },

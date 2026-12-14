@@ -1762,6 +1762,7 @@
   "fields.full": "There can be at most {max, number} fields here, archived ones included.",
   "fields.offline": "Available when you’re online.",
   "fields.readOnly": "Only owners and admins can change workspace fields.",
+  "fields.noServer": "Fields are kept on the server. Sign in to a workspace to change them.",
   "fields.empty.title": "No fields yet",
   "fields.empty.body": "Add one for what you track on every item, such as severity or customer.",
   "fields.listLabel": "Fields",
