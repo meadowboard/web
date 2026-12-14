@@ -570,6 +570,18 @@ test('keyboard only: step to the next and previous item', async ({ page }) => {
   ).toBeFocused();
 });
 
+test('keyboard only: E edits the title', async ({ page }) => {
+  await openItem(page);
+  await page.keyboard.press('e');
+  const title = page.getByRole('textbox', { name: 'Title' });
+  await expect(title).toBeFocused();
+  await page.keyboard.type(' now');
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pick the hero illustration now' }),
+  ).toBeAttached();
+});
+
 test('keyboard only: J and K step through the items', async ({ page }) => {
   await openItem(page);
   const pager = page.getByRole('navigation', { name: 'Previous and next item' });
