@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { announce, MbButton, MbCombobox, MbIcon, type ComboboxOption } from '@meadowboard/ui';
+import {
+  announce,
+  MbButton,
+  MbIconButton,
+  MbCombobox,
+  MbIcon,
+  type ComboboxOption,
+} from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -206,10 +213,14 @@ async function remove(row: Row) {
             >
             <span v-else>{{ row.other.title }}</span>
           </span>
-          <MbButton v-if="!readOnly" variant="secondary" data-link-remove @click="remove(row)">
-            {{ t('links.remove') }}
-            <span class="mb-visually-hidden">{{ row.other.title }}</span>
-          </MbButton>
+          <MbIconButton
+            v-if="!readOnly"
+            icon="close"
+            size="sm"
+            :label="t('links.removeLabel', { title: row.other.title })"
+            data-link-remove
+            @click="remove(row)"
+          />
         </li>
       </ul>
     </template>
