@@ -213,7 +213,7 @@ const TYPE_ICONS: Record<
 
     <div v-if="active.length === 0" class="empty">
       <p class="empty-title">{{ t('fields.empty.title') }}</p>
-      <p>{{ t(text.empty) }}</p>
+      <p v-if="canEdit">{{ t(text.empty) }}</p>
     </div>
     <div v-else ref="dragRoot" @pointerdown="drag.onPointerdown" @dragstart.prevent>
       <ul ref="list" class="rows" data-group-key="fields" :aria-label="t(text.list)">
