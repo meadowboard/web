@@ -44,6 +44,8 @@ const nameError = ref<string>();
 
 /** The add form stays folded behind one button until someone wants to add an attachment. */
 const adding = ref(false);
+/** With no attachments and no form open, the section is just its Add attachment button. */
+const compact = computed(() => !props.readOnly && !adding.value && attachments.value.length === 0);
 async function startAdding() {
   adding.value = true;
   await nextTick();
@@ -103,9 +105,14 @@ async function remove(attachment: Attachment) {
 </script>
 
 <template>
-  <section ref="section" class="attachments" :aria-labelledby="`${id}-heading`">
+  <section
+    ref="section"
+    class="attachments"
+    :class="{ compact }"
+    :aria-labelledby="compact ? undefined : `${id}-heading`"
+  >
     <div class="head">
-      <h2 :id="`${id}-heading`">{{ t('attachments.heading') }}</h2>
+      <h2 v-if="!compact" :id="`${id}-heading`">{{ t('attachments.heading') }}</h2>
       <MbButton
         v-if="!readOnly && !adding"
         variant="quiet"
@@ -116,7 +123,7 @@ async function remove(attachment: Attachment) {
         {{ t('attachments.add') }}
       </MbButton>
     </div>
-    <p v-if="attachments.length === 0" class="empty">{{ t('attachments.empty') }}</p>
+    <p v-if="attachments.length === 0 && !compact" class="empty">{{ t('attachments.empty') }}</p>
     <ul v-else class="list">
       <li v-for="attachment in attachments" :key="attachment.id" class="attachment">
         <span class="target">

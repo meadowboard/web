@@ -102,6 +102,8 @@ function pick(id: string) {
 
 /** The add form stays folded behind one button until someone wants to add a link. */
 const adding = ref(false);
+/** With no links and no form open, the section is just its Add link button. */
+const compact = computed(() => !props.readOnly && !adding.value && groups.value.length === 0);
 async function startAdding() {
   adding.value = true;
   await nextTick();
@@ -168,15 +170,20 @@ async function remove(row: Row) {
 </script>
 
 <template>
-  <section ref="section" class="links" :aria-labelledby="headingId">
+  <section
+    ref="section"
+    class="links"
+    :class="{ compact }"
+    :aria-labelledby="compact ? undefined : headingId"
+  >
     <div class="head">
-      <h2 :id="headingId">{{ t('links.heading') }}</h2>
+      <h2 v-if="!compact" :id="headingId">{{ t('links.heading') }}</h2>
       <MbButton v-if="!readOnly && !adding" variant="quiet" data-link-start @click="startAdding">
         <MbIcon name="plus" />
         {{ t('links.add') }}
       </MbButton>
     </div>
-    <p v-if="groups.length === 0" class="empty">{{ t('links.empty') }}</p>
+    <p v-if="groups.length === 0 && !compact" class="empty">{{ t('links.empty') }}</p>
     <template v-for="group in groups" :key="group.relation">
       <h3>{{ t(`links.relation.${group.relation}`) }}</h3>
       <ul class="list">

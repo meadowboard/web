@@ -106,7 +106,14 @@ describe('ItemHierarchy', () => {
   it('keeps the parent form folded behind Set parent, and Cancel folds it again', async () => {
     const { wrapper } = await open('i5');
     expect(section(wrapper).find('form').exists()).toBe(false);
-    expect(section(wrapper).text()).toContain('No parent item.');
+    // With no parent and no sub-items the section is just its two buttons, and no region.
+    expect(section(wrapper).classes()).toContain('compact');
+    expect(section(wrapper).attributes('aria-labelledby')).toBeUndefined();
+    expect(
+      section(wrapper)
+        .findAll('button')
+        .map((b) => b.text()),
+    ).toEqual(['Set parent', 'New sub-item']);
     await section(wrapper).get('[data-parent-start]').trigger('click');
     await flush();
     expect(document.activeElement).toBe(section(wrapper).get('form input').element);

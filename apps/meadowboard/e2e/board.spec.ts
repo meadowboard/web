@@ -261,7 +261,7 @@ test('a card and a list row say which open items block it', async ({ page }) => 
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB/items/i2');
-  const links = page.getByRole('region', { name: 'Links' });
+  const links = page.locator('section.links');
   await links.getByRole('button', { name: 'Add link' }).click();
   await links.getByRole('combobox', { name: 'Relation' }).selectOption({ label: 'Blocked by' });
   await links.getByRole('combobox', { name: 'Item' }).fill('WEB-3');

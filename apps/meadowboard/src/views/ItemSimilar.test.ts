@@ -48,7 +48,9 @@ const RESULTS = {
 };
 
 const section = (wrapper: Wrapper) =>
-  wrapper.findAll('section').find((s) => s.find('h2').text() === 'Similar items')!;
+  wrapper
+    .findAll('section')
+    .find((s) => s.find('h2').exists() && s.get('h2').text() === 'Similar items')!;
 const button = (wrapper: Wrapper, text: string) =>
   section(wrapper)
     .findAll('button')
@@ -89,7 +91,7 @@ describe('Similar items', () => {
       .trigger('click');
     await flush();
     expect(section(wrapper).findAll('li')[0]!.text()).toContain('Marked as duplicate');
-    const links = wrapper.findAll('section').find((s) => s.find('h2').text() === 'Links')!;
+    const links = wrapper.get('section.links');
     expect(links.text()).toContain('Safari users cannot sign in');
     expect(button(wrapper, 'Search again').exists()).toBe(true);
     wrapper.unmount();

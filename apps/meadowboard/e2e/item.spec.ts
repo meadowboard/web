@@ -365,8 +365,10 @@ for (const theme of THEMES) {
 
 test('keyboard only: link items, follow the link, and remove it', async ({ page }) => {
   await openItem(page);
-  const links = page.getByRole('region', { name: 'Links' });
-  await expect(links.getByText('No linked items.')).toBeVisible();
+  // With no links the section is only its Add link button: no heading, no region.
+  const links = page.locator('section.links');
+  await expect(links.getByRole('heading')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Links' })).toHaveCount(0);
   await expect(links.getByRole('combobox', { name: 'Relation' })).toHaveCount(0);
 
   // The form is folded behind Add link, which opens it and moves focus into it.
@@ -385,7 +387,7 @@ test('keyboard only: link items, follow the link, and remove it', async ({ page 
 
   await links.getByRole('link', { name: 'Register the domain' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Register the domain' })).toBeFocused();
-  const otherLinks = page.getByRole('region', { name: 'Links' });
+  const otherLinks = page.locator('section.links');
   await expect(otherLinks.getByRole('heading', { level: 3 })).toHaveText(['Blocks']);
   await expect(otherLinks.getByRole('link', { name: 'Pick the hero illustration' })).toBeVisible();
 
@@ -399,7 +401,7 @@ test('keyboard only: link items, follow the link, and remove it', async ({ page 
 
 test('keyboard only: find the item to link by its title', async ({ page }) => {
   await openItem(page);
-  const links = page.getByRole('region', { name: 'Links' });
+  const links = page.locator('section.links');
   await links.getByRole('button', { name: 'Add link' }).focus();
   await page.keyboard.press('Enter');
   const field = links.getByRole('combobox', { name: 'Item' });
@@ -419,8 +421,8 @@ test('keyboard only: find the item to link by its title', async ({ page }) => {
 
 test('keyboard only: attach a link to a file, then remove it', async ({ page }) => {
   await openItem(page);
-  const attachments = page.getByRole('region', { name: 'Attachments' });
-  await expect(attachments.getByText('No attachments.')).toBeVisible();
+  const attachments = page.locator('section.attachments');
+  await expect(attachments.getByRole('heading')).toHaveCount(0);
 
   const start = attachments.getByRole('button', { name: 'Add attachment' });
   await start.focus();
@@ -534,7 +536,7 @@ test('keyboard only: set a parent, see the sub-item there, and remove the parent
   page,
 }) => {
   await openItem(page);
-  const hierarchy = page.getByRole('region', { name: 'Parent and sub-items' });
+  const hierarchy = page.locator('section.hierarchy');
   await expect(hierarchy.getByRole('textbox', { name: 'Parent item' })).toHaveCount(0);
   // The form is folded behind Set parent, which opens it and moves focus into it.
   await hierarchy.getByRole('button', { name: 'Set parent' }).focus();
@@ -554,11 +556,11 @@ test('keyboard only: set a parent, see the sub-item there, and remove the parent
   await expect(remove).toBeFocused();
 
   await hierarchy.getByRole('link', { name: 'Register the domain' }).click();
-  const parentPage = page.getByRole('region', { name: 'Parent and sub-items' });
+  const parentPage = page.locator('section.hierarchy');
   await expect(parentPage.getByRole('listitem')).toHaveText([/WEB-2\s+Pick the hero illustration/]);
   await parentPage.getByRole('link', { name: 'Pick the hero illustration' }).click();
   await page.reload();
-  const again = page.getByRole('region', { name: 'Parent and sub-items' });
+  const again = page.locator('section.hierarchy');
   await again.getByRole('button', { name: 'Remove parent Register the domain' }).focus();
   await page.keyboard.press('Enter');
   await expect(again.getByRole('button', { name: 'Set parent' })).toBeFocused();
@@ -642,7 +644,7 @@ test('keyboard only: J and K step through the items', async ({ page }) => {
 
 test('keyboard only: create a sub-item from the item page', async ({ page }) => {
   await openItem(page);
-  const hierarchy = page.getByRole('region', { name: 'Parent and sub-items' });
+  const hierarchy = page.locator('section.hierarchy');
   const trigger = hierarchy.getByRole('button', { name: 'New sub-item' });
   await trigger.focus();
   await page.keyboard.press('Enter');
@@ -657,15 +659,13 @@ test('keyboard only: create a sub-item from the item page', async ({ page }) => 
   await expect(hierarchy.getByRole('link', { name: 'Shortlist three illustrators' })).toBeVisible();
   await page.reload();
   await expect(
-    page
-      .getByRole('region', { name: 'Parent and sub-items' })
-      .getByRole('link', { name: 'Shortlist three illustrators' }),
+    page.locator('section.hierarchy').getByRole('link', { name: 'Shortlist three illustrators' }),
   ).toBeVisible();
 });
 
 test('the sub-items show how many are done', async ({ page }) => {
   await openItem(page);
-  const hierarchy = page.getByRole('region', { name: 'Parent and sub-items' });
+  const hierarchy = page.locator('section.hierarchy');
   await hierarchy.getByRole('button', { name: 'New sub-item' }).click();
   await page
     .getByRole('dialog')
@@ -711,7 +711,7 @@ test('on a phone the properties follow the description and the top bar fits', as
   test.skip(testInfo.project.name !== 'phone', 'phone layout');
   await openItem(page);
   const properties = page.getByRole('region', { name: 'Properties' });
-  const links = page.getByRole('heading', { level: 2, name: 'Links' });
+  const links = page.getByRole('button', { name: 'Add link' });
   const save = page
     .getByRole('region', { name: 'Description' })
     .getByRole('button', { name: /description/ });
