@@ -57,6 +57,30 @@ const records = [
 
 const open = (path = '/projects/WEB/items/i1') => mountApp({ path, records });
 
+type Wrapper = Awaited<ReturnType<typeof open>>['wrapper'];
+
+/** Chooses an entry from the item's More menu. */
+async function more(wrapper: Wrapper, label: string) {
+  await wrapper.get('.top-bar [aria-haspopup="menu"]').trigger('click');
+  await flush();
+  const entry = wrapper
+    .get('.top-bar')
+    .findAll('[role="menuitem"]')
+    .find((o) => o.text() === label);
+  if (!entry) throw new Error(`No menu item ${label}`);
+  await entry.trigger('click');
+  await flush();
+}
+
+const menuLabels = async (wrapper: Wrapper) => {
+  await wrapper.get('.top-bar [aria-haspopup="menu"]').trigger('click');
+  await flush();
+  return wrapper
+    .get('.top-bar')
+    .findAll('[role="menuitem"]')
+    .map((o) => o.text());
+};
+
 describe('ItemView', () => {
   it('says under the title which open items block it', async () => {
     const blocker = (id: string, number: number, status_id: string) => ({
@@ -90,7 +114,7 @@ describe('ItemView', () => {
         blocks('b3'),
       ],
     });
-    expect(wrapper.get('h1 + .blocked').text()).toBe('Blocked by WEB-3 and WEB-9');
+    expect(wrapper.get('.top-bar + .blocked').text()).toBe('Blocked by WEB-3 and WEB-9');
     wrapper.unmount();
   });
 
@@ -98,7 +122,9 @@ describe('ItemView', () => {
     const { wrapper } = await open();
     expect(wrapper.get('h1').text()).toBe('Write copy');
     expect(wrapper.get('[aria-current="page"]').text()).toBe('WEB-7');
-    expect((wrapper.get('.title-input').element as HTMLTextAreaElement).value).toBe('Write copy');
+    // The heading is the title, and a button in it starts editing.
+    expect(wrapper.get('h1 button').text()).toBe('Write copy');
+    expect(wrapper.find('h1 textarea').exists()).toBe(false);
     expect((wrapper.get('textarea[id$="-body"]').element as HTMLTextAreaElement).value).toBe(
       'First draft',
     );
@@ -109,10 +135,14 @@ describe('ItemView', () => {
     expect(document.title).toBe('Write copy · Meadowboard');
   });
 
-  it('saves only changed fields, with the confirmed version as base', async () => {
+  it('edits the title in place and saves it on Enter, with the confirmed version as base', async () => {
     const { wrapper, engine } = await open();
-    await wrapper.get('.title-input').setValue('  Write the copy ');
-    await wrapper.get('form').trigger('submit');
+    await wrapper.get('h1 button').trigger('click');
+    await flush();
+    const field = wrapper.get('h1 textarea');
+    expect(document.activeElement).toBe(field.element);
+    await field.setValue('  Write the copy ');
+    await field.trigger('keydown', { key: 'Enter' });
     await flush();
     expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
       [
@@ -121,23 +151,62 @@ describe('ItemView', () => {
         { item_version: 4 },
       ],
     ]);
+    expect(wrapper.find('h1 textarea').exists()).toBe(false);
     expect(wrapper.get('h1').text()).toBe('Write the copy');
+    expect(document.activeElement).toBe(wrapper.get('h1 button').element);
+  });
+
+  it('saves the title when the field is left, and puts it back on Escape', async () => {
+    const { wrapper, engine } = await open();
+    await wrapper.get('h1 button').trigger('click');
+    await flush();
+    await wrapper.get('h1 textarea').setValue('Draft');
+    await wrapper.get('h1 textarea').trigger('keydown', { key: 'Escape' });
+    await flush();
+    expect(engine.pendingMutations).toEqual([]);
+    expect(wrapper.get('h1').text()).toBe('Write copy');
+    await wrapper.get('h1 button').trigger('click');
+    await flush();
+    await wrapper.get('h1 textarea').setValue('Left behind');
+    await wrapper.get('h1 textarea').trigger('blur');
+    await flush();
+    expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+      { item_id: 'i1', fields: { title: 'Left behind' } },
+    ]);
   });
 
   it('refuses an empty title', async () => {
     const { wrapper, engine } = await open();
-    await wrapper.get('.title-input').setValue(' ');
-    await wrapper.get('form').trigger('submit');
+    await wrapper.get('h1 button').trigger('click');
+    await flush();
+    await wrapper.get('h1 textarea').setValue(' ');
+    await wrapper.get('h1 textarea').trigger('keydown', { key: 'Enter' });
     await flush();
     expect(engine.pendingMutations).toEqual([]);
-    expect(wrapper.get('.title-input').attributes('aria-invalid')).toBe('true');
+    const field = wrapper.get('h1 textarea');
+    expect(field.attributes('aria-invalid')).toBe('true');
+    expect(wrapper.get(`#${field.attributes('aria-describedby')}`).text()).toBe('Enter a title.');
+  });
+
+  it('saves the description on its own', async () => {
+    const { wrapper, engine } = await open();
+    await wrapper.get('textarea[id$="-body"]').setValue('Second draft');
+    await wrapper.get('form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      [
+        'updateItemFields',
+        { item_id: 'i1', fields: { body_md: 'Second draft' } },
+        { item_version: 4 },
+      ],
+    ]);
   });
 
   it('puts the cursor at the end of the title on E', async () => {
     const { wrapper } = await open();
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }));
     await flush();
-    const field = wrapper.get('.title-input').element as HTMLTextAreaElement;
+    const field = wrapper.get('h1 textarea').element as HTMLTextAreaElement;
     expect(document.activeElement).toBe(field);
     expect(field.selectionStart).toBe(field.value.length);
     // In the field, E is just a letter.
@@ -229,9 +298,7 @@ describe('ItemView', () => {
 
   it('deletes the item after confirmation and returns to the list', async () => {
     const { wrapper, engine, router } = await open();
-    const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)!;
-    await button('Delete item').trigger('click');
-    await flush();
+    await more(wrapper, 'Delete item');
     expect(wrapper.get('dialog[open] h2').text()).toBe('Delete “Write copy”?');
     expect(engine.pendingMutations).toEqual([]);
     await wrapper
@@ -445,13 +512,7 @@ describe('ItemView move to project', () => {
       path: '/projects/WEB/items/i1',
       records: withProjects,
     });
-    const button = (text: string) =>
-      wrapper
-        .findAll('button')
-        .filter((b) => !b.element.closest('dialog:not([open])'))
-        .find((b) => b.text() === text)!;
-    await button('Move to project').trigger('click');
-    await flush();
+    await more(wrapper, 'Move to project');
     const dialog = wrapper.get('dialog[open]');
     expect(dialog.get('h2').text()).toBe('Move “Write copy” to another project');
     // Archived projects and the current one are not offered.
@@ -479,7 +540,7 @@ describe('ItemView move to project', () => {
       path: '/projects/WEB/items/i1',
       records: records.filter((r) => !(r.kind === 'project' && r.record.id === 'p2')),
     });
-    expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('Move to project');
+    expect(await menuLabels(wrapper)).toEqual(['Copy link', 'Delete item']);
     wrapper.unmount();
   });
 });
@@ -510,12 +571,15 @@ describe('ItemView history', () => {
     expect(rows[0]![1]).toMatch(/^Nov 30, 2026, .+ by Bot$/);
     expect(rows[1]![0]).toBe('Last changed');
     expect(rows[1]![1]).toMatch(/^Dec 1, 2026, /);
+    // The byline under the title says the same in relative time.
+    expect(wrapper.get('.byline').text()).toMatch(/^Created by Bot .+ ago\s*Updated .+ ago$/);
     wrapper.unmount();
   });
 
   it('shows nothing before the server has confirmed the item', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records });
     expect(wrapper.find('.history').exists()).toBe(false);
+    expect(wrapper.find('.byline').exists()).toBe(false);
     wrapper.unmount();
   });
 });
@@ -535,7 +599,9 @@ describe('ItemView in an archived project', () => {
       "This item's project is archived, so the item can't be changed.",
     );
     const main = wrapper.get('main');
-    expect(main.get('.title-input').attributes()).toHaveProperty('readonly');
+    // The title is plain heading text: nothing to click to edit it.
+    expect(main.get('h1').text()).toBe('Write copy');
+    expect(main.find('h1 button').exists()).toBe(false);
     expect(main.get('textarea[id$="-body"]').attributes()).toHaveProperty('readonly');
     for (const select of main.findAll('select')) {
       expect((select.element as HTMLSelectElement).disabled).toBe(true);
@@ -548,8 +614,8 @@ describe('ItemView in an archived project', () => {
       .findAll('button')
       .filter((b) => !b.element.closest('dialog'))
       .map((b) => b.text());
-    expect(buttons).not.toContain('Save changes');
-    expect(buttons).not.toContain('Delete item');
+    expect(buttons).not.toContain('Save description');
+    expect(await menuLabels(wrapper)).toEqual(['Copy link']);
     expect(buttons).not.toContain('Comment');
     expect(main.find('form.new').exists()).toBe(false);
     expect(main.text()).toContain('Earlier');

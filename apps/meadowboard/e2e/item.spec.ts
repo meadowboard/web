@@ -9,6 +9,17 @@ import {
   THEMES,
 } from './fixtures.ts';
 
+/** Opens the item's More menu and chooses an entry with the keyboard. */
+async function chooseMore(page: Page, name: string) {
+  const trigger = page.getByRole('button', { name: 'More item actions' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const entry = page.getByRole('menuitem', { name });
+  await entry.focus();
+  await page.keyboard.press('Enter');
+  return trigger;
+}
+
 async function openItem(page: Page) {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
@@ -21,12 +32,19 @@ async function openItem(page: Page) {
 
 test('keyboard only: rename an item and change its status and priority', async ({ page }) => {
   await openItem(page);
+  const edit = page.getByRole('heading', { level: 1 }).getByRole('button');
+  await expect(edit).toHaveAccessibleName('Pick the hero illustration');
+  await expect(edit).toHaveAccessibleDescription('Edit title');
+  await edit.focus();
+  await page.keyboard.press('Enter');
   const title = page.getByRole('textbox', { name: 'Title' });
-  await title.focus();
+  await expect(title).toBeFocused();
   await title.fill('Pick the hero photo');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pick the hero photo');
-  await expect(page.getByRole('status')).toHaveText('Changes saved.');
+  await expect(page.getByRole('status')).toHaveText('Title saved.');
+  // Focus goes back to the title, now as text again.
+  await expect(edit).toBeFocused();
 
   const status = page.getByRole('combobox', { name: 'Status' });
   await status.focus();
@@ -46,15 +64,20 @@ test('keyboard only: rename an item and change its status and priority', async (
   ).toHaveText('Urgent');
 });
 
-test('the title is shown once, as the field you edit, and long titles wrap', async ({ page }) => {
+test('the title is edited where it is read, and long titles wrap', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openItem(page);
-  // The heading stays for screen readers and focus; sighted people see the field.
   const heading = page.getByRole('heading', { level: 1 });
-  expect((await heading.boundingBox())!.width).toBeLessThanOrEqual(1);
-  const title = page.getByRole('textbox', { name: 'Title' });
+  const text = heading.getByRole('button');
+  const atRest = (await text.boundingBox())!;
+  await text.click();
+  // The field takes the text's place without moving it.
+  const title = heading.getByRole('textbox', { name: 'Title' });
   await expect(title).toHaveValue('Pick the hero illustration');
-  const oneLine = (await title.boundingBox())!.height;
+  const editing = (await title.boundingBox())!;
+  expect(Math.abs(editing.x - atRest.x)).toBeLessThan(1);
+  expect(Math.abs(editing.y - atRest.y)).toBeLessThan(1);
+  const oneLine = editing.height;
 
   await title.fill(
     'Pick the hero illustration for the spring launch page, its social image and the printed flyer for the shop window',
@@ -62,10 +85,9 @@ test('the title is shown once, as the field you edit, and long titles wrap', asy
   expect((await title.boundingBox())!.height).toBeGreaterThan(oneLine * 1.5);
   // Enter saves; a title never gets a line break.
   await title.press('Enter');
-  await expect(page.getByRole('status')).toHaveText('Changes saved.');
-  await expect(title).toHaveValue(
-    'Pick the hero illustration for the spring launch page, its social image and the printed flyer for the shop window',
-  );
+  await expect(page.getByRole('status')).toHaveText('Title saved.');
+  await expect(title).toHaveCount(0);
+  expect((await text.boundingBox())!.height).toBeGreaterThan(oneLine * 1.5);
   await expect(heading).toHaveText(
     'Pick the hero illustration for the spring launch page, its social image and the printed flyer for the shop window',
   );
@@ -96,9 +118,11 @@ test('keyboard only: add and remove labels, shown in the list', async ({ page })
 
 test('fields tell on-screen keyboards how to capitalise and what Enter does', async ({ page }) => {
   await openItem(page);
+  await page.keyboard.press('e');
   const title = page.getByRole('textbox', { name: 'Title' });
   await expect(title).toHaveAttribute('autocapitalize', 'sentences');
   await expect(title).toHaveAttribute('enterkeyhint', 'done');
+  await page.keyboard.press('Escape');
   const comment = page
     .getByRole('region', { name: 'Comments' })
     .getByRole('textbox', { name: 'Add a comment' });
@@ -269,16 +293,14 @@ test('keyboard only: assign an agent, then unassign', async ({ page }) => {
 
 test('keyboard only: delete an item after confirming', async ({ page }) => {
   await openItem(page);
-  const remove = page.getByRole('button', { name: 'Delete item' });
-  await remove.focus();
-  await page.keyboard.press('Enter');
+  const more = await chooseMore(page, 'Delete item');
   const dialog = page.getByRole('dialog', { name: 'Delete “Pick the hero illustration”?' });
   await expect(dialog.getByRole('button', { name: 'Keep item' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(remove).toBeFocused();
+  await expect(more).toBeFocused();
 
-  await page.keyboard.press('Enter');
+  await chooseMore(page, 'Delete item');
   await dialog.getByRole('button', { name: 'Delete item' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeFocused();
@@ -290,15 +312,16 @@ test('keyboard only: delete an item after confirming', async ({ page }) => {
 
 test('the delete confirmation has no axe violations', async ({ page }) => {
   await openItem(page);
-  await page.getByRole('button', { name: 'Delete item' }).click();
+  await chooseMore(page, 'Delete item');
   await expect(page.getByRole('dialog')).toBeVisible();
   await expectNoAxeViolations(page);
 });
 
 test('an empty title is refused with an error on the field', async ({ page }) => {
   await openItem(page);
+  await page.keyboard.press('e');
   await page.getByRole('textbox', { name: 'Title' }).fill('');
-  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
     'Enter a title.',
@@ -465,9 +488,7 @@ test('keyboard only: preview a Markdown description; comments render Markdown', 
 
 test('keyboard only: move an item to another project', async ({ page }) => {
   await openItem(page);
-  const move = page.getByRole('button', { name: 'Move to project' });
-  await move.focus();
-  await page.keyboard.press('Enter');
+  await chooseMore(page, 'Move to project');
   const dialog = page.getByRole('dialog', {
     name: 'Move “Pick the hero illustration” to another project',
   });
@@ -551,19 +572,21 @@ test('the item page says when the item was created and last changed', async ({ p
   const history = page.locator('.history');
   await expect(history.getByRole('term')).toHaveText(['Created', 'Last changed']);
   await expect(history.getByRole('definition').first()).toContainText('Nov 30, 2026');
+  await expect(page.locator('.byline')).toContainText(/Created .+ ago/);
   await expectNoAxeViolations(page);
 });
 
 test('keyboard only: step to the next and previous item', async ({ page }) => {
   await openItem(page);
   const pager = page.getByRole('navigation', { name: 'Previous and next item' });
-  const next = pager.getByRole('link', { name: /^Next / });
-  const nextTitle = (await next.locator('.title').textContent())!;
+  await expect(pager.locator('.position')).toHaveText(/^\d+ of \d+$/);
+  const next = pager.getByRole('link', { name: /^Next item: / });
+  const nextTitle = (await next.getAttribute('aria-label'))!.replace(/^Next item: \S+ /, '');
   await next.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: nextTitle })).toBeFocused();
   await expectNoAxeViolations(page);
-  await pager.getByRole('link', { name: /^Previous / }).focus();
+  await pager.getByRole('link', { name: /^Previous item: / }).focus();
   await page.keyboard.press('Enter');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
@@ -592,9 +615,8 @@ test('keyboard only: J and K step through the items', async ({ page }) => {
   await openItem(page);
   const pager = page.getByRole('navigation', { name: 'Previous and next item' });
   const nextTitle = (await pager
-    .getByRole('link', { name: /^Next / })
-    .locator('.title')
-    .textContent())!;
+    .getByRole('link', { name: /^Next item: / })
+    .getAttribute('aria-label'))!.replace(/^Next item: \S+ /, '');
   await page.keyboard.press('j');
   await expect(page.getByRole('heading', { level: 1, name: nextTitle })).toBeFocused();
   await page.keyboard.press('k');
@@ -668,14 +690,14 @@ test('keyboard only: make an item confidential and put it under embargo', async 
   await expect(page.getByRole('checkbox', { name: 'Confidential' })).not.toBeChecked();
 });
 
-test('on a phone the properties follow the description and the pager fits', async ({
+test('on a phone the properties follow the description and the top bar fits', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'phone layout');
   await openItem(page);
   const properties = page.getByRole('region', { name: 'Properties' });
   const links = page.getByRole('heading', { level: 2, name: 'Links' });
-  const save = page.getByRole('button', { name: 'Save changes' });
+  const save = page.getByRole('button', { name: 'Save description' });
   const [saveBox, propertiesBox, linksBox] = await Promise.all([
     save.boundingBox(),
     properties.boundingBox(),
@@ -695,10 +717,14 @@ test('on a phone the properties follow the description and the pager fits', asyn
   const box = await pager.boundingBox();
   const width = page.viewportSize()!.width;
   expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-  const [previous, next] = await Promise.all([
+  const [previous, next, more] = await Promise.all([
     pager.getByRole('link', { name: /Previous/ }).boundingBox(),
     pager.getByRole('link', { name: /Next/ }).boundingBox(),
+    page.getByRole('button', { name: 'More item actions' }).boundingBox(),
   ]);
-  // Side by side in one row.
+  // The arrows and More side by side in one row, each at least a 24px target.
   expect(Math.abs(previous!.y - next!.y)).toBeLessThan(2);
+  const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+  expect(Math.abs(middle(next!) - middle(more!))).toBeLessThan(2);
+  expect(next!.height).toBeGreaterThanOrEqual(24);
 });

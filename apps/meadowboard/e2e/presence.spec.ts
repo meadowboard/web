@@ -115,7 +115,8 @@ test('keyboard only: typing in the title tells others it is being edited', async
   const server = await fakeServer(page);
   await page.goto('/projects/WEB/items/i1');
   await expect.poll(() => server.sent().length).toBeGreaterThan(0);
-  await page.getByRole('textbox', { name: 'Title' }).focus();
+  await page.getByRole('heading', { level: 1 }).getByRole('button').click();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
   await expect
     .poll(() => server.sent())
     .toContainEqual({ type: 'presence', item_id: 'i1', state: 'editing', field: 'title' });
