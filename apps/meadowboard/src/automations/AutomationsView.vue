@@ -418,7 +418,7 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
 
 .intro {
   max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-6);
+  margin-block: var(--mb-space-2) var(--mb-space-6);
   color: var(--mb-color-text-muted);
 }
 
