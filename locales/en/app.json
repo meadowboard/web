@@ -38,6 +38,7 @@
   "home.category.todo": "Up next",
   "home.category.backlog": "Backlog",
   "home.recent": "Recently updated",
+  "home.recentAssignee": "Assigned to {name}",
   "home.review": "Waiting for your review",
   "home.reviewMore": "{count, plural, one {# more in the inbox} other {# more in the inbox}}",
   "home.opened": "Recently opened",
