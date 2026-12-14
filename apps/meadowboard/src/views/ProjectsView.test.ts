@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { mountApp } from '../test-utils.ts';
+import { flush, mountApp } from '../test-utils.ts';
 
 const status = (id: string, project_id: string, category: string) => ({
   kind: 'status',
@@ -34,6 +34,60 @@ describe('ProjectsView', () => {
       '2 open items, 1 done',
       'No items yet',
     ]);
+    wrapper.unmount();
+  });
+
+  it('lists projects in rows by team, with no headings when no project has a team', async () => {
+    const project = (id: string, key: string, name: string, team_id: string | null = null) => ({
+      kind: 'project',
+      record: { id, key, name, archived_at: null, team_id },
+    });
+    const flat = await mountApp({
+      records: [project('p1', 'WEB', 'Website'), project('p2', 'API', 'API')],
+    });
+    expect(flat.wrapper.findAll('main section.group h2')).toHaveLength(0);
+    expect(
+      flat.wrapper.findAll('main .project-link').map((l) => l.text().replace(/\s+/g, ' ')),
+    ).toEqual(['API API', 'WEB Website']);
+    flat.wrapper.unmount();
+
+    const { wrapper } = await mountApp({
+      records: [
+        { kind: 'team', record: { id: 't1', key: 'PLT', name: 'Platform' } },
+        { kind: 'team', record: { id: 't2', key: 'BRD', name: 'Brand' } },
+        project('p1', 'WEB', 'Website', 't2'),
+        project('p2', 'API', 'API', 't1'),
+        project('p3', 'OPS', 'Infrastructure', 't1'),
+        project('p4', 'MOB', 'Mobile'),
+      ],
+    });
+    const groups = wrapper
+      .findAll('main section.group')
+      .map((section) => [
+        section.get('h2').text().replace(/\s+/g, ' '),
+        section.findAll('.project-name').map((name) => name.text()),
+      ]);
+    expect(groups).toEqual([
+      ['Brand 1', ['Website']],
+      ['Platform 2', ['API', 'Infrastructure']],
+      ['No team 1', ['Mobile']],
+    ]);
+    wrapper.unmount();
+  });
+
+  it('stars a project from its row, first in the row', async () => {
+    const { wrapper } = await mountApp({
+      records: [
+        { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+      ],
+    });
+    const row = wrapper.get('main .project-row');
+    const star = row.get('button');
+    expect(star.attributes('aria-label')).toBe('Add Website to favourites');
+    expect(star.attributes('aria-pressed')).toBe('false');
+    await star.trigger('click');
+    await flush();
+    expect(wrapper.get('main .project-row button').attributes('aria-pressed')).toBe('true');
     wrapper.unmount();
   });
 });

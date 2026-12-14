@@ -31,7 +31,7 @@ test('keyboard only: create a project, with key validation', async ({ page }) =>
   await expect(trigger).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('Created project Mobile apps.');
   await page.reload();
-  await expect(page.getByRole('link', { name: 'Mobile apps MOB' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'MOB Mobile apps' })).toBeVisible();
 });
 
 for (const theme of THEMES) {

@@ -1,26 +1,48 @@
 <script setup lang="ts">
+import { MbIconButton } from '@meadowboard/ui';
 import { computed, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
-import { useRecords, type Project } from '../workspace/index.ts';
+import { useRecords, type Project, type Team } from '../workspace/index.ts';
 import { useAccount } from '../connection/account.ts';
 import FirstRun from '../setup/FirstRun.vue';
+import { useFavorites } from './favorites.ts';
 import NewProjectButton from './NewProjectButton.vue';
 import { useProgress } from './progress.ts';
 
-const { t, locale } = useI18n();
+const { t, n, locale } = useI18n();
 const id = useId();
 usePageTitle(() => t('projects.heading'));
 
 const account = useAccount();
 const all = useRecords<Project>('project');
-const sorted = computed(() => {
-  const collator = new Intl.Collator(locale.value);
-  return all.value.toSorted((a, b) => collator.compare(a.name, b.name));
-});
+const teams = useRecords<Team>('team');
+const collator = computed(() => new Intl.Collator(formattingLocale(locale.value)));
+const sorted = computed(() => all.value.toSorted((a, b) => collator.value.compare(a.name, b.name)));
 const projects = computed(() => sorted.value.filter((project) => !project.archived_at));
 const archived = computed(() => sorted.value.filter((project) => project.archived_at));
+
+/**
+ * The projects in one group per team (teams by name, then those in no team). Without any
+ * team there is one group and no group headings.
+ */
+const groups = computed(() => {
+  const byTeam = new Map(teams.value.map((team) => [team.id, team]));
+  const result = new Map<string, { id: string; name: string; projects: Project[] }>();
+  for (const project of projects.value) {
+    const team = project.team_id ? byTeam.get(project.team_id) : undefined;
+    const key = team?.id ?? '';
+    if (!result.has(key))
+      result.set(key, { id: key, name: team?.name ?? t('projects.noTeam'), projects: [] });
+    result.get(key)!.projects.push(project);
+  }
+  return [...result.values()].toSorted((a, b) =>
+    a.id === '' ? 1 : b.id === '' ? -1 : collator.value.compare(a.name, b.name),
+  );
+});
+const grouped = computed(() => groups.value.some((group) => group.id !== ''));
 
 /** Open (not done or cancelled) and done items per project. */
 const progress = useProgress((item) => item.project_id);
@@ -30,6 +52,15 @@ function progressText(project: Project): string {
     ? t('projects.progress', { ...counts })
     : t('projects.progressEmpty');
 }
+/** The share of a project's items that are done, for the bar beside the words. */
+function doneShare(project: Project): number {
+  const counts = progress.value.get(project.id);
+  const total = counts ? counts.open + counts.done : 0;
+  return total > 0 ? counts!.done / total : 0;
+}
+
+// Favourites are personal and synced; the star is the first control in each row.
+const { isFavorite, setFavorite } = useFavorites();
 </script>
 
 <template>
@@ -39,25 +70,47 @@ function progressText(project: Project): string {
   </div>
   <FirstRun v-if="account && sorted.length === 0" />
   <p v-else-if="projects.length === 0" class="empty">{{ t('projects.empty') }}</p>
-  <ul v-else class="project-list">
-    <li v-for="project in projects" :key="project.id">
-      <!-- The counts describe the link rather than name it, so the name stays short. -->
-      <RouterLink
-        class="project-link"
-        :to="{ name: 'project', params: { projectKey: project.key } }"
-        :aria-describedby="`${id}-${project.id}`"
-      >
-        <span class="project-title">
-          <span class="project-name">{{ project.name }}</span>{{ ' ' }}
-          <span :id="`${id}-${project.id}`" class="project-progress" aria-hidden="true">{{
-            progressText(project)
-          }}</span>
-        </span>
-        {{ ' ' }}
-        <span class="project-key" translate="no">{{ project.key }}</span>
-      </RouterLink>
-    </li>
-  </ul>
+  <template v-else>
+    <section
+      v-for="group in groups"
+      :key="group.id"
+      class="group"
+      :aria-labelledby="grouped ? `${id}-group-${group.id}` : undefined"
+    >
+      <h2 v-if="grouped" :id="`${id}-group-${group.id}`" class="group-head">
+        {{ group.name }} <span class="count">{{ n(group.projects.length) }}</span>
+      </h2>
+      <ul class="project-list">
+        <li v-for="project in group.projects" :key="project.id" class="project-row">
+          <MbIconButton
+            icon="star"
+            size="sm"
+            class="star"
+            :label="t('projects.favorite', { name: project.name })"
+            :pressed="isFavorite('project', project.id)"
+            @update:pressed="(on: boolean) => setFavorite('project', project.id, on, project.name)"
+          />
+          <!-- The counts describe the link rather than name it, so the name stays short. -->
+          <RouterLink
+            class="project-link"
+            :to="{ name: 'project', params: { projectKey: project.key } }"
+            :aria-describedby="`${id}-${project.id}`"
+          >
+            <span class="project-key" translate="no">{{ project.key }}</span>{{ ' ' }}
+            <span class="project-name">{{ project.name }}</span>
+          </RouterLink>
+          <span class="project-progress-cell">
+            <span class="bar" aria-hidden="true">
+              <span class="fill" :style="{ inlineSize: `${doneShare(project) * 100}%` }"></span>
+            </span>
+            <span :id="`${id}-${project.id}`" class="project-progress">{{
+              progressText(project)
+            }}</span>
+          </span>
+        </li>
+      </ul>
+    </section>
+  </template>
   <details v-if="archived.length > 0" class="archived">
     <summary>{{ t('projects.archived', { count: archived.length }) }}</summary>
     <ul class="project-list">
@@ -66,8 +119,8 @@ function progressText(project: Project): string {
           class="project-link"
           :to="{ name: 'project', params: { projectKey: project.key } }"
         >
-          <span class="project-name">{{ project.name }}</span>{{ ' ' }}
-          <span class="project-key" translate="no">{{ project.key }}</span>
+          <span class="project-key" translate="no">{{ project.key }}</span>{{ ' ' }}
+          <span class="project-name">{{ project.name }}</span>
         </RouterLink>
       </li>
     </ul>
@@ -114,70 +167,150 @@ function progressText(project: Project): string {
   margin-inline-end: auto;
 }
 
+.group + .group {
+  margin-block-start: var(--mb-space-6);
+}
+
+.group-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mb-space-2);
+  margin: 0;
+  padding-block-end: var(--mb-space-2);
+  border-block-end: 1px solid var(--mb-color-hairline);
+  font-size: var(--mb-font-size-sm);
+  font-weight: 600;
+}
+
+.group-head .count {
+  color: var(--mb-color-text-subtle);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 400;
+}
+
+/* A list, not cards: one row per project that scans in columns. */
 .project-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-  gap: var(--mb-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.project-link {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-start;
-  justify-content: flex-end;
-  gap: var(--mb-space-4);
-  box-sizing: border-box;
-  block-size: 100%;
-  min-block-size: var(--mb-control-md);
-  padding: var(--mb-space-5);
-  border: 1px solid var(--mb-color-hairline);
-  border-radius: var(--mb-radius-lg);
-  background-color: var(--mb-color-raised);
-  box-shadow: var(--mb-shadow-raised);
-  color: var(--mb-color-text);
-  text-decoration: none;
-  transition: border-color var(--mb-duration-fast);
+.project-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 16rem);
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-3);
+  min-block-size: var(--mb-row-height, 2.75rem);
+  border-block-end: 1px solid var(--mb-color-hairline);
 }
 
-.project-link:hover {
-  border-color: var(--mb-color-border);
+@media (hover: hover) {
+  .project-row:hover {
+    background-color: var(--mb-color-hover);
+  }
+}
+
+/* A starred project's star is filled, so the state shows in the shape too. */
+.project-row :deep(.star[aria-pressed='true'] .mb-icon) {
+  fill: currentcolor;
+}
+
+.project-link {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mb-space-3);
+  min-inline-size: 0;
+  min-block-size: var(--mb-control-md);
+  align-self: stretch;
+  align-items: center;
+  color: var(--mb-color-text);
+  text-decoration: none;
 }
 
 .project-link:hover .project-name {
   text-decoration: underline;
 }
 
-.project-title {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mb-space-1);
-}
-
-.project-progress {
-  color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-sm);
+.project-link:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: calc(-1 * var(--mb-focus-ring-width));
 }
 
 .project-name {
-  font-family: var(--mb-font-display);
-  font-size: var(--mb-font-size-lg);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .project-key {
-  padding-block: 0.125rem;
-  padding-inline: var(--mb-space-2);
-  border-radius: var(--mb-radius-sm);
-  background-color: var(--mb-color-surface);
-  color: var(--mb-color-text-muted);
+  flex: none;
+  min-inline-size: 3rem;
+  color: var(--mb-color-text-subtle);
   font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
-  font-weight: 500;
+}
+
+.project-progress-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-inline-size: 0;
+}
+
+.bar {
+  flex: none;
+  inline-size: 4rem;
+  block-size: 0.25rem;
+  overflow: hidden;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-surface);
+}
+
+.fill {
+  display: block;
+  block-size: 100%;
+  background-color: var(--mb-color-accent);
+}
+
+.project-progress {
+  overflow: hidden;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Two lines on a phone: the name with its key, then the progress. */
+@media (width < 40rem) {
+  .project-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-block: var(--mb-space-2);
+  }
+
+  .project-progress-cell {
+    grid-column: 2;
+  }
+}
+
+@media (forced-colors: active) {
+  .bar {
+    border: 1px solid CanvasText;
+  }
+
+  .fill {
+    background-color: CanvasText;
+  }
+}
+
+.archived .project-list li {
+  min-block-size: var(--mb-control-md);
+  border-block-end: 1px solid var(--mb-color-hairline);
+}
+
+.archived .project-link {
+  padding-inline-start: var(--mb-space-2);
 }
 
 .empty {
