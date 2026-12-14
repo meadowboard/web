@@ -582,6 +582,12 @@ test('keyboard only: E edits the title', async ({ page }) => {
   ).toBeAttached();
 });
 
+test('keyboard only: M moves to the new comment field', async ({ page }) => {
+  await openItem(page);
+  await page.keyboard.press('m');
+  await expect(page.getByRole('textbox', { name: 'Add a comment' })).toBeFocused();
+});
+
 test('keyboard only: J and K step through the items', async ({ page }) => {
   await openItem(page);
   const pager = page.getByRole('navigation', { name: 'Previous and next item' });
