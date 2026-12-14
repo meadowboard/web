@@ -79,7 +79,8 @@ const title = computed(() => props.actor.display_name);
   --mb-avatar-size: var(--mb-avatar-lg);
 }
 
-.shape {
+/* Child of .avatar, so a container's rule for icons (`.slot svg`) doesn't resize it. */
+.avatar > .shape {
   position: absolute;
   inset: 0;
   inline-size: 100%;
