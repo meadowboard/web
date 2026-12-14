@@ -4,6 +4,8 @@ import {
   itemList,
   itemRow,
   openApp,
+  pickProperty,
+  propertyButton,
   SAMPLE_WORKSPACE,
   seedLocalData,
   THEMES,
@@ -46,22 +48,18 @@ test('keyboard only: rename an item and change its status and priority', async (
   // Focus goes back to the title, now as text again.
   await expect(edit).toBeFocused();
 
-  const status = page.getByRole('combobox', { name: 'Status' });
-  await status.focus();
-  await status.selectOption({ label: 'In progress' });
+  await pickProperty(page, 'Status', 'In progress');
   await expect(page.getByRole('status')).toHaveText('Status set to In progress.');
-  await page.getByRole('combobox', { name: 'Priority' }).selectOption({ label: 'Urgent' });
+  // Choosing returns focus to the value button, which now names the new value.
+  await expect(propertyButton(page, 'Status')).toBeFocused();
+  await expect(propertyButton(page, 'Status')).toHaveAccessibleName(/^Status\s+In progress$/);
+  await pickProperty(page, 'Priority', 'Urgent');
   await expect(page.getByRole('status')).toHaveText('Priority set to Urgent.');
 
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pick the hero photo');
-  await expect(page.getByRole('combobox', { name: 'Status' })).toHaveValue(/.+/);
-  await expect(page.getByRole('combobox', { name: 'Status' }).locator('option:checked')).toHaveText(
-    'In progress',
-  );
-  await expect(
-    page.getByRole('combobox', { name: 'Priority' }).locator('option:checked'),
-  ).toHaveText('Urgent');
+  await expect(propertyButton(page, 'Status')).toHaveAccessibleName(/^Status\s+In progress$/);
+  await expect(propertyButton(page, 'Priority')).toHaveAccessibleName(/^Priority\s+Urgent$/);
 });
 
 test('the title is edited where it is read, and long titles wrap', async ({ page }) => {
@@ -95,17 +93,28 @@ test('the title is edited where it is read, and long titles wrap', async ({ page
 
 test('keyboard only: add and remove labels, shown in the list', async ({ page }) => {
   await openItem(page);
-  const labels = page.getByRole('group', { name: 'Labels' });
-  await expect(labels.getByRole('checkbox')).toHaveCount(3);
-  const blocker = labels.getByRole('checkbox', { name: 'Launch blocker' });
-  await blocker.focus();
-  await page.keyboard.press('Space');
-  await expect(blocker).toBeChecked();
-  await expect(page.getByRole('status')).toHaveText('Added label Launch blocker.');
-  const design = labels.getByRole('checkbox', { name: 'Design' });
-  await design.focus();
-  await page.keyboard.press('Space');
-  await expect(design).not.toBeChecked();
+  // L opens the label picker; Enter toggles the active label and the picker stays open.
+  await page.keyboard.press('l');
+  const filter = page.getByRole('combobox', { name: 'Labels' });
+  await expect(filter).toBeFocused();
+  await expect(page.getByRole('option')).toHaveCount(3);
+  await filter.fill('Launch');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('option', { name: 'Launch blocker' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  // The picker has a status of its own (for "No matches"), so read the page's announcer.
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText('Added label Launch blocker.');
+  await filter.fill('Design');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('option', { name: 'Design' })).toHaveAttribute(
+    'aria-selected',
+    'false',
+  );
+  await page.keyboard.press('Escape');
+  await expect(propertyButton(page, 'Labels')).toBeFocused();
+  await expect(propertyButton(page, 'Labels')).toHaveAccessibleName(/Launch blocker/);
 
   await page
     .getByRole('navigation', { name: 'Breadcrumb' })
@@ -278,16 +287,12 @@ test('keyboard only: quick dates set today, tomorrow or next week, or clear the 
 
 test('keyboard only: assign an agent, then unassign', async ({ page }) => {
   await openItem(page);
-  const assignee = page.getByRole('combobox', { name: 'Assignee' });
-  await expect(assignee.locator('option:checked')).toHaveText('Unassigned');
-  await assignee.focus();
-  await assignee.selectOption({ label: 'Triage bot' });
+  await expect(propertyButton(page, 'Assignee')).toHaveAccessibleName(/^Assignee\s+Unassigned$/);
+  await pickProperty(page, 'Assignee', 'Triage bot');
   await expect(page.getByRole('status')).toHaveText('Assigned to Triage bot.');
   await page.reload();
-  await expect(
-    page.getByRole('combobox', { name: 'Assignee' }).locator('option:checked'),
-  ).toHaveText('Triage bot');
-  await page.getByRole('combobox', { name: 'Assignee' }).selectOption({ label: 'Unassigned' });
+  await expect(propertyButton(page, 'Assignee')).toHaveAccessibleName(/^Assignee\s+Triage bot$/);
+  await pickProperty(page, 'Assignee', 'Unassigned');
   await expect(page.getByRole('status')).toHaveText('Unassigned.');
 });
 
@@ -719,7 +724,7 @@ test('on a phone the properties follow the description and the top bar fits', as
   expect(linksBox!.y).toBeGreaterThan(propertiesBox!.y + propertiesBox!.height);
   // Keyboard order matches: Status comes before Add link, which opens the link form.
   const order = await page.evaluate(() => {
-    const status = document.querySelector('select[id$="-status"]')!;
+    const status = document.querySelector('.properties .mb-picker__trigger')!;
     const addLink = document.querySelector('[data-link-start]')!;
     return status.compareDocumentPosition(addLink) & Node.DOCUMENT_POSITION_FOLLOWING;
   });

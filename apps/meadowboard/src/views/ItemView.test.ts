@@ -72,6 +72,50 @@ async function more(wrapper: Wrapper, label: string) {
   await flush();
 }
 
+const pickerOf = (wrapper: Wrapper, name: string) => {
+  const picker = wrapper
+    .findAll('.properties .mb-picker')
+    .find((p) => p.get('.mb-picker__trigger .mb-visually-hidden').text() === name);
+  if (!picker) throw new Error(`No picker ${name}`);
+  return picker;
+};
+
+/** Opens a property picker and returns its options as [group, label, description]. */
+async function openPicker(wrapper: Wrapper, name: string) {
+  const picker = pickerOf(wrapper, name);
+  if (picker.get('.mb-picker__trigger').attributes('aria-expanded') !== 'true')
+    await picker.get('.mb-picker__trigger').trigger('click');
+  await flush();
+  return pickerOf(wrapper, name)
+    .findAll('[role="option"]')
+    .map((o) => [
+      o.element.closest('[role="group"]')?.querySelector('.mb-picker__group-label')?.textContent ??
+        '',
+      o.get('.mb-picker__label').text(),
+      o.find('.mb-picker__description').exists() ? o.get('.mb-picker__description').text() : '',
+    ]);
+}
+
+/** Opens a property picker and clicks an option by its label. */
+async function choose(wrapper: Wrapper, name: string, label: string) {
+  await openPicker(wrapper, name);
+  const option = pickerOf(wrapper, name)
+    .findAll('[role="option"]')
+    .find((o) => o.get('.mb-picker__label').text() === label);
+  if (!option) throw new Error(`No option ${label} in ${name}`);
+  await option.trigger('click');
+  await flush();
+}
+
+/** The value a property's button shows, without its hidden name. */
+const shown = (wrapper: Wrapper, name: string) =>
+  pickerOf(wrapper, name)
+    .get('.mb-picker__trigger')
+    .text()
+    .replace(name, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 const menuLabels = async (wrapper: Wrapper) => {
   await wrapper.get('.top-bar [aria-haspopup="menu"]').trigger('click');
   await flush();
@@ -128,10 +172,12 @@ describe('ItemView', () => {
     // The description is read as rendered Markdown until someone edits it.
     expect(wrapper.get('.item-description .prose').text()).toBe('First draft');
     expect(wrapper.find('.item-description textarea').exists()).toBe(false);
-    const [status, priority] = wrapper.get('.properties').findAll('select');
-    expect((status!.element as HTMLSelectElement).value).toBe('s1');
-    expect(status!.findAll('option').map((o) => o.text())).toEqual(['To do', 'Doing']);
-    expect((priority!.element as HTMLSelectElement).value).toBe('2');
+    expect(shown(wrapper, 'Status')).toBe('To do');
+    expect(shown(wrapper, 'Priority')).toBe('High');
+    expect((await openPicker(wrapper, 'Status')).map(([, label]) => label)).toEqual([
+      'To do',
+      'Doing',
+    ]);
     expect(document.title).toBe('Write copy · Meadowboard');
   });
 
@@ -255,33 +301,52 @@ describe('ItemView', () => {
     expect(typed.defaultPrevented).toBe(false);
   });
 
-  it('changes status and priority', async () => {
+  it('changes status and priority with their pickers', async () => {
     const { wrapper, engine } = await open();
-    const [status, priority] = wrapper.get('.properties').findAll('select');
-    await status!.setValue('s2');
-    await priority!.setValue('4');
-    await flush();
+    await choose(wrapper, 'Status', 'Doing');
+    await choose(wrapper, 'Priority', 'Low');
     expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
       ['setStatus', { item_id: 'i1', status_id: 's2' }],
       ['updateItemFields', { item_id: 'i1', fields: { priority: 4 } }],
     ]);
+    expect(shown(wrapper, 'Status')).toBe('Doing');
+    expect(shown(wrapper, 'Priority')).toBe('Low');
+  });
+
+  it('opens the status, assignee, priority and label pickers with S, A, P and L', async () => {
+    const { wrapper } = await open();
+    for (const [key, name] of [
+      ['s', 'Status'],
+      ['a', 'Assignee'],
+      ['p', 'Priority'],
+      ['l', 'Labels'],
+    ] as const) {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      await flush();
+      const picker = pickerOf(wrapper, name);
+      expect(picker.get('.mb-picker__trigger').attributes('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(picker.get('[role="combobox"]').element);
+      picker
+        .get('[role="combobox"]')
+        .element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await flush();
+    }
   });
 
   it("offers the project's labels sorted by name and toggles them", async () => {
     const { wrapper, engine } = await open();
-    const boxes = wrapper.findAll('.label-choices input[type="checkbox"]');
-    expect(wrapper.findAll('.label-choices label').map((l) => l.text())).toEqual([
+    expect(shown(wrapper, 'Labels')).toBe('Zebra');
+    expect((await openPicker(wrapper, 'Labels')).map(([, label]) => label)).toEqual([
       'Apple',
       'Zebra',
     ]);
-    expect(boxes.map((b) => (b.element as HTMLInputElement).checked)).toEqual([false, true]);
-    await boxes[0]!.setValue(true);
-    await boxes[1]!.setValue(false);
-    await flush();
+    await choose(wrapper, 'Labels', 'Apple');
+    await choose(wrapper, 'Labels', 'Zebra');
     expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
       ['addLabel', { item_id: 'i1', label_id: 'l2' }],
       ['removeLabel', { item_id: 'i1', label_id: 'l1' }],
     ]);
+    expect(shown(wrapper, 'Labels')).toBe('Apple');
   });
 
   it('lists comments oldest first, marks agents, and adds one', async () => {
@@ -317,19 +382,15 @@ describe('ItemView', () => {
 
   it('assigns people and agents, grouped and sorted, and unassigns', async () => {
     const { wrapper, engine } = await open();
-    const select = wrapper.get(`select[id$="-assignee"]`);
-    expect(
-      select
-        .findAll('optgroup')
-        .map((g) => [g.attributes('label'), g.findAll('option').map((o) => o.text())]),
-    ).toEqual([
-      ['People', ['Alex']],
-      ['Agents', ['Bot']],
+    expect(shown(wrapper, 'Assignee')).toBe('Unassigned');
+    expect(await openPicker(wrapper, 'Assignee')).toEqual([
+      ['', 'Unassigned', ''],
+      ['People', 'Alex', ''],
+      ['Agents', 'Bot', ''],
     ]);
-    await select.setValue('a2');
-    await flush();
-    await select.setValue('');
-    await flush();
+    await choose(wrapper, 'Assignee', 'Bot');
+    expect(shown(wrapper, 'Assignee')).toBe('Bot');
+    await choose(wrapper, 'Assignee', 'Unassigned');
     expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
       ['assign', { item_id: 'i1', assignee_actor_id: 'a2' }, { item_version: 4 }],
       ['assign', { item_id: 'i1', assignee_actor_id: null }, { item_version: 4 }],
@@ -393,18 +454,15 @@ describe('ItemView cycles', () => {
         cycle('c3', 'p2', 'Other project', '2026-12-01'),
       ],
     });
-    const select = wrapper.get('select[id$="-cycle"]');
-    expect(select.findAll('option').map((o) => o.text())).toEqual([
-      'No cycle',
-      'Sooner (Dec 1, 2026)',
-      'Later (Dec 20, 2026)',
+    expect(shown(wrapper, 'Cycle')).toBe('No cycle');
+    expect(await openPicker(wrapper, 'Cycle')).toEqual([
+      ['', 'No cycle', ''],
+      ['', 'Sooner', 'Dec 1, 2026'],
+      ['', 'Later', 'Dec 20, 2026'],
     ]);
-    expect((select.element as HTMLSelectElement).value).toBe('');
-    await select.setValue('c2');
-    await flush();
-    expect((select.element as HTMLSelectElement).value).toBe('c2');
-    await select.setValue('');
-    await flush();
+    await choose(wrapper, 'Cycle', 'Later');
+    expect(shown(wrapper, 'Cycle')).toBe('Later');
+    await choose(wrapper, 'Cycle', 'No cycle');
     expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
       ['updateItemFields', { item_id: 'i1', fields: { cycle_id: 'c2' } }, { item_version: 4 }],
       ['updateItemFields', { item_id: 'i1', fields: { cycle_id: null } }, { item_version: 4 }],
@@ -443,22 +501,15 @@ describe('ItemView releases', () => {
         },
       ],
     });
-    const select = wrapper.get('select[id$="-release"]');
-    expect(select.findAll('optgroup').map((g) => g.attributes('label'))).toEqual([
-      'Unreleased',
-      'Released',
+    expect(await openPicker(wrapper, 'Release')).toEqual([
+      ['', 'No release', ''],
+      ['Unreleased', '1.0', ''],
+      ['Unreleased', '1.1', ''],
+      ['Released', '0.9', ''],
     ]);
-    expect(select.findAll('option').map((o) => o.text())).toEqual([
-      'No release',
-      '1.0',
-      '1.1',
-      '0.9',
-    ]);
-    await select.setValue('r2');
-    await flush();
-    expect((select.element as HTMLSelectElement).value).toBe('r2');
-    await select.setValue('');
-    await flush();
+    await choose(wrapper, 'Release', '1.1');
+    expect(shown(wrapper, 'Release')).toBe('1.1');
+    await choose(wrapper, 'Release', 'No release');
     expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
       ['updateItemFields', { item_id: 'i1', fields: { release_id: 'r2' } }, { item_version: 4 }],
       ['updateItemFields', { item_id: 'i1', fields: { release_id: null } }, { item_version: 4 }],
@@ -644,8 +695,8 @@ describe('ItemView in an archived project', () => {
     expect(main.find('h1 button').exists()).toBe(false);
     expect(main.get('.item-description .prose').text()).toBe('First draft');
     expect(main.find('.item-description button').exists()).toBe(false);
-    for (const select of main.findAll('select')) {
-      expect((select.element as HTMLSelectElement).disabled).toBe(true);
+    for (const trigger of main.findAll('.properties .mb-picker__trigger')) {
+      expect((trigger.element as HTMLButtonElement).disabled).toBe(true);
     }
     for (const box of main.findAll('input[type="checkbox"]')) {
       expect((box.element as HTMLInputElement).disabled).toBe(true);

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAxeViolations,
   openApp,
+  propertyButton,
   SAMPLE_WORKSPACE,
   seedLocalData,
   THEMES,
@@ -121,10 +122,16 @@ test('keyboard only: put an item in a release from the item page', async ({ page
   await openApp(page);
   await seedLocalData(page, WORKSPACE);
   await page.goto('/projects/WEB/items/i2');
-  const select = page.getByRole('combobox', { name: 'Release' });
-  await select.focus();
-  await page.keyboard.press('ArrowDown'); // No release → 1.0 (unreleased, soonest first)
-  await expect(select).toHaveValue('r1');
+  await propertyButton(page, 'Release').focus();
+  await page.keyboard.press('Enter');
+  // Unreleased first, soonest first.
+  await expect(page.getByRole('group', { name: 'Unreleased' }).getByRole('option')).toHaveText([
+    /^1\.0/,
+    /^1\.1/,
+  ]);
+  await page.getByRole('combobox', { name: 'Release' }).fill('1.0');
+  await page.keyboard.press('Enter');
+  await expect(propertyButton(page, 'Release')).toHaveAccessibleName(/^Release\s+1\.0$/);
   await expect(page.getByRole('status')).toHaveText('Release set to 1.0.');
   await page.goto('/projects/WEB/releases');
   await expect(
@@ -171,6 +178,6 @@ test('keyboard only: add several items to a release and a cycle at once', async 
   // Both changes outlive a reload, as the item page shows.
   await page.reload();
   await page.getByRole('link', { name: 'Pick the hero illustration' }).click();
-  await expect(page.getByRole('combobox', { name: 'Release' })).toHaveValue('r2');
-  await expect(page.getByRole('combobox', { name: 'Cycle' })).toHaveValue('c1');
+  await expect(propertyButton(page, 'Release')).toHaveAccessibleName(/^Release\s+1\.1$/);
+  await expect(propertyButton(page, 'Cycle')).toHaveAccessibleName(/^Cycle\s+Sprint 9$/);
 });

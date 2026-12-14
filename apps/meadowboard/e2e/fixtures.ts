@@ -251,3 +251,23 @@ export async function settingsNav(page: Page) {
   }
   return nav;
 }
+
+/** The value button of a property on the item page, such as Status; its name ends with the value. */
+export function propertyButton(page: Page, name: string): Locator {
+  return page
+    .getByRole('region', { name: 'Properties' })
+    .getByRole('button', { name: new RegExp(`^${name}\\b`) });
+}
+
+/** Sets a property on the item page with the keyboard: opens its picker, filters and chooses. */
+export async function pickProperty(page: Page, name: string, option: string) {
+  const trigger = propertyButton(page, name);
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const filter = page.getByRole('combobox', { name });
+  await expect(filter).toBeFocused();
+  await filter.fill(option);
+  // The top match becomes the active option; Enter chooses it (or toggles it, for labels).
+  await expect(page.getByRole('option').first()).toContainText(option);
+  await page.keyboard.press('Enter');
+}

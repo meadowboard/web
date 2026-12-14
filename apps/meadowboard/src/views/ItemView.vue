@@ -20,6 +20,7 @@ import ItemWatch from './ItemWatch.vue';
 import ItemAppPanels from '../app-ui/ItemAppPanels.vue';
 import ItemPager from './ItemPager.vue';
 import ItemTitle from './ItemTitle.vue';
+import ItemPickers from './ItemPickers.vue';
 import ItemDescription from './ItemDescription.vue';
 import PageCrumbs from './PageCrumbs.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
@@ -27,14 +28,11 @@ import MoveItemDialog from './MoveItemDialog.vue';
 import { useActorGroups } from './actors.ts';
 import BlockedNote from './BlockedNote.vue';
 import { useOpenBlockers } from './blockers.ts';
-import { cycleDates, useProjectCycles } from './cycles.ts';
-import { formatDay, useProjectReleases } from './releases.ts';
-import { useItemLabels } from './labels.ts';
+import { formatDay } from './releases.ts';
 import NotFoundView from './NotFoundView.vue';
 import { ago } from '../changes/when.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import ActorAvatar from './ActorAvatar.vue';
-import { statusName } from './status-name.ts';
 
 const props = defineProps<{ projectKey: string; itemId: string }>();
 const i18n = useI18n();
@@ -43,13 +41,10 @@ const { t } = i18n;
 const engine = useEngine();
 const id = useId();
 
-const PRIORITIES = [0, 1, 2, 3, 4] as const;
-
 const projects = useRecords<Project>('project');
 const items = useRecords<Item>('item');
 const allStatuses = useRecords<Status>('status');
 
-const { byProject } = useItemLabels();
 const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
 const item = computed(() =>
   items.value.find((i) => i.id === props.itemId && i.project_id === project.value?.id),
@@ -61,9 +56,6 @@ const statuses = computed(() =>
     .filter((s) => s.project_id === project.value?.id)
     .toSorted((a, b) => a.position - b.position),
 );
-const projectLabels = computed(() => byProject(project.value?.id));
-const cycles = useProjectCycles(() => project.value?.id);
-const releases = useProjectReleases(() => project.value?.id);
 const displayId = computed(() =>
   item.value?.number != null
     ? `${project.value?.key}-${item.value.number}`
@@ -118,28 +110,7 @@ async function deleteItem() {
   announce(t('item.deleted', { title: current.title }));
 }
 
-async function setStatus(event: Event) {
-  const statusId = (event.target as HTMLSelectElement).value;
-  const status = statuses.value.find((s) => s.id === statusId);
-  if (!item.value || !status || statusId === item.value.status_id) return;
-  await engine.mutate('setStatus', { item_id: item.value.id, status_id: statusId }, base());
-  announce(t('item.statusChanged', { status: statusName(i18n, status) }));
-}
-
-async function toggleLabel(labelId: string, event: Event) {
-  const current = item.value;
-  const label = projectLabels.value.find((l) => l.id === labelId);
-  if (!current || !label) return;
-  const checked = (event.target as HTMLInputElement).checked;
-  // addLabel and removeLabel commute, so they need no base version.
-  await engine.mutate(checked ? 'addLabel' : 'removeLabel', {
-    item_id: current.id,
-    label_id: labelId,
-  });
-  announce(t(checked ? 'item.labelAdded' : 'item.labelRemoved', { label: label.name }));
-}
-
-const { actors, groups: assigneeGroups } = useActorGroups();
+const { actors } = useActorGroups();
 
 /** When and by whom the item was created and last changed, once the server confirmed it. */
 const history = computed(() => {
@@ -178,50 +149,6 @@ async function onMore(choice: string) {
       announce(t('item.linkNotCopied'));
     }
   }
-}
-
-async function setAssignee(event: Event) {
-  const value = (event.target as HTMLSelectElement).value;
-  const assignee = value === '' ? null : (actors.value.find((a) => a.id === value) ?? undefined);
-  if (!item.value || assignee === undefined) return;
-  if ((item.value.assignee_actor_id ?? null) === (assignee?.id ?? null)) return;
-  await engine.mutate(
-    'assign',
-    { item_id: item.value.id, assignee_actor_id: assignee?.id ?? null },
-    base(),
-  );
-  announce(
-    assignee
-      ? t('item.assigned', { name: assignee.display_name })
-      : t('item.unassignedAnnouncement'),
-  );
-}
-
-async function setRelease(event: Event) {
-  const value = (event.target as HTMLSelectElement).value;
-  const all = [...releases.value.unreleased, ...releases.value.released];
-  const release = value === '' ? null : (all.find((r) => r.id === value) ?? undefined);
-  if (!item.value || release === undefined) return;
-  if ((item.value.release_id ?? null) === (release?.id ?? null)) return;
-  await engine.mutate(
-    'updateItemFields',
-    { item_id: item.value.id, fields: { release_id: release?.id ?? null } },
-    base(),
-  );
-  announce(release ? t('item.releaseSet', { name: release.name }) : t('item.releaseCleared'));
-}
-
-async function setCycle(event: Event) {
-  const value = (event.target as HTMLSelectElement).value;
-  const cycle = value === '' ? null : (cycles.value.find((c) => c.id === value) ?? undefined);
-  if (!item.value || cycle === undefined) return;
-  if ((item.value.cycle_id ?? null) === (cycle?.id ?? null)) return;
-  await engine.mutate(
-    'updateItemFields',
-    { item_id: item.value.id, fields: { cycle_id: cycle?.id ?? null } },
-    base(),
-  );
-  announce(cycle ? t('item.cycleSet', { name: cycle.name }) : t('item.cycleCleared'));
 }
 
 /** Why the last date or estimate change was refused, shown under that field. */
@@ -373,15 +300,6 @@ async function setEmbargo(event: Event) {
   );
 }
 
-async function setPriority(event: Event) {
-  const priority = Number((event.target as HTMLSelectElement).value);
-  if (!item.value || priority === (item.value.priority ?? 0)) return;
-  await engine.mutate('updateItemFields', { item_id: item.value.id, fields: { priority } }, base());
-  announce(
-    t('item.priorityChanged', { priority: t('items.priority', { priority: String(priority) }) }),
-  );
-}
-
 /** The title or description the user is typing in, which others see as presence. */
 const editingField = ref<string>();
 function noteEditing(event: FocusEvent) {
@@ -453,71 +371,11 @@ function noteEditing(event: FocusEvent) {
       </div>
 
       <section class="properties" :aria-labelledby="`${id}-properties`">
-        <h2 :id="`${id}-properties`">{{ t('item.properties') }}</h2>
+        <h2 :id="`${id}-properties`" class="mb-visually-hidden">{{ t('item.properties') }}</h2>
         <ItemWatch v-if="account" :item-id="item.id" />
-        <div class="field">
-          <label :for="`${id}-status`">{{ t('item.field.status') }}</label>
-          <select
-            :id="`${id}-status`"
-            :value="item.status_id"
-            :disabled="archived"
-            @change="setStatus"
-          >
-            <option v-for="status in statuses" :key="status.id" :value="status.id">
-              {{ statusName(i18n, status) }}
-            </option>
-          </select>
-        </div>
-        <div class="field">
-          <label :for="`${id}-priority`">{{ t('item.field.priority') }}</label>
-          <select
-            :id="`${id}-priority`"
-            :value="String(item.priority ?? 0)"
-            :disabled="archived"
-            @change="setPriority"
-          >
-            <option v-for="p in PRIORITIES" :key="p" :value="String(p)">
-              {{ t('items.priority', { priority: String(p) }) }}
-            </option>
-          </select>
-        </div>
-        <div class="field">
-          <label :for="`${id}-cycle`">{{ t('item.field.cycle') }}</label>
-          <select
-            :id="`${id}-cycle`"
-            :value="item.cycle_id ?? ''"
-            :disabled="archived"
-            @change="setCycle"
-          >
-            <option value="">{{ t('item.noCycle') }}</option>
-            <option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
-              {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
-            </option>
-          </select>
-        </div>
-        <div class="field">
-          <label :for="`${id}-release`">{{ t('item.field.release') }}</label>
-          <select
-            :id="`${id}-release`"
-            :value="item.release_id ?? ''"
-            :disabled="archived"
-            @change="setRelease"
-          >
-            <option value="">{{ t('item.noRelease') }}</option>
-            <optgroup v-if="releases.unreleased.length > 0" :label="t('releases.unreleased')">
-              <option v-for="release in releases.unreleased" :key="release.id" :value="release.id">
-                {{ release.name }}
-              </option>
-            </optgroup>
-            <optgroup v-if="releases.released.length > 0" :label="t('releases.released')">
-              <option v-for="release in releases.released" :key="release.id" :value="release.id">
-                {{ release.name }}
-              </option>
-            </optgroup>
-          </select>
-        </div>
-        <div class="dates">
-          <div v-for="field in ['start_on', 'due_on'] as const" :key="field" class="field">
+        <ItemPickers :item="item" :statuses="statuses" :read-only="archived" />
+        <div class="schedule">
+          <div v-for="field in ['start_on', 'due_on'] as const" :key="field" class="row">
             <label :for="`${id}-${field}`">{{
               t(field === 'start_on' ? 'item.field.start' : 'item.field.due')
             }}</label>
@@ -561,73 +419,32 @@ function noteEditing(event: FocusEvent) {
               {{ scheduleError.message }}
             </p>
           </div>
-        </div>
-        <div class="field">
-          <label :for="`${id}-estimate`">{{ t('item.field.estimate') }}</label>
-          <input
-            :id="`${id}-estimate`"
-            type="number"
-            inputmode="numeric"
-            min="0"
-            max="1000"
-            step="1"
-            :value="item.estimate ?? ''"
-            :disabled="archived"
-            :aria-invalid="scheduleError?.field === 'estimate' || undefined"
-            :aria-describedby="
-              scheduleError?.field === 'estimate' ? `${id}-schedule-error` : undefined
-            "
-            @change="setEstimate"
-          />
-          <p
-            v-if="scheduleError?.field === 'estimate'"
-            :id="`${id}-schedule-error`"
-            class="field-error"
-          >
-            {{ scheduleError.message }}
-          </p>
-        </div>
-        <div class="field">
-          <label :for="`${id}-assignee`">{{ t('item.field.assignee') }}</label>
-          <select
-            :id="`${id}-assignee`"
-            :value="item.assignee_actor_id ?? ''"
-            :disabled="archived"
-            @change="setAssignee"
-          >
-            <option value="">{{ t('item.unassigned') }}</option>
-            <template v-for="group in assigneeGroups" :key="group.kind">
-              <optgroup
-                v-if="group.actors.length > 0"
-                :label="t(`item.assigneeGroup.${group.kind}`)"
-              >
-                <option v-for="actor in group.actors" :key="actor.id" :value="actor.id">
-                  {{ actor.display_name }}
-                </option>
-              </optgroup>
-            </template>
-          </select>
-        </div>
-        <fieldset v-if="projectLabels.length > 0" class="label-choices">
-          <legend>{{ t('item.field.labels') }}</legend>
-          <div v-for="label in projectLabels" :key="label.id" class="choice">
+          <div class="row">
+            <label :for="`${id}-estimate`">{{ t('item.field.estimate') }}</label>
             <input
-              :id="`${id}-label-${label.id}`"
-              type="checkbox"
-              :checked="(item.label_ids ?? []).includes(label.id)"
+              :id="`${id}-estimate`"
+              type="number"
+              inputmode="numeric"
+              min="0"
+              max="1000"
+              step="1"
+              :value="item.estimate ?? ''"
               :disabled="archived"
-              @change="toggleLabel(label.id, $event)"
+              :aria-invalid="scheduleError?.field === 'estimate' || undefined"
+              :aria-describedby="
+                scheduleError?.field === 'estimate' ? `${id}-schedule-error` : undefined
+              "
+              @change="setEstimate"
             />
-            <label :for="`${id}-label-${label.id}`">
-              <span
-                class="swatch"
-                :style="{ backgroundColor: `var(--mb-label-${label.color})` }"
-                aria-hidden="true"
-              ></span>
-              {{ label.name }}
-            </label>
+            <p
+              v-if="scheduleError?.field === 'estimate'"
+              :id="`${id}-schedule-error`"
+              class="field-error"
+            >
+              {{ scheduleError.message }}
+            </p>
           </div>
-        </fieldset>
+        </div>
         <ItemFields :item="item" :read-only="archived" />
         <ItemCustomFields v-if="account" :item="item" :read-only="archived" />
         <fieldset class="visibility">
@@ -794,7 +611,7 @@ function noteEditing(event: FocusEvent) {
    links, comments and the rest; on a wide one they stand in a column beside both. */
 @media (min-width: 48rem) {
   .layout {
-    grid-template-columns: minmax(0, 1fr) 16rem;
+    grid-template-columns: minmax(0, 1fr) 17.5rem;
     grid-template-rows: auto 1fr;
     grid-template-areas:
       'main properties'
@@ -845,16 +662,25 @@ function noteEditing(event: FocusEvent) {
 }
 
 .properties {
-  padding: var(--mb-space-5);
-  border-radius: var(--mb-radius-lg);
-  background-color: var(--mb-color-surface);
+  gap: var(--mb-space-5);
 }
 
-.properties h2 {
-  margin: 0;
-  font-size: var(--mb-font-size-xs);
-  font-weight: 600;
-  color: var(--mb-color-text-muted);
+@media (min-width: 48rem) {
+  /* The rail stands beside the main column, divided by a hairline, and stays in view. */
+  .properties {
+    position: sticky;
+    inset-block-start: calc(var(--mb-top-bar-height) + var(--mb-space-4));
+    padding-inline-start: var(--mb-space-5);
+    border-inline-start: 1px solid var(--mb-color-hairline);
+  }
+}
+
+/* On a narrow screen the rail is a block of its own between the description and the rest. */
+@media (width < 48rem) {
+  .properties {
+    padding-block: var(--mb-space-4);
+    border-block: 1px solid var(--mb-color-hairline);
+  }
 }
 
 .field {
@@ -961,10 +787,65 @@ function noteEditing(event: FocusEvent) {
   flex: none;
 }
 
-.dates {
+.schedule {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Rows like the pickers above: the label in a narrow column, the field beside it. */
+.schedule .row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: var(--mb-space-3);
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mb-space-1) var(--mb-space-2);
+  min-block-size: var(--mb-control-md);
+}
+
+.schedule label {
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.schedule input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--mb-control-md);
+  padding-block: 0;
+  padding-inline: var(--mb-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--mb-radius-sm);
+  background-color: transparent;
+  color: var(--mb-color-text);
+  font: inherit;
+  font-size: var(--mb-font-size-sm);
+}
+
+@media (hover: hover) {
+  .schedule input:hover:not(:disabled) {
+    background-color: var(--mb-color-hover);
+  }
+}
+
+.schedule input:focus-visible {
+  border-color: var(--mb-color-border);
+  background-color: var(--mb-color-raised);
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+.schedule input[aria-invalid='true'] {
+  border-color: var(--mb-color-danger);
+}
+
+@media (forced-colors: active) {
+  .schedule input {
+    border-color: FieldText;
+  }
+}
+
+.schedule .field-error {
+  grid-column: 2;
 }
 
 .field-error {
