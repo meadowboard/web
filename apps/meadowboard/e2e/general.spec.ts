@@ -73,6 +73,20 @@ async function openGeneral(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'General' })).toBeVisible();
 }
 
+test('without a server, says the settings live there instead of failing to load', async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/v1/config') requests.push(request.url());
+  });
+  await page.goto('/general');
+  await expect(page.getByRole('heading', { level: 1, name: 'General' })).toBeVisible();
+  await expect(page.getByText('Workspace settings are kept on the server.')).toBeVisible();
+  await expect(page.getByText(/could not be loaded/)).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
+
 test('the settings navigation leads to general settings', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/members');

@@ -47,10 +47,11 @@ async function load() {
     failed.value = false;
   } else if (!config.value) failed.value = true;
 }
-void load();
+// Without a server there are no automations to load.
+if (account) void load();
 useServerEvents('automation.', () => void load());
 function onFocus() {
-  void load();
+  if (account) void load();
 }
 window.addEventListener('focus', onFocus);
 onBeforeUnmount(() => window.removeEventListener('focus', onFocus));
@@ -277,7 +278,8 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
     <p v-if="onlyProject" class="scope-link">
       <RouterLink :to="{ name: 'automations' }">{{ t('automations.scope.all') }}</RouterLink>
     </p>
-    <p v-if="failed" class="hint">{{ t('automations.loadFailed') }}</p>
+    <p v-if="!account" class="hint">{{ t('automations.noServer') }}</p>
+    <p v-else-if="failed" class="hint">{{ t('automations.loadFailed') }}</p>
     <p v-else-if="!config" class="hint" aria-busy="true">{{ t('automations.loading') }}</p>
     <div v-else-if="sections.length === 0" class="empty">
       <h2>{{ t('automations.empty.title') }}</h2>

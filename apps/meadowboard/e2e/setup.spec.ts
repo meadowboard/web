@@ -155,6 +155,15 @@ async function fakeServer(page: Page) {
   return mutations;
 }
 
+test('without a server, says playbooks come from there instead of failing to load', async ({
+  page,
+}) => {
+  await page.goto('/setup');
+  await expect(page.getByRole('heading', { level: 1, name: 'Set up the workspace' })).toBeVisible();
+  await expect(page.getByText('Playbooks come from the server.')).toBeVisible();
+  await expect(page.getByText(/couldn’t be loaded/)).toHaveCount(0);
+});
+
 test('the settings navigation leads to setup', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/members');
