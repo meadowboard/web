@@ -120,7 +120,7 @@ const groups = computed(() => [
     <ProjectHeader :project="project" :page="t('releases.heading')" />
     <div class="intro">
       <p class="help">{{ t('releases.help') }}</p>
-      <MbButton v-if="!archived" data-release-new @click="startCreate">
+      <MbButton v-if="!archived" variant="highlight" data-release-new @click="startCreate">
         <MbIcon name="plus" />
         {{ t('releases.new') }}
       </MbButton>

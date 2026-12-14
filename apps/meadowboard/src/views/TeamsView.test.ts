@@ -61,6 +61,13 @@ describe('TeamsView', () => {
     wrapper.unmount();
   });
 
+  it('shows New team as the main action of the page', async () => {
+    const { wrapper } = await mountApp({ path: '/teams', records: [] });
+    const button = wrapper.findAll('button').find((b) => b.text().trim() === 'New team');
+    expect(button?.classes()).toContain('mb-button--highlight');
+    wrapper.unmount();
+  });
+
   it('says when there are no teams', async () => {
     const { wrapper } = await mountApp({ path: '/teams', records: [] });
     expect(wrapper.text()).toContain('There are no teams yet.');

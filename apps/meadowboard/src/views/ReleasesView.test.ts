@@ -113,6 +113,12 @@ describe('ReleasesView', () => {
     }
   });
 
+  it('shows New release as the main action of the page', async () => {
+    const { wrapper } = await open();
+    expect(wrapper.get('[data-release-new]').classes()).toContain('mb-button--highlight');
+    wrapper.unmount();
+  });
+
   it('says when there are no releases', async () => {
     const { wrapper } = await open([]);
     expect(wrapper.text()).toContain('This project has no releases yet.');
