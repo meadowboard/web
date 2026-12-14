@@ -35,6 +35,15 @@ async function clickButton(wrapper: Wrapper, name: string) {
   await flush();
 }
 
+/** Opens the More menu of a row by its accessible name and picks an action. */
+async function choose(wrapper: Wrapper, name: string, action: string) {
+  await clickButton(wrapper, `Actions for ${name}`);
+  const item = wrapper.findAll('[role="menuitem"]').find((i) => i.text() === action);
+  if (!item) throw new Error(`No menu item ${action}`);
+  await item.trigger('click');
+  await flush();
+}
+
 describe('ProjectSettingsView', () => {
   it("lists the project's labels by name with their colour, under a Settings crumb", async () => {
     const { wrapper } = await open();
@@ -87,7 +96,7 @@ describe('ProjectSettingsView', () => {
 
   it('edits a label, sending only the changed fields', async () => {
     const { wrapper, engine } = await open();
-    await clickButton(wrapper, 'Edit Bug');
+    await choose(wrapper, 'Bug', 'Edit');
     const name = wrapper.get('dialog[open] input:not([type="radio"])');
     expect((name.element as HTMLInputElement).value).toBe('Bug');
     expect(
@@ -107,7 +116,7 @@ describe('ProjectSettingsView', () => {
 
   it('deletes a label after confirming, removes it from items and moves focus on', async () => {
     const { wrapper, engine } = await open();
-    await clickButton(wrapper, 'Delete Accessibility');
+    await choose(wrapper, 'Accessibility', 'Delete');
     const dialog = wrapper.findAll('dialog').find((d) => d.text().includes('Delete the label'))!;
     expect(document.activeElement?.textContent?.trim()).toBe('Keep label');
     await dialog
@@ -120,9 +129,11 @@ describe('ProjectSettingsView', () => {
       args: { label_id: 'l2' },
     });
     expect(rows(wrapper)).toEqual(['Bug Red']);
-    expect(document.activeElement?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Edit Bug');
+    expect(document.activeElement?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Actions for Bug',
+    );
 
-    await clickButton(wrapper, 'Delete Bug');
+    await choose(wrapper, 'Bug', 'Delete');
     const again = wrapper.findAll('dialog').find((d) => d.text().includes('Delete the label'))!;
     await again
       .findAll('button')
@@ -140,7 +151,7 @@ describe('ProjectSettingsView', () => {
     expect(rows(wrapper)).toEqual(['Accessibility Purple', 'Bug Red']);
     expect(wrapper.text()).toContain("This project is archived, so its labels can't be changed.");
     expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('New label');
-    expect(wrapper.find('[data-label-edit]').exists()).toBe(false);
+    expect(wrapper.find('.list [aria-haspopup="menu"]').exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -211,7 +222,7 @@ describe('ProjectSettingsView', () => {
     });
     expect(engine.get('project', 'p1')?.archived_at).toEqual(expect.any(String));
     expect(wrapper.get('.top-bar').text()).toContain('Archived');
-    expect(wrapper.find('[data-label-edit]').exists()).toBe(false);
+    expect(wrapper.find('.list [aria-haspopup="menu"]').exists()).toBe(false);
     expect(
       wrapper.get('section[aria-labelledby="settings-details"] input').attributes(),
     ).toHaveProperty('readonly');

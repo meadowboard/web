@@ -58,14 +58,16 @@ test('keyboard only: create a label, then rename it, and it survives a reload', 
   ]);
   await expect(page.getByRole('status')).toHaveText('Created the label Research.');
 
-  await page.getByRole('button', { name: 'Edit Research' }).focus();
+  await page.getByRole('button', { name: 'Actions for Research' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeFocused();
   await page.keyboard.press('Enter');
   const edit = page.getByRole('dialog', { name: 'Edit the label Research' });
   await expect(edit.getByRole('textbox', { name: 'Name' })).toHaveValue('Research');
   await edit.getByRole('textbox', { name: 'Name' }).fill('User research');
   await page.keyboard.press('Enter');
   await expect(edit).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Edit User research' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Actions for User research' })).toBeFocused();
 
   await page.reload();
   await expect(labelList(page).last()).toHaveText(/User research\s*Green/);
@@ -73,12 +75,13 @@ test('keyboard only: create a label, then rename it, and it survives a reload', 
 
 test('delete a label after confirming, and items lose it', async ({ page }) => {
   await openSettings(page);
-  await page.getByRole('button', { name: 'Delete Design' }).click();
+  await page.getByRole('button', { name: 'Actions for Design' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   const confirm = page.getByRole('dialog', { name: 'Delete the label Design?' });
   await expect(confirm.getByRole('button', { name: 'Keep label' })).toBeFocused();
   await confirm.getByRole('button', { name: 'Delete label' }).click();
   await expect(labelList(page)).toHaveText([/Copy/, /Launch blocker/]);
-  await expect(page.getByRole('button', { name: 'Edit Launch blocker' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Actions for Launch blocker' })).toBeFocused();
 
   await backToProject(page);
   await expect(itemRow(page, 'Pick the hero illustration')).not.toContainText('Design');
@@ -144,7 +147,10 @@ for (const theme of THEMES) {
     await page.emulateMedia(theme.media);
     await openSettings(page);
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Edit Copy' }).click();
+    await page.getByRole('button', { name: 'Actions for Copy' }).click();
+    await expect(page.getByRole('menu', { name: 'Actions for Copy' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expectNoAxeViolations(page);
   });
@@ -260,8 +266,10 @@ test('keyboard only: create a cycle, put an item in it, then delete the cycle', 
   await expect(itemTitles(page)).toHaveText(['Pick the hero illustration']);
 
   await page.goto('/projects/WEB/settings');
-  const remove = cycles.getByRole('button', { name: 'Delete Launch sprint' });
-  await remove.focus();
+  await cycles.getByRole('button', { name: 'Actions for Launch sprint' }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeFocused();
   await page.keyboard.press('Enter');
   const confirm = page.getByRole('dialog', { name: 'Delete cycle “Launch sprint”?' });
   await expect(confirm.getByRole('button', { name: 'Keep cycle' })).toBeFocused();

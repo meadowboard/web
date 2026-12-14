@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbIcon, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -38,9 +38,18 @@ function startCreate() {
   editing.value = true;
 }
 
-function startEdit(cycle: Cycle) {
-  editingCycle.value = cycle;
-  editing.value = true;
+const rowActions = computed(() => [
+  { id: 'edit', label: t('settings.cycles.edit') },
+  { id: 'delete', label: t('settings.cycles.delete'), icon: 'trash' as const, danger: true },
+]);
+
+function act(cycle: Cycle, action: string) {
+  if (action === 'edit') {
+    editingCycle.value = cycle;
+    editing.value = true;
+  } else if (action === 'delete') {
+    deleting.value = cycle;
+  }
 }
 
 async function deleteCycle() {
@@ -50,9 +59,11 @@ async function deleteCycle() {
   deleting.value = undefined;
   await engine.mutate('deleteCycle', { cycle_id: cycle.id });
   announce(t('settings.cycles.deleted', { name: cycle.name }));
-  // Focus the next cycle's Edit button, or the New cycle button when none is left.
+  // Focus the next cycle's More button, or the New cycle button when none is left.
   await nextTick();
-  const buttons = section.value?.querySelectorAll<HTMLElement>('[data-cycle-edit]');
+  const buttons = section.value?.querySelectorAll<HTMLElement>(
+    '[data-cycle-actions] [aria-haspopup="menu"]',
+  );
   const target = buttons?.[Math.min(index, buttons.length - 1)];
   (target ?? section.value?.querySelector<HTMLElement>('[data-cycle-new]'))?.focus();
 }
@@ -62,7 +73,7 @@ async function deleteCycle() {
   <section ref="section" class="cycles" :aria-labelledby="headingId">
     <div class="section-head">
       <h2 :id="headingId">{{ t('settings.cycles.heading') }}</h2>
-      <MbButton v-if="!readOnly" data-cycle-new @click="startCreate">{{
+      <MbButton v-if="!readOnly" variant="secondary" data-cycle-new @click="startCreate">{{
         t('settings.cycles.new')
       }}</MbButton>
     </div>
@@ -89,16 +100,19 @@ async function deleteCycle() {
             progressText(cycle)
           }}</span>
         </span>
-        <span v-if="!readOnly" class="actions">
-          <MbButton variant="secondary" data-cycle-edit @click="startEdit(cycle)">
-            {{ t('settings.cycles.edit') }}
-            <span class="mb-visually-hidden">{{ cycle.name }}</span>
-          </MbButton>
-          <MbButton variant="secondary" @click="deleting = cycle">
-            {{ t('settings.cycles.delete') }}
-            <span class="mb-visually-hidden">{{ cycle.name }}</span>
-          </MbButton>
-        </span>
+        <MbMenuButton
+          v-if="!readOnly"
+          :items="rowActions"
+          variant="quiet"
+          align="end"
+          data-cycle-actions
+          @select="(action: string) => act(cycle, action)"
+        >
+          <MbIcon name="more" />
+          <span class="mb-visually-hidden">{{
+            t('settings.cycles.actionsLabel', { name: cycle.name })
+          }}</span>
+        </MbMenuButton>
       </li>
     </ul>
     <CycleDialog v-model:open="editing" :project="project" :cycle="editingCycle" />
@@ -184,11 +198,5 @@ async function deleteCycle() {
 .progress {
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
-}
-
-.actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbMenuButton } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbIcon, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, useRecords, type Project, type Status } from '../workspace/index.ts';
@@ -125,6 +125,7 @@ async function deleteStatus() {
       <h2 :id="headingId">{{ t('settings.statuses.heading') }}</h2>
       <MbButton
         v-if="!readOnly"
+        variant="secondary"
         data-status-new
         @click="
           editingStatus = undefined;
@@ -143,8 +144,14 @@ async function deleteStatus() {
             t(`statusCategory.${status.category}`)
           }}</span>
         </span>
-        <MbMenuButton v-if="!readOnly" :items="actions(status)" @select="act(status, $event)">
-          <span aria-hidden="true">{{ t('settings.statuses.actions') }}</span>
+        <MbMenuButton
+          v-if="!readOnly"
+          :items="actions(status)"
+          variant="quiet"
+          align="end"
+          @select="act(status, $event)"
+        >
+          <MbIcon name="more" />
           <span class="mb-visually-hidden">{{
             t('settings.statuses.actionsLabel', { name: statusName(i18n, status) })
           }}</span>
