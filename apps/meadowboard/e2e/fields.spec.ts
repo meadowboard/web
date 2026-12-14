@@ -292,6 +292,9 @@ test('without a server, says fields are changed there instead of naming a role',
     0,
   );
   await expect(page.getByRole('button', { name: 'New field' })).toHaveCount(0);
+  // Nobody here can add one, so the empty state doesn't suggest it.
+  await expect(page.getByText('No fields yet')).toBeVisible();
+  await expect(page.getByText(/^Add one for/)).toHaveCount(0);
 });
 
 test('members see the fields without changing them', async ({ page }) => {
