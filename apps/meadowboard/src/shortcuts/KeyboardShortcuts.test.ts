@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { flush, mountApp } from '../test-utils.ts';
 import { shortcutsOpen, singleKeyShortcuts } from './state.ts';
 
@@ -29,12 +29,11 @@ describe('keyboard shortcuts', () => {
     const { wrapper, router } = await mountApp();
     press('g');
     press('i');
-    await flush();
-    expect(router.currentRoute.value.name).toBe('inbox');
+    // The pages load on demand, so the route changes once the page's code has loaded.
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('inbox'));
     press('G');
     press('p');
-    await flush();
-    expect(router.currentRoute.value.name).toBe('projects');
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('projects'));
     wrapper.unmount();
   });
 
@@ -52,8 +51,7 @@ describe('keyboard shortcuts', () => {
   it('goes to Search on /', async () => {
     const { wrapper, router } = await mountApp();
     press('/');
-    await flush();
-    expect(router.currentRoute.value.name).toBe('search');
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('search'));
     wrapper.unmount();
   });
 
