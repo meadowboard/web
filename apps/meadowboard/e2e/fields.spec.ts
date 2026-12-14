@@ -282,6 +282,18 @@ test("keyboard only: add a field to a project's settings", async ({ page }) => {
   await expectNoAxeViolations(page);
 });
 
+test('without a server, says fields are changed there instead of naming a role', async ({
+  page,
+}) => {
+  await page.goto('/fields');
+  await expect(page.getByRole('heading', { level: 1, name: 'Fields' })).toBeVisible();
+  await expect(page.getByText('Fields are kept on the server.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Only owners and admins can change workspace fields.')).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole('button', { name: 'New field' })).toHaveCount(0);
+});
+
 test('members see the fields without changing them', async ({ page }) => {
   await fakeServer(page, 'member');
   await openFields(page);
