@@ -238,6 +238,22 @@ async function openChanges(page: Page, path = '/changes') {
   await expect(page.getByRole('tab', { selected: true })).toBeVisible();
 }
 
+test('without a server, says changes are kept there instead of failing to load', async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/v1/change-sets') requests.push(request.url());
+  });
+  await page.goto('/changes');
+  await expect(page.getByRole('heading', { level: 1, name: 'Changes' })).toBeVisible();
+  await expect(
+    page.getByText('Change sets are kept on the server.', { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText(/couldn’t be loaded/)).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
+
 test('the sidebar leads to changes and counts what waits for review', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/');

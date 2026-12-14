@@ -1732,6 +1732,7 @@
   "changes.row.bylineFor": "{author} for {principal} · {count, plural, one {# change} other {# changes}} · {when}",
   "changes.row.appliedBy": "Applied by {actor}",
   "changes.loadFailed": "Changes couldn’t be loaded. Check your connection and try again.",
+  "changes.noServer": "Change sets are kept on the server. Sign in to a workspace to see them.",
   "changes.loading": "Loading changes…",
   "changes.more": "Show more",
   "changes.empty.waiting.title": "Nothing waiting",
