@@ -402,6 +402,43 @@ const common = computed(() => ({
   border-radius: 50%;
 }
 
+/* On a narrow screen the properties wrap as chips (glyph and value), two or three to a line,
+   instead of a tall column of rows. Each button keeps its name ("Status, In progress"). */
+@media (width < 48rem) {
+  .item-pickers {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--mb-space-2);
+  }
+
+  .row {
+    display: contents;
+  }
+
+  .row > .label {
+    display: none;
+  }
+
+  .value :deep(.mb-picker__trigger) {
+    inline-size: auto;
+    padding-inline: var(--mb-space-3);
+    border-color: var(--mb-color-hairline);
+    border-radius: var(--mb-radius-pill);
+  }
+
+  /* One pill per property: the labels inside it drop their own outline. */
+  .chips {
+    flex-wrap: nowrap;
+    gap: var(--mb-space-2);
+  }
+
+  .chip {
+    padding-inline: 0;
+    border: 0;
+    font-size: inherit;
+  }
+}
+
 @media (forced-colors: active) {
   .swatch {
     forced-color-adjust: none;

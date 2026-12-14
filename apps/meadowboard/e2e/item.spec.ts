@@ -761,6 +761,16 @@ test('on a phone the properties follow the description and the top bar fits', as
   });
   expect(order).toBeTruthy();
 
+  // The pickers wrap as chips: Status and Priority share a line, and keep their names.
+  const [statusBox, priorityBox] = await Promise.all([
+    propertyButton(page, 'Status').boundingBox(),
+    propertyButton(page, 'Priority').boundingBox(),
+  ]);
+  expect(Math.abs(statusBox!.y - priorityBox!.y)).toBeLessThan(2);
+  expect(priorityBox!.x).toBeGreaterThan(statusBox!.x + statusBox!.width);
+  await expect(propertyButton(page, 'Status')).toHaveAccessibleName(/^Status\s+\S/);
+  await expectNoAxeViolations(page);
+
   const pager = page.getByRole('navigation', { name: 'Previous and next item' });
   const box = await pager.boundingBox();
   const width = page.viewportSize()!.width;
