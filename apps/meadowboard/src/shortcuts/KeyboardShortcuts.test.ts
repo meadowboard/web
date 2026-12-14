@@ -18,10 +18,16 @@ describe('keyboard shortcuts', () => {
     await flush();
     const dialog = wrapper.get('dialog[open]');
     expect(dialog.text()).toContain('Keyboard shortcuts');
-    expect(dialog.findAll('h3').map((h) => h.text())).toEqual(['Anywhere', 'Lists', 'Change sets']);
+    expect(dialog.findAll('h3').map((h) => h.text())).toEqual([
+      'Anywhere',
+      'Lists',
+      'Item page',
+      'Change sets',
+    ]);
     const rows = dialog.findAll('.row').map((row) => [row.get('dt').text(), row.get('dd').text()]);
     expect(rows).toContainEqual(['Inbox', 'GthenI']);
     expect(rows).toContainEqual(['Next or previous item', 'J/K']);
+    expect(rows).toContainEqual(['Next or previous item in the project', 'J/K']);
     wrapper.unmount();
   });
 

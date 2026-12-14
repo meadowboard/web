@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { flush, mountApp } from '../test-utils.ts';
 
 const item = (
@@ -58,6 +59,36 @@ describe('Item pager', () => {
     await flush();
     expect(router.currentRoute.value.params.itemId).toBe('i2');
     expect(wrapper.get('h1').text()).toBe('Second');
+    wrapper.unmount();
+  });
+
+  it('goes to the next item with J and the previous one with K', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB/items/i2', records });
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+    await flush();
+    expect(router.currentRoute.value.params.itemId).toBe('i3');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+    await flush();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+    await flush();
+    expect(router.currentRoute.value.params.itemId).toBe('i1');
+    wrapper.unmount();
+  });
+
+  it('leaves J and K to fields and to people who turned single keys off', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB/items/i2', records });
+    const field = wrapper.get('textarea').element;
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+    await flush();
+    expect(router.currentRoute.value.params.itemId).toBe('i2');
+    singleKeyShortcuts.value = false;
+    try {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+      await flush();
+      expect(router.currentRoute.value.params.itemId).toBe('i2');
+    } finally {
+      singleKeyShortcuts.value = true;
+    }
     wrapper.unmount();
   });
 });

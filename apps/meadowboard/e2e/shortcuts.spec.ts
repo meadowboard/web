@@ -10,6 +10,7 @@ test('keyboard only: ? lists the shortcuts, and Escape closes the list', async (
   await expect(dialog.getByRole('heading', { level: 3 })).toHaveText([
     'Anywhere',
     'Lists',
+    'Item page',
     'Change sets',
   ]);
   await page.keyboard.press('Escape');

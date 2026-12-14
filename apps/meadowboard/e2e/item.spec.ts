@@ -556,6 +556,21 @@ test('keyboard only: step to the next and previous item', async ({ page }) => {
   ).toBeFocused();
 });
 
+test('keyboard only: J and K step through the items', async ({ page }) => {
+  await openItem(page);
+  const pager = page.getByRole('navigation', { name: 'Previous and next item' });
+  const nextTitle = (await pager
+    .getByRole('link', { name: /^Next / })
+    .locator('.title')
+    .textContent())!;
+  await page.keyboard.press('j');
+  await expect(page.getByRole('heading', { level: 1, name: nextTitle })).toBeFocused();
+  await page.keyboard.press('k');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
+  ).toBeFocused();
+});
+
 test('keyboard only: create a sub-item from the item page', async ({ page }) => {
   await openItem(page);
   const hierarchy = page.getByRole('region', { name: 'Parent and sub-items' });
