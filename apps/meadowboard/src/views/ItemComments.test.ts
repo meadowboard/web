@@ -120,4 +120,16 @@ describe('Comment editing', () => {
     expect(document.activeElement).toBe(wrapper.get('.new textarea').element);
     wrapper.unmount();
   });
+
+  it('moves focus to the new comment field on M', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records });
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+    await flush();
+    const field = wrapper.get('.new textarea').element;
+    expect(document.activeElement).toBe(field);
+    const typed = new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true });
+    field.dispatchEvent(typed);
+    expect(typed.defaultPrevented).toBe(false);
+    wrapper.unmount();
+  });
 });

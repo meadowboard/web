@@ -29,6 +29,7 @@ describe('keyboard shortcuts', () => {
     expect(rows).toContainEqual(['Next or previous item', 'J/K']);
     expect(rows).toContainEqual(['Next or previous item in the project', 'J/K']);
     expect(rows).toContainEqual(['Edit the title', 'E']);
+    expect(rows).toContainEqual(['Write a comment', 'M']);
     wrapper.unmount();
   });
 

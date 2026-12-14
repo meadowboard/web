@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
-import { computed, nextTick, ref, useId } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { useEngine, useRecords } from '../workspace/index.ts';
 import type { Actor, Comment } from '../workspace/index.ts';
 
@@ -43,6 +44,20 @@ function author(comment: Comment): { name: string; kind?: string } {
 const body = ref('');
 const error = ref<string>();
 const textarea = ref<HTMLTextAreaElement>();
+
+/** M moves focus to the new comment field, from anywhere on the page but a field or a dialog. */
+function onKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.repeat || event.key !== 'm' || !singleKeyShortcuts.value || !textarea.value) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
+    return;
+  if (document.querySelector('dialog[open], [role="menu"], [popover]:popover-open')) return;
+  event.preventDefault();
+  textarea.value.focus();
+}
+onMounted(() => document.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 
 function validate(value: string): string | undefined {
   if (value.trim().length === 0) return t('comments.error.required');
