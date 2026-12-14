@@ -1,5 +1,5 @@
 import { resetToastsForTests } from '@meadowboard/ui';
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { resetUndoForTests } from '../undo.ts';
 import { flush, listRows, mountApp } from '../test-utils.ts';
 
@@ -30,6 +30,43 @@ type Wrapper = Awaited<ReturnType<typeof mountApp>>['wrapper'];
 const box = (wrapper: Wrapper, name: string) =>
   wrapper.get(`.item-list input[type="checkbox"][aria-label="Select ${name}"]`);
 const selectAll = (wrapper: Wrapper) => wrapper.get('.bulk input[type="checkbox"]');
+const bar = (wrapper: Wrapper) => wrapper.find('.bulk');
+
+/** Ctrl+A in the list selects every item shown. */
+async function selectEverything(wrapper: Wrapper) {
+  const first = wrapper.get('.item-list input.select').element as HTMLElement;
+  first.focus();
+  first.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+  await flush();
+}
+
+/** Opens a bulk picker and returns its options as [group, label]. */
+async function options(wrapper: Wrapper, field: string) {
+  const picker = wrapper.get(`.bulk [data-bulk="${field}"]`);
+  if (picker.get('.mb-picker__trigger').attributes('aria-expanded') !== 'true')
+    await picker.get('.mb-picker__trigger').trigger('click');
+  await flush();
+  return wrapper
+    .get(`.bulk [data-bulk="${field}"]`)
+    .findAll('[role="option"]')
+    .map((o) => [
+      o.element.closest('.mb-picker [role="group"]')?.querySelector('.mb-picker__group-label')
+        ?.textContent ?? '',
+      o.get('.mb-picker__label').text(),
+    ]);
+}
+
+/** Picks a value in a bulk picker, which applies it to the selected items at once. */
+async function pick(wrapper: Wrapper, field: string, label: string) {
+  await options(wrapper, field);
+  const option = wrapper
+    .get(`.bulk [data-bulk="${field}"]`)
+    .findAll('[role="option"]')
+    .find((o) => o.get('.mb-picker__label').text() === label);
+  if (!option) throw new Error(`No option ${label} in ${field}`);
+  await option.trigger('click');
+  await flush();
+}
 
 describe('bulk status change', () => {
   afterEach(() => {
@@ -41,12 +78,7 @@ describe('bulk status change', () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     await box(wrapper, 'WEB-1 Write copy').setValue(true);
     await box(wrapper, 'WEB-3 Write tests').setValue(true);
-    await wrapper.get('.bulk select').setValue('s2');
-    await wrapper
-      .findAll('.bulk button')
-      .find((b) => b.text() === 'Set status')!
-      .trigger('click');
-    await flush();
+    await pick(wrapper, 'status', 'Done');
     const toastRegion = wrapper.get('section[aria-label="Notifications"]');
     expect(toastRegion.text()).toContain('Moved 1 item to Done.');
 
@@ -60,12 +92,7 @@ describe('bulk status change', () => {
 
     // Priority, then Ctrl+Z.
     await box(wrapper, 'WEB-2 Pick font').setValue(true);
-    await wrapper.get('.bulk select[id$="-priority"]').setValue('1');
-    await wrapper
-      .findAll('.bulk button')
-      .find((b) => b.text() === 'Set priority')!
-      .trigger('click');
-    await flush();
+    await pick(wrapper, 'priority', 'Urgent');
     document.body.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }),
     );
@@ -85,8 +112,7 @@ describe('bulk status change', () => {
 
   it('selects items by row and changes their status together', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
-    expect(wrapper.get('.bulk').text()).toContain('No items selected');
-    expect(wrapper.find('.bulk select').exists()).toBe(false);
+    expect(bar(wrapper).exists()).toBe(false);
     expect(listRows(wrapper)[0]!.reference).toBe('WEB-1');
 
     await box(wrapper, 'WEB-1 Write copy').setValue(true);
@@ -94,32 +120,22 @@ describe('bulk status change', () => {
     expect(wrapper.get('.bulk').text()).toContain('2 selected');
     expect((selectAll(wrapper).element as HTMLInputElement).indeterminate).toBe(true);
 
-    await wrapper.get('.bulk select').setValue('s2');
-    await wrapper
-      .findAll('.bulk button')
-      .find((b) => b.text() === 'Set status')!
-      .trigger('click');
-    await flush();
+    await pick(wrapper, 'status', 'Done');
     expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
       ['setStatus', { item_id: 'i1', status_id: 's2' }, { item_version: 1 }],
       ['setStatus', { item_id: 'i2', status_id: 's2' }, { item_version: 1 }],
     ]);
     expect(listRows(wrapper).map((row) => row.status)).toEqual(['Done', 'Done', 'Done']);
-    expect(wrapper.get('.bulk').text()).toContain('No items selected');
-    expect(document.activeElement).toBe(selectAll(wrapper).element);
+    expect(bar(wrapper).exists()).toBe(false);
+    expect(document.activeElement).toBe(box(wrapper, 'WEB-1 Write copy').element);
     wrapper.unmount();
   });
 
   it('skips items already in the chosen status', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
-    await selectAll(wrapper).setValue(true);
+    await selectEverything(wrapper);
     expect(wrapper.get('.bulk').text()).toContain('3 selected');
-    await wrapper.get('.bulk select').setValue('s2');
-    await wrapper
-      .findAll('.bulk button')
-      .find((b) => b.text() === 'Set status')!
-      .trigger('click');
-    await flush();
+    await pick(wrapper, 'status', 'Done');
     expect(engine.pendingMutations.map((m) => m.args.item_id)).toEqual(['i1', 'i2']);
     wrapper.unmount();
   });
@@ -129,15 +145,12 @@ describe('bulk status change', () => {
     await box(wrapper, 'WEB-2 Pick font').setValue(true);
     await router.replace({ query: { q: 'write' } });
     await flush();
-    expect(wrapper.get('.bulk').text()).toContain('No items selected');
-    await selectAll(wrapper).setValue(true);
+    expect(bar(wrapper).exists()).toBe(false);
+    await selectEverything(wrapper);
     expect(wrapper.get('.bulk').text()).toContain('2 selected');
-    await wrapper
-      .findAll('.bulk button')
-      .find((b) => b.text() === 'Clear selection')!
-      .trigger('click');
+    await wrapper.get('.bulk [data-bulk="clear"]').trigger('click');
     await flush();
-    expect(wrapper.get('.bulk').text()).toContain('No items selected');
+    expect(bar(wrapper).exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -157,12 +170,7 @@ describe('bulk status change', () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     await box(wrapper, 'WEB-1 Write copy').setValue(true);
     await box(wrapper, 'WEB-3 Write tests').setValue(true);
-    await wrapper.get('.bulk select[id$="-priority"]').setValue('1');
-    await wrapper
-      .findAll('.bulk button')
-      .find((b) => b.text() === 'Set priority')!
-      .trigger('click');
-    await flush();
+    await pick(wrapper, 'priority', 'Urgent');
     expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
       ['updateItemFields', { item_id: 'i1', fields: { priority: 1 } }, { item_version: 1 }],
       ['updateItemFields', { item_id: 'i3', fields: { priority: 1 } }, { item_version: 1 }],
@@ -181,22 +189,19 @@ describe('bulk status change', () => {
       { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Ada' } },
     ];
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: withActor });
-    await selectAll(wrapper).setValue(true);
-    const assignee = wrapper.get('.bulk select[id$="-assignee"]');
-    expect(assignee.findAll('option').map((o) => o.text())).toEqual(['Unassigned', 'Ada']);
-    await assignee.setValue('a1');
-    const assign = () => wrapper.findAll('.bulk button').find((b) => b.text() === 'Assign')!;
-    await assign().trigger('click');
-    await flush();
+    await selectEverything(wrapper);
+    expect((await options(wrapper, 'assignee')).map(([, label]) => label)).toEqual([
+      'Unassigned',
+      'Ada',
+    ]);
+    await pick(wrapper, 'assignee', 'Ada');
     expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
       ['assign', { item_id: 'i1', assignee_actor_id: 'a1' }],
       ['assign', { item_id: 'i2', assignee_actor_id: 'a1' }],
       ['assign', { item_id: 'i3', assignee_actor_id: 'a1' }],
     ]);
     await box(wrapper, 'WEB-2 Pick font').setValue(true);
-    await wrapper.get('.bulk select[id$="-assignee"]').setValue('');
-    await assign().trigger('click');
-    await flush();
+    await pick(wrapper, 'assignee', 'Unassigned');
     expect(engine.pendingMutations.at(-1)!.args).toEqual({
       item_id: 'i2',
       assignee_actor_id: null,
@@ -206,9 +211,9 @@ describe('bulk status change', () => {
 
   it('offers cycle and release only in a project that has them', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
-    await selectAll(wrapper).setValue(true);
-    expect(wrapper.find('.bulk select[id$="-cycle"]').exists()).toBe(false);
-    expect(wrapper.find('.bulk select[id$="-release"]').exists()).toBe(false);
+    await selectEverything(wrapper);
+    expect(wrapper.find('.bulk [data-bulk="cycle"]').exists()).toBe(false);
+    expect(wrapper.find('.bulk [data-bulk="release"]').exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -231,16 +236,12 @@ describe('bulk status change', () => {
       },
     ];
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: withCycles });
-    await selectAll(wrapper).setValue(true);
-    const cycle = wrapper.get('.bulk select[id$="-cycle"]');
-    expect(cycle.findAll('option').map((o) => o.text())[0]).toBe('No cycle');
-    expect(cycle.findAll('option')[1]!.text()).toContain('Sprint 1');
-    await cycle.setValue('c1');
-    await wrapper
-      .findAll('.bulk button')
-      .find((b) => b.text() === 'Set cycle')!
-      .trigger('click');
-    await flush();
+    await selectEverything(wrapper);
+    expect((await options(wrapper, 'cycle')).map(([, label]) => label)).toEqual([
+      'No cycle',
+      'Sprint 1',
+    ]);
+    await pick(wrapper, 'cycle', 'Sprint 1');
     expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
       ['updateItemFields', { item_id: 'i1', fields: { cycle_id: 'c1' } }],
       ['updateItemFields', { item_id: 'i2', fields: { cycle_id: 'c1' } }],
@@ -255,12 +256,7 @@ describe('bulk status change', () => {
     ]);
 
     await box(wrapper, 'WEB-3 Write tests').setValue(true);
-    await wrapper.get('.bulk select[id$="-cycle"]').setValue('');
-    await wrapper
-      .findAll('.bulk button')
-      .find((b) => b.text() === 'Set cycle')!
-      .trigger('click');
-    await flush();
+    await pick(wrapper, 'cycle', 'No cycle');
     expect(engine.pendingMutations.at(-1)!.args).toEqual({
       item_id: 'i3',
       fields: { cycle_id: null },
@@ -299,23 +295,69 @@ describe('bulk status change', () => {
     ];
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: withReleases });
     await box(wrapper, 'WEB-2 Pick font').setValue(true);
-    const release = wrapper.get('.bulk select[id$="-release"]');
-    expect(release.findAll('optgroup').map((g) => g.attributes('label'))).toEqual([
-      'Unreleased',
-      'Released',
+    expect(await options(wrapper, 'release')).toEqual([
+      ['', 'No release'],
+      ['Unreleased', '1.1'],
+      ['Released', '1.0'],
     ]);
-    await release.setValue('r2');
-    await wrapper
-      .findAll('.bulk button')
-      .find((b) => b.text() === 'Set release')!
-      .trigger('click');
-    await flush();
+    await pick(wrapper, 'release', '1.1');
     expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
       ['updateItemFields', { item_id: 'i2', fields: { release_id: 'r2' } }],
     ]);
     expect(wrapper.get('section[aria-label="Notifications"]').text()).toContain(
       'Added 1 item to 1.1.',
     );
+    wrapper.unmount();
+  });
+
+  it('appears with the first selection, announces it, and goes with the last', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    expect(bar(wrapper).exists()).toBe(false);
+    await box(wrapper, 'WEB-2 Pick font').setValue(true);
+    expect(bar(wrapper).attributes('role')).toBe('group');
+    expect(bar(wrapper).attributes('aria-label')).toBe('Change several items');
+    const live = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+    await vi.waitFor(() => expect(live()).toBe('1 item selected. Press F6 for bulk actions.'));
+    await box(wrapper, 'WEB-2 Pick font').setValue(false);
+    expect(bar(wrapper).exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('moves to the bar with F6 and back with Shift+F6, and Escape clears the selection', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    const row = box(wrapper, 'WEB-2 Pick font');
+    await row.setValue(true);
+    (row.element as HTMLElement).focus();
+    const key = (key: string, shiftKey = false) =>
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }),
+      );
+    key('F6');
+    await flush();
+    expect(document.activeElement).toBe(selectAll(wrapper).element);
+    key('F6', true);
+    await flush();
+    expect(document.activeElement).toBe(row.element);
+    key('F6');
+    await flush();
+    key('Escape');
+    await flush();
+    expect(bar(wrapper).exists()).toBe(false);
+    expect(document.activeElement).toBe(row.element);
+    wrapper.unmount();
+  });
+
+  it('leaves Ctrl+A alone in a text field', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    const input = document.createElement('input');
+    wrapper.element.appendChild(input);
+    input.focus();
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(bar(wrapper).exists()).toBe(false);
+    input.remove();
     wrapper.unmount();
   });
 });

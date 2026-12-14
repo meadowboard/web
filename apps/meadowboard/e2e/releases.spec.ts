@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  pickBulk,
   expectNoAxeViolations,
   openApp,
   propertyButton,
@@ -161,18 +162,17 @@ test('keyboard only: add several items to a release and a cycle at once', async 
   await page.keyboard.press('Space');
   await page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }).focus();
   await page.keyboard.press('Space');
-  await bulk.getByRole('combobox', { name: 'Release' }).selectOption({ label: '1.1' });
   await expectNoAxeViolations(page);
-  await bulk.getByRole('button', { name: 'Set release' }).focus();
-  await page.keyboard.press('Enter');
+  await pickBulk(page, 'Release', '1.1');
   await expect(page.getByRole('status')).toHaveText('Added 2 items to 1.1.');
-  await expect(bulk.getByRole('checkbox', { name: 'Select all shown' })).toBeFocused();
+  await expect(bulk).toHaveCount(0);
+  await expect(
+    page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }),
+  ).toBeFocused();
 
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).focus();
   await page.keyboard.press('Space');
-  await bulk.getByRole('combobox', { name: 'Cycle' }).selectOption({ index: 1 });
-  await bulk.getByRole('button', { name: 'Set cycle' }).focus();
-  await page.keyboard.press('Enter');
+  await pickBulk(page, 'Cycle', 'Sprint 9');
   await expect(page.getByRole('status')).toHaveText('Moved 1 item to Sprint 9.');
 
   // Both changes outlive a reload, as the item page shows.
