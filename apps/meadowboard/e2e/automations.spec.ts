@@ -155,6 +155,15 @@ async function openAutomations(page: Page, path = '/automations') {
   await expect(page.getByRole('heading', { level: 3, name: 'Reopen on reply' })).toBeVisible();
 }
 
+test('without a server, says automations run there instead of failing to load', async ({
+  page,
+}) => {
+  await page.goto('/automations');
+  await expect(page.getByRole('heading', { level: 1, name: 'Automations' })).toBeVisible();
+  await expect(page.getByText('Automations run on the server.')).toBeVisible();
+  await expect(page.getByText(/couldn’t be loaded/)).toHaveCount(0);
+});
+
 test('each rule reads as a sentence, and a failing one says why', async ({ page }) => {
   await fakeServer(page);
   await openAutomations(page);

@@ -61,7 +61,8 @@ async function load() {
   saved.value = next;
   failed.value = false;
 }
-void load();
+// Without a server there are no workspace settings to load.
+if (account) void load();
 useServerEvents('settings.', () => void load());
 
 const changes = computed(() =>
@@ -106,7 +107,8 @@ async function save() {
   <SettingsLayout :show-nav="Boolean(account)">
     <h1 tabindex="-1">{{ t('general.heading') }}</h1>
     <p class="intro">{{ t('general.intro') }}</p>
-    <p v-if="failed" class="hint">{{ t('general.loadFailed') }}</p>
+    <p v-if="!account" class="hint">{{ t('general.noServer') }}</p>
+    <p v-else-if="failed" class="hint">{{ t('general.loadFailed') }}</p>
     <p v-else-if="!draft" class="hint" aria-busy="true">{{ t('general.loading') }}</p>
     <template v-else-if="!canEdit">
       <p class="hint">{{ t('general.readOnly') }}</p>

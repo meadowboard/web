@@ -23,6 +23,8 @@ const failed = ref(false);
 watch(
   locale,
   async () => {
+    // Without a server there are no playbooks to list.
+    if (!account) return;
     const answer = await listPlaybooks(fetch, locale.value);
     failed.value = answer.kind === 'problem';
     if (answer.kind === 'ok') playbooks.value = answer.value.playbooks;
@@ -86,7 +88,8 @@ watch(
       <h2 id="setup-playbooks">{{ t('setup.fromPlaybook') }}</h2>
       <p class="hint">{{ t('setup.fromPlaybookHint') }}</p>
       <LanguageNote v-if="admin" />
-      <p v-if="failed" class="hint">{{ t('setup.loadFailed') }}</p>
+      <p v-if="!account" class="hint">{{ t('setup.noServer') }}</p>
+      <p v-else-if="failed" class="hint">{{ t('setup.loadFailed') }}</p>
       <p v-else-if="!playbooks" class="hint" aria-busy="true">{{ t('setup.loading') }}</p>
       <PlaybookCards v-else :playbooks="playbooks" :heading-level="3" />
       <p v-if="admin && chat === null" class="hint add-model">
