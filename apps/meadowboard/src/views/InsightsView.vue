@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageCrumbs from './PageCrumbs.vue';
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useAccount } from '../connection/account.ts';
 import {
@@ -12,7 +13,6 @@ import {
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
-import { RouterLink } from 'vue-router';
 import { useRecords, type Cycle, type Project, type Team } from '../workspace/index.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
@@ -353,13 +353,17 @@ const tableDateHeading = computed(() =>
   <div v-if="project || team">
     <ProjectHeader v-if="project" :project="project" :page="t('insights.heading')" />
     <template v-else-if="team">
-      <nav :aria-label="t('nav.breadcrumb')" class="crumbs">
-        <RouterLink :to="{ name: 'teams' }">{{ t('teams.heading') }}</RouterLink>
-        <span aria-hidden="true">/</span>
-        <RouterLink :to="{ name: 'team-page', params: { teamKey: team.key } }" translate="no">{{
-          team.name
-        }}</RouterLink>
-      </nav>
+      <PageCrumbs
+        class="crumbs"
+        :links="[
+          { label: t('teams.heading'), to: { name: 'teams' } },
+          {
+            label: team.name,
+            to: { name: 'team-page', params: { teamKey: team.key } },
+            translate: false,
+          },
+        ]"
+      />
       <h1 tabindex="-1">{{ t('insights.heading') }}</h1>
     </template>
     <p class="help">{{ t(team ? 'insights.help.team' : 'insights.help') }}</p>
@@ -577,16 +581,7 @@ const tableDateHeading = computed(() =>
 
 <style scoped>
 .crumbs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
   margin-block-end: var(--mb-space-2);
-  color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-sm);
-}
-
-.crumbs a {
-  color: var(--mb-color-text-muted);
 }
 
 h1 {

@@ -9,7 +9,7 @@ import {
   MbTextField,
 } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
@@ -27,6 +27,7 @@ import ItemPresence from './ItemPresence.vue';
 import ItemWatch from './ItemWatch.vue';
 import ItemAppPanels from '../app-ui/ItemAppPanels.vue';
 import ItemPager from './ItemPager.vue';
+import PageCrumbs from './PageCrumbs.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
 import { useActorGroups } from './actors.ts';
@@ -404,19 +405,14 @@ function noteEditing(event: FocusEvent) {
 <template>
   <template v-if="project && item">
     <div class="top">
-      <nav :aria-label="t('nav.breadcrumb')" class="breadcrumb">
-        <ol>
-          <li>
-            <RouterLink :to="{ name: 'projects' }">{{ t('projects.heading') }}</RouterLink>
-          </li>
-          <li>
-            <RouterLink :to="{ name: 'project', params: { projectKey: project.key } }">
-              {{ project.name }}
-            </RouterLink>
-          </li>
-          <li aria-current="page" translate="no">{{ displayId }}</li>
-        </ol>
-      </nav>
+      <PageCrumbs
+        :links="[
+          { label: t('projects.heading'), to: { name: 'projects' } },
+          { label: project.name, to: { name: 'project', params: { projectKey: project.key } } },
+        ]"
+        :current="displayId"
+        :current-translate="false"
+      />
       <ItemPager :project="project" :item="item" />
     </div>
     <h1 tabindex="-1">{{ item.title }}</h1>
@@ -766,25 +762,6 @@ function noteEditing(event: FocusEvent) {
   align-items: center;
   gap: var(--mb-space-2) var(--mb-space-4);
   margin-block-end: var(--mb-space-2);
-}
-
-.breadcrumb ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--mb-color-text-muted);
-}
-
-.breadcrumb li + li::before {
-  content: '/';
-  margin-inline-end: var(--mb-space-2);
-}
-
-.breadcrumb a {
-  color: var(--mb-color-link);
 }
 
 h1 {

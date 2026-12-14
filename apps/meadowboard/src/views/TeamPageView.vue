@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageCrumbs from './PageCrumbs.vue';
 import { announce, MbButton, MbDialog, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
@@ -140,9 +141,7 @@ async function deleteTeam() {
 
 <template>
   <div v-if="team" ref="page">
-    <nav :aria-label="t('nav.breadcrumb')" class="crumbs">
-      <RouterLink :to="{ name: 'teams' }">{{ t('teams.heading') }}</RouterLink>
-    </nav>
+    <PageCrumbs class="crumbs" :links="[{ label: t('teams.heading'), to: { name: 'teams' } }]" />
     <div class="head">
       <span
         class="swatch"
@@ -359,11 +358,6 @@ async function deleteTeam() {
 
 .crumbs {
   margin-block-end: var(--mb-space-2);
-  font-size: var(--mb-font-size-sm);
-}
-
-.crumbs a {
-  color: var(--mb-color-text-muted);
 }
 
 .head {
