@@ -44,9 +44,19 @@ async function choose(wrapper: Wrapper, statusId: string, label: string) {
 }
 
 describe('Project statuses', () => {
-  it('lists statuses in order with their categories', async () => {
+  it('lists statuses in order with their categories, without repeating a name', async () => {
     const { wrapper } = await open();
-    expect(rows(wrapper)).toEqual(['To do To do', 'Ready To do', 'Doing In progress', 'Done Done']);
+    // A default status is named after its category, so the category isn't written out twice.
+    expect(rows(wrapper)).toEqual(['To do', 'Ready To do', 'Doing In progress', 'Done']);
+    const glyphs = section(wrapper)
+      .findAll('li[data-status-id] .status-glyph')
+      .map((g) => g.classes().find((c) => c.startsWith('status-glyph--')));
+    expect(glyphs).toEqual([
+      'status-glyph--todo',
+      'status-glyph--todo',
+      'status-glyph--in_progress',
+      'status-glyph--done',
+    ]);
     wrapper.unmount();
   });
 
@@ -149,7 +159,7 @@ describe('Project statuses', () => {
       name: 'deleteStatus',
       args: { status_id: 's1', replacement_status_id: 's3' },
     });
-    expect(rows(wrapper)).toEqual(['Ready To do', 'Doing In progress', 'Done Done']);
+    expect(rows(wrapper)).toEqual(['Ready To do', 'Doing In progress', 'Done']);
     expect(engine.get('item', 'i1')).toMatchObject({ status_id: 's3', version: 3 });
     wrapper.unmount();
   });
