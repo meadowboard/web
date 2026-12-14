@@ -52,7 +52,7 @@ watch(
   },
 );
 const projectId = computed(() => fixedProject.value?.id ?? chosenProjectId.value);
-const project = computed(
+const shownProject = computed(
   () => fixedProject.value ?? projects.value.find((p) => p.id === chosenProjectId.value),
 );
 
@@ -217,8 +217,8 @@ defineExpose({ start });
     :title="
       parent
         ? t('newItem.subItemTitle', { title: parent.title })
-        : project && fixedProject
-          ? t('newItem.title', { project: project.name })
+        : shownProject && fixedProject
+          ? t('newItem.title', { project: shownProject.name })
           : t('newItem.titleAnyProject')
     "
     :close-label="t('newItem.close')"
