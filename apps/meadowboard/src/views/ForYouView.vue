@@ -246,12 +246,14 @@ function ago(iso: string): string {
           }}</span>
           <span class="reference" translate="no">{{ reference(item) }}</span>
           <RouterLink class="title" :to="itemLink(item)">{{ item.title }}</RouterLink>
-          <ActorAvatar
-            v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)"
-            :actor="actorById.get(item.assignee_actor_id)!"
-            size="xs"
-            class="who"
-          />
+          <span v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)" class="who">
+            <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" size="sm" />
+            <span class="mb-visually-hidden">{{
+              t('home.recentAssignee', {
+                name: actorById.get(item.assignee_actor_id)!.display_name,
+              })
+            }}</span>
+          </span>
           <time class="when" :datetime="item.updated_at">{{ ago(item.updated_at!) }}</time>
         </li>
       </ul>
@@ -363,6 +365,11 @@ h2 {
 }
 
 .where,
+.who {
+  display: inline-flex;
+  flex: none;
+}
+
 .when {
   flex: none;
   color: var(--mb-color-text-subtle);

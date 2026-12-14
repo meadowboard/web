@@ -106,6 +106,11 @@ describe('For you', () => {
     expect(rows.map((row) => row.get('time').text())).toEqual(['5 minutes ago', 'yesterday']);
     expect(rows[0]!.get('time').attributes('datetime')).toBe('2026-12-04T11:55:00Z');
     expect(text(rows[1]!)).toContain('Backlog');
+    // The assignee shows with initials, and is named for screen readers too.
+    const who = rows[1]!.get('.who');
+    expect(who.get('.avatar').classes()).toContain('avatar--sm');
+    expect(who.get('.avatar').attributes('data-initials')).toBe('TB');
+    expect(who.get('.mb-visually-hidden').text()).toBe('Assigned to Triage bot');
     wrapper.unmount();
   });
 
