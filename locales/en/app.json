@@ -668,6 +668,7 @@
   "links.field.item": "Item",
   "links.field.itemHelp": "Its reference, such as WEB-12, or words from its title.",
   "links.add": "Add link",
+  "links.cancel": "Cancel",
   "links.remove": "Remove link",
   "links.added": "Linked: {relation} {title}.",
   "links.removed": "Removed the link to {title}.",

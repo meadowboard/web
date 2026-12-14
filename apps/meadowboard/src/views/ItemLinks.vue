@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbCombobox, type ComboboxOption } from '@meadowboard/ui';
+import { announce, MbButton, MbCombobox, MbIcon, type ComboboxOption } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -100,6 +100,21 @@ function pick(id: string) {
   targetError.value = undefined;
 }
 
+/** The add form stays folded behind one button until someone wants to add a link. */
+const adding = ref(false);
+async function startAdding() {
+  adding.value = true;
+  await nextTick();
+  document.getElementById(relationId)?.focus();
+}
+async function stopAdding() {
+  adding.value = false;
+  target.value = '';
+  targetError.value = undefined;
+  await nextTick();
+  section.value?.querySelector<HTMLElement>('[data-link-start]')?.focus();
+}
+
 async function add() {
   const wanted = target.value.trim().toUpperCase();
   const other = items.value.find((i) => reference(i)?.toUpperCase() === wanted);
@@ -142,19 +157,25 @@ async function remove(row: Row) {
     kind: row.link.kind,
   });
   announce(t('links.removed', { title: row.other.title }));
-  // Focus the next link's Remove button, or the item field when none is left.
+  // Focus the next link's Remove button, or the open form's item field or Add link when none is left.
   await nextTick();
   const buttons = section.value?.querySelectorAll<HTMLElement>('[data-link-remove]');
   (
     buttons?.[Math.min(index, buttons.length - 1)] ??
-    section.value?.querySelector<HTMLElement>('form input')
+    section.value?.querySelector<HTMLElement>('form input, [data-link-start]')
   )?.focus();
 }
 </script>
 
 <template>
   <section ref="section" class="links" :aria-labelledby="headingId">
-    <h2 :id="headingId">{{ t('links.heading') }}</h2>
+    <div class="head">
+      <h2 :id="headingId">{{ t('links.heading') }}</h2>
+      <MbButton v-if="!readOnly && !adding" variant="quiet" data-link-start @click="startAdding">
+        <MbIcon name="plus" />
+        {{ t('links.add') }}
+      </MbButton>
+    </div>
     <p v-if="groups.length === 0" class="empty">{{ t('links.empty') }}</p>
     <template v-for="group in groups" :key="group.relation">
       <h3>{{ t(`links.relation.${group.relation}`) }}</h3>
@@ -185,7 +206,7 @@ async function remove(row: Row) {
         </li>
       </ul>
     </template>
-    <form v-if="!readOnly" class="add" novalidate @submit.prevent="add">
+    <form v-if="!readOnly && adding" class="add" novalidate @submit.prevent="add">
       <div class="field">
         <label :for="relationId">{{ t('links.field.relation') }}</label>
         <select :id="relationId" v-model="relation">
@@ -207,6 +228,9 @@ async function remove(row: Row) {
       <div>
         <MbButton type="submit" variant="secondary">{{ t('links.add') }}</MbButton>
       </div>
+      <div>
+        <MbButton variant="quiet" @click="stopAdding">{{ t('links.cancel') }}</MbButton>
+      </div>
     </form>
   </section>
 </template>
@@ -216,6 +240,14 @@ async function remove(row: Row) {
   display: flex;
   flex-direction: column;
   gap: var(--mb-space-3);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2) var(--mb-space-3);
 }
 
 .links h2 {

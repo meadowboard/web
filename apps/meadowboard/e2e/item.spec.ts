@@ -339,9 +339,13 @@ test('keyboard only: link items, follow the link, and remove it', async ({ page 
   await openItem(page);
   const links = page.getByRole('region', { name: 'Links' });
   await expect(links.getByText('No linked items.')).toBeVisible();
+  await expect(links.getByRole('combobox', { name: 'Relation' })).toHaveCount(0);
 
+  // The form is folded behind Add link, which opens it and moves focus into it.
+  await links.getByRole('button', { name: 'Add link' }).focus();
+  await page.keyboard.press('Enter');
   const relation = links.getByRole('combobox', { name: 'Relation' });
-  await relation.focus();
+  await expect(relation).toBeFocused();
   await relation.selectOption('blocked_by');
   await page.keyboard.press('Tab');
   await expect(links.getByRole('combobox', { name: 'Item' })).toBeFocused();
@@ -368,6 +372,8 @@ test('keyboard only: link items, follow the link, and remove it', async ({ page 
 test('keyboard only: find the item to link by its title', async ({ page }) => {
   await openItem(page);
   const links = page.getByRole('region', { name: 'Links' });
+  await links.getByRole('button', { name: 'Add link' }).focus();
+  await page.keyboard.press('Enter');
   const field = links.getByRole('combobox', { name: 'Item' });
   await field.focus();
   await page.keyboard.type('domain');
@@ -659,13 +665,11 @@ test('on a phone the properties follow the description and the pager fits', asyn
   ]);
   expect(propertiesBox!.y).toBeGreaterThan(saveBox!.y);
   expect(linksBox!.y).toBeGreaterThan(propertiesBox!.y + propertiesBox!.height);
-  // Keyboard order matches: Status comes before the link form.
+  // Keyboard order matches: Status comes before Add link, which opens the link form.
   const order = await page.evaluate(() => {
     const status = document.querySelector('select[id$="-status"]')!;
-    const relation = [...document.querySelectorAll('label')].find(
-      (label) => label.textContent?.trim() === 'Relation',
-    )!;
-    return status.compareDocumentPosition(relation) & Node.DOCUMENT_POSITION_FOLLOWING;
+    const addLink = document.querySelector('[data-link-start]')!;
+    return status.compareDocumentPosition(addLink) & Node.DOCUMENT_POSITION_FOLLOWING;
   });
   expect(order).toBeTruthy();
 

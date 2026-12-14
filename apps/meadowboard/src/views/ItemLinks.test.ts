@@ -37,6 +37,11 @@ const groups = (wrapper: Wrapper) =>
     }));
 
 async function addLink(wrapper: Wrapper, relation: string, reference: string) {
+  const start = section(wrapper).find('[data-link-start]');
+  if (start.exists()) {
+    await start.trigger('click');
+    await flush();
+  }
   const form = section(wrapper).get('form');
   await form.get('select').setValue(relation);
   await form.get('input').setValue(reference);
@@ -45,6 +50,24 @@ async function addLink(wrapper: Wrapper, relation: string, reference: string) {
 }
 
 describe('Item links', () => {
+  it('keeps the add form folded behind Add link, and Cancel folds it again', async () => {
+    const { wrapper } = await open();
+    expect(section(wrapper).find('form').exists()).toBe(false);
+    const start = section(wrapper).get('[data-link-start]');
+    expect(start.text()).toBe('Add link');
+    await start.trigger('click');
+    await flush();
+    expect(document.activeElement).toBe(section(wrapper).get('form select').element);
+    const cancel = section(wrapper)
+      .findAll('form button')
+      .find((b) => b.text() === 'Cancel')!;
+    await cancel.trigger('click');
+    await flush();
+    expect(section(wrapper).find('form').exists()).toBe(false);
+    expect(document.activeElement).toBe(section(wrapper).get('[data-link-start]').element);
+    wrapper.unmount();
+  });
+
   it('groups links by how they read from this item, across projects, skipping unknown items', async () => {
     const { wrapper } = await open();
     expect(groups(wrapper)).toEqual([
@@ -115,6 +138,17 @@ describe('Item links', () => {
     expect(document.activeElement?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Remove link Contact endpoint',
     );
+    wrapper.unmount();
+  });
+
+  it('moves focus to Add link when the last link is removed', async () => {
+    const { wrapper } = await open();
+    while (section(wrapper).find('[data-link-remove]').exists()) {
+      await section(wrapper).get('[data-link-remove]').trigger('click');
+      await flush();
+    }
+    expect(section(wrapper).text()).toContain('No linked items.');
+    expect(document.activeElement).toBe(section(wrapper).get('[data-link-start]').element);
     wrapper.unmount();
   });
 
