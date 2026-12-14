@@ -6,6 +6,7 @@ import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
 import ItemAccess from './ItemAccess.vue';
 import ItemActivity from './ItemActivity.vue';
@@ -88,6 +89,23 @@ function fitTitle() {
 watch(title, () => nextTick(fitTitle), { flush: 'post' });
 onMounted(() => window.addEventListener('resize', fitTitle));
 onBeforeUnmount(() => window.removeEventListener('resize', fitTitle));
+
+/** E puts the cursor at the end of the title, from anywhere on the page but a field or a dialog. */
+function onKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.repeat || event.key !== 'e' || !singleKeyShortcuts.value || archived.value) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
+    return;
+  if (document.querySelector('dialog[open], [role="menu"], [popover]:popover-open')) return;
+  const field = titleInput.value;
+  if (!field) return;
+  event.preventDefault();
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+}
+onMounted(() => document.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 const form = ref<HTMLFormElement>();
 const descriptionTab = ref('write');
 const descriptionTabs = computed(() => [

@@ -133,6 +133,19 @@ describe('ItemView', () => {
     expect(wrapper.get('.title-input').attributes('aria-invalid')).toBe('true');
   });
 
+  it('puts the cursor at the end of the title on E', async () => {
+    const { wrapper } = await open();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }));
+    await flush();
+    const field = wrapper.get('.title-input').element as HTMLTextAreaElement;
+    expect(document.activeElement).toBe(field);
+    expect(field.selectionStart).toBe(field.value.length);
+    // In the field, E is just a letter.
+    const typed = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true });
+    field.dispatchEvent(typed);
+    expect(typed.defaultPrevented).toBe(false);
+  });
+
   it('changes status and priority', async () => {
     const { wrapper, engine } = await open();
     const [status, priority] = wrapper.get('.properties').findAll('select');
