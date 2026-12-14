@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  pickBulk,
   chooseMenuItem,
   expectNoAxeViolations,
   itemList,
@@ -196,22 +197,30 @@ test('keyboard only: move several items to another status at once', async ({ pag
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
   const bulk = page.getByRole('group', { name: 'Change several items' });
-  await expect(bulk).toContainText('No items selected');
+  await expect(bulk).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).focus();
   await page.keyboard.press('Space');
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText(
+    '1 item selected. Press F6 for bulk actions.',
+  );
   await page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }).focus();
   await page.keyboard.press('Space');
   await expect(bulk).toContainText('2 selected');
-  await expect(bulk.getByRole('checkbox', { name: 'Select all shown' })).toHaveJSProperty(
-    'indeterminate',
-    true,
-  );
+  const all = bulk.getByRole('checkbox', { name: 'Select all shown' });
+  await expect(all).toHaveJSProperty('indeterminate', true);
   await expectNoAxeViolations(page);
-  await bulk.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Done' });
-  await bulk.getByRole('button', { name: 'Set status' }).focus();
-  await page.keyboard.press('Enter');
+  // F6 goes to the bar and Shift+F6 back to the row.
+  await page.keyboard.press('F6');
+  await expect(all).toBeFocused();
+  await page.keyboard.press('Shift+F6');
+  await expect(
+    page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }),
+  ).toBeFocused();
+  await pickBulk(page, 'Status', 'Done');
   await expect(page.getByRole('status')).toHaveText('Moved 2 items to Done.');
-  await expect(bulk.getByRole('checkbox', { name: 'Select all shown' })).toBeFocused();
+  await expect(bulk).toHaveCount(0);
+  // The moved rows went into the folded Done group, so focus goes to the first row shown.
+  await expect(page.locator('.item-list input.select:focus')).toHaveCount(1);
   await openAllGroups(page);
   for (const title of ['Pick the hero illustration', 'Set up the contact form']) {
     await expect(itemRow(page, title)).toContainText('Done');
@@ -225,22 +234,19 @@ test('keyboard only: assign and prioritise several items at once', async ({ page
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  const bulk = page.getByRole('group', { name: 'Change several items' });
-  await bulk.getByRole('checkbox', { name: 'Select all shown' }).focus();
-  await page.keyboard.press('Space');
-  await bulk.getByRole('combobox', { name: 'Priority' }).selectOption({ label: 'Low' });
-  await bulk.getByRole('button', { name: 'Set priority' }).focus();
-  await page.keyboard.press('Enter');
+  await page
+    .getByRole('checkbox', { name: /^Select WEB-/ })
+    .first()
+    .focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await pickBulk(page, 'Priority', 'Low');
   await expect(page.getByRole('status')).toHaveText(/^Set \d+ items to priority Low\.$/);
   await openAllGroups(page);
   await expect(itemRow(page, 'Register the domain')).toContainText('Low');
 
   await page.getByRole('checkbox', { name: /^Select WEB-4 / }).focus();
   await page.keyboard.press('Space');
-  await bulk.getByRole('combobox', { name: 'Assignee' }).selectOption({ label: 'Triage bot' });
-  await expectNoAxeViolations(page);
-  await bulk.getByRole('button', { name: 'Assign' }).focus();
-  await page.keyboard.press('Enter');
+  await pickBulk(page, 'Assignee', 'Triage bot');
   await expect(page.getByRole('status')).toHaveText('Assigned 1 item to Triage bot.');
   await expect(itemRow(page, 'Register the domain')).toContainText('Triage bot');
 });
@@ -252,9 +258,9 @@ test('keyboard only: undo a bulk change from its toast or with Ctrl+Z', async ({
   const bulk = page.getByRole('group', { name: 'Change several items' });
   const toasts = page.getByRole('region', { name: 'Notifications' });
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
-  await bulk.getByRole('combobox', { name: 'Priority' }).selectOption({ label: 'Low' });
-  await bulk.getByRole('button', { name: 'Set priority' }).focus();
-  await page.keyboard.press('Enter');
+  await expect(bulk).toBeVisible();
+  await expectNoAxeViolations(page);
+  await pickBulk(page, 'Priority', 'Low');
   await expect(toasts).toContainText('Set 1 item to priority Low.');
   await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Low');
   await expectNoAxeViolations(page);
@@ -266,8 +272,7 @@ test('keyboard only: undo a bulk change from its toast or with Ctrl+Z', async ({
   await expect(undo).toHaveCount(0);
 
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
-  await bulk.getByRole('combobox', { name: 'Priority' }).selectOption({ label: 'Urgent' });
-  await bulk.getByRole('button', { name: 'Set priority' }).click();
+  await pickBulk(page, 'Priority', 'Urgent');
   await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Urgent');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Medium');
@@ -571,8 +576,11 @@ test('on a phone a toast sits above the bottom bar, not over it', async ({ page 
   await page.goto('/projects/WEB');
   const bulk = page.getByRole('group', { name: 'Change several items' });
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
-  await bulk.getByRole('combobox', { name: 'Priority' }).selectOption({ label: 'Low' });
-  await bulk.getByRole('button', { name: 'Set priority' }).click();
+  // The bulk bar floats above the bottom bar.
+  const nav = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+  const floating = (await bulk.boundingBox())!;
+  expect(floating.y + floating.height).toBeLessThanOrEqual(nav.y);
+  await pickBulk(page, 'Priority', 'Low');
   const toast = page.getByRole('region', { name: 'Notifications' }).getByText(/^Set 1 item/);
   await expect(toast).toBeVisible();
   const box = (await toast.boundingBox())!;

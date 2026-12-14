@@ -1,8 +1,15 @@
 <script setup lang="ts">
-import { announce, MbButton, type MenuItem } from '@meadowboard/ui';
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import {
+  announce,
+  MbIconButton,
+  MbPicker,
+  type MenuItem,
+  type PickerOption,
+} from '@meadowboard/ui';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
+import { useDockedEnd } from '../docked-end.ts';
 import { offerUndo } from '../undo.ts';
 import {
   compareRank,
@@ -469,6 +476,7 @@ const allSelected = computed(
   () => filtered.value.length > 0 && selectedItems.value.length === filtered.value.length,
 );
 const someSelected = computed(() => selectedItems.value.length > 0 && !allSelected.value);
+const showBulk = computed(() => !archived.value && selectedItems.value.length > 0);
 
 function toggleAll(event: Event) {
   selected.value = (event.target as HTMLInputElement).checked
@@ -476,21 +484,159 @@ function toggleAll(event: Event) {
     : new Set();
 }
 
+// The bulk bar floats at the end of the viewport while something is selected. It comes after
+// the list, so it is announced when it appears, and F6 moves focus to it (Shift+F6 back).
 const bulkBar = ref<HTMLElement>();
-const bulkStatus = ref('');
+useDockedEnd(bulkBar);
 watch(
-  projectStatuses,
-  (list) => {
-    if (!list.some((s) => s.id === bulkStatus.value)) bulkStatus.value = list[0]?.id ?? '';
+  () => showBulk.value,
+  (shown) => {
+    if (shown) announce(t('items.bulk.shown', { count: selectedItems.value.length }));
   },
-  { immediate: true },
 );
 
+/** A row's checkbox, while it is shown (a folded group keeps its rows hidden). */
+const shown = (el: HTMLElement | null | undefined) =>
+  el && el.getClientRects().length > 0 ? el : undefined;
+const rowBox = (id: string | undefined) =>
+  id === undefined
+    ? undefined
+    : shown(
+        document.querySelector<HTMLInputElement>(
+          `.item-list [data-item-id="${CSS.escape(id)}"] input.select`,
+        ),
+      );
+const firstRowBox = () =>
+  [...document.querySelectorAll<HTMLElement>('.item-list input.select')].find((el) => shown(el));
+/** The row to come back to from the bar: the focused row, else the first selected one. */
+let lastRowId: string | undefined;
+
 async function clearSelection() {
+  const back = lastRowId ?? selectedItems.value[0]?.id;
   selected.value = new Set();
   await nextTick();
-  bulkBar.value?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
+  // Back to the row the person came from; when a change moved it into a folded group, to the
+  // first row instead.
+  (rowBox(back) ?? firstRowBox())?.focus();
 }
+
+function focusBar() {
+  bulkBar.value?.querySelector<HTMLElement>('input, button')?.focus();
+}
+
+const TEXT_ENTRY =
+  'input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable]';
+
+/** The row checkbox under the event's target, and whether the target is in the bulk bar. */
+function placeOf(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null;
+  const row = target?.closest<HTMLElement>('.item-list [data-item-id]') ?? undefined;
+  if (row) lastRowId = row.dataset.itemId;
+  return {
+    target,
+    row,
+    inBar: Boolean(bulkBar.value && target && bulkBar.value.contains(target)),
+  };
+}
+
+/** Ctrl/⌘+A in the list selects every item shown; Escape in the list or the bar clears it. */
+function onKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || archived.value || filtered.value.length === 0) return;
+  const { target, row, inBar } = placeOf(event);
+  if (target?.closest(`${TEXT_ENTRY}, dialog, [role="dialog"], [role="menu"]`)) return;
+  if (
+    event.key.toLowerCase() === 'a' &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    (row || target === document.body || target?.closest('.item-list'))
+  ) {
+    event.preventDefault();
+    selected.value = new Set(filtered.value.map((item) => item.id));
+  } else if (
+    event.key === 'Escape' &&
+    showBulk.value &&
+    (inBar || row) &&
+    !document.querySelector('[popover]:popover-open')
+  ) {
+    event.preventDefault();
+    void clearSelection();
+  }
+}
+
+/**
+ * While the bar shows, F6 from a row goes to the bar and Shift+F6 from the bar back to the row.
+ * Every other F6 moves between the page's regions as usual. Runs before that handler, so it
+ * listens in the capture phase.
+ */
+function onRegionKey(event: KeyboardEvent) {
+  if (event.key !== 'F6' || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!showBulk.value || document.querySelector('dialog[open]')) return;
+  const { row, inBar } = placeOf(event);
+  if (row && !event.shiftKey) {
+    event.preventDefault();
+    focusBar();
+  } else if (inBar && event.shiftKey) {
+    event.preventDefault();
+    (rowBox(lastRowId ?? selectedItems.value[0]?.id) ?? firstRowBox())?.focus();
+  }
+}
+onMounted(() => {
+  document.addEventListener('keydown', onKeydown);
+  document.addEventListener('keydown', onRegionKey, true);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown);
+  document.removeEventListener('keydown', onRegionKey, true);
+});
+
+const NONE = '__none__';
+const statusOptions = computed<PickerOption[]>(() =>
+  projectStatuses.value.map((s) => ({ id: s.id, label: statusName(i18n, s) })),
+);
+const priorityOptions = computed<PickerOption[]>(() =>
+  PRIORITY_OPTIONS.map((value) => ({ id: value, label: t('items.priority', { priority: value }) })),
+);
+const assigneeOptions = computed<PickerOption[]>(() => [
+  { id: NONE, label: t('item.unassigned') },
+  ...assigneeGroups.value.flatMap((group) =>
+    group.actors.map((actor) => ({
+      id: actor.id,
+      label: actor.display_name,
+      group: t(`item.assigneeGroup.${group.kind}`),
+    })),
+  ),
+]);
+const cycleOptions = computed<PickerOption[]>(() => [
+  { id: NONE, label: t('item.noCycle') },
+  ...projectCycles.value.map((c) => ({
+    id: c.id,
+    label: c.name,
+    description: cycleDates(i18n, c),
+  })),
+]);
+const hasReleases = computed(
+  () => projectReleases.value.unreleased.length + projectReleases.value.released.length > 0,
+);
+const releaseOptions = computed<PickerOption[]>(() => [
+  { id: NONE, label: t('item.noRelease') },
+  ...projectReleases.value.unreleased.map((r) => ({
+    id: r.id,
+    label: r.name,
+    group: t('releases.unreleased'),
+  })),
+  ...projectReleases.value.released.map((r) => ({
+    id: r.id,
+    label: r.name,
+    group: t('releases.released'),
+  })),
+]);
+const pickerCommon = computed(() => ({
+  variant: 'quiet' as const,
+  modelValue: null,
+  filterPlaceholder: t('item.picker.find'),
+  emptyText: t('items.filter.noMatches'),
+}));
 
 /**
  * Sends one mutation per selected item that `needsChange`, then confirms with an Undo that puts
@@ -521,8 +667,8 @@ async function applyToSelected(
   await clearSelection();
 }
 
-async function applyStatus() {
-  const status = statusById.value.get(bulkStatus.value);
+async function applyStatus(value: unknown) {
+  const status = statusById.value.get(String(value));
   if (!status) return;
   await applyToSelected(
     (item) => item.status_id !== status.id,
@@ -534,10 +680,10 @@ async function applyStatus() {
   );
 }
 
-const bulkPriority = ref('0');
-async function applyPriority() {
-  const priority = Number(bulkPriority.value);
-  const label = t('items.priority', { priority: bulkPriority.value });
+async function applyPriority(value: unknown) {
+  if (!PRIORITY_OPTIONS.some((option) => option === value)) return;
+  const priority = Number(value);
+  const label = t('items.priority', { priority: String(value) });
   await applyToSelected(
     (item) => (item.priority ?? 0) !== priority,
     (item, base) =>
@@ -549,10 +695,9 @@ async function applyPriority() {
   );
 }
 
-const bulkAssignee = ref('');
-async function applyAssignee() {
-  const actor = bulkAssignee.value ? actorById.value.get(bulkAssignee.value) : undefined;
-  if (bulkAssignee.value && !actor) return;
+async function applyAssignee(value: unknown) {
+  const actor = value === NONE ? undefined : actorById.value.get(String(value));
+  if (value !== NONE && !actor) return;
   const id = actor?.id ?? null;
   await applyToSelected(
     (item) => (item.assignee_actor_id ?? null) !== id,
@@ -567,12 +712,9 @@ async function applyAssignee() {
   );
 }
 
-const bulkCycle = ref('');
-async function applyCycle() {
-  const cycle = bulkCycle.value
-    ? projectCycles.value.find((c) => c.id === bulkCycle.value)
-    : undefined;
-  if (bulkCycle.value && !cycle) return;
+async function applyCycle(value: unknown) {
+  const cycle = value === NONE ? undefined : projectCycles.value.find((c) => c.id === value);
+  if (value !== NONE && !cycle) return;
   const id = cycle?.id ?? null;
   await applyToSelected(
     (item) => (item.cycle_id ?? null) !== id,
@@ -591,14 +733,10 @@ async function applyCycle() {
   );
 }
 
-const hasReleases = computed(
-  () => projectReleases.value.unreleased.length + projectReleases.value.released.length > 0,
-);
-const bulkRelease = ref('');
-async function applyRelease() {
+async function applyRelease(value: unknown) {
   const all = [...projectReleases.value.unreleased, ...projectReleases.value.released];
-  const release = bulkRelease.value ? all.find((r) => r.id === bulkRelease.value) : undefined;
-  if (bulkRelease.value && !release) return;
+  const release = value === NONE ? undefined : all.find((r) => r.id === value);
+  if (value !== NONE && !release) return;
   const id = release?.id ?? null;
   await applyToSelected(
     (item) => (item.release_id ?? null) !== id,
@@ -631,115 +769,6 @@ async function applyRelease() {
       @cleared="onCleared"
       @display="onDisplay"
     />
-    <div
-      v-if="!archived && filtered.length > 0"
-      ref="bulkBar"
-      class="bulk"
-      role="group"
-      :aria-label="t('items.bulk.label')"
-    >
-      <div class="select-all">
-        <input
-          :id="`${bulkId}-all`"
-          type="checkbox"
-          :checked="allSelected"
-          :indeterminate="someSelected"
-          @change="toggleAll"
-        />
-        <label :for="`${bulkId}-all`">{{ t('items.bulk.selectAll') }}</label>
-      </div>
-      <p class="count">
-        {{
-          selectedItems.length > 0
-            ? t('items.bulk.selected', { count: selectedItems.length })
-            : t('items.bulk.none')
-        }}
-      </p>
-      <template v-if="selectedItems.length > 0">
-        <div class="bulk-action">
-          <label :for="`${bulkId}-status`">{{ t('items.bulk.status') }}</label>
-          <select :id="`${bulkId}-status`" v-model="bulkStatus">
-            <option v-for="status in projectStatuses" :key="status.id" :value="status.id">
-              {{ statusName(i18n, status) }}
-            </option>
-          </select>
-          <MbButton variant="secondary" @click="applyStatus">{{ t('items.bulk.apply') }}</MbButton>
-        </div>
-        <div class="bulk-action">
-          <label :for="`${bulkId}-priority`">{{ t('items.bulk.priority') }}</label>
-          <select :id="`${bulkId}-priority`" v-model="bulkPriority">
-            <option v-for="value in PRIORITY_OPTIONS" :key="value" :value="value">
-              {{ t('items.priority', { priority: value }) }}
-            </option>
-          </select>
-          <MbButton variant="secondary" @click="applyPriority">{{
-            t('items.bulk.applyPriority')
-          }}</MbButton>
-        </div>
-        <div class="bulk-action">
-          <label :for="`${bulkId}-assignee`">{{ t('items.bulk.assignee') }}</label>
-          <select :id="`${bulkId}-assignee`" v-model="bulkAssignee">
-            <option value="">{{ t('item.unassigned') }}</option>
-            <template v-for="group in assigneeGroups" :key="group.kind">
-              <optgroup
-                v-if="group.actors.length > 0"
-                :label="t(`item.assigneeGroup.${group.kind}`)"
-              >
-                <option v-for="actor in group.actors" :key="actor.id" :value="actor.id">
-                  {{ actor.display_name }}
-                </option>
-              </optgroup>
-            </template>
-          </select>
-          <MbButton variant="secondary" @click="applyAssignee">{{
-            t('items.bulk.assign')
-          }}</MbButton>
-        </div>
-        <div v-if="projectCycles.length > 0" class="bulk-action">
-          <label :for="`${bulkId}-cycle`">{{ t('items.bulk.cycle') }}</label>
-          <select :id="`${bulkId}-cycle`" v-model="bulkCycle">
-            <option value="">{{ t('item.noCycle') }}</option>
-            <option v-for="cycle in projectCycles" :key="cycle.id" :value="cycle.id">
-              {{ t('item.cycleOption', { name: cycle.name, dates: cycleDates(i18n, cycle) }) }}
-            </option>
-          </select>
-          <MbButton variant="secondary" @click="applyCycle">{{
-            t('items.bulk.applyCycle')
-          }}</MbButton>
-        </div>
-        <div v-if="hasReleases" class="bulk-action">
-          <label :for="`${bulkId}-release`">{{ t('items.bulk.release') }}</label>
-          <select :id="`${bulkId}-release`" v-model="bulkRelease">
-            <option value="">{{ t('item.noRelease') }}</option>
-            <optgroup
-              v-if="projectReleases.unreleased.length > 0"
-              :label="t('releases.unreleased')"
-            >
-              <option
-                v-for="release in projectReleases.unreleased"
-                :key="release.id"
-                :value="release.id"
-              >
-                {{ release.name }}
-              </option>
-            </optgroup>
-            <optgroup v-if="projectReleases.released.length > 0" :label="t('releases.released')">
-              <option
-                v-for="release in projectReleases.released"
-                :key="release.id"
-                :value="release.id"
-              >
-                {{ release.name }}
-              </option>
-            </optgroup>
-          </select>
-          <MbButton variant="secondary" @click="applyRelease">{{
-            t('items.bulk.applyRelease')
-          }}</MbButton>
-        </div>
-        <MbButton variant="secondary" @click="clearSelection">{{ t('items.bulk.clear') }}</MbButton>
-      </template>
-    </div>
     <p v-if="items.length > 0 && filtered.length === 0 && !openCycles" class="empty">
       {{ t('items.filter.none') }}
     </p>
@@ -770,25 +799,125 @@ async function applyRelease() {
       :properties="listProperties"
       @toggle="toggle"
     />
+    <div
+      v-if="showBulk"
+      ref="bulkBar"
+      class="bulk"
+      role="group"
+      :aria-label="t('items.bulk.label')"
+    >
+      <div class="select-all">
+        <input
+          :id="`${bulkId}-all`"
+          type="checkbox"
+          :checked="allSelected"
+          :indeterminate="someSelected"
+          @change="toggleAll"
+        />
+        <label :for="`${bulkId}-all`">{{ t('items.bulk.selectAll') }}</label>
+      </div>
+      <p class="count">{{ t('items.bulk.selected', { count: selectedItems.length }) }}</p>
+      <MbPicker
+        v-bind="pickerCommon"
+        :label="t('items.bulk.status')"
+        :options="statusOptions"
+        data-bulk="status"
+        @update:model-value="applyStatus"
+      >
+        <span aria-hidden="true">{{ t('items.bulk.status') }}</span>
+      </MbPicker>
+      <MbPicker
+        v-bind="pickerCommon"
+        :label="t('items.bulk.priority')"
+        :options="priorityOptions"
+        data-bulk="priority"
+        @update:model-value="applyPriority"
+      >
+        <span aria-hidden="true">{{ t('items.bulk.priority') }}</span>
+      </MbPicker>
+      <MbPicker
+        v-bind="pickerCommon"
+        :label="t('items.bulk.assignee')"
+        :options="assigneeOptions"
+        data-bulk="assignee"
+        @update:model-value="applyAssignee"
+      >
+        <span aria-hidden="true">{{ t('items.bulk.assignee') }}</span>
+      </MbPicker>
+      <MbPicker
+        v-if="projectCycles.length > 0"
+        v-bind="pickerCommon"
+        :label="t('items.bulk.cycle')"
+        :options="cycleOptions"
+        data-bulk="cycle"
+        @update:model-value="applyCycle"
+      >
+        <span aria-hidden="true">{{ t('items.bulk.cycle') }}</span>
+      </MbPicker>
+      <MbPicker
+        v-if="hasReleases"
+        v-bind="pickerCommon"
+        :label="t('items.bulk.release')"
+        :options="releaseOptions"
+        data-bulk="release"
+        @update:model-value="applyRelease"
+      >
+        <span aria-hidden="true">{{ t('items.bulk.release') }}</span>
+      </MbPicker>
+      <MbIconButton
+        icon="close"
+        size="sm"
+        :label="t('items.bulk.clear')"
+        :keys="[['Esc']]"
+        aria-keyshortcuts="Escape"
+        data-bulk="clear"
+        @click="clearSelection"
+      />
+    </div>
   </template>
   <NotFoundView v-else />
 </template>
 
 <style scoped>
+/* Floats at the end of the viewport while something is selected, above the phone's bottom bar. */
 .bulk {
+  position: sticky;
+  inset-block-end: calc(var(--mb-space-4) + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mb-space-2) var(--mb-space-4);
-  margin-block-end: var(--mb-space-3);
+  justify-content: center;
+  gap: var(--mb-space-1) var(--mb-space-2);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  margin-block-start: var(--mb-space-4);
+  margin-inline: auto;
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-4) var(--mb-space-1);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-pill);
+  background: var(--mb-color-overlay);
+  box-shadow: var(--mb-shadow-2);
 }
 
-.select-all,
-.bulk-action {
+@media (width < 40rem) {
+  .bulk {
+    /* Clear of the bottom bar's raised New item button, which stands 0.875rem above it. */
+    inset-block-end: calc(
+      var(--mb-bottom-bar-height, 0px) + var(--mb-space-6) + env(safe-area-inset-bottom, 0px)
+    );
+    border-radius: var(--mb-radius-lg);
+  }
+}
+
+.select-all {
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
   min-block-size: var(--mb-control-md);
+  font-size: var(--mb-font-size-sm);
 }
 
 .bulk input[type='checkbox'] {
@@ -800,32 +929,13 @@ async function applyRelease() {
 
 .bulk .count {
   margin: 0;
+  padding-inline-end: var(--mb-space-2);
+  border-inline-end: 1px solid var(--mb-color-hairline);
   color: var(--mb-color-text-muted);
-}
-
-.bulk-action label {
   font-size: var(--mb-font-size-sm);
-  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Long options, such as a cycle with its dates, shrink the select rather than its button. */
-.bulk-action {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-.bulk-action select {
-  min-inline-size: 0;
-  max-inline-size: 16rem;
-  flex: 0 1 auto;
-}
-
-.bulk-action :deep(button) {
-  flex: none;
-  white-space: nowrap;
-}
-
-.bulk-action select:focus-visible,
 .bulk input[type='checkbox']:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
