@@ -25,7 +25,7 @@ async function onCreated(key: string) {
 <template>
   <div class="head">
     <h1 tabindex="-1">{{ t('teams.heading') }}</h1>
-    <MbButton @click="creating = true">
+    <MbButton variant="highlight" @click="creating = true">
       <MbIcon name="plus" />
       {{ t('teams.new') }}
     </MbButton>
