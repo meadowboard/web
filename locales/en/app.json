@@ -312,6 +312,7 @@
   "comments.pending": "Sending…",
   "comments.field": "Add a comment",
   "comments.submit": "Comment",
+  "comments.hint": "{keys} to send",
   "comments.added": "Comment added.",
   "comments.error.required": "Write a comment first.",
   "comments.edited.badge": "Edited",

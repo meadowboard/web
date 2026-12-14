@@ -165,7 +165,7 @@ test('keyboard only: read and add comments', async ({ page }) => {
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(field).toBeFocused();
-  await expect(field).toHaveAccessibleDescription('Write a comment first.');
+  await expect(field).toHaveAccessibleDescription('Write a comment first. Ctrl+Enter to send');
 
   await field.fill('Going with the second one.');
   await comments.getByRole('button', { name: 'Comment' }).focus();
@@ -626,6 +626,25 @@ test('keyboard only: M moves to the new comment field', async ({ page }) => {
   await openItem(page);
   await page.keyboard.press('m');
   await expect(page.getByRole('textbox', { name: 'Add a comment' })).toBeFocused();
+});
+
+test('keyboard only: Ctrl+Enter sends a comment from a field that grows', async ({ page }) => {
+  await openItem(page);
+  const field = page.getByRole('textbox', { name: 'Add a comment' });
+  await expect(field).toHaveAccessibleDescription(/\+Enter to send/);
+  const oneLine = (await field.boundingBox())!.height;
+  await field.focus();
+  await page.keyboard.type('First line');
+  for (const line of ['Second line', 'Third line', 'Fourth line']) {
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type(line);
+  }
+  await expect.poll(async () => (await field.boundingBox())!.height).toBeGreaterThan(oneLine * 1.5);
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(page.getByRole('status')).toHaveText('Comment added.');
+  await expect(field).toHaveValue('');
+  await expect(page.getByText('Fourth line')).toBeVisible();
+  await expectNoAxeViolations(page);
 });
 
 test('keyboard only: J and K step through the items', async ({ page }) => {
