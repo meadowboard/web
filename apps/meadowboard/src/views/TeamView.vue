@@ -98,7 +98,7 @@ h2 {
 
 .actor-work {
   flex-basis: 100%;
-  padding-inline-start: calc(2rem + var(--mb-space-3));
+  padding-inline-start: calc(var(--mb-avatar-md) + var(--mb-space-3));
 }
 
 .actor-link:hover .actor-name {
