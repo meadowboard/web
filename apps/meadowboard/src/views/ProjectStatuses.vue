@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useId } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, useRecords, type Project, type Status } from '../workspace/index.ts';
 import StatusDialog from './StatusDialog.vue';
+import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
 
 const props = defineProps<{ project: Project; readOnly: boolean }>();
@@ -35,6 +36,10 @@ const confirmingDelete = computed({
 /** Every project keeps at least one status in each category. */
 const lastInCategory = (status: Status) =>
   !statuses.value.some((s) => s.id !== status.id && s.category === status.category);
+
+/** A default status is named after its category; writing the category again would repeat it. */
+const showCategory = (status: Status) =>
+  statusName(i18n, status) !== t(`statusCategory.${status.category}`);
 
 const replacements = computed(() => statuses.value.filter((s) => s.id !== deleting.value?.id));
 
@@ -132,8 +137,11 @@ async function deleteStatus() {
     <ol class="list">
       <li v-for="status in statuses" :key="status.id" class="status" :data-status-id="status.id">
         <span class="name">
+          <StatusGlyph :category="status.category" class="glyph" />
           {{ statusName(i18n, status) }}
-          <span class="category">{{ t(`statusCategory.${status.category}`) }}</span>
+          <span v-if="showCategory(status)" class="category">{{
+            t(`statusCategory.${status.category}`)
+          }}</span>
         </span>
         <MbMenuButton v-if="!readOnly" :items="actions(status)" @select="act(status, $event)">
           <span aria-hidden="true">{{ t('settings.statuses.actions') }}</span>
@@ -220,6 +228,10 @@ async function deleteStatus() {
   min-inline-size: 0;
   overflow-wrap: anywhere;
   font-weight: 600;
+}
+
+.glyph {
+  align-self: center;
 }
 
 .category {
