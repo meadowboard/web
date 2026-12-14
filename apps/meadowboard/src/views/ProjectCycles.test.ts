@@ -64,6 +64,15 @@ async function clickButton(wrapper: Wrapper, name: string) {
 
 const dateInputs = (wrapper: Wrapper) => wrapper.findAll('dialog[open] input[type="date"]');
 
+/** Opens the More menu of a cycle and picks an action. */
+async function choose(wrapper: Wrapper, name: string, action: string) {
+  await clickButton(wrapper, `Actions for ${name}`);
+  const item = wrapper.findAll('[role="menuitem"]').find((i) => i.text() === action);
+  if (!item) throw new Error(`No menu item ${action}`);
+  await item.trigger('click');
+  await flush();
+}
+
 describe('ProjectCycles', () => {
   it("lists the project's cycles by start date with their date range", async () => {
     const { wrapper } = await open();
@@ -193,7 +202,7 @@ describe('ProjectCycles', () => {
 
   it('edits only the changed fields', async () => {
     const { wrapper, engine } = await open();
-    await clickButton(wrapper, 'Edit Sprint 1');
+    await choose(wrapper, 'Sprint 1', 'Edit');
     expect(wrapper.get('dialog[open] h2').text()).toBe('Edit cycle “Sprint 1”');
     await dateInputs(wrapper)[1]!.setValue('2026-12-16');
     await wrapper.get('dialog[open] form').trigger('submit');
@@ -207,7 +216,7 @@ describe('ProjectCycles', () => {
 
   it('deletes a cycle after confirming, takes its items out, and moves focus on', async () => {
     const { wrapper, engine } = await open();
-    await clickButton(wrapper, 'Delete Sprint 1');
+    await choose(wrapper, 'Sprint 1', 'Delete');
     expect(wrapper.get('dialog[open] h2').text()).toBe('Delete cycle “Sprint 1”?');
     expect(engine.pendingMutations).toEqual([]);
     await clickButton(wrapper, 'Delete cycle');
@@ -216,7 +225,9 @@ describe('ProjectCycles', () => {
     ]);
     expect(rows(wrapper)).toEqual(['Sprint 2 Dec 15 – 28, 2026']);
     expect(engine.get('item', 'i1')).toMatchObject({ cycle_id: null, version: 4 });
-    expect(document.activeElement?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Edit Sprint 2');
+    expect(document.activeElement?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Actions for Sprint 2',
+    );
     wrapper.unmount();
   });
 

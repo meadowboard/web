@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbIcon, MbMenuButton, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import ProjectAutomations from '../automations/ProjectAutomations.vue';
 import ProjectFields from '../fields/ProjectFields.vue';
@@ -125,9 +125,18 @@ function startCreate() {
   editing.value = true;
 }
 
-function startEdit(label: Label) {
-  editingLabel.value = label;
-  editing.value = true;
+const rowActions = computed(() => [
+  { id: 'edit', label: t('settings.labels.edit') },
+  { id: 'delete', label: t('settings.labels.delete'), icon: 'trash' as const, danger: true },
+]);
+
+function act(label: Label, action: string) {
+  if (action === 'edit') {
+    editingLabel.value = label;
+    editing.value = true;
+  } else if (action === 'delete') {
+    deleting.value = label;
+  }
 }
 
 async function deleteLabel() {
@@ -137,9 +146,11 @@ async function deleteLabel() {
   deleting.value = undefined;
   await engine.mutate('deleteLabel', { label_id: label.id });
   announce(t('settings.labels.deleted', { name: label.name }));
-  // Focus the next label's Edit button, or the New label button when none is left.
+  // Focus the next label's More button, or the New label button when none is left.
   await nextTick();
-  const buttons = section.value?.querySelectorAll<HTMLElement>('[data-label-edit]');
+  const buttons = section.value?.querySelectorAll<HTMLElement>(
+    '[data-label-actions] [aria-haspopup="menu"]',
+  );
   const target = buttons?.[Math.min(index, buttons.length - 1)];
   (target ?? section.value?.querySelector<HTMLElement>('[data-label-new]'))?.focus();
 }
@@ -191,7 +202,7 @@ async function deleteLabel() {
     <section ref="section" class="labels" aria-labelledby="settings-labels">
       <div class="section-head">
         <h2 id="settings-labels">{{ t('settings.labels.heading') }}</h2>
-        <MbButton v-if="!archived" data-label-new @click="startCreate">{{
+        <MbButton v-if="!archived" variant="secondary" data-label-new @click="startCreate">{{
           t('settings.labels.new')
         }}</MbButton>
       </div>
@@ -208,16 +219,19 @@ async function deleteLabel() {
             {{ label.name }}
             <span class="color">{{ t(`labels.color.${label.color}`) }}</span>
           </span>
-          <span v-if="!archived" class="actions">
-            <MbButton variant="secondary" data-label-edit @click="startEdit(label)">
-              {{ t('settings.labels.edit') }}
-              <span class="mb-visually-hidden">{{ label.name }}</span>
-            </MbButton>
-            <MbButton variant="secondary" @click="deleting = label">
-              {{ t('settings.labels.delete') }}
-              <span class="mb-visually-hidden">{{ label.name }}</span>
-            </MbButton>
-          </span>
+          <MbMenuButton
+            v-if="!archived"
+            :items="rowActions"
+            variant="quiet"
+            align="end"
+            data-label-actions
+            @select="(action: string) => act(label, action)"
+          >
+            <MbIcon name="more" />
+            <span class="mb-visually-hidden">{{
+              t('settings.labels.actionsLabel', { name: label.name })
+            }}</span>
+          </MbMenuButton>
         </li>
       </ul>
     </section>
@@ -373,12 +387,6 @@ section + section {
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
   font-weight: normal;
-}
-
-.actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
 }
 
 .swatch {
