@@ -288,12 +288,17 @@ describe('New item', () => {
     wrapper.unmount();
   });
 
-  it('steps down to secondary where the page has its own main action', async () => {
-    const { wrapper } = await mountApp({ path: '/projects', records });
-    const button = wrapper
-      .findAll('button')
-      .find((b) => b.attributes('aria-keyshortcuts') === 'C')!;
-    expect(button.classes()).toContain('mb-button--secondary');
-    wrapper.unmount();
-  });
+  it.each(['/projects', '/teams', '/projects/WEB/releases'])(
+    'steps down to secondary where the page has its own main action (%s)',
+    async (path) => {
+      const { wrapper } = await mountApp({ path, records });
+      const button = wrapper
+        .findAll('button')
+        .find((b) => b.attributes('aria-keyshortcuts') === 'C')!;
+      expect(button.classes()).toContain('mb-button--secondary');
+      // One lime action per screen: the page's own.
+      expect(wrapper.findAll('.mb-button--highlight')).toHaveLength(1);
+      wrapper.unmount();
+    },
+  );
 });
