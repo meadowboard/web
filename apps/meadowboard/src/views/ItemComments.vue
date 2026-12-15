@@ -8,6 +8,7 @@ import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { isApple } from '../undo.ts';
 import { useEngine, useRecords } from '../workspace/index.ts';
 import type { Actor, Comment } from '../workspace/index.ts';
+import { useShortcutScope } from './shortcut-scope.ts';
 
 const props = defineProps<{ itemId: string; readOnly?: boolean }>();
 const i18n = useI18n();
@@ -46,8 +47,11 @@ const body = ref('');
 const error = ref<string>();
 const textarea = ref<HTMLTextAreaElement>();
 
+const inScope = useShortcutScope();
+
 /** M moves focus to the new comment field, from anywhere on the page but a field or a dialog. */
 function onKeydown(event: KeyboardEvent) {
+  if (!inScope(event)) return;
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.repeat || event.key !== 'm' || !singleKeyShortcuts.value || !textarea.value) return;
   const target = event.target as HTMLElement | null;

@@ -80,7 +80,7 @@ describe('item list', () => {
     wrapper.unmount();
   });
 
-  it('offers the same moves in each row menu, with the impossible ones unavailable', async () => {
+  it('offers Peek and the moves in each row menu, with the impossible ones unavailable', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     const row = wrapper.findAll('.item-list li.row').find((r) => r.text().includes('Write copy'))!;
     expect(row.get('.row-menu button').text()).toBe('More for WEB-1');
@@ -89,12 +89,14 @@ describe('item list', () => {
     expect(
       items.map((i) => [i.get('.mb-menu-button__label').text(), i.attributes('aria-disabled')]),
     ).toEqual([
+      // The test window is wide enough for the panel beside the list.
+      ['Peek', undefined],
       ['Move to top', 'true'],
       ['Move up', 'true'],
       ['Move down', undefined],
       ['Move to bottom', undefined],
     ]);
-    await items[2]!.trigger('click');
+    await items[3]!.trigger('click');
     await flush();
     expect(engine.pendingMutations.map((m) => m.args)).toEqual([
       { item_id: 'i1', after_item_id: 'i4' },
@@ -123,7 +125,12 @@ describe('item list', () => {
         : r,
     );
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: archived });
-    expect(wrapper.find('.row-menu').exists()).toBe(false);
+    // The row menu only offers to peek.
+    await wrapper.get('.row-menu button').trigger('click');
+    expect(
+      wrapper.findAll('[role="menuitem"] .mb-menu-button__label').map((l) => l.text()),
+    ).toEqual(['Peek']);
+    await wrapper.get('.row-menu button').trigger('click');
     const link = wrapper.get('.item-list a.title');
     await link.trigger('keydown', { key: 'ArrowDown', altKey: true });
     await flush();

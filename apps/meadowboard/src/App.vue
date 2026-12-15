@@ -964,6 +964,13 @@ router.afterEach(async (to, from, failure) => {
   outline: none;
 }
 
+/* On a wide screen the item panel beside a list takes room at the end instead of covering it. */
+@media (width >= 80rem) {
+  .app-main {
+    padding-inline-end: calc(var(--mb-page-gutter) + var(--mb-peek-inline, 0px));
+  }
+}
+
 .app-main :deep(h1) {
   margin-block: 0 var(--mb-space-4);
   font-size: var(--mb-font-size-display);

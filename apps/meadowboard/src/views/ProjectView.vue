@@ -40,6 +40,8 @@ import { useItemLabels } from './labels.ts';
 import NewItemButton from './NewItemButton.vue';
 import NotFoundView from './NotFoundView.vue';
 import { toolbarEntry, useRovingToolbar } from './roving-toolbar.ts';
+import PeekPanel from './PeekPanel.vue';
+import { PEEK_WIDTH, usePeek } from './peek.ts';
 import ProjectHeader from './ProjectHeader.vue';
 import { useProjectReleases } from './releases.ts';
 import { statusName } from './status-name.ts';
@@ -321,6 +323,31 @@ function onCleared() {
 
 usePageTitle(() => project.value?.name ?? t('notFound.heading'));
 
+// An item can open in the panel beside the list (Space on a row, or Peek in its menu).
+const peek = usePeek(() => filtered.value);
+/** The ids of the shown items in the list's order, for the panel's pager. */
+const listOrder = ref<string[]>([]);
+watch(
+  [filtered, peek.peekId],
+  () => {
+    if (!peek.peekId.value) return;
+    // Only rows that show: a folded group's rows are not part of the order.
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>('.item-list li.row[data-item-id]'),
+    ].filter((row) => !row.closest('[hidden]'));
+    listOrder.value = [...new Set(rows.map((row) => row.dataset.itemId!))];
+  },
+  { flush: 'post', immediate: true },
+);
+function onPeek(item: Item) {
+  peek.show(item.id);
+}
+async function onPeekGo(id: string) {
+  peek.show(id);
+  await nextTick();
+  peek.rowLink(id)?.scrollIntoView({ block: 'nearest' });
+}
+
 // Bulk changes act on the selected items that are shown, so nothing hidden by a filter
 // is changed by accident. The server rejects changes in an archived project, so offer none.
 const archived = computed(() => Boolean(project.value?.archived_at));
@@ -577,6 +604,15 @@ function onKeydown(event: KeyboardEvent) {
   ) {
     event.preventDefault();
     selected.value = new Set(filtered.value.map((item) => item.id));
+  } else if (
+    event.key === 'Escape' &&
+    peek.peekId.value &&
+    (row || target?.closest('.item-list')) &&
+    !document.querySelector('[popover]:popover-open')
+  ) {
+    // The panel closes before the selection clears; focus stays on the row.
+    event.preventDefault();
+    void peek.close();
   } else if (
     event.key === 'Escape' &&
     showBulk.value &&
@@ -911,6 +947,10 @@ async function applyRelease(value: unknown) {
       :lane-field="laneField"
       :fields="projectFields"
       :properties="listProperties"
+      :peekable="peek.room.value"
+      :peek-id="peek.peekId.value"
+      @peek="onPeek"
+      @cursor="(item: Item) => peek.follow(item.id)"
       @toggle="toggle"
       @select-group="selectGroup"
     />
@@ -1019,6 +1059,15 @@ async function applyRelease(value: unknown) {
         @click="clearSelection"
       />
     </div>
+    <PeekPanel
+      v-if="peek.peekId.value"
+      :project="project"
+      :item-id="peek.peekId.value"
+      :order="listOrder"
+      :style="{ '--mb-peek-width': PEEK_WIDTH }"
+      @go="onPeekGo"
+      @close="(refocus: boolean) => peek.close(refocus)"
+    />
   </template>
   <NotFoundView v-else />
 </template>

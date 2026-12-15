@@ -78,8 +78,18 @@ const props = defineProps<{
   properties?: readonly RowProperty[];
   /** The custom fields that apply to the project, for the `field:<key>` properties. */
   fields?: ReadonlyMap<FieldProperty, Field>;
+  /**
+   * Items can open in the panel beside the list: Space on a row, or Peek in its menu, emits
+   * `peek`; the open one (`peekId`) is marked as current.
+   */
+  peekable?: boolean;
+  peekId?: string;
 }>();
 const emit = defineEmits<{
+  /** Opens the item in the panel beside the list. */
+  peek: [item: Item];
+  /** Focus moved to the item's title, so a panel showing another item can follow it. */
+  cursor: [item: Item];
   toggle: [item: Item, checked: boolean];
   /** Selects or clears every item in one group, from the checkbox in its header. */
   selectGroup: [items: Item[], checked: boolean];
@@ -246,6 +256,14 @@ const groupOf = (item: Item, key?: string) =>
 /** The row's menu: moves that can't go further are unavailable, and all are while sorted. */
 function menuItems(item: Item, groupKey?: string) {
   const group = groupOf(item, groupKey);
+  const peek = props.peekable
+    ? [{ id: 'peek', label: t('items.row.peek'), icon: 'peek' as const, keys: [['Space']] }]
+    : [];
+  if (!props.move) return peek;
+  return [...peek, ...moveItems(item, group)];
+}
+
+function moveItems(item: Item, group: Group | undefined) {
   return STEPS.map((step) => ({
     id: step,
     label: t(`items.move.${step}`),
@@ -311,7 +329,8 @@ function titleOf(id: string) {
 }
 
 function onMenu(item: Item, step: string, groupKey: string) {
-  void moveBy(item, step as MoveStep, groupKey);
+  if (step === 'peek') emit('peek', item);
+  else void moveBy(item, step as MoveStep, groupKey);
 }
 
 /** A pointer drop: the item goes before `beforeId` in the group, or to its end. */
@@ -389,6 +408,14 @@ function onKeydown(event: KeyboardEvent) {
   }
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const onTitle = target.matches('a.title');
+  // Space on a title shows the item in the panel beside the list; focus stays on the row.
+  if (onTitle && event.key === ' ' && props.peekable && !event.shiftKey) {
+    const item = props.items.find((i) => i.id === row.dataset.itemId);
+    if (!item) return;
+    event.preventDefault();
+    emit('peek', item);
+    return;
+  }
   const letters = singleKeyShortcuts.value;
   const links = titleLinks();
   const current = links.indexOf(target.closest('li.row')!.querySelector('a.title')!);
@@ -519,6 +546,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           class="row"
           :class="{
             selected: selected.has(item.id),
+            peeked: peekId === item.id,
             closed: closed(item),
             lifted: drag.dragging.value?.id === item.id,
             'drop-before': dropBefore(item),
@@ -561,6 +589,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             class="title"
             draggable="false"
             :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
+            :aria-current="peekId === item.id ? 'true' : undefined"
+            @focus="emit('cursor', item)"
             >{{ item.title }}</RouterLink
           >
           <span class="trailing">
@@ -601,7 +631,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
               labelled
             />
             <MbMenuButton
-              v-if="move"
+              v-if="move || peekable"
               class="row-menu"
               :items="menuItems(item, group.key)"
               variant="quiet"
@@ -897,6 +927,26 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .row.selected {
   background-color: var(--mb-color-selected);
+}
+
+/* The row open in the panel beside the list: the selected fill and an accent bar at its start. */
+.row.peeked {
+  background-color: var(--mb-color-selected);
+  box-shadow: inset 0.125rem 0 0 var(--mb-color-accent);
+}
+
+.row.peeked:dir(rtl) {
+  box-shadow: inset -0.125rem 0 0 var(--mb-color-accent);
+}
+
+@media (forced-colors: active) {
+  .row.peeked {
+    box-shadow: inset 0.25rem 0 0 Highlight;
+  }
+
+  .row.peeked:dir(rtl) {
+    box-shadow: inset -0.25rem 0 0 Highlight;
+  }
 }
 
 /* The whole row shows the focus ring while its title has focus. */

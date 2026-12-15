@@ -18,6 +18,7 @@ import { provenanceLens, toggleProvenanceLens } from './provenance-lens.ts';
 import { useProjectReleases } from './releases.ts';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
+import { useShortcutScope } from './shortcut-scope.ts';
 
 /**
  * The item's everyday properties as rows of the properties rail: a label and a value button
@@ -213,8 +214,10 @@ const pickers = ref<Record<string, Picker | null>>({});
  * Shift+P turns the provenance lens on or off.
  */
 const KEYS: Record<string, string> = { s: 'status', a: 'assignee', p: 'priority', l: 'labels' };
+const inScope = useShortcutScope();
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!inScope(event)) return;
   if (event.repeat || !singleKeyShortcuts.value) return;
   if (event.key === 'P' && event.shiftKey && timeline) {
     const target = event.target as HTMLElement | null;

@@ -35,8 +35,18 @@ import { ago } from '../changes/when.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { provenanceLens, toggleProvenanceLens } from './provenance-lens.ts';
+import { provideShortcutScope } from './shortcut-scope.ts';
 
-const props = defineProps<{ projectKey: string; itemId: string }>();
+const props = defineProps<{
+  projectKey: string;
+  itemId: string;
+  /**
+   * Shown in the panel beside a list: the panel has its own header, so the page drops its top
+   * bar, its title is a level-2 heading, its shortcuts act only while focus is in it, and the
+   * document title stays the list's.
+   */
+  peek?: boolean;
+}>();
 const i18n = useI18n();
 const account = useAccount();
 const { t } = i18n;
@@ -66,7 +76,9 @@ const displayId = computed(() =>
     : t('items.numberPending'),
 );
 
-usePageTitle(() => item.value?.title ?? t('notFound.heading'));
+if (!props.peek) usePageTitle(() => item.value?.title ?? t('notFound.heading'));
+const page = ref<HTMLElement>();
+if (props.peek) provideShortcutScope(page);
 
 const blockersOf = useOpenBlockers();
 
@@ -75,6 +87,7 @@ const titleEditor = ref<InstanceType<typeof ItemTitle>>();
 /** E edits the title, from anywhere on the page but a field or a dialog. */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (props.peek && !(event.target instanceof Node && page.value?.contains(event.target))) return;
   if (event.repeat || event.key !== 'e' || !singleKeyShortcuts.value || archived.value) return;
   const target = event.target as HTMLElement | null;
   if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
@@ -283,8 +296,8 @@ function noteEditing(event: FocusEvent) {
 </script>
 
 <template>
-  <div v-if="project && item" class="item-page">
-    <div class="top-bar">
+  <div v-if="project && item" ref="page" :class="['item-page', { 'in-peek': peek }]">
+    <div v-if="!peek" class="top-bar">
       <PageCrumbs
         class="crumbs"
         :links="[
@@ -304,7 +317,7 @@ function noteEditing(event: FocusEvent) {
     </div>
     <BlockedNote class="blocked-note" :blockers="blockersOf(item)" />
     <div class="heading" @focusin="noteEditing" @focusout="editingField = undefined">
-      <ItemTitle ref="titleEditor" :item="item" :read-only="archived" />
+      <ItemTitle ref="titleEditor" :item="item" :read-only="archived" :level="peek ? 2 : 1" />
       <p v-if="history" class="byline">
         <span>
           <ActorAvatar

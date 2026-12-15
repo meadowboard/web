@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 import { useEngine, type Item } from '../workspace/index.ts';
+import { useShortcutScope } from './shortcut-scope.ts';
 
 /**
  * The item's description, read as rendered Markdown. "Edit description" (or "Add a description"
@@ -82,8 +83,11 @@ function onEscape(event: KeyboardEvent) {
   void close();
 }
 
+const inScope = useShortcutScope();
+
 /** Ctrl/⌘+Shift+E edits the description from anywhere on the page but a field or a dialog. */
 function onKeydown(event: KeyboardEvent) {
+  if (!inScope(event)) return;
   if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey)) return;
   if (!event.shiftKey || event.key.toLowerCase() !== 'e' || props.readOnly) return;
   const target = event.target as HTMLElement | null;
