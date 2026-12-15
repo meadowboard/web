@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton } from '@meadowboard/ui';
+import { announce, MbButton, MbIconButton } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -246,16 +246,24 @@ const hasItems = computed(() =>
     <template v-else>
       <div class="toolbar">
         <h2 :id="`${id}-range`" class="range">{{ rangeLabel }}</h2>
+        <!-- Quiet, like a calendar's: arrows either side of Today. -->
         <div class="moves">
-          <MbButton variant="secondary" size="sm" @click="move(-STEP)">{{
-            t('timeline.earlier')
-          }}</MbButton>
-          <MbButton variant="secondary" size="sm" @click="move('today')">{{
+          <MbIconButton
+            icon="chevron-end"
+            size="sm"
+            class="earlier"
+            :label="t('timeline.earlier')"
+            @click="move(-STEP)"
+          />
+          <MbButton variant="quiet" size="sm" @click="move('today')">{{
             t('timeline.today')
           }}</MbButton>
-          <MbButton variant="secondary" size="sm" @click="move(STEP)">{{
-            t('timeline.later')
-          }}</MbButton>
+          <MbIconButton
+            icon="chevron-end"
+            size="sm"
+            :label="t('timeline.later')"
+            @click="move(STEP)"
+          />
         </div>
       </div>
 
@@ -414,8 +422,13 @@ const hasItems = computed(() =>
 
 .moves {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
+  align-items: center;
+  gap: var(--mb-space-1);
+}
+
+/* One chevron icon for both arrows; `scale` turns it round and still composes with RTL mirroring. */
+.moves :deep(.earlier .mb-icon) {
+  scale: -1 1;
 }
 
 .scroller {

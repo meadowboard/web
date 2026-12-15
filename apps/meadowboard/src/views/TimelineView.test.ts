@@ -77,7 +77,8 @@ describe('TimelineView', () => {
 
   it('moves the window with Later and back with Today, keeping it in the URL', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB/timeline', records });
-    const button = (name: string) => wrapper.findAll('button').find((b) => b.text() === name)!;
+    const button = (name: string) =>
+      wrapper.findAll('button').find((b) => (b.attributes('aria-label') ?? b.text()) === name)!;
     for (let i = 0; i < 6; i++) {
       await button('Later').trigger('click');
       await flush();
