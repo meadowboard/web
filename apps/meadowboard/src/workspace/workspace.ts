@@ -58,6 +58,18 @@ export function useRecords<T extends LocalRecord = LocalRecord>(kind: string): C
   });
 }
 
+/**
+ * True until this device has its first copy of the workspace (no snapshot applied yet), so
+ * pages can show that it is loading instead of an empty workspace.
+ */
+export function useFirstSync(): ComputedRef<boolean> {
+  const { engine, revision } = useState();
+  return computed(() => {
+    dependOn(revision.value);
+    return engine.lastSeq === null;
+  });
+}
+
 /** How many local changes are still waiting to be sent to the server. */
 export function usePendingCount(): ComputedRef<number> {
   const { engine, revision } = useState();

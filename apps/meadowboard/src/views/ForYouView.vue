@@ -8,10 +8,12 @@ import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { routeOfView, useRecent, type RecentTarget } from '../recent.ts';
 import EmptyState from './EmptyState.vue';
+import LoadingRows from './LoadingRows.vue';
 import { useInbox } from './inbox.ts';
 import {
   compareRank,
   useEngine,
+  useFirstSync,
   useRecords,
   type Actor,
   type Item,
@@ -37,6 +39,7 @@ usePageTitle(() => t('home.heading'));
 const me = useEngine().actorId;
 const items = useRecords<Item>('item');
 const projects = useRecords<Project>('project');
+const firstSync = useFirstSync();
 const account = useAccount();
 const statuses = useRecords<Status>('status');
 const actors = useRecords<Actor>('actor');
@@ -149,7 +152,8 @@ function ago(iso: string): string {
       {{ meActor ? t('home.summary', { count: openCount }) : t('home.signedOut') }}
     </p>
 
-    <FirstRun v-if="account && projects.length === 0" />
+    <LoadingRows v-if="account && firstSync" :label="t('workspace.firstSync')" />
+    <FirstRun v-else-if="account && projects.length === 0" />
 
     <section v-if="proposals.length > 0" class="block" aria-labelledby="home-review">
       <h2 id="home-review">{{ t('home.review') }}</h2>

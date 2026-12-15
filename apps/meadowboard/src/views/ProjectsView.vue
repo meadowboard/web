@@ -6,19 +6,21 @@ import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
-import { useRecords, type Project, type Team } from '../workspace/index.ts';
+import { useFirstSync, useRecords, type Project, type Team } from '../workspace/index.ts';
 import { useAccount } from '../connection/account.ts';
 import FirstRun from '../setup/FirstRun.vue';
 import { useFavorites } from './favorites.ts';
 import NewProjectButton from './NewProjectButton.vue';
 import { useProgress } from './progress.ts';
 import EmptyState from './EmptyState.vue';
+import LoadingRows from './LoadingRows.vue';
 
 const { t, n, locale } = useI18n();
 const id = useId();
 usePageTitle(() => t('projects.heading'));
 
 const account = useAccount();
+const firstSync = useFirstSync();
 const all = useRecords<Project>('project');
 const teams = useRecords<Team>('team');
 const collator = computed(() => new Intl.Collator(formattingLocale(locale.value)));
@@ -116,7 +118,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
     <h1 tabindex="-1">{{ t('projects.heading') }}</h1>
     <NewProjectButton />
   </div>
-  <FirstRun v-if="account && sorted.length === 0" />
+  <LoadingRows v-if="account && firstSync" :label="t('workspace.firstSync')" />
+  <FirstRun v-else-if="account && sorted.length === 0" />
   <EmptyState v-else-if="projects.length === 0" :heading="t('projects.emptyHeading')">{{
     t('projects.emptyBody')
   }}</EmptyState>

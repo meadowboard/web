@@ -20,6 +20,7 @@ export {
 export {
   createWorkspace,
   useEngine,
+  useFirstSync,
   usePendingCount,
   useRecords,
   useServerEvents,
