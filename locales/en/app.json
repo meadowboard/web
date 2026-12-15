@@ -2348,5 +2348,7 @@
   "peek.previous": "Previous item",
   "peek.next": "Next item",
   "peek.openFull": "Open full page",
-  "peek.close": "Close"
+  "peek.close": "Close",
+  "peek.resize": "Resize the item panel",
+  "peek.width": "{width, number} rem wide"
 }

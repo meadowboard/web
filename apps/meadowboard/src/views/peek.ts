@@ -11,9 +11,39 @@ export function useMediaQuery(query: string): Ref<boolean> {
   return matches;
 }
 
-/** How wide the peek panel is, and the custom property the page reserves room with. */
-export const PEEK_WIDTH = '30rem';
+/** The panel's width in rem: 30 by default, 26 to 40 when resized. Remembered on this device. */
+export const PEEK_DEFAULT = 30;
+export const PEEK_MIN = 26;
+export const PEEK_MAX = 40;
+const WIDTH_KEY = 'meadowboard.peekWidth';
 const RESERVED = '--mb-peek-inline';
+
+const clamp = (rem: number) => Math.min(PEEK_MAX, Math.max(PEEK_MIN, Math.round(rem)));
+
+function storedWidth(): number {
+  try {
+    const value = Number(localStorage.getItem(WIDTH_KEY));
+    return value ? clamp(value) : PEEK_DEFAULT;
+  } catch {
+    return PEEK_DEFAULT;
+  }
+}
+
+export const peekWidth = ref(storedWidth());
+
+/** Sets the panel's width (clamped to its limits) and remembers it on this device. */
+export function setPeekWidth(rem: number): void {
+  peekWidth.value = clamp(rem);
+  try {
+    if (peekWidth.value === PEEK_DEFAULT) localStorage.removeItem(WIDTH_KEY);
+    else localStorage.setItem(WIDTH_KEY, String(peekWidth.value));
+  } catch {
+    // Without storage the width holds until the page is reloaded.
+  }
+}
+
+/** The panel's width as CSS: never more than half the window. */
+export const peekWidthCss = () => `min(${peekWidth.value}rem, 50vw)`;
 
 /**
  * The item shown in the panel beside a list, kept in the `peek` query parameter so a reload or
@@ -61,9 +91,9 @@ export function usePeek(listed: () => readonly { id: string }[]) {
 
   const root = document.documentElement;
   watch(
-    [peekId, beside],
+    [peekId, beside, peekWidth],
     ([id, side]) => {
-      if (id && side) root.style.setProperty(RESERVED, PEEK_WIDTH);
+      if (id && side) root.style.setProperty(RESERVED, peekWidthCss());
       else root.style.removeProperty(RESERVED);
     },
     { immediate: true },

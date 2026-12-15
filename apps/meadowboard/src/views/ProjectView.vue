@@ -41,7 +41,7 @@ import NewItemButton from './NewItemButton.vue';
 import NotFoundView from './NotFoundView.vue';
 import { toolbarEntry, useRovingToolbar } from './roving-toolbar.ts';
 import PeekPanel from './PeekPanel.vue';
-import { PEEK_WIDTH, usePeek } from './peek.ts';
+import { peekWidthCss, usePeek } from './peek.ts';
 import ProjectHeader from './ProjectHeader.vue';
 import { useProjectReleases } from './releases.ts';
 import { statusName } from './status-name.ts';
@@ -1064,7 +1064,7 @@ async function applyRelease(value: unknown) {
       :project="project"
       :item-id="peek.peekId.value"
       :order="listOrder"
-      :style="{ '--mb-peek-width': PEEK_WIDTH }"
+      :style="{ '--mb-peek-width': peekWidthCss() }"
       @go="onPeekGo"
       @close="(refocus: boolean) => peek.close(refocus)"
     />
