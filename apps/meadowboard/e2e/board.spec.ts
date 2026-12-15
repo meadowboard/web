@@ -393,3 +393,66 @@ test('keyboard only: show due dates and estimates on cards, and save it as a vie
   await expect(card).toContainText('Estimate 5');
   await expect(card).not.toContainText('WEB-2');
 });
+
+/** Picks a card up with the mouse and moves it to a point, without letting go. */
+async function dragCard(page: Page, title: string, to: { x: number; y: number }) {
+  const card = page.locator('li.card', { hasText: title });
+  const box = (await card.boundingBox())!;
+  const start = { x: box.x + 24, y: box.y + box.height / 2 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 6, start.y + 6, { steps: 2 });
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+}
+
+test('drag a card into an empty column, then above another card, and it survives a reload', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await openBoard(page);
+  // At rest an empty column shows nothing; while a card is dragged it shows where it lands.
+  await expect(column(page, 'In review').locator('.drop-area')).toHaveCount(0);
+  const review = (await column(page, 'In review').boundingBox())!;
+  await dragCard(page, 'Pick the hero illustration', {
+    x: review.x + review.width / 2,
+    y: review.y + 60,
+  });
+  await expect(column(page, 'In review').locator('.drop-area.active')).toBeVisible();
+  await page.mouse.up();
+  await expect(column(page, 'In review').getByRole('heading', { level: 3 })).toHaveText([
+    'Pick the hero illustration',
+  ]);
+  await expect(page.locator('[data-mb-live="polite"]')).toContainText('Pick the hero illustration');
+  // The click that ends a drag doesn't open the card.
+  await expect(page).toHaveURL(/\/projects\/WEB\/board$/);
+
+  // Back into To do, above the card already there.
+  const target = (await page
+    .locator('li.card', { hasText: 'Set up the contact form' })
+    .boundingBox())!;
+  await dragCard(page, 'Pick the hero illustration', { x: target.x + 40, y: target.y + 4 });
+  await page.mouse.up();
+  await expect(column(page, 'To do').getByRole('heading', { level: 3 })).toHaveText([
+    'Pick the hero illustration',
+    'Set up the contact form',
+  ]);
+  await page.reload();
+  await expect(column(page, 'To do').getByRole('heading', { level: 3 })).toHaveText([
+    'Pick the hero illustration',
+    'Set up the contact form',
+  ]);
+  await expect(column(page, 'In review').getByRole('heading', { level: 3 })).toHaveCount(0);
+});
+
+test('Escape cancels a card drag', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await openBoard(page);
+  const done = (await column(page, 'Done').boundingBox())!;
+  await dragCard(page, 'Set up the contact form', { x: done.x + done.width / 2, y: done.y + 80 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(column(page, 'To do').getByRole('heading', { level: 3 })).toHaveText([
+    'Pick the hero illustration',
+    'Set up the contact form',
+  ]);
+});

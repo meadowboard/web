@@ -41,30 +41,36 @@ export function useRowDrag(options: {
   /** Set while the list is sorted: rows don't move, and this is said instead. */
   blockedMessage: () => string | undefined;
   onDrop: (id: string, target: DropTarget, fromGroupKey: string) => void;
+  /** The rows' selector. Defaults to list rows. */
+  rows?: string;
+  /**
+   * Groups side by side (board columns) instead of stacked: the group is found across, then
+   * the row down, and the element this returns scrolls sideways near its edges.
+   */
+  across?: () => HTMLElement | undefined;
 }) {
-  const dragging = shallowRef<{ id: string; x: number; y: number } | null>(null);
+  const rowSelector = options.rows ?? 'li.row';
+  /** The row being dragged, where the pointer is, and the group it was picked up from. */
+  const dragging = shallowRef<{ id: string; x: number; y: number; from: string } | null>(null);
   const target = ref<DropTarget | null>(null);
   let pending: Pending | null = null;
   let frame = 0;
   let lastY = 0;
+  let lastX = 0;
 
   function rowsOf(section: Element, id: string) {
-    return [...section.querySelectorAll<HTMLElement>('li.row')].filter(
+    return [...section.querySelectorAll<HTMLElement>(rowSelector)].filter(
       (row) => row.dataset.itemId !== id,
     );
   }
 
   /** The group and the row the pointer is over, from the rows' current boxes. */
-  function locate(y: number, id: string): DropTarget | null {
+  function locate(x: number, y: number, id: string): DropTarget | null {
     const sections = [
       ...(options.root.value?.querySelectorAll<HTMLElement>('[data-group-key]') ?? []),
     ];
     if (sections.length === 0) return null;
-    const section =
-      sections.find((s) => {
-        const box = s.getBoundingClientRect();
-        return y >= box.top && y < box.bottom;
-      }) ?? (y < sections[0]!.getBoundingClientRect().top ? sections[0]! : sections.at(-1)!);
+    const section = options.across ? nearestAcross(sections, x) : nearestDown(sections, y);
     const groupKey = section.dataset.groupKey ?? '';
     if (section.querySelector('ul[hidden]')) return { groupKey, beforeId: null };
     const before = rowsOf(section, id).find((row) => {
@@ -74,16 +80,55 @@ export function useRowDrag(options: {
     return { groupKey, beforeId: before?.dataset.itemId ?? null };
   }
 
+  function nearestDown(sections: HTMLElement[], y: number) {
+    return (
+      sections.find((s) => {
+        const box = s.getBoundingClientRect();
+        return y >= box.top && y < box.bottom;
+      }) ?? (y < sections[0]!.getBoundingClientRect().top ? sections[0]! : sections.at(-1)!)
+    );
+  }
+
+  /** The column under `x`, else the nearest one; logical order doesn't matter here. */
+  function nearestAcross(sections: HTMLElement[], x: number) {
+    let best = sections[0]!;
+    let bestDistance = Infinity;
+    for (const s of sections) {
+      const box = s.getBoundingClientRect();
+      const distance = x < box.left ? box.left - x : x > box.right ? x - box.right : 0;
+      if (distance < bestDistance) [best, bestDistance] = [s, distance];
+    }
+    return best;
+  }
+
+  /** Sideways speed for a board near its inline edges, like the window's top and bottom. */
+  function acrossStep(): number {
+    const scroller = options.across?.();
+    if (!scroller) return 0;
+    const box = scroller.getBoundingClientRect();
+    const distance =
+      lastX < box.left + EDGE
+        ? lastX - (box.left + EDGE)
+        : lastX > box.right - EDGE
+          ? lastX - (box.right - EDGE)
+          : 0;
+    if (distance === 0) return 0;
+    const step = Math.max(-16, Math.min(16, distance / 3));
+    scroller.scrollBy(step, 0);
+    return step;
+  }
+
   function autoScroll() {
     frame = 0;
     if (!dragging.value) return;
     const height = window.innerHeight;
     const distance =
       lastY < EDGE ? lastY - EDGE : lastY > height - EDGE ? lastY - (height - EDGE) : 0;
-    if (distance !== 0) {
-      // Faster nearer the edge, up to about 16px a frame.
-      window.scrollBy(0, Math.max(-16, Math.min(16, distance / 3)));
-      target.value = locate(lastY, dragging.value.id);
+    // Faster nearer the edge, up to about 16px a frame.
+    if (distance !== 0) window.scrollBy(0, Math.max(-16, Math.min(16, distance / 3)));
+    const sideways = acrossStep();
+    if (distance !== 0 || sideways !== 0) {
+      target.value = locate(lastX, lastY, dragging.value.id);
       frame = requestAnimationFrame(autoScroll);
     }
   }
@@ -96,8 +141,8 @@ export function useRowDrag(options: {
       stop();
       return;
     }
-    dragging.value = { id: pending.id, x: pending.x, y: pending.y };
-    target.value = locate(pending.y, pending.id);
+    dragging.value = { id: pending.id, x: pending.x, y: pending.y, from: pending.groupKey };
+    target.value = locate(pending.x, pending.y, pending.id);
     document.documentElement.classList.add('mb-dragging');
   }
 
@@ -106,7 +151,7 @@ export function useRowDrag(options: {
     const element = event.target as HTMLElement;
     // Controls in the row keep their own behaviour.
     if (element.closest('input, button, [role="menu"]')) return;
-    const row = element.closest<HTMLElement>('li.row');
+    const row = element.closest<HTMLElement>(rowSelector);
     const id = row?.dataset.itemId;
     if (!id) return;
     stop();
@@ -143,8 +188,9 @@ export function useRowDrag(options: {
     }
     event.preventDefault();
     lastY = event.clientY;
-    dragging.value = { id: pending.id, x: event.clientX, y: event.clientY };
-    target.value = locate(event.clientY, pending.id);
+    lastX = event.clientX;
+    dragging.value = { id: pending.id, x: event.clientX, y: event.clientY, from: pending.groupKey };
+    target.value = locate(event.clientX, event.clientY, pending.id);
     if (!frame) frame = requestAnimationFrame(autoScroll);
   }
 
