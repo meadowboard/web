@@ -8,6 +8,7 @@ import {
   propertyButton,
   SAMPLE_WORKSPACE,
   seedLocalData,
+  showAllProperties,
   THEMES,
 } from './fixtures.ts';
 
@@ -219,6 +220,7 @@ test('keyboard only: edit and delete your own comment', async ({ page }) => {
 
 test('keyboard only: plan start and due days and an estimate', async ({ page }) => {
   await openItem(page);
+  await showAllProperties(page);
   const start = page.getByLabel('Start', { exact: true });
   const due = page.getByLabel('Due', { exact: true });
   await start.focus();
@@ -245,6 +247,7 @@ test('keyboard only: plan start and due days and an estimate', async ({ page }) 
 
   await page.reload();
   await expect(page.getByRole('main')).toBeVisible();
+  await showAllProperties(page);
   await expect(start).toHaveValue('2026-12-07');
   await expect(due).toHaveValue('2026-12-18');
   await expect(estimate).toHaveValue('5');
@@ -255,6 +258,7 @@ test('keyboard only: quick dates set today, tomorrow or next week, or clear the 
 }) => {
   await page.clock.setFixedTime(new Date('2026-12-11T10:00:00'));
   await openItem(page);
+  await showAllProperties(page);
   const due = page.getByLabel('Due', { exact: true });
   const quick = page.getByRole('button', { name: 'Quick dates for Due' });
   await quick.focus();
@@ -586,6 +590,7 @@ test('the item page says when the item was created and last changed', async ({ p
   ]);
   await page.goto('/projects/WEB');
   await page.getByRole('link', { name: 'Pick the hero illustration' }).click();
+  await showAllProperties(page);
   const history = page.locator('.history');
   await expect(history.getByRole('term')).toHaveText(['Created', 'Last changed']);
   await expect(history.getByRole('definition').first()).toContainText('Nov 30, 2026');
@@ -785,4 +790,30 @@ test('on a phone the properties follow the description and the top bar fits', as
   const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
   expect(Math.abs(middle(next!) - middle(more!))).toBeLessThan(2);
   expect(next!.height).toBeGreaterThanOrEqual(24);
+});
+
+test('on a phone, dates, fields and history wait behind "Show all properties"', async ({
+  page,
+}, testInfo) => {
+  await openItem(page);
+  const start = page.getByLabel('Start', { exact: true });
+  const button = page.getByRole('button', { name: 'Show all properties' });
+  if (testInfo.project.name !== 'phone') {
+    // The rail beside the description has room for everything.
+    await expect(start).toBeVisible();
+    await expect(button).toBeHidden();
+    return;
+  }
+  await expect(start).toBeHidden();
+  await expect(propertyButton(page, 'Status')).toBeVisible();
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const fewer = page.getByRole('button', { name: 'Show fewer properties' });
+  await expect(fewer).toBeFocused();
+  await expect(fewer).toHaveAttribute('aria-expanded', 'true');
+  await expect(start).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Enter');
+  await expect(start).toBeHidden();
 });

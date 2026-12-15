@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations, THEMES } from './fixtures.ts';
+import { expectNoAxeViolations, showAllProperties, THEMES } from './fixtures.ts';
 
 // These tests fake the server with page.route, which a service worker's own requests bypass.
 test.use({ serviceWorkers: 'block' });
@@ -104,6 +104,7 @@ async function fakeServer(page: Page) {
 test('keyboard only: fill in fields an app adds to items', async ({ page }) => {
   const mutations = await fakeServer(page);
   await page.goto('/projects/WEB/items/i1');
+  await showAllProperties(page);
   const fields = page.getByRole('group', { name: 'Fields from Files' });
   const path = fields.getByRole('textbox', { name: 'Storage path' });
   await path.focus();
@@ -134,6 +135,7 @@ for (const theme of THEMES) {
     await page.emulateMedia(theme.media);
     await fakeServer(page);
     await page.goto('/projects/WEB/items/i1');
+    await showAllProperties(page);
     await expect(page.getByRole('group', { name: 'Fields from Files' })).toBeVisible();
     await expectNoAxeViolations(page);
   });

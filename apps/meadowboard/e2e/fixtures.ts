@@ -283,3 +283,16 @@ export async function pickBulk(page: Page, name: string, option: string) {
   await expect(page.getByRole('option').first()).toContainText(option);
   await page.keyboard.press('Enter');
 }
+
+/**
+ * On a narrow screen the item page keeps its less used properties (dates, estimate, fields,
+ * history) behind "Show all properties". Opens them from the keyboard when the button shows.
+ */
+export async function showAllProperties(page: Page): Promise<void> {
+  const button = page.getByRole('button', { name: 'Show all properties', includeHidden: true });
+  await button.waitFor({ state: 'attached' });
+  if (!(await button.isVisible())) return;
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Show fewer properties' })).toBeVisible();
+}

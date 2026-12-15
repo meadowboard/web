@@ -41,6 +41,8 @@ const account = useAccount();
 const { t } = i18n;
 const engine = useEngine();
 const id = useId();
+// Below 48rem only: whether the properties after the six pickers are shown.
+const allProperties = ref(false);
 
 const projects = useRecords<Project>('project');
 const items = useRecords<Item>('item');
@@ -330,104 +332,123 @@ function noteEditing(event: FocusEvent) {
         <h2 :id="`${id}-properties`" class="mb-visually-hidden">{{ t('item.properties') }}</h2>
         <ItemWatch v-if="account" :item-id="item.id" />
         <ItemPickers :item="item" :statuses="statuses" :read-only="archived" />
-        <div class="schedule">
-          <div v-for="field in ['start_on', 'due_on'] as const" :key="field" class="row">
-            <label :for="`${id}-${field}`">{{
-              t(field === 'start_on' ? 'item.field.start' : 'item.field.due')
-            }}</label>
-            <div class="day">
-              <input
-                :id="`${id}-${field}`"
-                type="date"
-                :value="item[field] ?? ''"
-                :min="field === 'due_on' ? (item.start_on ?? undefined) : undefined"
-                :max="field === 'start_on' ? (item.due_on ?? undefined) : undefined"
-                :disabled="archived"
-                :aria-invalid="scheduleError?.field === field || undefined"
-                :aria-describedby="
-                  scheduleError?.field === field ? `${id}-schedule-error` : undefined
-                "
-                @change="dayChanged(field, $event)"
-                @blur="settleDay(field, $event)"
-                @keydown.enter="settleDay(field, $event)"
-              />
-              <MbMenuButton
-                v-if="!archived"
-                :items="quickDays"
-                variant="quiet"
-                align="end"
-                class="quick-day"
-                @select="quickDay(field, $event)"
-              >
-                <MbIcon name="more" />
-                <span class="mb-visually-hidden">{{
-                  t('item.quickDay.label', {
-                    field: t(field === 'start_on' ? 'item.field.start' : 'item.field.due'),
-                  })
-                }}</span>
-              </MbMenuButton>
-            </div>
-            <p
-              v-if="scheduleError?.field === field"
-              :id="`${id}-schedule-error`"
-              class="field-error"
-            >
-              {{ scheduleError.message }}
-            </p>
-          </div>
-          <div class="row">
-            <label :for="`${id}-estimate`">{{ t('item.field.estimate') }}</label>
-            <input
-              :id="`${id}-estimate`"
-              type="number"
-              inputmode="numeric"
-              min="0"
-              max="1000"
-              step="1"
-              :value="item.estimate ?? ''"
-              :disabled="archived"
-              :aria-invalid="scheduleError?.field === 'estimate' || undefined"
-              :aria-describedby="
-                scheduleError?.field === 'estimate' ? `${id}-schedule-error` : undefined
-              "
-              @change="setEstimate"
-            />
-            <p
-              v-if="scheduleError?.field === 'estimate'"
-              :id="`${id}-schedule-error`"
-              class="field-error"
-            >
-              {{ scheduleError.message }}
-            </p>
-          </div>
-        </div>
-        <ItemFields :item="item" :read-only="archived" />
-        <ItemCustomFields v-if="account" :item="item" :read-only="archived" />
         <ItemVisibility :item="item" :read-only="archived" />
         <ItemAccess
           v-if="account && (item.confidential || embargoed)"
           :item="item"
           :read-only="archived"
         />
-        <dl v-if="history" class="history">
-          <div>
-            <dt>{{ t('item.history.created') }}</dt>
-            <dd>
-              {{
-                history.creator
-                  ? t('item.history.createdBy', {
-                      date: formatTime(history.created),
-                      name: history.creator.display_name,
+        <!-- On a narrow screen the rest of the properties wait behind one button, so the
+             description and the conversation are not pushed far down. -->
+        <MbButton
+          variant="quiet"
+          size="sm"
+          class="show-all"
+          :aria-expanded="allProperties"
+          :aria-controls="`${id}-more-properties`"
+          @click="allProperties = !allProperties"
+        >
+          <MbIcon name="chevron-down" class="show-all-icon" />
+          {{ t(allProperties ? 'item.fewerProperties' : 'item.allProperties') }}
+        </MbButton>
+        <div
+          :id="`${id}-more-properties`"
+          class="more-properties"
+          :class="{ open: allProperties || scheduleError }"
+        >
+          <div class="schedule">
+            <div v-for="field in ['start_on', 'due_on'] as const" :key="field" class="row">
+              <label :for="`${id}-${field}`">{{
+                t(field === 'start_on' ? 'item.field.start' : 'item.field.due')
+              }}</label>
+              <div class="day">
+                <input
+                  :id="`${id}-${field}`"
+                  type="date"
+                  :value="item[field] ?? ''"
+                  :min="field === 'due_on' ? (item.start_on ?? undefined) : undefined"
+                  :max="field === 'start_on' ? (item.due_on ?? undefined) : undefined"
+                  :disabled="archived"
+                  :aria-invalid="scheduleError?.field === field || undefined"
+                  :aria-describedby="
+                    scheduleError?.field === field ? `${id}-schedule-error` : undefined
+                  "
+                  @change="dayChanged(field, $event)"
+                  @blur="settleDay(field, $event)"
+                  @keydown.enter="settleDay(field, $event)"
+                />
+                <MbMenuButton
+                  v-if="!archived"
+                  :items="quickDays"
+                  variant="quiet"
+                  align="end"
+                  class="quick-day"
+                  @select="quickDay(field, $event)"
+                >
+                  <MbIcon name="more" />
+                  <span class="mb-visually-hidden">{{
+                    t('item.quickDay.label', {
+                      field: t(field === 'start_on' ? 'item.field.start' : 'item.field.due'),
                     })
-                  : formatTime(history.created)
-              }}
-            </dd>
+                  }}</span>
+                </MbMenuButton>
+              </div>
+              <p
+                v-if="scheduleError?.field === field"
+                :id="`${id}-schedule-error`"
+                class="field-error"
+              >
+                {{ scheduleError.message }}
+              </p>
+            </div>
+            <div class="row">
+              <label :for="`${id}-estimate`">{{ t('item.field.estimate') }}</label>
+              <input
+                :id="`${id}-estimate`"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                max="1000"
+                step="1"
+                :value="item.estimate ?? ''"
+                :disabled="archived"
+                :aria-invalid="scheduleError?.field === 'estimate' || undefined"
+                :aria-describedby="
+                  scheduleError?.field === 'estimate' ? `${id}-schedule-error` : undefined
+                "
+                @change="setEstimate"
+              />
+              <p
+                v-if="scheduleError?.field === 'estimate'"
+                :id="`${id}-schedule-error`"
+                class="field-error"
+              >
+                {{ scheduleError.message }}
+              </p>
+            </div>
           </div>
-          <div v-if="history.updated">
-            <dt>{{ t('item.history.updated') }}</dt>
-            <dd>{{ formatTime(history.updated) }}</dd>
-          </div>
-        </dl>
+          <ItemFields :item="item" :read-only="archived" />
+          <ItemCustomFields v-if="account" :item="item" :read-only="archived" />
+          <dl v-if="history" class="history">
+            <div>
+              <dt>{{ t('item.history.created') }}</dt>
+              <dd>
+                {{
+                  history.creator
+                    ? t('item.history.createdBy', {
+                        date: formatTime(history.created),
+                        name: history.creator.display_name,
+                      })
+                    : formatTime(history.created)
+                }}
+              </dd>
+            </div>
+            <div v-if="history.updated">
+              <dt>{{ t('item.history.updated') }}</dt>
+              <dd>{{ formatTime(history.updated) }}</dd>
+            </div>
+          </dl>
+        </div>
       </section>
 
       <div class="more">
@@ -628,6 +649,32 @@ function noteEditing(event: FocusEvent) {
 
 .properties {
   gap: var(--mb-space-5);
+}
+
+.more-properties {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-5);
+}
+
+/* The rail has room for everything, so the button is only for narrow screens. */
+.show-all {
+  display: none;
+  align-self: flex-start;
+}
+
+.show-all[aria-expanded='true'] .show-all-icon {
+  transform: rotate(180deg);
+}
+
+@media (width < 48rem) {
+  .show-all {
+    display: inline-flex;
+  }
+
+  .more-properties:not(.open) {
+    display: none;
+  }
 }
 
 @media (min-width: 48rem) {
