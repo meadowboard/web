@@ -9,8 +9,11 @@ withDefaults(
     heading: string;
     /** Seeds for nothing yet, one blade for a start, all three for nothing left to do. */
     blades?: 'seeds' | 'one' | 'all';
-    /** The heading's level: 2 under a page heading, 3 inside a section. */
-    level?: 2 | 3;
+    /**
+     * The heading's level: 1 when the state is the whole page (it keeps the page heading's size
+     * and takes focus after navigation), 2 under a page heading, 3 inside a section.
+     */
+    level?: 1 | 2 | 3;
   }>(),
   { blades: 'seeds', level: 2 },
 );
@@ -34,7 +37,8 @@ const GROWN = { seeds: 0, one: 1, all: 3 } as const;
         :class="index < GROWN[blades] ? 'grown' : 'seed'"
       />
     </svg>
-    <component :is="`h${level}`" class="heading">{{ heading }}</component>
+    <h1 v-if="level === 1" tabindex="-1">{{ heading }}</h1>
+    <component :is="`h${level}`" v-else class="heading">{{ heading }}</component>
     <p v-if="$slots.default" class="body"><slot /></p>
     <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
   </div>
@@ -75,6 +79,10 @@ const GROWN = { seeds: 0, one: 1, all: 3 } as const;
   .seed {
     opacity: 0.4;
   }
+}
+
+h1 {
+  margin: 0;
 }
 
 .heading {
