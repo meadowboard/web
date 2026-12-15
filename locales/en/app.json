@@ -157,7 +157,7 @@
   "projects.emptyHeading": "No projects yet",
   "projects.emptyBody": "Projects you can see appear here once they sync.",
   "items.emptyHeading": "No items yet",
-  "items.emptyBody": "Create the first one with New item, or let an agent or app add them through the API.",
+  "items.emptyBody": "Create the first one, or let an agent or app add them through the API.",
   "items.backlogCaption": "Backlog of {project}, {count, plural, one {# item} other {# items}}",
   "items.backlogEmpty": "Nothing in the backlog. Work that hasn’t started shows up here.",
   "notFound.heading": "Page not found",

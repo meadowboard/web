@@ -37,6 +37,7 @@ import type { ItemMove } from './list-moves.ts';
 import { useOpenBlockers } from './blockers.ts';
 import { PRIORITY_OPTIONS, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
+import NewItemButton from './NewItemButton.vue';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { useProjectReleases } from './releases.ts';
@@ -837,9 +838,18 @@ async function applyRelease(value: unknown) {
         />
       </template>
     </ProjectHeader>
-    <EmptyState v-if="projectItems.length === 0" :heading="t('items.emptyHeading')">{{
-      t('items.emptyBody')
-    }}</EmptyState>
+    <EmptyState v-if="projectItems.length === 0" blades="one" :heading="t('items.emptyHeading')">
+      {{ t('items.emptyBody') }}
+      <template #actions>
+        <NewItemButton :project="project">
+          <template #trigger="{ start }">
+            <MbButton variant="secondary" icon="plus" @click="start">{{
+              t('newItem.button')
+            }}</MbButton>
+          </template>
+        </NewItemButton>
+      </template>
+    </EmptyState>
     <EmptyState
       v-if="items.length > 0 && filtered.length === 0 && !openCycles"
       blades="none"
