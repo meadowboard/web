@@ -877,70 +877,73 @@ async function applyRelease(value: unknown) {
         <label :for="`${bulkId}-all`">{{ t('items.bulk.selectAll') }}</label>
       </div>
       <p class="count">{{ t('items.bulk.selected', { count: selectedItems.length }) }}</p>
-      <MbPicker
-        v-bind="pickerCommon"
-        :label="t('items.bulk.status')"
-        :options="statusOptions"
-        data-bulk="status"
-        @update:model-value="applyStatus"
-      >
-        <span aria-hidden="true">{{ t('items.bulk.status') }}</span>
-      </MbPicker>
-      <MbPicker
-        v-bind="pickerCommon"
-        :label="t('items.bulk.priority')"
-        :options="priorityOptions"
-        data-bulk="priority"
-        @update:model-value="applyPriority"
-      >
-        <span aria-hidden="true">{{ t('items.bulk.priority') }}</span>
-      </MbPicker>
-      <MbPicker
-        v-bind="pickerCommon"
-        :label="t('items.bulk.assignee')"
-        :options="assigneeOptions"
-        data-bulk="assignee"
-        @update:model-value="applyAssignee"
-      >
-        <span aria-hidden="true">{{ t('items.bulk.assignee') }}</span>
-      </MbPicker>
-      <MbPicker
-        v-if="projectLabels.length > 0"
-        v-bind="pickerCommon"
-        :label="t('items.bulk.labels')"
-        :options="labelOptions"
-        data-bulk="labels"
-        @update:model-value="applyLabel"
-      >
-        <span aria-hidden="true">{{ t('items.bulk.labels') }}</span>
-        <template #option="{ option }">
-          <span
-            v-if="labelColor(option)"
-            class="swatch"
-            :style="{ backgroundColor: `var(--mb-label-${labelColor(option)})` }"
-          ></span>
-        </template>
-      </MbPicker>
-      <MbPicker
-        v-if="projectCycles.length > 0"
-        v-bind="pickerCommon"
-        :label="t('items.bulk.cycle')"
-        :options="cycleOptions"
-        data-bulk="cycle"
-        @update:model-value="applyCycle"
-      >
-        <span aria-hidden="true">{{ t('items.bulk.cycle') }}</span>
-      </MbPicker>
-      <MbPicker
-        v-if="hasReleases"
-        v-bind="pickerCommon"
-        :label="t('items.bulk.release')"
-        :options="releaseOptions"
-        data-bulk="release"
-        @update:model-value="applyRelease"
-      >
-        <span aria-hidden="true">{{ t('items.bulk.release') }}</span>
-      </MbPicker>
+      <!-- On a phone the actions stay on one line and scroll sideways. -->
+      <div class="bulk-actions">
+        <MbPicker
+          v-bind="pickerCommon"
+          :label="t('items.bulk.status')"
+          :options="statusOptions"
+          data-bulk="status"
+          @update:model-value="applyStatus"
+        >
+          <span aria-hidden="true">{{ t('items.bulk.status') }}</span>
+        </MbPicker>
+        <MbPicker
+          v-bind="pickerCommon"
+          :label="t('items.bulk.priority')"
+          :options="priorityOptions"
+          data-bulk="priority"
+          @update:model-value="applyPriority"
+        >
+          <span aria-hidden="true">{{ t('items.bulk.priority') }}</span>
+        </MbPicker>
+        <MbPicker
+          v-bind="pickerCommon"
+          :label="t('items.bulk.assignee')"
+          :options="assigneeOptions"
+          data-bulk="assignee"
+          @update:model-value="applyAssignee"
+        >
+          <span aria-hidden="true">{{ t('items.bulk.assignee') }}</span>
+        </MbPicker>
+        <MbPicker
+          v-if="projectLabels.length > 0"
+          v-bind="pickerCommon"
+          :label="t('items.bulk.labels')"
+          :options="labelOptions"
+          data-bulk="labels"
+          @update:model-value="applyLabel"
+        >
+          <span aria-hidden="true">{{ t('items.bulk.labels') }}</span>
+          <template #option="{ option }">
+            <span
+              v-if="labelColor(option)"
+              class="swatch"
+              :style="{ backgroundColor: `var(--mb-label-${labelColor(option)})` }"
+            ></span>
+          </template>
+        </MbPicker>
+        <MbPicker
+          v-if="projectCycles.length > 0"
+          v-bind="pickerCommon"
+          :label="t('items.bulk.cycle')"
+          :options="cycleOptions"
+          data-bulk="cycle"
+          @update:model-value="applyCycle"
+        >
+          <span aria-hidden="true">{{ t('items.bulk.cycle') }}</span>
+        </MbPicker>
+        <MbPicker
+          v-if="hasReleases"
+          v-bind="pickerCommon"
+          :label="t('items.bulk.release')"
+          :options="releaseOptions"
+          data-bulk="release"
+          @update:model-value="applyRelease"
+        >
+          <span aria-hidden="true">{{ t('items.bulk.release') }}</span>
+        </MbPicker>
+      </div>
       <MbIconButton
         icon="close"
         size="sm"
@@ -986,13 +989,49 @@ async function applyRelease(value: unknown) {
   box-shadow: var(--mb-shadow-2);
 }
 
+.bulk-actions {
+  display: contents;
+}
+
 @media (width < 40rem) {
+  /*
+   * One line: the select-all box (its label kept for assistive technology), the count, the
+   * actions scrolling sideways, and Clear.
+   */
   .bulk {
     /* Clear of the bottom bar's raised New item button, which stands 0.875rem above it. */
     inset-block-end: calc(
       var(--mb-bottom-bar-height, 0px) + var(--mb-space-6) + env(safe-area-inset-bottom, 0px)
     );
-    border-radius: var(--mb-radius-lg);
+    flex-wrap: nowrap;
+    inline-size: 100%;
+    padding-inline-start: var(--mb-space-3);
+    border-radius: var(--mb-radius-pill);
+  }
+
+  .select-all label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .bulk .count {
+    flex: none;
+  }
+
+  .bulk-actions {
+    display: flex;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .bulk-actions::-webkit-scrollbar {
+    display: none;
   }
 }
 

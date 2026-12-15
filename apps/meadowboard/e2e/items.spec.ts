@@ -669,3 +669,25 @@ test('moving focus back up the list never leaves it under the sticky headers', a
   }
   expect(covered).toEqual([]);
 });
+
+test('on a phone the bulk bar stays on one line and its actions scroll sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const bulk = page.getByRole('group', { name: 'Change several items' });
+  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  const bar = (await bulk.boundingBox())!;
+  expect(bar.height).toBeLessThan(60);
+  // The select-all box keeps its name, though its label isn't shown.
+  await expect(bulk.getByRole('checkbox', { name: 'Select all shown' })).toBeVisible();
+  // Every action can be reached from the keyboard, scrolling into view as it takes focus.
+  const clear = bulk.getByRole('button', { name: 'Clear selection' });
+  await bulk.getByRole('button', { name: 'Status', exact: true }).focus();
+  for (let i = 0; i < 8 && !(await clear.evaluate((el) => el === document.activeElement)); i++)
+    await page.keyboard.press('Tab');
+  await expect(clear).toBeFocused();
+  await expectNoAxeViolations(page);
+});
