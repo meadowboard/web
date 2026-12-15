@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { MbCombobox, MbDialog, MbIcon, type ComboboxOption } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { MbCombobox, MbDialog, MbIcon, type ComboboxOption, type IconName } from '@meadowboard/ui';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter, type RouteLocationRaw } from 'vue-router';
 import { useI18n } from './i18n/index.ts';
 import { formattingLocale } from './i18n/locales.ts';
@@ -13,6 +13,10 @@ import {
   type Status,
 } from './workspace/index.ts';
 import { routeOfView, useRecent } from './recent.ts';
+import { availableCommands, findCommand } from './commands.ts';
+import { singleKeyShortcuts } from './shortcuts/state.ts';
+import ActorAvatar from './views/ActorAvatar.vue';
+import StatusGlyph from './views/StatusGlyph.vue';
 import { statusName } from './views/status-name.ts';
 
 /** Route names and heading keys of the setup and settings pages. */
@@ -52,9 +56,33 @@ const query = ref('');
 const isApple = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
 const shortcut = isApple ? '⌘ K' : 'Ctrl K';
 
+type Glyph =
+  | { kind: 'status'; category: string }
+  | { kind: 'actor'; actor: Actor }
+  | { kind: 'icon'; name: IconName };
+
 interface Target extends ComboboxOption {
-  to: RouteLocationRaw;
+  /** Where choosing it goes, or what it runs. */
+  to?: RouteLocationRaw;
+  run?: () => void;
+  glyph?: Glyph;
 }
+
+/**
+ * A query may start with a prefix that narrows it to one kind: `>` commands, `@` people and
+ * agents, `:` projects. Prefixes are punctuation, the same in every language.
+ */
+const PREFIXES = { '>': 'commands', '@': 'actors', ':': 'projects' } as const;
+type Scope = (typeof PREFIXES)[keyof typeof PREFIXES] | 'all';
+
+const scope = computed<Scope>(
+  () => PREFIXES[query.value.trimStart().charAt(0) as keyof typeof PREFIXES] ?? 'all',
+);
+/** What was typed, without the prefix. */
+const text = computed(() => {
+  const trimmed = query.value.trim();
+  return scope.value === 'all' ? trimmed : trimmed.slice(1).trim();
+});
 
 function itemLabel(item: Item, project: Project): string {
   return item.number != null
@@ -62,15 +90,81 @@ function itemLabel(item: Item, project: Project): string {
     : item.title;
 }
 
-const needle = computed(() => query.value.trim().toLocaleLowerCase(i18n.locale.value));
+const needle = computed(() => text.value.toLocaleLowerCase(i18n.locale.value));
 
-function matches(text: string): boolean {
-  return text.toLocaleLowerCase(i18n.locale.value).includes(needle.value);
+function matches(value: string): boolean {
+  return value.toLocaleLowerCase(i18n.locale.value).includes(needle.value);
 }
 
-const targets = computed<Target[]>(() => {
-  const locale = i18n.locale.value;
-  const collator = new Intl.Collator(formattingLocale(locale));
+const statusById = computed(() => new Map(statuses.value.map((status) => [status.id, status])));
+
+function itemTarget(id: string, item: Item, project: Project): Target {
+  const status = statusById.value.get(item.status_id);
+  return {
+    id,
+    label: itemLabel(item, project),
+    description: t('palette.kind.item', {
+      project: project.name,
+      status: statusName(i18n, status),
+    }),
+    to: { name: 'item', params: { projectKey: project.key, itemId: item.id } },
+    glyph: { kind: 'status', category: status?.category ?? 'todo' },
+  };
+}
+
+const grouped = (targets: Target[], group: string) =>
+  targets.map((target) => ({ ...target, group }));
+
+const commandTargets = computed<Target[]>(() =>
+  availableCommands()
+    .map((command) => ({ command, label: t(command.label) }))
+    .filter(({ label }) => matches(label))
+    .map(({ command, label }) => {
+      const keys =
+        command.keys && (!command.keys.single || singleKeyShortcuts.value)
+          ? command.keys
+          : undefined;
+      return {
+        id: `command:${command.id}`,
+        label,
+        shortcut: keys?.shown,
+        keyshortcuts: keys?.aria,
+        run: () => command.run(),
+        glyph: command.icon ? { kind: 'icon', name: command.icon } : undefined,
+      } satisfies Target;
+    }),
+);
+
+const projectTargets = computed<Target[]>(() => {
+  const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
+  return projects.value
+    .filter((project) => !project.archived_at)
+    .filter((project) => matches(project.name) || matches(project.key))
+    .toSorted((a, b) => collator.compare(a.name, b.name))
+    .map((project) => ({
+      id: `project:${project.id}`,
+      label: project.name,
+      description: t('palette.kind.project', { key: project.key }),
+      to: { name: 'project', params: { projectKey: project.key } },
+      glyph: { kind: 'icon', name: 'project' },
+    }));
+});
+
+const actorTargets = computed<Target[]>(() => {
+  const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
+  return actors.value
+    .filter((actor) => matches(actor.display_name))
+    .toSorted((a, b) => collator.compare(a.display_name, b.display_name))
+    .map((actor) => ({
+      id: `actor:${actor.id}`,
+      label: actor.display_name,
+      description: t(`team.kind.${actor.kind}`),
+      to: { name: 'actor', params: { actorId: actor.id } },
+      glyph: { kind: 'actor', actor },
+    }));
+});
+
+const pageTargets = computed<Target[]>(() => {
   const pages: Target[] = [
     { id: 'page:home', label: t('home.heading'), to: { name: 'home' } },
     { id: 'page:inbox', label: t('inbox.heading'), to: { name: 'inbox' } },
@@ -85,111 +179,129 @@ const targets = computed<Target[]>(() => {
   const settings: Target[] = needle.value
     ? SETTINGS_PAGES.map(([name, label]) => ({ id: `page:${name}`, label: t(label), to: { name } }))
         .filter((page) => matches(page.label))
-        .map((page) => ({ ...page, description: t('palette.kind.setting') }))
+        .map((page) => ({
+          ...page,
+          description: t('palette.kind.setting'),
+          glyph: { kind: 'icon', name: 'settings' } as const,
+        }))
     : [];
+  return [...pages, ...settings];
+});
 
-  const visibleProjects = projects.value
-    .filter((project) => !project.archived_at)
-    .toSorted((a, b) => collator.compare(a.name, b.name));
-  const projectTargets: Target[] = visibleProjects
-    .filter((project) => matches(project.name) || matches(project.key))
-    .map((project) => ({
-      id: `project:${project.id}`,
-      label: project.name,
-      description: t('palette.kind.project', { key: project.key }),
-      to: { name: 'project', params: { projectKey: project.key } },
-    }));
+const itemTargets = computed<Target[]>(() => {
+  const locale = i18n.locale.value;
+  const collator = new Intl.Collator(formattingLocale(locale));
+  const projectById = new Map(
+    projects.value
+      .filter((project) => !project.archived_at)
+      .map((project) => [project.id, project]),
+  );
+  return (
+    items.value
+      .flatMap((item) => {
+        const project = projectById.get(item.project_id);
+        if (!project) return [];
+        const ref = item.number != null ? `${project.key}-${item.number}` : '';
+        const exact = ref !== '' && ref.toLocaleLowerCase(locale) === needle.value;
+        if (!exact && !matches(item.title)) return [];
+        return [{ item, project, exact }];
+      })
+      // An exact ID match comes first; the rest by project, then in each project's own order.
+      .toSorted(
+        (a, b) =>
+          Number(b.exact) - Number(a.exact) ||
+          collator.compare(a.project.name, b.project.name) ||
+          compareRank(a.item, b.item),
+      )
+      .slice(0, MAX_ITEMS)
+      .map(({ item, project }) => itemTarget(`item:${item.id}`, item, project))
+  );
+});
 
-  const statusById = new Map(statuses.value.map((status) => [status.id, status]));
-  const itemDescription = (item: Item, project: Project) =>
-    t('palette.kind.item', {
-      project: project.name,
-      status: statusName(i18n, statusById.get(item.status_id)),
-    });
+const recentTargets = computed<Target[]>(() =>
+  recent.value.map((visit) =>
+    visit.kind === 'item'
+      ? itemTarget(`recent:${visit.key}`, visit.item, visit.project)
+      : {
+          id: `recent:${visit.key}`,
+          label: visit.project.name,
+          description: t(`palette.kind.${visit.kind}`, { key: visit.project.key }),
+          to: { name: routeOfView(visit.kind), params: { projectKey: visit.project.key } },
+          glyph: { kind: 'icon', name: VIEW_ICONS[visit.kind] },
+        },
+  ),
+);
 
-  if (!needle.value) {
-    const recentTargets: Target[] = recent.value.map((visit) =>
-      visit.kind === 'item'
-        ? {
-            id: `recent:${visit.key}`,
-            label: itemLabel(visit.item, visit.project),
-            description: itemDescription(visit.item, visit.project),
-            to: {
-              name: 'item',
-              params: { projectKey: visit.project.key, itemId: visit.item.id },
-            },
-          }
-        : {
-            id: `recent:${visit.key}`,
-            label: visit.project.name,
-            description: t(`palette.kind.${visit.kind}`, { key: visit.project.key }),
-            to: {
-              name: routeOfView(visit.kind),
-              params: { projectKey: visit.project.key },
-            },
-          },
-    );
-    const group = (targets: Target[], label: string) =>
-      recentTargets.length > 0 ? targets.map((target) => ({ ...target, group: label })) : targets;
-    return [
-      ...group(recentTargets, t('palette.group.recent')),
-      ...group(pages, t('palette.group.pages')),
-      ...group(projectTargets, t('palette.group.projects')),
-    ];
+const VIEW_ICONS = { list: 'layout-list', board: 'layout-board', backlog: 'layout-list' } as const;
+
+/** What matches the text, grouped in the order the palette lists them. */
+const found = computed<Target[]>(() => {
+  switch (scope.value) {
+    case 'commands':
+      return commandTargets.value;
+    case 'actors':
+      return actorTargets.value;
+    case 'projects':
+      return projectTargets.value;
+    default:
+      if (!needle.value)
+        return [
+          ...grouped(recentTargets.value, t('palette.group.recent')),
+          ...grouped(commandTargets.value, t('palette.group.commands')),
+          ...grouped(pageTargets.value, t('palette.group.pages')),
+          ...grouped(projectTargets.value, t('palette.group.projects')),
+        ];
+      return [
+        ...grouped(itemTargets.value, t('palette.group.items')),
+        ...grouped(projectTargets.value, t('palette.group.projects')),
+        ...grouped(actorTargets.value, t('palette.group.actors')),
+        ...grouped(pageTargets.value, t('palette.group.pages')),
+        ...grouped(commandTargets.value, t('palette.group.commands')),
+      ];
   }
+});
 
-  const projectById = new Map(visibleProjects.map((project) => [project.id, project]));
-  const itemTargets = items.value
-    .flatMap((item) => {
-      const project = projectById.get(item.project_id);
-      if (!project) return [];
-      const ref = item.number != null ? `${project.key}-${item.number}` : '';
-      const exact = ref !== '' && ref.toLocaleLowerCase(locale) === needle.value;
-      if (!exact && !matches(item.title)) return [];
-      return [{ item, project, ref, exact }];
-    })
-    // An exact ID match comes first; the rest by project, then in each project's own order.
-    .toSorted(
-      (a, b) =>
-        Number(b.exact) - Number(a.exact) ||
-        collator.compare(a.project.name, b.project.name) ||
-        compareRank(a.item, b.item),
-    )
-    .slice(0, MAX_ITEMS)
-    .map(({ item, project }) => ({
-      id: `item:${item.id}`,
-      label: itemLabel(item, project),
-      description: itemDescription(item, project),
-      to: { name: 'item', params: { projectKey: project.key, itemId: item.id } },
-    }));
-
+const targets = computed<Target[]>(() => {
+  if (scope.value !== 'all' || !needle.value) return found.value;
   const searchAll: Target = {
     id: 'search',
-    label: t('palette.searchAll', { query: query.value.trim() }),
-    to: { name: 'search', query: { q: query.value.trim() } },
+    label: t('palette.searchAll', { query: text.value }),
+    to: { name: 'search', query: { q: text.value } },
+    glyph: { kind: 'icon', name: 'search' },
   };
-  const actorTargets: Target[] = actors.value
-    .filter((actor) => matches(actor.display_name))
-    .toSorted((a, b) => collator.compare(a.display_name, b.display_name))
-    .map((actor) => ({
-      id: `actor:${actor.id}`,
-      label: actor.display_name,
-      description: t(`team.kind.${actor.kind}`),
-      to: { name: 'actor', params: { actorId: actor.id } },
-    }));
-
-  return [...itemTargets, ...projectTargets, ...actorTargets, ...pages, ...settings, searchAll];
+  if (found.value.length > 0) return [...found.value, searchAll];
+  // Nothing matches: offer to make it, or to look in descriptions and comments too.
+  const create = findCommand('newItem');
+  const actions: Target[] = [
+    ...(create
+      ? [
+          {
+            id: 'create',
+            label: t('palette.createItem', { title: text.value }),
+            run: () => create.run(text.value),
+            glyph: { kind: 'icon', name: 'plus' } as const,
+          },
+        ]
+      : []),
+    searchAll,
+  ];
+  return grouped(actions, t('palette.noMatch', { query: text.value }));
 });
 
 const status = computed(() =>
-  needle.value ? t('palette.count', { count: targets.value.length }) : undefined,
+  query.value.trim() ? t('palette.count', { count: found.value.length }) : undefined,
 );
+
+const glyphOf = (option: ComboboxOption) => (option as Target).glyph;
 
 async function go(id: string) {
   const target = targets.value.find((candidate) => candidate.id === id);
   if (!target) return;
   open.value = false;
-  await router.push(target.to);
+  // Let the palette hand focus back before a command opens a dialog of its own.
+  await nextTick();
+  if (target.run) target.run();
+  else if (target.to) await router.push(target.to);
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -237,7 +349,33 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
       autocapitalize="off"
       enterkeyhint="go"
       @select="go"
-    />
+    >
+      <template #leading="{ option }">
+        <StatusGlyph
+          v-if="glyphOf(option)?.kind === 'status'"
+          :category="(glyphOf(option) as { category: string }).category"
+        />
+        <ActorAvatar
+          v-else-if="glyphOf(option)?.kind === 'actor'"
+          :actor="(glyphOf(option) as { actor: Actor }).actor"
+          size="xs"
+        />
+        <MbIcon
+          v-else-if="glyphOf(option)?.kind === 'icon'"
+          :name="(glyphOf(option) as { name: IconName }).name"
+        />
+      </template>
+    </MbCombobox>
+    <ul v-if="!query.trim()" class="prefixes" :aria-label="t('palette.prefixes')">
+      <li><kbd translate="no">&gt;</kbd> {{ t('palette.prefix.commands') }}</li>
+      <li><kbd translate="no">@</kbd> {{ t('palette.prefix.actors') }}</li>
+      <li><kbd translate="no">:</kbd> {{ t('palette.prefix.projects') }}</li>
+    </ul>
+    <ul class="hints" :aria-label="t('palette.hints')">
+      <li>{{ t('palette.hint.move') }}</li>
+      <li>{{ t('palette.hint.open') }}</li>
+      <li>{{ t('palette.hint.close') }}</li>
+    </ul>
   </MbDialog>
 </template>
 
@@ -276,6 +414,28 @@ kbd {
   color: var(--mb-color-text-muted);
   font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
+}
+
+.prefixes,
+.hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1) var(--mb-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+}
+
+.prefixes {
+  margin-block-start: var(--mb-space-2);
+}
+
+.hints {
+  margin-block-start: var(--mb-space-3);
+  padding-block-start: var(--mb-space-2);
+  border-block-start: 1px solid var(--mb-color-hairline);
 }
 
 @media (forced-colors: active) {

@@ -4,11 +4,19 @@ import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useRouter, type RouteLocationRaw } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { isApple, isTyping } from '../undo.ts';
+import { useCommand } from '../commands.ts';
 import { shortcutsOpen, singleKeyShortcuts } from './state.ts';
 
 const { t } = useI18n();
 const router = useRouter();
 const id = useId();
+
+useCommand({
+  id: 'shortcuts',
+  label: 'shortcuts.title',
+  keys: { shown: '?', aria: '?', single: true },
+  run: () => (shortcutsOpen.value = true),
+});
 
 /** `G` then one of these keys goes to a page. Letters follow the layout; they are not translated. */
 const GO_TO: { key: string; label: string; to: RouteLocationRaw }[] = [

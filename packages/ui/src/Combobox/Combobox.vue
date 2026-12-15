@@ -10,6 +10,13 @@ export interface ComboboxOption {
   description?: string;
   /** Visible heading of the group this option belongs to. Consecutive options share a group. */
   group?: string;
+  /**
+   * Keys that do the same thing outside the combobox, shown at the end of the option so it is
+   * learned (for example "C" or "Ctrl K"). Hidden from screen readers; pass `keyshortcuts` for them.
+   */
+  shortcut?: string;
+  /** The same keys in `aria-keyshortcuts` syntax, for example "Control+K". */
+  keyshortcuts?: string;
 }
 
 defineOptions({ inheritAttrs: false });
@@ -42,6 +49,10 @@ const props = withDefaults(
 );
 
 const query = defineModel<string>({ default: '' });
+defineSlots<{
+  /** Decorative content before an option's label: a glyph, an avatar or an icon. */
+  leading?(props: { option: ComboboxOption }): unknown;
+}>();
 const emit = defineEmits<{ select: [id: string] }>();
 
 const id = useId();
@@ -299,14 +310,25 @@ onBeforeUnmount(() => {
             class="mb-combobox__option"
             :aria-selected="index === active ? 'true' : undefined"
             @click="choose(index)"
+            :aria-keyshortcuts="option.keyshortcuts"
             @pointermove="active = index"
           >
+            <span v-if="$slots.leading" class="mb-combobox__option-leading" aria-hidden="true">
+              <slot name="leading" :option="option" />
+            </span>
             <span class="mb-combobox__option-label">{{ option.label }}</span>
             <!-- A real space, so the accessible name doesn't run the two texts together. -->
             <template v-if="option.description">{{ ' ' }}</template>
             <span v-if="option.description" class="mb-combobox__option-description">
               {{ option.description }}
             </span>
+            <kbd
+              v-if="option.shortcut"
+              class="mb-combobox__option-shortcut"
+              translate="no"
+              aria-hidden="true"
+              >{{ option.shortcut }}</kbd
+            >
           </li>
         </ul>
       </li>
@@ -399,6 +421,13 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 
+/* Options without a group after a group are set apart, so they don't read as its last entries. */
+.mb-combobox__section[role='none']:not(:first-child) {
+  margin-block-start: var(--mb-space-1);
+  padding-block-start: var(--mb-space-1);
+  border-block-start: 1px solid var(--mb-color-hairline);
+}
+
 .mb-combobox__options {
   margin: 0;
   padding: 0;
@@ -435,6 +464,27 @@ onBeforeUnmount(() => {
   background-color: var(--mb-color-surface);
   outline: 2px solid var(--mb-color-focus);
   outline-offset: -2px;
+}
+
+.mb-combobox__option-leading {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.25rem;
+  color: var(--mb-color-text-muted);
+}
+
+.mb-combobox__option-shortcut {
+  margin-inline-start: auto;
+  padding-block: 0.0625rem;
+  padding-inline: var(--mb-space-1);
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-sm);
+  color: var(--mb-color-text-muted);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+  white-space: nowrap;
 }
 
 .mb-combobox__option-description {

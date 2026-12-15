@@ -140,8 +140,13 @@ function onProjectChange() {
 }
 
 function start() {
+  startWith('');
+}
+
+/** Opens the dialog with the title filled in, for example from the command palette. */
+function startWith(initialTitle: string) {
   startProject();
-  title.value = '';
+  title.value = initialTitle.trim();
   error.value = undefined;
   priority.value = '0';
   // Start in the status and cycle the list or board is filtered by, if any.
@@ -201,7 +206,7 @@ async function submit() {
   announce(t('newItem.created', { title: value }));
 }
 
-defineExpose({ start });
+defineExpose({ start, startWith });
 </script>
 
 <template>
