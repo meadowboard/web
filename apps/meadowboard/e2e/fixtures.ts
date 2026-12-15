@@ -274,7 +274,7 @@ export async function pickProperty(page: Page, name: string, option: string) {
 
 /** Picks a value for the selected items in the list's bulk bar, by keyboard. */
 export async function pickBulk(page: Page, name: string, option: string) {
-  const bulk = page.getByRole('group', { name: 'Change several items' });
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
   await bulk.getByRole('button', { name, exact: true }).focus();
   await page.keyboard.press('Enter');
   const filter = page.getByRole('combobox', { name });

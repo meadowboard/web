@@ -38,6 +38,7 @@ import { useOpenBlockers } from './blockers.ts';
 import { PRIORITY_OPTIONS, useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
+import { toolbarEntry, useRovingToolbar } from './roving-toolbar.ts';
 import ProjectHeader from './ProjectHeader.vue';
 import { useProjectReleases } from './releases.ts';
 import { statusName } from './status-name.ts';
@@ -501,11 +502,15 @@ function toggleAll(event: Event) {
     : new Set();
 }
 
+/** The bulk bar's controls, in order: arrow keys move between them. */
+const BAR_ITEMS = '.select-all input, .mb-picker__trigger, [data-bulk="clear"]';
+
 // The bulk bar floats at the end of the viewport while something is selected. It comes after
 // the list, so it is announced when it appears, and F6 moves focus to it (Shift+F6 back).
 const bulkBar = ref<HTMLElement>();
 const viewBar = useTemplateRef('viewBar');
 useDockedEnd(bulkBar);
+useRovingToolbar(bulkBar, BAR_ITEMS);
 watch(
   () => showBulk.value,
   (shown) => {
@@ -539,7 +544,7 @@ async function clearSelection() {
 }
 
 function focusBar() {
-  bulkBar.value?.querySelector<HTMLElement>('input, button')?.focus();
+  toolbarEntry(bulkBar.value)?.focus();
 }
 
 const TEXT_ENTRY =
@@ -881,7 +886,7 @@ async function applyRelease(value: unknown) {
       v-if="showBulk"
       ref="bulkBar"
       class="bulk"
-      role="group"
+      role="toolbar"
       :aria-label="t('items.bulk.label')"
     >
       <div class="select-all">

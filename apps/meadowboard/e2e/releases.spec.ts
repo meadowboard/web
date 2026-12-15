@@ -157,7 +157,7 @@ test('keyboard only: add several items to a release and a cycle at once', async 
     },
   ]);
   await page.goto('/projects/WEB');
-  const bulk = page.getByRole('group', { name: 'Change several items' });
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).focus();
   await page.keyboard.press('Space');
   await page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }).focus();

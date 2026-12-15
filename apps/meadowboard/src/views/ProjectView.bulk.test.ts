@@ -372,7 +372,7 @@ describe('bulk status change', () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
     expect(bar(wrapper).exists()).toBe(false);
     await box(wrapper, 'WEB-2 Pick font').setValue(true);
-    expect(bar(wrapper).attributes('role')).toBe('group');
+    expect(bar(wrapper).attributes('role')).toBe('toolbar');
     expect(bar(wrapper).attributes('aria-label')).toBe('Change several items');
     const live = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
     await vi.waitFor(() => expect(live()).toBe('1 item selected. Press F6 for bulk actions.'));
