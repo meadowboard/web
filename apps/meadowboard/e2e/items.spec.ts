@@ -196,7 +196,7 @@ test('keyboard only: move several items to another status at once', async ({ pag
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  const bulk = page.getByRole('group', { name: 'Change several items' });
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
   await expect(bulk).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).focus();
   await page.keyboard.press('Space');
@@ -230,6 +230,48 @@ test('keyboard only: move several items to another status at once', async ({ pag
   await expect(itemRow(page, 'Set up the contact form')).toContainText('Done');
 });
 
+test('keyboard only: the bulk bar is a toolbar, one Tab stop with arrows between its actions', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const row = page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' });
+  await row.focus();
+  await page.keyboard.press('Space');
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
+  const all = bulk.getByRole('checkbox', { name: 'Select all shown' });
+  const status = bulk.getByRole('button', { name: 'Status', exact: true });
+  const priority = bulk.getByRole('button', { name: 'Priority', exact: true });
+  const clear = bulk.getByRole('button', { name: 'Clear selection' });
+  await page.keyboard.press('F6');
+  await expect(all).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(status).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(priority).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(status).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(clear).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(all).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(clear).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(all).toBeFocused();
+  // One Tab stop: only the current action is in the tab order.
+  await page.keyboard.press('ArrowRight');
+  await expect(bulk.locator('[tabindex="0"]')).toHaveCount(1);
+  await expect(status).toHaveAttribute('tabindex', '0');
+  // Coming back to the bar lands on the action used last.
+  await page.keyboard.press('Shift+F6');
+  await expect(row).toBeFocused();
+  await page.keyboard.press('F6');
+  await expect(status).toBeFocused();
+  await expectNoAxeViolations(page);
+});
+
 test('keyboard only: select a whole group from the checkbox in its header', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
@@ -242,7 +284,7 @@ test('keyboard only: select a whole group from the checkbox in its header', asyn
   await group.focus();
   await page.keyboard.press('Space');
   await expect(group).toBeChecked();
-  const bulk = page.getByRole('group', { name: 'Change several items' });
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
   await expect(bulk).toContainText('2 selected');
   await expect(
     page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }),
@@ -303,7 +345,7 @@ test('keyboard only: undo a bulk change from its toast or with Ctrl+Z', async ({
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  const bulk = page.getByRole('group', { name: 'Change several items' });
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
   const toasts = page.getByRole('region', { name: 'Notifications' });
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
   await expect(bulk).toBeVisible();
@@ -622,7 +664,7 @@ test('on a phone a toast sits above the bottom bar, not over it', async ({ page 
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  const bulk = page.getByRole('group', { name: 'Change several items' });
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
   // The bulk bar floats above the bottom bar.
   const nav = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
@@ -640,7 +682,7 @@ test('a toast rises above the bulk bar instead of covering it', async ({ page })
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  const bulk = page.getByRole('group', { name: 'Change several items' });
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
   await pickBulk(page, 'Priority', 'Low');
   const toast = page.getByRole('region', { name: 'Notifications' }).getByText(/^Set 1 item/);
@@ -703,7 +745,7 @@ test('on a phone the bulk bar stays on one line and its actions scroll sideways'
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
-  const bulk = page.getByRole('group', { name: 'Change several items' });
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
   await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
   const bar = (await bulk.boundingBox())!;
   expect(bar.height).toBeLessThan(60);
@@ -713,7 +755,7 @@ test('on a phone the bulk bar stays on one line and its actions scroll sideways'
   const clear = bulk.getByRole('button', { name: 'Clear selection' });
   await bulk.getByRole('button', { name: 'Status', exact: true }).focus();
   for (let i = 0; i < 8 && !(await clear.evaluate((el) => el === document.activeElement)); i++)
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowRight');
   await expect(clear).toBeFocused();
   await expectNoAxeViolations(page);
 });
