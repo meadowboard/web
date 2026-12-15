@@ -461,6 +461,7 @@
   "project.linkNotCopied": "The link could not be copied.",
   "projects.archived": "Archived projects ({count, number})",
   "settings.details.heading": "Project details",
+  "settings.sections": "Settings sections",
   "settings.details.name": "Name",
   "settings.details.keyHelp": "The key {key} prefixes item numbers and can't be changed.",
   "settings.details.save": "Save",
