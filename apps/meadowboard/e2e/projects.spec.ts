@@ -63,6 +63,7 @@ test('deep links work and unknown pages say so', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('API gateway');
   await page.goto('/projects/NOPE');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+  await expectNoAxeViolations(page);
   await page.getByRole('link', { name: 'Back to projects' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects');
 });
