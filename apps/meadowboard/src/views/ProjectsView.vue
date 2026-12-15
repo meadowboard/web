@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { MbIconButton } from '@meadowboard/ui';
-import { computed, useId } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { useRecords, type Project, type Team } from '../workspace/index.ts';
 import { useAccount } from '../connection/account.ts';
 import FirstRun from '../setup/FirstRun.vue';
@@ -61,6 +62,52 @@ function doneShare(project: Project): number {
 
 // Favourites are personal and synced; the star is the first control in each row.
 const { isFavorite, setFavorite } = useFavorites();
+
+// J/K (with single-key shortcuts on) and the arrow keys on a project's link move between the
+// projects across groups; Home and End go to the first and last. Enter opens, as links do.
+const list = ref<HTMLElement>();
+const projectLinks = () => [...(list.value?.querySelectorAll<HTMLElement>('.project-link') ?? [])];
+function onKeydown(event: KeyboardEvent) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const target = event.target as HTMLElement;
+  const row = target.closest('.project-row');
+  if (!row) return;
+  const links = projectLinks();
+  const current = links.indexOf(row.querySelector<HTMLElement>('.project-link')!);
+  const onLink = target.matches('.project-link');
+  const letters = singleKeyShortcuts.value;
+  let next: number | undefined;
+  if ((letters && event.key === 'j') || (onLink && event.key === 'ArrowDown')) next = current + 1;
+  else if ((letters && event.key === 'k') || (onLink && event.key === 'ArrowUp'))
+    next = current - 1;
+  else if (onLink && event.key === 'Home') next = 0;
+  else if (onLink && event.key === 'End') next = links.length - 1;
+  if (next === undefined) return;
+  event.preventDefault();
+  links[Math.max(0, Math.min(links.length - 1, next))]?.focus();
+}
+
+/**
+ * J or K with nothing focused, or with focus on the page heading (where it lands when the page
+ * opens), puts focus on the first project.
+ */
+function onDocumentKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if ((event.key !== 'j' && event.key !== 'k') || !singleKeyShortcuts.value) return;
+  const active = document.activeElement;
+  const idle =
+    !active ||
+    active === document.body ||
+    active === document.documentElement ||
+    active.matches('main h1[tabindex="-1"]');
+  if (!idle) return;
+  const first = projectLinks()[0];
+  if (!first) return;
+  event.preventDefault();
+  first.focus();
+}
+onMounted(() => document.addEventListener('keydown', onDocumentKeydown));
+onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown));
 </script>
 
 <template>
@@ -70,7 +117,7 @@ const { isFavorite, setFavorite } = useFavorites();
   </div>
   <FirstRun v-if="account && sorted.length === 0" />
   <p v-else-if="projects.length === 0" class="empty">{{ t('projects.empty') }}</p>
-  <template v-else>
+  <div v-else ref="list" class="projects" @keydown="onKeydown">
     <section
       v-for="group in groups"
       :key="group.id"
@@ -110,7 +157,7 @@ const { isFavorite, setFavorite } = useFavorites();
         </li>
       </ul>
     </section>
-  </template>
+  </div>
   <details v-if="archived.length > 0" class="archived">
     <summary>{{ t('projects.archived', { count: archived.length }) }}</summary>
     <ul class="project-list">
