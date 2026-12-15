@@ -317,9 +317,14 @@ watch(filtered, (shown) => {
   if (kept.length !== selected.value.size) selected.value = new Set(kept);
 });
 function toggle(item: Item, checked: boolean) {
+  selectGroup([item], checked);
+}
+function selectGroup(items: Item[], checked: boolean) {
   const next = new Set(selected.value);
-  if (checked) next.add(item.id);
-  else next.delete(item.id);
+  for (const item of items) {
+    if (checked) next.add(item.id);
+    else next.delete(item.id);
+  }
   selected.value = next;
 }
 
@@ -801,6 +806,7 @@ async function applyRelease(value: unknown) {
       :fields="projectFields"
       :properties="listProperties"
       @toggle="toggle"
+      @select-group="selectGroup"
     />
     <div
       v-if="showBulk"
