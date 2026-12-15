@@ -1,0 +1,82 @@
+import { expect, test, type Page } from '@playwright/test';
+import { expectNoAxeViolations, THEMES } from './fixtures.ts';
+
+// These tests fake the server with page.route, which a service worker's own requests bypass.
+test.use({ serviceWorkers: 'block' });
+
+const ME = { actor: { id: 'me', kind: 'human', display_name: 'Jana' }, scopes: [], role: 'member' };
+const PROJECTS = [
+  { id: 'p1', key: 'WEB', name: 'Website', visibility: 'workspace', archived_at: null },
+];
+const SNAPSHOT = {
+  seq: 1,
+  projects: PROJECTS,
+  statuses: [],
+  labels: [],
+  cycles: [],
+  releases: [],
+  teams: [],
+  views: [],
+  favorites: [],
+  preferences: {},
+  items: [],
+  item_links: [],
+  comments: [],
+  attachments: [],
+  actors: [ME.actor],
+};
+
+/** A fake server whose sync stream refuses every connection until `recover()`. */
+async function brokenStream(page: Page) {
+  let healthy = false;
+  const json = (status: number, body: unknown) => ({
+    status,
+    contentType: status >= 400 ? 'application/problem+json' : 'application/json',
+    body: JSON.stringify(body),
+  });
+  await page.route('**/v1/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/v1/me') return route.fulfill(json(200, ME));
+    if (path === '/v1/projects')
+      return route.fulfill(json(200, { projects: PROJECTS, next_cursor: null }));
+    if (path === '/v1/sync/snapshot') return route.fulfill(json(200, SNAPSHOT));
+    return route.fulfill(json(404, { reason_key: 'problem.not_found' }));
+  });
+  await page.routeWebSocket('**/v1/sync/stream**', (ws) => {
+    if (!healthy) {
+      void ws.close({ code: 1011, reason: 'unavailable' });
+      return;
+    }
+    ws.send(JSON.stringify({ type: 'ready', head_seq: 1, heartbeat_seconds: 30 }));
+  });
+  return {
+    recover() {
+      healthy = true;
+    },
+  };
+}
+
+const syncState = (page: Page) => page.locator('header .sync-state');
+
+test('says when syncing keeps failing, and Retry reconnects from the keyboard', async ({
+  page,
+}) => {
+  const server = await brokenStream(page);
+  await page.goto('/projects');
+  await expect(syncState(page)).toContainText("Couldn't sync", { timeout: 10_000 });
+  server.recover();
+  const retry = syncState(page).getByRole('button', { name: 'Retry' });
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await expect(syncState(page)).toHaveCount(0);
+});
+
+for (const theme of THEMES) {
+  test(`the failing sync state has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await brokenStream(page);
+    await page.goto('/projects');
+    await expect(syncState(page)).toContainText("Couldn't sync", { timeout: 10_000 });
+    await expectNoAxeViolations(page);
+  });
+}

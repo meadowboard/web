@@ -25,6 +25,7 @@ import {
 } from './connection/server.ts';
 import { openDemoEngine, openLocalEngine } from './workspace/local.ts';
 import { createWorkspace } from './workspace/index.ts';
+import { reportSyncStatus, setSyncRetry } from './sync-status.ts';
 
 // The browser offers installing the app soon after load; keep the offer for Preferences.
 listenForInstallOffer();
@@ -90,11 +91,13 @@ if (publicPage) {
       : await openLocalEngine();
   if (plan?.kind === 'account') {
     // A rejected session (signed out elsewhere, or expired) goes back to sign-in.
-    await connect(engine, {
+    const connection = await connect(engine, {
       onStatus: (status) => {
+        reportSyncStatus(status);
         if (status === 'unauthorized') location.reload();
       },
     });
+    setSyncRetry(() => void connection.stream.start());
   }
   const app = createApp(App).use(i18n).use(createWorkspace(engine)).use(createAppRouter());
   if (plan?.kind === 'account') {
