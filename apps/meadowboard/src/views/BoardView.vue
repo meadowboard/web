@@ -426,40 +426,64 @@ const blockersOf = useOpenBlockers();
             <p v-if="column.items.length === 0" class="empty">{{ t('board.column.empty') }}</p>
             <ul v-else class="cards">
               <li v-for="item in column.items" :key="item.id" class="card" :data-item-id="item.id">
-                <div class="card-top">
-                  <component :is="lanesBy ? 'h4' : 'h3'" class="card-title">
-                    <RouterLink
-                      :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
-                      >{{ item.title }}</RouterLink
-                    >
-                  </component>
-                  <MbMenuButton
-                    v-if="!archived"
-                    class="card-menu"
-                    variant="quiet"
-                    align="end"
-                    :items="moveTargets(item)"
-                    @select="move(item, $event)"
+                <!-- The title comes first, so heading navigation lands on each card; line 1
+                     (reference, priority, assignee) is drawn above it. -->
+                <component :is="lanesBy ? 'h4' : 'h3'" class="card-title">
+                  <RouterLink
+                    :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
+                    >{{ item.title }}</RouterLink
                   >
-                    <MbIcon name="more" />
-                    <span class="mb-visually-hidden">{{
-                      t('board.move.label', { title: item.title })
-                    }}</span>
-                  </MbMenuButton>
-                </div>
-                <BlockedNote :blockers="blockersOf(item)" />
-                <LabelChips v-if="shows('labels')" :labels="ofItem(item)" />
+                </component>
+                <MbMenuButton
+                  v-if="!archived"
+                  class="card-menu"
+                  variant="quiet"
+                  align="end"
+                  :items="moveTargets(item)"
+                  @select="move(item, $event)"
+                >
+                  <MbIcon name="more" />
+                  <span class="mb-visually-hidden">{{
+                    t('board.move.label', { title: item.title })
+                  }}</span>
+                </MbMenuButton>
                 <p class="card-meta">
+                  <span v-if="shows('priority')" class="priority">
+                    <PriorityMark :priority="item.priority ?? 0" />
+                    <span class="mb-visually-hidden">{{
+                      t('items.priority', { priority: String(item.priority ?? 0) })
+                    }}</span>
+                  </span>
                   <template v-if="shows('key')">
                     <span v-if="item.number != null" class="id" translate="no">
                       {{ project.key }}-{{ item.number }}
                     </span>
                     <span v-else>{{ t('items.numberPending') }}</span>
                   </template>
-                  <span v-if="shows('priority')" class="priority">
-                    <PriorityMark :priority="item.priority ?? 0" />
-                    {{ t('items.priority', { priority: String(item.priority ?? 0) }) }}
+                  <span
+                    v-if="
+                      shows('assignee') &&
+                      item.assignee_actor_id &&
+                      actorById.get(item.assignee_actor_id)
+                    "
+                    class="assignee"
+                  >
+                    <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" />
+                    <span class="mb-visually-hidden">{{
+                      t('board.card.assignee', {
+                        name: actorById.get(item.assignee_actor_id)!.display_name,
+                      })
+                    }}</span>
                   </span>
+                </p>
+                <BlockedNote :blockers="blockersOf(item)" />
+                <LabelChips v-if="shows('labels')" :labels="ofItem(item)" />
+                <p
+                  v-if="
+                    (shows('due_on') && item.due_on) || (shows('estimate') && item.estimate != null)
+                  "
+                  class="card-extra"
+                >
                   <span
                     v-if="shows('due_on') && item.due_on"
                     class="due"
@@ -479,21 +503,6 @@ const blockersOf = useOpenBlockers();
                     <span aria-hidden="true">{{ numberFormat.format(item.estimate) }}</span>
                     <span class="mb-visually-hidden">{{
                       t('items.row.estimate', { estimate: item.estimate })
-                    }}</span>
-                  </span>
-                  <span
-                    v-if="
-                      shows('assignee') &&
-                      item.assignee_actor_id &&
-                      actorById.get(item.assignee_actor_id)
-                    "
-                    class="assignee"
-                  >
-                    <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" />
-                    <span class="mb-visually-hidden">{{
-                      t('board.card.assignee', {
-                        name: actorById.get(item.assignee_actor_id)!.display_name,
-                      })
                     }}</span>
                   </span>
                 </p>
@@ -636,16 +645,16 @@ const blockersOf = useOpenBlockers();
 }
 
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--mb-space-2);
-  padding-block: var(--mb-space-3);
-  padding-inline: var(--mb-space-4) var(--mb-space-2);
+  gap: 0.375rem;
+  padding: var(--mb-card-padding, var(--mb-space-3));
   border: 1px solid var(--mb-color-hairline);
-  border-radius: var(--mb-radius-md);
+  border-radius: 0.625rem;
   background-color: var(--mb-color-raised);
-  box-shadow: var(--mb-shadow-raised);
+  box-shadow: var(--mb-shadow-1);
   transition: border-color var(--mb-duration-fast);
 }
 
@@ -654,21 +663,23 @@ const blockersOf = useOpenBlockers();
   border-color: var(--mb-color-border);
 }
 
-.card-top {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--mb-space-1);
+/* Line 1 is drawn first, though the title comes first in the document. */
+.card-meta {
+  order: -1;
 }
 
 .card-title {
-  flex: 1;
+  display: -webkit-box;
   margin: 0;
-  padding-block-start: var(--mb-space-1);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.35;
+  overflow: hidden;
+  font-size: var(--mb-font-size-sm);
+  font-weight: 500;
+  line-height: 1.4;
   overflow-wrap: anywhere;
   text-wrap: pretty;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .card-title a {
@@ -680,9 +691,32 @@ const blockersOf = useOpenBlockers();
   text-decoration: underline;
 }
 
+/* No "More" at rest: it shows over the avatar's place on hover or focus, and always on touch. */
 .card-menu {
-  flex: none;
-  margin-block-start: calc(-1 * var(--mb-space-1));
+  position: absolute;
+  inset-block-start: var(--mb-space-1);
+  inset-inline-end: var(--mb-space-1);
+  opacity: 0;
+}
+
+.card:hover .card-menu,
+.card:focus-within .card-menu {
+  opacity: 1;
+}
+
+.card:hover .card-meta,
+.card:focus-within .card-meta {
+  padding-inline-end: calc(var(--mb-control-md) + var(--mb-space-1));
+}
+
+@media (hover: none) {
+  .card-menu {
+    opacity: 1;
+  }
+
+  .card-meta {
+    padding-inline-end: calc(var(--mb-control-md) + var(--mb-space-1));
+  }
 }
 
 .card :deep(.labels),
@@ -697,15 +731,20 @@ const blockersOf = useOpenBlockers();
   margin: 0;
 }
 
-.card-meta {
+.card-meta,
+.card-extra {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mb-space-1) var(--mb-space-3);
+  gap: var(--mb-space-1) var(--mb-space-2);
+  min-block-size: 1.25rem;
   margin: 0;
-  margin-inline-end: var(--mb-space-2);
-  color: var(--mb-color-text-muted);
+  color: var(--mb-color-text-subtle);
   font-size: var(--mb-font-size-xs);
+}
+
+.card-extra {
+  color: var(--mb-color-text-muted);
 }
 
 .priority {
@@ -746,7 +785,6 @@ const blockersOf = useOpenBlockers();
 
 .id {
   font-family: var(--mb-font-mono);
-  font-weight: 500;
 }
 
 .empty {
