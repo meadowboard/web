@@ -183,6 +183,64 @@ describe('bulk status change', () => {
     wrapper.unmount();
   });
 
+  it('adds a label to the selected items that lack it, then takes it off them all', async () => {
+    const withLabels = [
+      ...records.map((row) =>
+        row.kind === 'item' && row.record.id === 'i1'
+          ? { ...row, record: { ...row.record, label_ids: ['l1'] } }
+          : row,
+      ),
+      { kind: 'label', record: { id: 'l1', project_id: 'p1', name: 'Design', color: 'blue' } },
+      { kind: 'label', record: { id: 'l2', project_id: 'p1', name: 'Bug', color: 'red' } },
+    ];
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: withLabels });
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    await box(wrapper, 'WEB-2 Pick font').setValue(true);
+    await options(wrapper, 'labels');
+    const descriptions = wrapper
+      .get('.bulk [data-bulk="labels"]')
+      .findAll('[role="option"]')
+      .map((o) => {
+        const description = o.find('.mb-picker__description');
+        return [o.get('.mb-picker__label').text(), description.exists() ? description.text() : ''];
+      });
+    expect(descriptions).toEqual([
+      ['Bug', ''],
+      ['Design', 'On 1 of 2'],
+    ]);
+    await pick(wrapper, 'labels', 'Design');
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['addLabel', { item_id: 'i2', label_id: 'l1' }],
+    ]);
+    expect(wrapper.get('.mb-toast').text()).toContain('Added Design to 1 item.');
+
+    // Now both have it, so picking it again takes it off both.
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    await box(wrapper, 'WEB-2 Pick font').setValue(true);
+    await pick(wrapper, 'labels', 'Design');
+    expect(engine.pendingMutations.slice(1).map((m) => [m.name, m.args])).toEqual([
+      ['removeLabel', { item_id: 'i1', label_id: 'l1' }],
+      ['removeLabel', { item_id: 'i2', label_id: 'l1' }],
+    ]);
+    // Undo puts the label back on both.
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }),
+    );
+    await flush();
+    expect(engine.pendingMutations.slice(3).map((m) => [m.name, m.args])).toEqual([
+      ['addLabel', { item_id: 'i1', label_id: 'l1' }],
+      ['addLabel', { item_id: 'i2', label_id: 'l1' }],
+    ]);
+    wrapper.unmount();
+  });
+
+  it('offers labels only in a project that has them', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    expect(wrapper.find('.bulk [data-bulk="labels"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('assigns and unassigns the selected items', async () => {
     const withActor = [
       ...records,
