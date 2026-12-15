@@ -19,6 +19,7 @@ import { listMembers, type Member } from '../connection/members.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
+import EmptyState from './EmptyState.vue';
 import SettingsLayout from './SettingsLayout.vue';
 import AgentFields, { type AgentDraft } from './AgentFields.vue';
 
@@ -355,7 +356,9 @@ async function setEnabled(agent: Agent, enabled: boolean) {
         <h2 :id="`${id}-agents`" ref="agentsHeading" tabindex="-1">
           {{ t('agents.list', { count: agents.length }) }}
         </h2>
-        <p v-if="agents.length === 0" class="hint">{{ t('agents.none') }}</p>
+        <EmptyState v-if="agents.length === 0" :heading="t('agents.emptyHeading')" :level="3">{{
+          t('agents.emptyBody')
+        }}</EmptyState>
         <ul v-else class="rows" :aria-labelledby="`${id}-agents`">
           <li v-for="agent in sortedAgents" :key="agent.actor.id" class="row">
             <div class="row-text">
