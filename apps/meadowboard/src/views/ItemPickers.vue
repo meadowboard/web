@@ -404,7 +404,7 @@ const common = computed(() => ({
 
 /* On a narrow screen the properties wrap as chips (glyph and value), two or three to a line,
    instead of a tall column of rows. Each button keeps its name ("Status, In progress"). */
-@media (width < 48rem) {
+@container item-page (width < 48rem) {
   .item-pickers {
     flex-direction: row;
     flex-wrap: wrap;

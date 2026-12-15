@@ -347,7 +347,7 @@ async function remove(row: Row) {
 
 /* On a phone the relation takes a row of its own; the item and the button share the next, as
    with the parent item. */
-@media (width < 40rem) {
+@container item-page (width < 40rem) {
   .add > .field {
     flex: 1 1 100%;
   }
