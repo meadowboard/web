@@ -95,3 +95,17 @@ test('an empty project offers New item from the keyboard', async ({ page }) => {
   // The project on screen is the one the item goes to.
   await expect(dialog.getByRole('combobox', { name: 'Project' })).toHaveCount(0);
 });
+
+test('keyboard only: the intro panel goes for good once dismissed', async ({ page }) => {
+  await openApp(page);
+  const intro = page.getByRole('region', { name: 'How Meadowboard is different' });
+  await expect(intro).toBeVisible();
+  await expectNoAxeViolations(page);
+  await intro.getByRole('button', { name: 'Dismiss' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(intro).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeFocused();
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
+  await expect(intro).toHaveCount(0);
+});
