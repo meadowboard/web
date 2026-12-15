@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vite-plus/test';
-import { flush, mountApp } from '../test-utils.ts';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { flush, mountApp, snapshotOf } from '../test-utils.ts';
 
 const status = (id: string, project_id: string, category: string) => ({
   kind: 'status',
@@ -11,6 +11,33 @@ const item = (id: string, project_id: string, status_id: string) => ({
 });
 
 describe('ProjectsView', () => {
+  it('says the workspace is loading until the first copy arrives, not that it is empty', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { wrapper, engine } = await mountApp({
+      account: { account: { host: 'acme.test', actorId: 'me' }, signOut: async () => 'signed-out' },
+    });
+    const loading = wrapper.get('main [data-loading]');
+    expect(loading.attributes('aria-busy')).toBe('true');
+    expect(wrapper.find('[data-first-run]').exists()).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(loading.get('[role="status"]').text()).toBe('Copying the workspace to this device…');
+
+    await engine.applySnapshot(
+      snapshotOf(
+        [{ kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } }],
+        2,
+      ),
+    );
+    await flush();
+    expect(wrapper.find('[data-loading]').exists()).toBe(false);
+    expect(wrapper.get('main .project-name').text()).toBe('Website');
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
   it('shows how many items are open and done in each project', async () => {
     const { wrapper } = await mountApp({
       records: [
