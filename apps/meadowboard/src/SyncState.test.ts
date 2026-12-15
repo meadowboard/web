@@ -1,5 +1,6 @@
 import { toast } from '@meadowboard/ui';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { reportSyncStatus, setSyncRetry } from './sync-status.ts';
 import { flush, mountApp } from './test-utils.ts';
 import { setMemoryOnly } from './workspace/storage-mode.ts';
 
@@ -21,6 +22,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.mocked(toast).mockClear();
   setMemoryOnly(false);
+  reportSyncStatus('stopped');
+  setSyncRetry(undefined);
 });
 
 describe('Sync state', () => {
@@ -87,5 +90,48 @@ describe('Sync state', () => {
   it('says nothing about storage when the device keeps the workspace', async () => {
     await mountApp({ records }).then(({ wrapper }) => wrapper.unmount());
     expect(toast).not.toHaveBeenCalled();
+  });
+  it('ignores one dropped connection that comes straight back', async () => {
+    const { wrapper } = await mountApp({ records });
+    reportSyncStatus('online');
+    reportSyncStatus('offline');
+    reportSyncStatus('connecting');
+    reportSyncStatus('online');
+    await flush();
+    expect(wrapper.find('header .sync-state').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('says when syncing keeps failing while online, and retries at once', async () => {
+    const retry = vi.fn();
+    setSyncRetry(retry);
+    const { wrapper, engine } = await mountApp({ records });
+    reportSyncStatus('online');
+    reportSyncStatus('offline');
+    reportSyncStatus('connecting');
+    reportSyncStatus('offline');
+    await engine.mutate('updateProject', { project_id: 'p1', fields: { name: 'Site' } });
+    await flush();
+    const state = wrapper.get('header .sync-state');
+    expect(state.classes()).toContain('failing');
+    expect(state.get('span:not(.dot)').text()).toBe("Couldn't sync · 1 change kept on this device");
+    await state.get('button').trigger('click');
+    expect(retry).toHaveBeenCalledOnce();
+    reportSyncStatus('connecting');
+    await flush();
+    expect(wrapper.get('header .sync-state button').attributes('aria-disabled')).toBe('true');
+    reportSyncStatus('online');
+    await flush();
+    expect(wrapper.get('header .sync-state').text()).toBe('1 change waiting to sync');
+    wrapper.unmount();
+  });
+
+  it('says only Offline when the device has no connection, even if syncing failed', async () => {
+    const { wrapper } = await mountApp({ records });
+    reportSyncStatus('failed');
+    setOnline(false);
+    await flush();
+    expect(wrapper.get('header .sync-state').text()).toBe('Offline');
+    wrapper.unmount();
   });
 });
