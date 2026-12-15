@@ -758,17 +758,20 @@ async function applyRelease(value: unknown) {
 
 <template>
   <template v-if="project">
-    <ProjectHeader :project="project" />
+    <ProjectHeader :project="project">
+      <template #tools>
+        <ViewBar
+          v-if="projectItems.length > 0"
+          :project="project"
+          :statuses="projectStatuses"
+          with-status
+          :display="backlog ? undefined : displayItems"
+          @cleared="onCleared"
+          @display="onDisplay"
+        />
+      </template>
+    </ProjectHeader>
     <p v-if="projectItems.length === 0" class="empty">{{ t('items.empty') }}</p>
-    <ViewBar
-      v-else
-      :project="project"
-      :statuses="projectStatuses"
-      with-status
-      :display="backlog ? undefined : displayItems"
-      @cleared="onCleared"
-      @display="onDisplay"
-    />
     <p v-if="items.length > 0 && filtered.length === 0 && !openCycles" class="empty">
       {{ t('items.filter.none') }}
     </p>

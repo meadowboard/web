@@ -108,40 +108,44 @@ async function onMore(id: string) {
       </MbMenuButton>
     </div>
   </div>
-  <nav v-if="!page" :aria-label="t('views.label')" class="views">
-    <ul>
-      <li v-for="layout in LAYOUTS" :key="layout.route">
-        <RouterLink
-          v-slot="{ href, navigate, isExactActive }"
-          :to="{ name: layout.route, params: { projectKey: project.key }, query: sharedQuery }"
-          custom
-        >
-          <a
-            :href="href"
-            :class="{ current: isExactActive && !openView }"
-            :aria-current="isExactActive && !openView ? 'page' : undefined"
-            @click="navigate"
+  <!-- The view tabs share a row with the page's own tools (filter, display, saved views). -->
+  <div v-if="!page" class="view-row">
+    <nav :aria-label="t('views.label')" class="views">
+      <ul>
+        <li v-for="layout in LAYOUTS" :key="layout.route">
+          <RouterLink
+            v-slot="{ href, navigate, isExactActive }"
+            :to="{ name: layout.route, params: { projectKey: project.key }, query: sharedQuery }"
+            custom
           >
-            <MbIcon :name="layout.icon" />
-            <span class="view-label">{{ t(layout.label) }}</span>
-          </a>
-        </RouterLink>
-      </li>
-      <li v-for="saved in savedViews" :key="saved.id" class="saved">
-        <RouterLink v-slot="{ href, navigate }" :to="viewLocation(saved, project)" custom>
-          <a
-            :href="href"
-            :class="{ current: openView?.id === saved.id }"
-            :aria-current="openView?.id === saved.id ? 'page' : undefined"
-            @click="navigate"
-          >
-            <MbIcon :name="LAYOUT_ICONS[saved.layout]" />
-            <span class="view-label" translate="no">{{ saved.name }}</span>
-          </a>
-        </RouterLink>
-      </li>
-    </ul>
-  </nav>
+            <a
+              :href="href"
+              :class="{ current: isExactActive && !openView }"
+              :aria-current="isExactActive && !openView ? 'page' : undefined"
+              @click="navigate"
+            >
+              <MbIcon :name="layout.icon" />
+              <span class="view-label">{{ t(layout.label) }}</span>
+            </a>
+          </RouterLink>
+        </li>
+        <li v-for="saved in savedViews" :key="saved.id" class="saved">
+          <RouterLink v-slot="{ href, navigate }" :to="viewLocation(saved, project)" custom>
+            <a
+              :href="href"
+              :class="{ current: openView?.id === saved.id }"
+              :aria-current="openView?.id === saved.id ? 'page' : undefined"
+              @click="navigate"
+            >
+              <MbIcon :name="LAYOUT_ICONS[saved.layout]" />
+              <span class="view-label" translate="no">{{ saved.name }}</span>
+            </a>
+          </RouterLink>
+        </li>
+      </ul>
+    </nav>
+    <slot name="tools" />
+  </div>
 </template>
 
 <style scoped>
@@ -249,8 +253,22 @@ async function onMore(id: string) {
   margin-inline-start: auto;
 }
 
-.views {
+/*
+ * The tabs and the tools share one row, the tools at its end. When the row is too narrow for
+ * both, the tools drop below the tabs. It is also the container the tools size their labels by.
+ */
+.view-row {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-3);
   margin-block-end: var(--mb-space-3);
+}
+
+.views {
+  flex: 0 1 auto;
+  min-inline-size: 0;
   /* One row that never wraps; on a narrow screen it scrolls rather than pushing the work down. */
   max-inline-size: 100%;
   overflow-x: auto;

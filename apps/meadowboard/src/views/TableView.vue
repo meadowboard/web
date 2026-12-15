@@ -232,17 +232,21 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
 
 <template>
   <template v-if="project">
-    <ProjectHeader :project="project" />
+    <ProjectHeader :project="project">
+      <template #tools>
+        <ViewBar
+          v-if="projectItems.length > 0"
+          :project="project"
+          :statuses="statuses"
+          with-status
+          :display="displayItems"
+          @cleared="cleared = true"
+          @display="onDisplay"
+        />
+      </template>
+    </ProjectHeader>
     <p v-if="projectItems.length === 0" class="empty">{{ t('items.empty') }}</p>
     <template v-else>
-      <ViewBar
-        :project="project"
-        :statuses="statuses"
-        with-status
-        :display="displayItems"
-        @cleared="cleared = true"
-        @display="onDisplay"
-      />
       <p v-if="rows.length === 0" class="empty">{{ t('items.filter.none') }}</p>
       <!-- A wide table scrolls inside its own region, which keyboard users can focus to scroll. -->
       <div v-else class="scroller" role="region" :aria-labelledby="`${id}-caption`" tabindex="0">
