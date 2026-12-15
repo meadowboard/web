@@ -12,6 +12,7 @@
   "app.sync.wentOffline": "You're offline. Changes are kept on this device and sync when you're back online.",
   "app.sync.backOnline": "Back online.",
   "outcome.rejected": "{count, plural, one {A change wasn't saved: the server didn't allow it, so it was undone.} other {# changes weren't saved: the server didn't allow them, so they were undone.}}",
+  "outcome.rejectedBecause": "{count, plural, one {A change wasn't saved, so it was undone. {reason}} other {# changes weren't saved, so they were undone. {reason}}}",
   "outcome.conflict": "{count, plural, one {Someone changed this just before you, so your change wasn't applied.} other {Someone changed these just before you, so # of your changes weren't applied.}}",
   "outcome.proposed": "{count, plural, one {Your change was sent for review instead of being applied.} other {# of your changes were sent for review instead of being applied.}}",
   "outcome.discarded": "{count, plural, one {A change kept on this device couldn't be sent and was dropped.} other {# changes kept on this device couldn't be sent and were dropped.}}",

@@ -47,7 +47,7 @@ const { t, locale } = i18n;
 const preferences = usePreferences();
 onUnmounted(syncPreferences(preferences, useEngine()));
 // A change the server refused, or that became a proposal, says so instead of quietly reverting.
-onUnmounted(watchOutcomes(useEngine(), t));
+onUnmounted(watchOutcomes(useEngine(), i18n));
 // Ctrl+Z (⌘Z) undoes the newest change made on this device, anywhere outside a field.
 const undoKey = (event: KeyboardEvent) => void onUndoKey(event, t);
 

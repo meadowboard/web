@@ -18,12 +18,16 @@ function fakeEngine() {
       return () => listeners.delete(listener);
     },
   } as unknown as SyncEngine;
-  const emit = (status: 'rejected' | 'conflict' | 'proposed' | 'discarded') => {
+  const emit = (
+    status: 'rejected' | 'conflict' | 'proposed' | 'discarded',
+    reason_key?: string,
+  ) => {
     for (const listener of listeners)
       listener({
         type: 'outcome',
         outcome: {
           status,
+          ...(reason_key ? { reason_key } : {}),
           mutation: {
             client_mutation_id: crypto.randomUUID(),
             name: 'setStatus',
@@ -38,12 +42,11 @@ function fakeEngine() {
 }
 
 describe('watchOutcomes', () => {
-  let t: (key: string, values: { count: number }) => string;
+  let t: ReturnType<typeof createI18n>;
   beforeEach(async () => {
     vi.useFakeTimers();
     toast.mockReset();
-    const i18n = createI18n({ locale: 'en', messages: await loadMessages('en') });
-    t = (key, values) => i18n.t(key, values);
+    t = createI18n({ locale: 'en', messages: await loadMessages('en') });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -53,6 +56,21 @@ describe('watchOutcomes', () => {
     emit('rejected');
     vi.runAllTimers();
     expect(shown()).toEqual([
+      ['error', "A change wasn't saved: the server didn't allow it, so it was undone."],
+    ]);
+  });
+
+  it('gives the reason the server refused a change, one toast per reason', () => {
+    const { engine, emit } = fakeEngine();
+    watchOutcomes(engine, t);
+    emit('rejected', 'permission.denied');
+    emit('rejected', 'permission.denied');
+    emit('rejected', 'project.archived');
+    emit('rejected', 'something.new');
+    vi.runAllTimers();
+    expect(shown()).toEqual([
+      ['error', "2 changes weren't saved, so they were undone. You may not make this change."],
+      ['error', "A change wasn't saved, so it was undone. The project is archived."],
       ['error', "A change wasn't saved: the server didn't allow it, so it was undone."],
     ]);
   });
