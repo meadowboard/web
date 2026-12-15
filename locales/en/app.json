@@ -598,6 +598,7 @@
   "activity.empty": "Nothing has happened to this item yet.",
   "activity.older": "Show older activity",
   "activity.imported": "Imported",
+  "activity.run": "{actor} made {count, plural, one {# change} other {# changes}}",
   "activity.someone": "Someone",
   "activity.onBehalf": "{actor} for {principal}",
   "activity.itemName": "{reference} {title}",

@@ -123,6 +123,52 @@ describe('ItemActivity', () => {
     wrapper.unmount();
   });
 
+  it("draws each entry on a rail with the actor's shape, and folds a run of changes", async () => {
+    const at = (minute: number) => `2026-12-01T10:${String(minute).padStart(2, '0')}:00Z`;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          events: [
+            ev(
+              'r1',
+              'item.updated',
+              { version: 3, changes: { priority: { from: 0, to: 2 } } },
+              { occurred_at: at(9), actor: { id: 'a2', kind: 'agent' } },
+            ),
+            ev(
+              'r2',
+              'item.updated',
+              { version: 2, changes: { status_id: { from: 's1', to: 's2' } } },
+              { occurred_at: at(4), actor: { id: 'a2', kind: 'agent' } },
+            ),
+            ev('r3', 'item.created', { item: {} }, { occurred_at: at(1) }),
+          ],
+          next_cursor: null,
+        }),
+      ),
+    );
+    const { wrapper } = await open();
+    const entries = section(wrapper).findAll('.trace > .entry');
+    expect(entries).toHaveLength(2);
+    expect(entries.map((e) => e.find('.avatar').classes())).toEqual([
+      expect.arrayContaining(['avatar--agent']),
+      expect.arrayContaining(['avatar--human']),
+    ]);
+    const fold = entries[0]!.get('details');
+    expect(fold.get('summary .text').text()).toBe('Triage bot made 2 changes');
+    expect(fold.findAll('.folded .text').map((l) => l.text())).toEqual([
+      'Triage bot set the priority to High',
+      'Triage bot moved it to Done',
+    ]);
+    // The time reads as relative, with the full date in its tooltip.
+    const time = entries[1]!.get('time');
+    expect(time.attributes('datetime')).toBe(at(1));
+    expect(time.attributes('title')).toContain('2026');
+    expect(time.text()).toMatch(/ago|now/u);
+    wrapper.unmount();
+  });
+
   it('says when the activity cannot be loaded', async () => {
     fakeServer({ offline: true });
     const { wrapper } = await open();
