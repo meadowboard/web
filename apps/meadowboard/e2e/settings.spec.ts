@@ -323,3 +323,33 @@ test('keyboard only: make the project private, and it survives a reload', async 
     }),
   ).toBeChecked();
 });
+
+test('keyboard only: jump to a section from the settings navigation', async ({ page }) => {
+  await openSettings(page);
+  const nav = page.getByRole('navigation', { name: 'Settings sections' });
+  await expect(nav.getByRole('link')).toHaveText([
+    'Project details',
+    'Access',
+    'Statuses',
+    'Labels',
+    'Fields',
+    'Cycles',
+    'Automations',
+    'Archive',
+  ]);
+  await expect(nav.getByRole('link', { name: 'Project details' })).toHaveAttribute(
+    'aria-current',
+    'location',
+  );
+  await nav.getByRole('link', { name: 'Statuses' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(nav.getByRole('link', { name: 'Statuses' })).toHaveAttribute(
+    'aria-current',
+    'location',
+  );
+  await expect(page.getByRole('heading', { level: 2, name: 'Statuses' })).toBeInViewport();
+  // Focus moved to the section, so Tab goes on inside it.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'New status' })).toBeFocused();
+  await expectNoAxeViolations(page);
+});
