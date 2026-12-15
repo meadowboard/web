@@ -1,8 +1,9 @@
 {
   "app.skipToMain": "Skip to main content",
-  "app.update.label": "App update",
   "app.update.available": "A new version is ready.",
   "app.update.reload": "Reload to update",
+  "app.update.ready": "New version ready",
+  "app.update.reloadShort": "Reload",
   "app.offline.ready": "The app is ready to work offline.",
   "app.documentTitle": "{page} · Meadowboard",
   "app.documentTitle.workspace": "{page} · {workspace}",

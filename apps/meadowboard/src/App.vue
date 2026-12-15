@@ -310,7 +310,6 @@ router.afterEach(async (to, from, failure) => {
 
 <template>
   <a class="skip-link" href="#main">{{ t('app.skipToMain') }}</a>
-  <UpdatePrompt />
   <div class="app-shell">
     <header ref="header" class="app-header">
       <!-- Review lives in the drawer, so changes waiting for review show as a dot on its button. -->
@@ -565,7 +564,10 @@ router.afterEach(async (to, from, failure) => {
           </section>
         </nav>
       </Teleport>
-      <SyncState />
+      <div class="shell-status">
+        <SyncState />
+        <UpdatePrompt />
+      </div>
     </header>
     <main id="main" ref="main" class="app-main" tabindex="-1">
       <RouterView />
@@ -921,10 +923,20 @@ router.afterEach(async (to, from, failure) => {
   overflow-wrap: anywhere;
 }
 
-.app-header :deep(.sync-state) {
+.shell-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-1);
   margin-block-start: auto;
-  margin-inline-start: 0;
   padding-inline: var(--mb-space-3);
+}
+
+.shell-status:empty {
+  display: none;
+}
+
+.app-header :deep(.sync-state) {
+  margin-inline-start: 0;
 }
 
 .app-main {
@@ -1032,7 +1044,10 @@ router.afterEach(async (to, from, failure) => {
     min-block-size: var(--mb-control-md);
   }
 
-  .app-header :deep(.sync-state) {
+  .shell-status {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--mb-space-4);
     flex-basis: 100%;
     margin-block-start: 0;
   }
@@ -1050,8 +1065,11 @@ router.afterEach(async (to, from, failure) => {
     flex: 1 1 0;
   }
 
-  /* Waiting changes and being offline stay in view, on a line of their own. */
-  .app-header :deep(.sync-state) {
+  /* Waiting changes, being offline and a new version stay in view, on a line of their own. */
+  .shell-status {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--mb-space-4);
     flex-basis: 100%;
     margin-block-start: 0;
   }

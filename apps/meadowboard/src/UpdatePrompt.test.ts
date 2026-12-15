@@ -29,13 +29,18 @@ describe('UpdatePrompt', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('stays hidden until a new version is waiting', async () => {
+  it('stays hidden until a new version is waiting, then says so quietly', async () => {
     const wrapper = await mountPrompt();
-    expect(wrapper.find('section').exists()).toBe(false);
+    expect(wrapper.find('.update-line').exists()).toBe(false);
 
     updateAvailable.value = true;
     await nextTick();
-    expect(wrapper.get('section').attributes('aria-label')).toBe('App update');
+    expect(wrapper.get('.update-line span:not(.dot)').text()).toBe('New version ready');
+    expect(wrapper.get('button').text()).toBe('Reload');
+    expect(wrapper.get('button').attributes('aria-label')).toBe('Reload to update');
+    vi.advanceTimersByTime(ANNOUNCE_DELAY_MS);
+    await nextTick();
+    expect(wrapper.get('[data-mb-live="polite"]').text()).toBe('A new version is ready.');
   });
 
   it('applies the update from the reload button', async () => {
