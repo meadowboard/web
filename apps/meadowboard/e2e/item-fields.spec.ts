@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations, THEMES } from './fixtures.ts';
+import { expectNoAxeViolations, showAllProperties, THEMES } from './fixtures.ts';
 
 // These tests fake the server with page.route, which a service worker's own requests bypass.
 test.use({ serviceWorkers: 'block' });
@@ -111,6 +111,7 @@ const fieldValues = (mutations: { name: string; args: Record<string, unknown> }[
 test('keyboard only: set and clear field values on an item', async ({ page }) => {
   const mutations = await fakeServer(page);
   await page.goto('/projects/WEB/items/i1');
+  await showAllProperties(page);
   await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveValue('Call the plumber');
 
   const severity = page.getByRole('combobox', { name: 'Severity' });
@@ -145,6 +146,7 @@ test('keyboard only: set and clear field values on an item', async ({ page }) =>
 test('a number field explains what it needs', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/projects/WEB/items/i1');
+  await showAllProperties(page);
   const budget = page.getByRole('textbox', { name: 'Budget' });
   await budget.fill('lots');
   await budget.press('Tab');
@@ -158,6 +160,7 @@ for (const theme of THEMES) {
     await page.emulateMedia(theme.media);
     await fakeServer(page);
     await page.goto('/projects/WEB/items/i1');
+    await showAllProperties(page);
     await expect(page.getByRole('combobox', { name: 'Severity' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
