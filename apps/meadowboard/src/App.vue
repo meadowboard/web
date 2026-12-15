@@ -1089,10 +1089,22 @@ router.afterEach(async (to, from, failure) => {
   }
 }
 
-/* Toasts rise above the phone bar instead of covering it. */
+/*
+ * Toasts rise above a bar docked at the end of the viewport (such as the bulk bar), and above
+ * the phone bar, instead of covering them. The clamp() adds the docked bar's own gap only while
+ * there is one: it is 0 when --mb-docked-end is 0.
+ */
+.app-shell {
+  --mb-docked-gap: clamp(0px, var(--mb-docked-end, 0px) * 100, var(--mb-space-6));
+  --mb-toast-offset: calc(var(--mb-docked-end, 0px) + var(--mb-docked-gap));
+}
+
 @media (width < 40rem) {
   .app-shell {
-    --mb-toast-offset: var(--mb-bottom-bar-height);
+    --mb-docked-gap: clamp(0px, var(--mb-docked-end, 0px) * 100, var(--mb-space-8));
+    --mb-toast-offset: calc(
+      var(--mb-bottom-bar-height) + var(--mb-docked-end, 0px) + var(--mb-docked-gap)
+    );
   }
 }
 

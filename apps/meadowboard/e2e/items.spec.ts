@@ -636,6 +636,32 @@ test('on a phone a toast sits above the bottom bar, not over it', async ({ page 
   expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
 });
 
+test('a toast rises above the bulk bar instead of covering it', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const bulk = page.getByRole('group', { name: 'Change several items' });
+  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await pickBulk(page, 'Priority', 'Low');
+  const toast = page.getByRole('region', { name: 'Notifications' }).getByText(/^Set 1 item/);
+  await expect(toast).toBeVisible();
+  // Selecting again while the toast is still up brings the bar back; the two never overlap.
+  // A short viewport docks the bar at its end, where the toasts are.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 360 });
+  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await expect(bulk).toBeVisible();
+  await expect(toast).toBeVisible();
+  await expect
+    .poll(async () => {
+      const box = (await toast.boundingBox())!;
+      const bar = (await bulk.boundingBox())!;
+      return box.y + box.height <= bar.y || bar.y + bar.height <= box.y;
+    })
+    .toBe(true);
+  const bar = (await bulk.boundingBox())!;
+  expect(bar.y + bar.height).toBeGreaterThan(260);
+});
+
 test('moving focus back up the list never leaves it under the sticky headers', async ({ page }) => {
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });
   await openApp(page);
