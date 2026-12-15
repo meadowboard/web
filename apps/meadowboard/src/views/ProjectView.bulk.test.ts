@@ -323,6 +323,35 @@ describe('bulk status change', () => {
     wrapper.unmount();
   });
 
+  it('gives each group header a checkbox with the first selection, which selects the group', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    const groupBox = (name: string) =>
+      wrapper.find(`.group-header input[type="checkbox"][aria-label="${name}"]`);
+    expect(wrapper.find('.group-header input').exists()).toBe(false);
+
+    await box(wrapper, 'WEB-2 Pick font').setValue(true);
+    const todo = groupBox('Select all 2 items in To do');
+    expect((todo.element as HTMLInputElement).indeterminate).toBe(true);
+    expect((todo.element as HTMLInputElement).checked).toBe(false);
+    // The folded Done group can be selected whole too.
+    expect(groupBox('Select all 1 item in Done').exists()).toBe(true);
+
+    await todo.setValue(true);
+    expect(wrapper.get('.bulk .count').text()).toBe('2 selected');
+    expect((todo.element as HTMLInputElement).indeterminate).toBe(false);
+    expect((todo.element as HTMLInputElement).checked).toBe(true);
+
+    // Clearing the last selected group takes the checkboxes away; focus goes to the group.
+    (todo.element as HTMLElement).focus();
+    await todo.setValue(false);
+    await flush();
+    expect(bar(wrapper).exists()).toBe(false);
+    expect(wrapper.find('.group-header input').exists()).toBe(false);
+    expect(document.activeElement?.classList.contains('group-toggle')).toBe(true);
+    expect(document.activeElement?.textContent).toContain('To do');
+    wrapper.unmount();
+  });
+
   it('moves to the bar with F6 and back with Shift+F6, and Escape clears the selection', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
     const row = box(wrapper, 'WEB-2 Pick font');

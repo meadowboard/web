@@ -368,6 +368,7 @@
   "items.bulk.label": "Change several items",
   "items.bulk.selectAll": "Select all shown",
   "items.bulk.selectItem": "Select {id} {title}",
+  "items.bulk.selectGroup": "Select all {count, plural, one {# item} other {# items}} in {group}",
   "items.bulk.shown": "{count, plural, one {# item selected.} other {# items selected.}} Press F6 for bulk actions.",
   "items.bulk.selected": "{count, plural, one {# selected} other {# selected}}",
   "items.bulk.status": "Status",

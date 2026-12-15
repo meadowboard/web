@@ -230,6 +230,31 @@ test('keyboard only: move several items to another status at once', async ({ pag
   await expect(itemRow(page, 'Set up the contact form')).toContainText('Done');
 });
 
+test('keyboard only: select a whole group from the checkbox in its header', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const group = page.getByRole('checkbox', { name: 'Select all 2 items in To do' });
+  await expect(group).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).focus();
+  await page.keyboard.press('Space');
+  await expect(group).toHaveJSProperty('indeterminate', true);
+  await group.focus();
+  await page.keyboard.press('Space');
+  await expect(group).toBeChecked();
+  const bulk = page.getByRole('group', { name: 'Change several items' });
+  await expect(bulk).toContainText('2 selected');
+  await expect(
+    page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }),
+  ).toBeChecked();
+  await expectNoAxeViolations(page);
+  // Clearing it clears the selection, so the checkbox goes and focus stays on the group.
+  await page.keyboard.press('Space');
+  await expect(bulk).toHaveCount(0);
+  await expect(group).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^To do/ })).toBeFocused();
+});
+
 test('keyboard only: assign and prioritise several items at once', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);

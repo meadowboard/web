@@ -79,7 +79,30 @@ const props = defineProps<{
   /** The custom fields that apply to the project, for the `field:<key>` properties. */
   fields?: ReadonlyMap<FieldProperty, Field>;
 }>();
-const emit = defineEmits<{ toggle: [item: Item, checked: boolean] }>();
+const emit = defineEmits<{
+  toggle: [item: Item, checked: boolean];
+  /** Selects or clears every item in one group, from the checkbox in its header. */
+  selectGroup: [items: Item[], checked: boolean];
+}>();
+
+/** How much of a group is selected, for the checkbox in its header. */
+function groupSelection(items: Item[]): 'all' | 'some' | 'none' {
+  const count = items.filter((item) => props.selected.has(item.id)).length;
+  return count === 0 ? 'none' : count === items.length ? 'all' : 'some';
+}
+/**
+ * Clearing the last selected group takes the checkbox away with the selection, so focus moves to
+ * the group's own toggle rather than being lost.
+ */
+async function onGroupChange(items: Item[], event: Event) {
+  const box = event.target as HTMLInputElement;
+  const header = box.closest('.group-header');
+  emit('selectGroup', items, box.checked);
+  await nextTick();
+  if (!box.isConnected) header?.querySelector<HTMLElement>('.group-toggle')?.focus();
+}
+const groupSelectable = (items: Item[]) =>
+  props.selectable && props.selected.size > 0 && items.length > 0;
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -420,48 +443,63 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
       :data-group-key="group.key"
       :aria-labelledby="`${id}-${group.key}-heading`"
     >
-      <h2 :id="`${id}-${group.key}-heading`" class="group-header">
-        <button
-          type="button"
-          class="group-toggle"
-          :aria-expanded="isOpen(group.key, group.status)"
-          :aria-controls="`${id}-${group.key}-rows`"
-          @click="toggleGroup(group.key)"
-        >
-          <MbIcon name="chevron-end" class="group-chevron" />
-          <template v-if="group.lane !== undefined">
-            <PriorityMark
-              v-if="groupBy === 'priority'"
-              class="group-icon"
-              :priority="Number(laneValue(group)) || 0"
-            />
+      <!-- With a selection, each group header gets a checkbox that selects the whole group. -->
+      <div class="group-header" :class="{ 'with-select': groupSelectable(group.items) }">
+        <span v-if="groupSelectable(group.items)" class="group-select">
+          <input
+            type="checkbox"
+            class="select"
+            :checked="groupSelection(group.items) === 'all'"
+            :indeterminate="groupSelection(group.items) === 'some'"
+            :aria-label="
+              t('items.bulk.selectGroup', { count: group.items.length, group: groupName(group) })
+            "
+            @change="onGroupChange(group.items, $event)"
+          />
+        </span>
+        <h2 :id="`${id}-${group.key}-heading`" class="group-heading">
+          <button
+            type="button"
+            class="group-toggle"
+            :aria-expanded="isOpen(group.key, group.status)"
+            :aria-controls="`${id}-${group.key}-rows`"
+            @click="toggleGroup(group.key)"
+          >
+            <MbIcon name="chevron-end" class="group-chevron" />
+            <template v-if="group.lane !== undefined">
+              <PriorityMark
+                v-if="groupBy === 'priority'"
+                class="group-icon"
+                :priority="Number(laneValue(group)) || 0"
+              />
+              <span
+                v-else-if="laneField && laneField.type !== 'actor' && laneValue(group)"
+                class="group-icon swatch"
+                :style="{ backgroundColor: `var(--mb-label-${laneColor(laneValue(group))})` }"
+                aria-hidden="true"
+              ></span>
+              <ActorAvatar
+                v-else-if="laneValue(group) && actorById.get(laneValue(group))"
+                :actor="actorById.get(laneValue(group))!"
+                size="sm"
+              />
+              <span v-else class="group-icon unassigned" aria-hidden="true"></span>
+            </template>
+            <MbIcon v-else-if="group.cycle" name="cycle" class="group-icon" />
             <span
-              v-else-if="laneField && laneField.type !== 'actor' && laneValue(group)"
-              class="group-icon swatch"
-              :style="{ backgroundColor: `var(--mb-label-${laneColor(laneValue(group))})` }"
+              v-else-if="group.cycle === null"
+              class="group-icon no-cycle"
               aria-hidden="true"
             ></span>
-            <ActorAvatar
-              v-else-if="laneValue(group) && actorById.get(laneValue(group))"
-              :actor="actorById.get(laneValue(group))!"
-              size="sm"
-            />
-            <span v-else class="group-icon unassigned" aria-hidden="true"></span>
-          </template>
-          <MbIcon v-else-if="group.cycle" name="cycle" class="group-icon" />
-          <span
-            v-else-if="group.cycle === null"
-            class="group-icon no-cycle"
-            aria-hidden="true"
-          ></span>
-          <StatusGlyph v-else :category="group.status?.category ?? ''" />
-          <span class="group-name">{{ groupName(group) }}</span>
-          <span v-if="group.cycle" class="group-dates">{{ cycleDates(i18n, group.cycle) }}</span>
-          <span class="group-count">{{
-            t('items.group.count', { count: group.items.length })
-          }}</span>
-        </button>
-      </h2>
+            <StatusGlyph v-else :category="group.status?.category ?? ''" />
+            <span class="group-name">{{ groupName(group) }}</span>
+            <span v-if="group.cycle" class="group-dates">{{ cycleDates(i18n, group.cycle) }}</span>
+            <span class="group-count">{{
+              t('items.group.count', { count: group.items.length })
+            }}</span>
+          </button>
+        </h2>
+      </div>
       <p
         v-if="group.items.length === 0 && isOpen(group.key, group.status)"
         :id="`${id}-${group.key}-rows`"
@@ -618,11 +656,32 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   position: sticky;
   z-index: 1;
   inset-block-start: var(--mb-top-bar-height, 0);
-  margin: 0;
+  display: flex;
+  align-items: center;
   border-block-end: 1px solid var(--mb-color-hairline);
   background-color: var(--mb-color-bg);
+}
+
+.group-heading {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
   font-size: var(--mb-font-size-sm);
   font-weight: 600;
+}
+
+/* The group's checkbox lines up with the rows' checkboxes below it. */
+.group-select {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.5rem;
+  padding-inline-start: var(--mb-page-gutter, var(--mb-space-3));
+}
+
+.with-select .group-toggle {
+  padding-inline-start: var(--mb-space-2);
 }
 
 .group-toggle {
