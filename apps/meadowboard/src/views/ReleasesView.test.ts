@@ -121,7 +121,7 @@ describe('ReleasesView', () => {
 
   it('says when there are no releases', async () => {
     const { wrapper } = await open([]);
-    expect(wrapper.text()).toContain('This project has no releases yet.');
+    expect(wrapper.get('.empty-state h2').text()).toBe('No releases yet');
     wrapper.unmount();
   });
 
