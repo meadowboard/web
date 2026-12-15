@@ -269,7 +269,7 @@ function noteEditing(event: FocusEvent) {
 </script>
 
 <template>
-  <template v-if="project && item">
+  <div v-if="project && item" class="item-page">
     <div class="top-bar">
       <PageCrumbs
         class="crumbs"
@@ -478,11 +478,19 @@ function noteEditing(event: FocusEvent) {
       </template>
     </MbDialog>
     <MoveItemDialog v-if="!archived" v-model:open="moving" :item="item" :targets="moveTargets" />
-  </template>
+  </div>
   <NotFoundView v-else />
 </template>
 
 <style scoped>
+/*
+ * The page lays itself out by its own width, not the window's, so it reads the same wherever
+ * it is shown: as the main page, or in a narrower panel beside a list.
+ */
+.item-page {
+  container: item-page / inline-size;
+}
+
 .blocked-note {
   margin-block: 0 var(--mb-space-2);
 }
@@ -569,7 +577,7 @@ function noteEditing(event: FocusEvent) {
 
 /* The properties follow the title and description, so on a narrow screen they come before
    links, comments and the rest; on a wide one they stand in a column beside both. */
-@media (min-width: 48rem) {
+@container item-page (width >= 48rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr) 17.5rem;
     grid-template-rows: auto 1fr;
@@ -667,7 +675,7 @@ function noteEditing(event: FocusEvent) {
   transform: rotate(180deg);
 }
 
-@media (width < 48rem) {
+@container item-page (width < 48rem) {
   .show-all {
     display: inline-flex;
   }
@@ -677,7 +685,7 @@ function noteEditing(event: FocusEvent) {
   }
 }
 
-@media (min-width: 48rem) {
+@container item-page (width >= 48rem) {
   /* The rail stands beside the main column, divided by a hairline, and stays in view. */
   .properties {
     position: sticky;
@@ -688,7 +696,7 @@ function noteEditing(event: FocusEvent) {
 }
 
 /* On a narrow screen the rail is a block of its own between the description and the rest. */
-@media (width < 48rem) {
+@container item-page (width < 48rem) {
   .properties {
     padding-block: var(--mb-space-4);
     border-block: 1px solid var(--mb-color-hairline);
