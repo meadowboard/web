@@ -142,10 +142,15 @@ describe('list filters', () => {
     expect(chip(wrapper, 'status').get('.chip-value').text()).toBe('To do or Done');
   });
 
-  it('says when nothing matches', async () => {
-    const { wrapper } = await mountApp({ path: '/projects/WEB?q=zzz', records });
+  it('says when nothing matches, and clears the filters from there', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB?q=zzz', records });
     expect(wrapper.find('.item-list').exists()).toBe(false);
-    expect(wrapper.text()).toContain('No items match these filters.');
+    const empty = wrapper.get('.empty-state');
+    expect(empty.get('h2').text()).toBe('No items match these filters');
+    await empty.get('button').trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(titles(wrapper).length).toBeGreaterThan(0);
   });
 
   it('filters by cycle or by no cycle, and keeps the filter in the URL', async () => {

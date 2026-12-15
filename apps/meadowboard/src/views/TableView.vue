@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { announce, MbIcon, type MenuItem } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, useId, watch } from 'vue';
+import { announce, MbButton, MbIcon, type MenuItem } from '@meadowboard/ui';
+import { computed, onBeforeUnmount, useId, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
@@ -54,6 +54,7 @@ import { workspaceValue } from '../fields/item-fields.ts';
 const props = defineProps<{ projectKey: string }>();
 const i18n = useI18n();
 const { t } = i18n;
+const viewBar = useTemplateRef('viewBar');
 const id = useId();
 
 const projects = useRecords<Project>('project');
@@ -239,6 +240,7 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
           v-if="projectItems.length > 0"
           :project="project"
           :statuses="statuses"
+          ref="viewBar"
           with-status
           :display="displayItems"
           @cleared="cleared = true"
@@ -250,7 +252,11 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
       t('items.emptyBody')
     }}</EmptyState>
     <template v-else>
-      <p v-if="rows.length === 0" class="empty">{{ t('items.filter.none') }}</p>
+      <EmptyState v-if="rows.length === 0" blades="none" :heading="t('items.filter.none')">
+        <template #actions>
+          <MbButton @click="viewBar?.clear()">{{ t('items.filter.clear') }}</MbButton>
+        </template>
+      </EmptyState>
       <!-- A wide table scrolls inside its own region, which keyboard users can focus to scroll. -->
       <div v-else class="scroller" role="region" :aria-labelledby="`${id}-caption`" tabindex="0">
         <table>

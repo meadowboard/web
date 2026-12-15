@@ -1,12 +1,22 @@
 <script setup lang="ts">
 import {
   announce,
+  MbButton,
   MbIconButton,
   MbPicker,
   type MenuItem,
   type PickerOption,
 } from '@meadowboard/ui';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -494,6 +504,7 @@ function toggleAll(event: Event) {
 // The bulk bar floats at the end of the viewport while something is selected. It comes after
 // the list, so it is announced when it appears, and F6 moves focus to it (Shift+F6 back).
 const bulkBar = ref<HTMLElement>();
+const viewBar = useTemplateRef('viewBar');
 useDockedEnd(bulkBar);
 watch(
   () => showBulk.value,
@@ -816,6 +827,7 @@ async function applyRelease(value: unknown) {
       <template #tools>
         <ViewBar
           v-if="projectItems.length > 0"
+          ref="viewBar"
           :project="project"
           :statuses="projectStatuses"
           with-status
@@ -828,9 +840,15 @@ async function applyRelease(value: unknown) {
     <EmptyState v-if="projectItems.length === 0" :heading="t('items.emptyHeading')">{{
       t('items.emptyBody')
     }}</EmptyState>
-    <p v-if="items.length > 0 && filtered.length === 0 && !openCycles" class="empty">
-      {{ t('items.filter.none') }}
-    </p>
+    <EmptyState
+      v-if="items.length > 0 && filtered.length === 0 && !openCycles"
+      blades="none"
+      :heading="t('items.filter.none')"
+    >
+      <template #actions>
+        <MbButton @click="viewBar?.clear()">{{ t('items.filter.clear') }}</MbButton>
+      </template>
+    </EmptyState>
     <p
       v-else-if="backlog && projectItems.length > 0 && items.length === 0 && !openCycles"
       class="empty"

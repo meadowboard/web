@@ -1,6 +1,15 @@
 <script setup lang="ts">
-import { announce, MbIcon, MbMenuButton, type MenuItem } from '@meadowboard/ui';
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { announce, MbButton, MbIcon, MbMenuButton, type MenuItem } from '@meadowboard/ui';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -38,6 +47,7 @@ import {
 import { formatDay } from './releases.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { statusName } from './status-name.ts';
+import EmptyState from './EmptyState.vue';
 import ViewBar from './ViewBar.vue';
 import FieldValue from '../fields/FieldValue.vue';
 import { workspaceValue } from '../fields/item-fields.ts';
@@ -45,6 +55,7 @@ import { workspaceValue } from '../fields/item-fields.ts';
 const props = defineProps<{ projectKey: string }>();
 const i18n = useI18n();
 const { t } = i18n;
+const viewBar = useTemplateRef('viewBar');
 const engine = useEngine();
 
 const projects = useRecords<Project>('project');
@@ -363,6 +374,7 @@ const blockersOf = useOpenBlockers();
       <template #tools>
         <ViewBar
           v-if="columns.length > 0 && projectItems.length > 0"
+          ref="viewBar"
           :project="project"
           :statuses="statuses"
           :display="displayItems"
@@ -524,7 +536,15 @@ const blockersOf = useOpenBlockers();
           </section>
         </div>
       </component>
-      <p v-if="lanesBy && groups.length === 0" class="empty">{{ t('items.filter.none') }}</p>
+      <EmptyState
+        v-if="lanesBy && groups.length === 0"
+        blades="none"
+        :heading="t('items.filter.none')"
+      >
+        <template #actions>
+          <MbButton @click="viewBar?.clear()">{{ t('items.filter.clear') }}</MbButton>
+        </template>
+      </EmptyState>
     </div>
   </template>
   <NotFoundView v-else />

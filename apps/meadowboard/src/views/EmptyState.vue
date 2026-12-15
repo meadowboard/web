@@ -7,8 +7,11 @@
 withDefaults(
   defineProps<{
     heading: string;
-    /** Seeds for nothing yet, one blade for a start, all three for nothing left to do. */
-    blades?: 'seeds' | 'one' | 'all';
+    /**
+     * Seeds for nothing yet, one blade for a start, all three for nothing left to do. None
+     * draws the smaller state used when filters hide everything: no drawing, a smaller heading.
+     */
+    blades?: 'seeds' | 'one' | 'all' | 'none';
     /**
      * The heading's level: 1 when the state is the whole page (it keeps the page heading's size
      * and takes focus after navigation), 2 under a page heading, 3 inside a section.
@@ -24,12 +27,18 @@ const BLADES = [
   'M6.5 14.5V5Q6.5 1.5 9.5 1.5V14.5Z',
   'M11 14.5V7.5Q11 4.5 14 4.5V14.5Z',
 ];
-const GROWN = { seeds: 0, one: 1, all: 3 } as const;
+const GROWN = { seeds: 0, one: 1, all: 3, none: 0 } as const;
 </script>
 
 <template>
-  <div class="empty-state">
-    <svg class="art" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+  <div class="empty-state" :class="{ compact: blades === 'none' }">
+    <svg
+      v-if="blades !== 'none'"
+      class="art"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      focusable="false"
+    >
       <path
         v-for="(blade, index) in BLADES"
         :key="index"
@@ -90,6 +99,15 @@ h1 {
   font-size: var(--mb-font-size-lg);
   font-weight: 600;
   line-height: var(--mb-line-height-lg, 1.4);
+}
+
+.compact {
+  gap: var(--mb-space-1);
+  padding-block: var(--mb-space-3);
+}
+
+.compact .heading {
+  font-size: var(--mb-font-size-sm);
 }
 
 .body {
