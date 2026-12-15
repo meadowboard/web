@@ -23,6 +23,7 @@
   "app.sync.failing": "{count, plural, =0 {Couldn't sync} one {Couldn't sync · # change kept on this device} other {Couldn't sync · # changes kept on this device}}",
   "app.sync.failingAnnounce": "Couldn't reach the server. Changes are kept on this device and sync once it's back.",
   "app.sync.retry": "Retry",
+  "app.sync.stillFailing": "{count, plural, =0 {Meadowboard still can't reach the server.} one {Meadowboard still can't reach the server. # change is kept on this device until it can.} other {Meadowboard still can't reach the server. # changes are kept on this device until it can.}}",
   "nav.main": "Main",
   "nav.menu": "Menu",
   "nav.openMenu": "Open menu",

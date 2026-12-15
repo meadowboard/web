@@ -1,12 +1,14 @@
-import { toast } from '@meadowboard/ui';
+import { dismissToast, toast } from '@meadowboard/ui';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { nextTick } from 'vue';
 import { reportSyncStatus, setSyncRetry } from './sync-status.ts';
 import { flush, mountApp } from './test-utils.ts';
 import { setMemoryOnly } from './workspace/storage-mode.ts';
 
 vi.mock('@meadowboard/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@meadowboard/ui')>()),
-  toast: vi.fn(),
+  toast: vi.fn(() => 7),
+  dismissToast: vi.fn(),
 }));
 
 const records = [
@@ -132,6 +134,30 @@ describe('Sync state', () => {
     setOnline(false);
     await flush();
     expect(wrapper.get('header .sync-state').text()).toBe('Offline');
+    wrapper.unmount();
+  });
+
+  it('adds a toast that stays after a minute of failing, and takes it away once back', async () => {
+    const retry = vi.fn();
+    setSyncRetry(retry);
+    const { wrapper } = await mountApp({ records });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    reportSyncStatus('online');
+    reportSyncStatus('offline');
+    reportSyncStatus('offline');
+    await nextTick();
+    expect(toast).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60_000);
+    expect(toast).toHaveBeenCalledOnce();
+    const [message, options] = vi.mocked(toast).mock.calls[0]!;
+    expect(message).toBe("Meadowboard still can't reach the server.");
+    expect(options).toMatchObject({ kind: 'error', action: { label: 'Retry' } });
+    void options?.action?.run();
+    expect(retry).toHaveBeenCalledOnce();
+    reportSyncStatus('online');
+    await nextTick();
+    expect(dismissToast).toHaveBeenCalled();
+    vi.useRealTimers();
     wrapper.unmount();
   });
 });
