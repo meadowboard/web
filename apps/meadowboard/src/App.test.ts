@@ -55,15 +55,15 @@ describe('App shell', () => {
         project('p3', 'OLD', 'Archive me', '2026-01-01T00:00:00Z'),
       ],
     });
-    const links = wrapper.findAll('main > ul li a');
+    const links = wrapper.findAll('main section .project-list a');
     expect(links.map((link) => link.text().replace(/\s+/g, ' '))).toEqual([
-      'api gateway No items yet API',
-      'Website No items yet WEB',
+      'API api gateway',
+      'WEB Website',
     ]);
     const archived = wrapper.get('main details');
     expect(archived.get('summary').text()).toBe('Archived projects (1)');
     expect(archived.findAll('li a').map((link) => link.text().replace(/\s+/g, ' '))).toEqual([
-      'Archive me OLD',
+      'OLD Archive me',
     ]);
 
     await links[1]!.trigger('click');
@@ -130,7 +130,7 @@ describe('App shell', () => {
     await engine.applySnapshot(snapshotOf([project('p1', 'WEB', 'Website')], 2));
     await flush();
     expect(wrapper.findAll('main li a').map((link) => link.text().replace(/\s+/g, ' '))).toEqual([
-      'Website No items yet WEB',
+      'WEB Website',
     ]);
     wrapper.unmount();
   });

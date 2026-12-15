@@ -39,10 +39,9 @@ describe('New project', () => {
       name: 'createProject',
       args: { key: 'MOB', name: 'Mobile apps' },
     });
-    expect(wrapper.findAll('main > ul .project-name').map((n) => n.text())).toEqual([
-      'Mobile apps',
-      'Website',
-    ]);
+    expect(
+      wrapper.findAll('main section .project-list .project-name').map((n) => n.text()),
+    ).toEqual(['Mobile apps', 'Website']);
   });
 
   it.each([

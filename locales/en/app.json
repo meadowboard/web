@@ -771,6 +771,8 @@
   "hierarchy.parentRemoved": "Removed parent {title}.",
   "projects.progress": "{open, plural, =0 {Nothing open} one {# open item} other {# open items}}, {done, plural, =0 {none done} one {# done} other {# done}}",
   "projects.progressEmpty": "No items yet",
+  "projects.favorite": "Add {name} to favourites",
+  "projects.noTeam": "No team",
   "settings.cycles.progress": "{open, plural, =0 {Nothing open} one {# open item} other {# open items}}, {done, plural, =0 {none done} one {# done} other {# done}}",
   "settings.cycles.progressEmpty": "No items in this cycle",
   "item.history.created": "Created",

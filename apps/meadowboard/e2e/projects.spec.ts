@@ -24,10 +24,10 @@ test('keyboard: open a project, land on its heading, and go back through the bre
   const main = page.getByRole('main');
   await expect(main.getByRole('link')).toHaveText([/API gateway/, /Website/]);
 
-  await expect(main.getByRole('link', { name: 'Website WEB' })).toHaveAccessibleDescription(
+  await expect(main.getByRole('link', { name: 'WEB Website' })).toHaveAccessibleDescription(
     'No items yet',
   );
-  await main.getByRole('link', { name: 'Website WEB' }).focus();
+  await main.getByRole('link', { name: 'WEB Website' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/projects\/WEB$/);
   const heading = page.getByRole('heading', { level: 1, name: 'Website' });
@@ -65,7 +65,7 @@ for (const theme of THEMES) {
     await openApp(page);
     await seedLocalData(page, SAMPLE_PROJECTS);
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: 'Website WEB' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'WEB Website' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Website');
     await expectNoAxeViolations(page);
   });
