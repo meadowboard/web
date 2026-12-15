@@ -199,3 +199,41 @@ export function activityLines(event: TimelineEvent, names: ActivityNames): Activ
       return [];
   }
 }
+
+/** What a run needs to know about each line of the activity. */
+export interface FoldableLine {
+  /** Who made it: the actor and, when delegated, the person it acted for. */
+  by: string;
+  /** Whether it is a change to the item's fields (only those fold). */
+  change: boolean;
+  at: string;
+}
+
+/** How far apart two changes by one actor can be and still fold together. */
+const RUN_GAP_MS = 10 * 60_000;
+
+/**
+ * Folds consecutive field changes by the same actor, each within ten minutes of the one before,
+ * into one entry. Lines come newest first; each entry keeps its lines in that order and takes
+ * the newest one's fields, so a single line reads the same as before.
+ */
+export function foldRuns<T extends FoldableLine>(lines: T[]): (T & { lines: T[] })[] {
+  const entries: (T & { lines: T[] })[] = [];
+  for (const line of lines) {
+    const last = entries.at(-1);
+    const previous = last?.lines.at(-1);
+    if (
+      last &&
+      previous &&
+      line.change &&
+      previous.change &&
+      line.by === previous.by &&
+      Math.abs(Date.parse(previous.at) - Date.parse(line.at)) <= RUN_GAP_MS
+    ) {
+      last.lines.push(line);
+    } else {
+      entries.push({ ...line, lines: [line] });
+    }
+  }
+  return entries;
+}

@@ -60,8 +60,25 @@ const event = (id: string, type: string, payload: Record<string, unknown>, extra
   ...extra,
 });
 
+/** Two changes by the agent a few minutes apart, which fold into one line, then a comment. */
+const RUN = [
+  event(
+    'r1',
+    'item.updated',
+    { version: 3, changes: { priority: { from: 0, to: 2 } } },
+    { occurred_at: '2026-12-01T10:09:00Z', actor: { id: 'bot', kind: 'agent' } },
+  ),
+  event(
+    'r2',
+    'item.updated',
+    { version: 2, changes: { title: { from: 'Login broken', to: 'Login fails on Safari' } } },
+    { occurred_at: '2026-12-01T10:04:00Z', actor: { id: 'bot', kind: 'agent' } },
+  ),
+  event('r3', 'comment.created', { comment: {} }),
+];
+
 /** A fake server with two pages of activity for the first item. */
-async function fakeServer(page: Page) {
+async function fakeServer(page: Page, options: { run?: boolean } = {}) {
   const json = (status: number, body: unknown) => ({
     status,
     contentType: status >= 400 ? 'application/problem+json' : 'application/json',
@@ -74,6 +91,8 @@ async function fakeServer(page: Page) {
     if (path === '/v1/projects')
       return route.fulfill(json(200, { projects: PROJECTS, next_cursor: null }));
     if (path === '/v1/sync/snapshot') return route.fulfill(json(200, SNAPSHOT));
+    if (path === '/v1/items/i1/events' && options.run)
+      return route.fulfill(json(200, { events: RUN, next_cursor: null }));
     if (path === '/v1/items/i1/events')
       return route.fulfill(
         url.searchParams.get('cursor') === 'older'
@@ -119,6 +138,22 @@ test('keyboard only: read the activity and show older events', async ({ page }) 
   await expect(entries).toHaveCount(3);
   await expect(entries.last()).toContainText('Jana created the item');
   await expect(activity(page).getByRole('button')).toHaveCount(0);
+});
+
+test('keyboard only: open a folded run of changes', async ({ page }) => {
+  await fakeServer(page, { run: true });
+  await page.goto('/projects/WEB/items/i1');
+  const run = activity(page).locator('summary');
+  await expect(run).toHaveText(/Triage bot made 2 changes/u);
+  await run.focus();
+  await page.keyboard.press('Enter');
+  const folded = activity(page).locator('details[open] li');
+  await expect(folded).toHaveCount(2);
+  await expect(folded.first()).toContainText('Triage bot set the priority to High');
+  await expect(folded.last()).toContainText(
+    'Triage bot renamed it from “Login broken” to “Login fails on Safari”',
+  );
+  await expectNoAxeViolations(page);
 });
 
 for (const theme of THEMES) {

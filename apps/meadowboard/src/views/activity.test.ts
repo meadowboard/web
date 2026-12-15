@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { TimelineEvent } from '../connection/timeline.ts';
-import { activityLines, type ActivityNames } from './activity.ts';
+import { activityLines, foldRuns, type ActivityNames } from './activity.ts';
 
 const names: ActivityNames = {
   actor: (id) => ({ a1: 'Jana', a2: 'Triage bot' })[id],
@@ -138,5 +138,49 @@ describe('activityLines', () => {
   it('skips events it does not know', () => {
     expect(lines('item.something_new', { changes: {} })).toEqual([]);
     expect(lines('item.link_added', { to_item_id: 'i2', kind: 'odd' })).toEqual([]);
+  });
+});
+
+describe('foldRuns', () => {
+  const line = (key: string, by: string, at: string, change = true) => ({ key, by, at, change });
+
+  it.each([
+    {
+      name: 'folds changes by one actor within ten minutes of each other',
+      lines: [
+        line('a', 'bot|', '2026-12-01T10:20:00Z'),
+        line('b', 'bot|', '2026-12-01T10:12:00Z'),
+        line('c', 'bot|', '2026-12-01T10:03:00Z'),
+      ],
+      folded: [['a', 'b', 'c']],
+    },
+    {
+      name: 'starts a new run after a gap of more than ten minutes',
+      lines: [line('a', 'bot|', '2026-12-01T10:30:00Z'), line('b', 'bot|', '2026-12-01T10:19:00Z')],
+      folded: [['a'], ['b']],
+    },
+    {
+      name: 'keeps another actor, or the same agent for another person, apart',
+      lines: [
+        line('a', 'bot|jana', '2026-12-01T10:03:00Z'),
+        line('b', 'bot|petr', '2026-12-01T10:02:00Z'),
+        line('c', 'jana|', '2026-12-01T10:01:00Z'),
+      ],
+      folded: [['a'], ['b'], ['c']],
+    },
+    {
+      name: 'never folds comments, links or other events that are not field changes',
+      lines: [
+        line('a', 'bot|', '2026-12-01T10:03:00Z', false),
+        line('b', 'bot|', '2026-12-01T10:02:00Z'),
+        line('c', 'bot|', '2026-12-01T10:01:00Z', false),
+      ],
+      folded: [['a'], ['b'], ['c']],
+    },
+  ])('$name', ({ lines, folded }) => {
+    const entries = foldRuns(lines);
+    expect(entries.map((e) => e.lines.map((l) => l.key))).toEqual(folded);
+    // Each entry reads as its newest line.
+    expect(entries.map((e) => e.key)).toEqual(folded.map((run) => run[0]));
   });
 });
