@@ -680,6 +680,15 @@ const releaseOptions = computed<PickerOption[]>(() => [
     group: t('releases.released'),
   })),
 ]);
+/** Other open projects the selected items can move to, by name. */
+const moveOptions = computed<PickerOption[]>(() => {
+  const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
+  return projects.value
+    .filter((p) => p.id !== project.value?.id && !p.archived_at)
+    .toSorted((a, b) => collator.compare(a.name, b.name))
+    .map((p) => ({ id: p.id, label: p.name, description: p.key }));
+});
+
 const pickerCommon = computed(() => ({
   variant: 'quiet' as const,
   modelValue: null,
@@ -758,6 +767,19 @@ async function applyAssignee(value: unknown) {
       actor
         ? t('items.bulk.assigned', { count, name: actor.display_name })
         : t('items.bulk.unassigned', { count }),
+  );
+}
+
+async function applyMove(value: unknown) {
+  const target = projects.value.find((p) => p.id === value);
+  if (!target) return;
+  await applyToSelected(
+    (item) => item.project_id !== target.id,
+    (item, base) => engine.mutate('moveItem', { item_id: item.id, project_id: target.id }, base),
+    ({ id: itemId, project_id: from }) =>
+      () =>
+        engine.mutate('moveItem', { item_id: itemId, project_id: from }),
+    (count) => t('items.bulk.moved', { count, name: target.name }),
   );
 }
 
@@ -975,6 +997,16 @@ async function applyRelease(value: unknown) {
           @update:model-value="applyRelease"
         >
           <span aria-hidden="true">{{ t('items.bulk.release') }}</span>
+        </MbPicker>
+        <MbPicker
+          v-if="moveOptions.length > 0"
+          v-bind="pickerCommon"
+          :label="t('items.bulk.move')"
+          :options="moveOptions"
+          data-bulk="move"
+          @update:model-value="applyMove"
+        >
+          <span aria-hidden="true">{{ t('items.bulk.move') }}</span>
         </MbPicker>
       </div>
       <MbIconButton

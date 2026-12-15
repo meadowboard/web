@@ -368,6 +368,42 @@ describe('bulk status change', () => {
     wrapper.unmount();
   });
 
+  it('moves the selected items to another open project, with Undo', async () => {
+    const withProjects = [
+      ...records,
+      { kind: 'project', record: { id: 'p2', key: 'OPS', name: 'Operations', archived_at: null } },
+      {
+        kind: 'project',
+        record: { id: 'p3', key: 'OLD', name: 'Old site', archived_at: '2026-01-01T00:00:00Z' },
+      },
+    ];
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: withProjects });
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    await box(wrapper, 'WEB-2 Pick font').setValue(true);
+    expect(await options(wrapper, 'move')).toEqual([['', 'Operations']]);
+    await pick(wrapper, 'move', 'Operations');
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['moveItem', { item_id: 'i1', project_id: 'p2' }],
+      ['moveItem', { item_id: 'i2', project_id: 'p2' }],
+    ]);
+    const toasts = wrapper.get('section[aria-label="Notifications"]');
+    expect(toasts.text()).toContain('Moved 2 items to Operations.');
+    await toasts.get('button').trigger('click');
+    await flush();
+    expect(engine.pendingMutations.slice(2).map((m) => [m.name, m.args])).toEqual([
+      ['moveItem', { item_id: 'i1', project_id: 'p1' }],
+      ['moveItem', { item_id: 'i2', project_id: 'p1' }],
+    ]);
+    wrapper.unmount();
+  });
+
+  it('offers no Move when there is no other open project', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    await box(wrapper, 'WEB-2 Pick font').setValue(true);
+    expect(wrapper.find('.bulk [data-bulk="move"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('appears with the first selection, announces it, and goes with the last', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
     expect(bar(wrapper).exists()).toBe(false);
