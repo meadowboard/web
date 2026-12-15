@@ -10,6 +10,7 @@ import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useRecords, useServerEvents, type Actor } from '../workspace/index.ts';
 import { ago } from './when.ts';
+import EmptyState from '../views/EmptyState.vue';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 
 const { t, locale } = useI18n();
@@ -144,10 +145,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
       <template v-if="item.id !== tab" />
       <p v-else-if="failed" class="hint">{{ t('changes.loadFailed') }}</p>
       <p v-else-if="!sets" class="hint" aria-busy="true">{{ t('changes.loading') }}</p>
-      <div v-else-if="sets.length === 0" class="empty">
-        <p class="empty-title">{{ t(`changes.empty.${item.id}.title`) }}</p>
-        <p>{{ t(`changes.empty.${item.id}.body`) }}</p>
-      </div>
+      <EmptyState
+        v-else-if="sets.length === 0"
+        :heading="t(`changes.empty.${item.id}.title`)"
+        :blades="item.id === 'waiting' ? 'all' : 'seeds'"
+        >{{ t(`changes.empty.${item.id}.body`) }}</EmptyState
+      >
       <template v-else>
         <ul class="sets">
           <li v-for="set in sets" :key="set.id">
@@ -214,16 +217,5 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 .meta {
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
-}
-
-.empty {
-  padding-block: var(--mb-space-6);
-  color: var(--mb-color-text-muted);
-}
-
-.empty-title {
-  margin: 0;
-  color: var(--mb-color-text);
-  font-weight: 600;
 }
 </style>

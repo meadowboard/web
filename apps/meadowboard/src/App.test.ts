@@ -119,9 +119,9 @@ describe('App shell', () => {
 
   it('shows the empty state without projects', async () => {
     const { wrapper } = await mountApp();
-    expect(wrapper.find('main p.empty').text()).toBe(
-      'No projects yet. Projects you can see appear here once they sync.',
-    );
+    const empty = wrapper.get('main .empty-state');
+    expect(empty.get('h2').text()).toBe('No projects yet');
+    expect(empty.get('p').text()).toBe('Projects you can see appear here once they sync.');
     wrapper.unmount();
   });
 

@@ -13,7 +13,9 @@ test('the projects page has an empty state', async ({ page }) => {
   await expect(page).toHaveURL(/\/projects\?locale=en$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects');
   await expect(page).toHaveTitle('Projects · Meadowboard');
-  await expect(page.getByRole('main')).toContainText('No projects yet.');
+  await expect(
+    page.getByRole('main').getByRole('heading', { level: 2, name: 'No projects yet' }),
+  ).toBeVisible();
 });
 
 test('keyboard: open a project, land on its heading, and go back through the breadcrumb', async ({

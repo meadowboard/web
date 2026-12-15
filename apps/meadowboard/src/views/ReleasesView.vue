@@ -10,6 +10,7 @@ import { useProgress } from './progress.ts';
 import ReleaseDialog from './ReleaseDialog.vue';
 import { formatDay, formatShipped, isOverdue, localToday, useProjectReleases } from './releases.ts';
 import ShipReleaseDialog from './ShipReleaseDialog.vue';
+import EmptyState from './EmptyState.vue';
 
 const props = defineProps<{ projectKey: string }>();
 const i18n = useI18n();
@@ -125,9 +126,11 @@ const groups = computed(() => [
         {{ t('releases.new') }}
       </MbButton>
     </div>
-    <p v-if="releases.unreleased.length + releases.released.length === 0" class="empty">
-      {{ t('releases.empty') }}
-    </p>
+    <EmptyState
+      v-if="releases.unreleased.length + releases.released.length === 0"
+      :heading="t('releases.emptyHeading')"
+      >{{ t('releases.emptyBody') }}</EmptyState
+    >
     <template v-else>
       <section
         v-for="group in groups"
@@ -226,8 +229,7 @@ const groups = computed(() => [
   margin-block-end: var(--mb-space-4);
 }
 
-.help,
-.empty {
+.help {
   max-inline-size: 40rem;
   margin: 0;
   color: var(--mb-color-text-muted);

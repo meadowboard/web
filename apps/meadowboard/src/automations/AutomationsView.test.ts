@@ -115,7 +115,7 @@ describe('AutomationsView', () => {
   it('shows an example when there are none', async () => {
     fakeServer('admin', []);
     const { wrapper } = await open();
-    expect(wrapper.get('.empty h2').text()).toBe('No automations yet');
+    expect(wrapper.get('.empty-state h2').text()).toBe('No automations yet');
   });
 
   it('is not found for guests', async () => {

@@ -25,6 +25,7 @@ import { useRecords, useServerEvents, type Actor } from '../workspace/index.ts';
 import AutomationDialog from './AutomationDialog.vue';
 import { describeAutomation, failedActionName } from './automation-words.ts';
 import type { Named, WordsContext } from './words-context.ts';
+import EmptyState from '../views/EmptyState.vue';
 
 /**
  * The workspace's automations, grouped by scope, each said as one sentence. Owners and admins
@@ -281,10 +282,9 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
     <p v-if="!account" class="hint">{{ t('automations.noServer') }}</p>
     <p v-else-if="failed" class="hint">{{ t('automations.loadFailed') }}</p>
     <p v-else-if="!config" class="hint" aria-busy="true">{{ t('automations.loading') }}</p>
-    <div v-else-if="sections.length === 0" class="empty">
-      <h2>{{ t('automations.empty.title') }}</h2>
-      <p class="hint">{{ t('automations.empty.example') }}</p>
-    </div>
+    <EmptyState v-else-if="sections.length === 0" :heading="t('automations.empty.title')">{{
+      t('automations.empty.example')
+    }}</EmptyState>
     <section
       v-for="section in sections"
       v-else
@@ -436,8 +436,7 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
   margin-block-start: var(--mb-space-8);
 }
 
-.scope h2,
-.empty h2 {
+.scope h2 {
   margin: 0 0 var(--mb-space-3);
   font-size: var(--mb-font-size-md);
 }

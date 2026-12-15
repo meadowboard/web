@@ -214,7 +214,7 @@ describe('ChangesView', () => {
   it('explains an empty tab', async () => {
     fakeServer();
     const { wrapper } = await open('/changes?status=discarded');
-    expect(wrapper.get('.empty-title').text()).toBe('Nothing discarded');
+    expect(wrapper.get('.empty-state h2').text()).toBe('Nothing discarded');
     wrapper.unmount();
   });
 

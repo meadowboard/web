@@ -12,6 +12,7 @@ import FirstRun from '../setup/FirstRun.vue';
 import { useFavorites } from './favorites.ts';
 import NewProjectButton from './NewProjectButton.vue';
 import { useProgress } from './progress.ts';
+import EmptyState from './EmptyState.vue';
 
 const { t, n, locale } = useI18n();
 const id = useId();
@@ -116,7 +117,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
     <NewProjectButton />
   </div>
   <FirstRun v-if="account && sorted.length === 0" />
-  <p v-else-if="projects.length === 0" class="empty">{{ t('projects.empty') }}</p>
+  <EmptyState v-else-if="projects.length === 0" :heading="t('projects.emptyHeading')">{{
+    t('projects.emptyBody')
+  }}</EmptyState>
   <div v-else ref="list" class="projects" @keydown="onKeydown">
     <section
       v-for="group in groups"
@@ -358,9 +361,5 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .archived .project-link {
   padding-inline-start: var(--mb-space-2);
-}
-
-.empty {
-  color: var(--mb-color-text-muted);
 }
 </style>
