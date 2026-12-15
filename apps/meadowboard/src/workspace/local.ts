@@ -13,6 +13,7 @@ import {
   statusEffects,
   SyncEngine,
 } from '@meadowboard/sync-core';
+import { setMemoryOnly } from './storage-mode.ts';
 
 const baseEffects = {
   ...cycleEffects,
@@ -47,10 +48,12 @@ export async function openLocalEngine(options: LocalEngineOptions = {}): Promise
       actorId,
     });
     await engine.load();
+    setMemoryOnly(false);
     return engine;
   } catch {
     const engine = new SyncEngine({ storage: new MemoryStorage(), effects, actorId });
     await engine.load();
+    setMemoryOnly(true);
     return engine;
   }
 }
