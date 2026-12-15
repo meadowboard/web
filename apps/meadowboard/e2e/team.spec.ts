@@ -62,23 +62,34 @@ test('avatars show the initials on top of their shape', async ({ page }) => {
   }
 });
 
-test('the work counts line up under the name', async ({ page }) => {
+test('the work counts form a column beside the names, and go under them on a phone', async ({
+  page,
+}, testInfo) => {
   await openApp(page);
   await seedLocalData(page, WORKSPACE);
   await page.goto('/team');
-  // Where the first character of each line starts (the counts line is padded, not moved).
-  const textStart = (selector: string) =>
+  // Where the first character of an element's text starts.
+  const textStart = (selector: string, index: number) =>
     page
       .locator(`.actor-link ${selector}`)
-      .first()
+      .nth(index)
       .evaluate((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);
-        return range.getClientRects()[0]?.left ?? Number.NaN;
+        const rect = range.getClientRects()[0];
+        return { left: rect?.left ?? Number.NaN, top: rect?.top ?? Number.NaN };
       });
-  const name = await textStart('.actor-name');
-  const work = await textStart('.actor-work');
-  expect(Math.abs(work - name)).toBeLessThan(1);
+  const name = await textStart('.actor-name', 0);
+  const work = await textStart('.actor-work', 0);
+  if (testInfo.project.name === 'phone') {
+    expect(Math.abs(work.left - name.left)).toBeLessThan(1);
+    expect(work.top).toBeGreaterThan(name.top);
+  } else {
+    expect(work.left).toBeGreaterThan(name.left);
+    // Each row's counts start at the same place.
+    const next = await textStart('.actor-work', 1);
+    expect(Math.abs(next.left - work.left)).toBeLessThan(1);
+  }
 });
 
 test("an avatar's shape fills the avatar, also in an item row", async ({ page }) => {
