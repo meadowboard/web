@@ -27,6 +27,7 @@ import KeyboardShortcuts from './shortcuts/KeyboardShortcuts.vue';
 import { singleKeyShortcuts } from './shortcuts/state.ts';
 import NewItemButton from './views/NewItemButton.vue';
 import SyncState from './SyncState.vue';
+import ErrorBoundary from './ErrorBoundary.vue';
 import UpdatePrompt from './UpdatePrompt.vue';
 import { useWorkspaceName } from './workspace-name.ts';
 import {
@@ -570,7 +571,7 @@ router.afterEach(async (to, from, failure) => {
       </div>
     </header>
     <main id="main" ref="main" class="app-main" tabindex="-1">
-      <RouterView />
+      <ErrorBoundary><RouterView /></ErrorBoundary>
       <MbToastRegion :label="t('toast.region')" :close-label="t('toast.close')" />
     </main>
     <!-- The phone bar: the three main destinations and New item, an action drawn as a lime circle. -->
