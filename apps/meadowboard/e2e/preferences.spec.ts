@@ -230,3 +230,24 @@ test('declining the install keeps the offer for later', async ({ page }) => {
   await offerInstall(page, 'dismissed');
   await expect(install).toBeVisible();
 });
+
+test('keyboard only: jump to a section from the section navigation', async ({ page }) => {
+  await openPreferences(page);
+  const nav = page.getByRole('navigation', { name: 'Preferences sections' });
+  await expect(nav.getByRole('link')).toHaveText(['Appearance', 'Language', 'Keyboard']);
+  await expect(nav.getByRole('link', { name: 'Appearance' })).toHaveAttribute(
+    'aria-current',
+    'location',
+  );
+  await nav.getByRole('link', { name: 'Keyboard' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(nav.getByRole('link', { name: 'Keyboard' })).toHaveAttribute(
+    'aria-current',
+    'location',
+  );
+  await expect(page.getByRole('heading', { level: 2, name: 'Keyboard' })).toBeInViewport();
+  // Focus moved to the section, so Tab goes on inside it.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('switch', { name: /Single-key shortcuts/ })).toBeFocused();
+  await expectNoAxeViolations(page);
+});
