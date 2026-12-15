@@ -34,6 +34,7 @@ import NotFoundView from './NotFoundView.vue';
 import { ago } from '../changes/when.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import ActorAvatar from './ActorAvatar.vue';
+import { provenanceLens, toggleProvenanceLens } from './provenance-lens.ts';
 
 const props = defineProps<{ projectKey: string; itemId: string }>();
 const i18n = useI18n();
@@ -131,6 +132,17 @@ const since = (iso: string) => ago(iso, formattingLocale(i18n.locale.value));
 /** The page's More menu: what you do with the item as a whole. */
 const moreItems = computed(() => [
   { id: 'copy-link', label: t('item.copyLink'), icon: 'link' as const },
+  // Who set each value comes from the timeline, which needs a signed-in account.
+  ...(account
+    ? [
+        {
+          id: 'provenance',
+          label: t('item.lens.menu'),
+          type: 'checkbox' as const,
+          checked: provenanceLens.value,
+        },
+      ]
+    : []),
   ...(archived.value
     ? []
     : [
@@ -142,7 +154,9 @@ const moreItems = computed(() => [
 ]);
 
 async function onMore(choice: string) {
-  if (choice === 'move') moving.value = true;
+  if (choice === 'provenance')
+    announce(t(toggleProvenanceLens() ? 'item.lens.on' : 'item.lens.off'));
+  else if (choice === 'move') moving.value = true;
   else if (choice === 'delete') confirmingDelete.value = true;
   else {
     try {

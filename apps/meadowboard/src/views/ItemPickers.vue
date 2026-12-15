@@ -2,14 +2,19 @@
 import { announce, MbIcon, MbPicker, type PickerOption } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from '../i18n/index.ts';
+import { useAccount } from '../connection/account.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
-import { useEngine, type Item, type Status } from '../workspace/index.ts';
+import { useEngine, type Actor, type Item, type Status } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
+import { lastSetters, type SignedProperty } from './activity.ts';
 import { useActorGroups } from './actors.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
+import { useItemTimeline } from './item-timeline.ts';
 import PriorityMark from './PriorityMark.vue';
+import PropertySignature from './PropertySignature.vue';
+import { provenanceLens, toggleProvenanceLens } from './provenance-lens.ts';
 import { useProjectReleases } from './releases.ts';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
@@ -22,6 +27,7 @@ const props = defineProps<{ item: Item; statuses: Status[]; readOnly?: boolean }
 const i18n = useI18n();
 const { t } = i18n;
 const engine = useEngine();
+const account = useAccount();
 
 /** The id of the "none" choice (No cycle, Unassigned…). Real ids are UUIDs. */
 const NONE = 'none';
@@ -171,14 +177,54 @@ async function setRelease(value: unknown) {
   announce(next ? t('item.releaseSet', { name: next.name }) : t('item.releaseCleared'));
 }
 
+// Who set each value comes from the item's timeline, which only a signed-in account can read.
+const timeline = account
+  ? useItemTimeline(
+      () => props.item.id,
+      () => props.item.updated_at,
+    )
+  : undefined;
+type Shape = { kind: Actor['kind']; display_name: string };
+const shapeOf = (ref: { id: string; kind: string }): Shape =>
+  actorsById.value.get(ref.id) ?? {
+    kind: ref.kind as Actor['kind'],
+    display_name: t('activity.someone'),
+  };
+const signatures = computed(() => {
+  const setters = lastSetters(timeline?.value?.events ?? []);
+  const result: Partial<Record<SignedProperty, { actor: Shape; principal?: Shape; at: string }>> =
+    {};
+  for (const [property, event] of Object.entries(setters)) {
+    const delegated = event.on_behalf_of && event.on_behalf_of.id !== event.actor.id;
+    result[property as SignedProperty] = {
+      actor: shapeOf(event.actor),
+      principal: delegated ? shapeOf(event.on_behalf_of!) : undefined,
+      at: event.occurred_at,
+    };
+  }
+  return result;
+});
+
 type Picker = { show: () => void };
 const pickers = ref<Record<string, Picker | null>>({});
 
-/** S, A, P and L open the status, assignee, priority and label pickers, as on a list row. */
+/**
+ * S, A, P and L open the status, assignee, priority and label pickers, as on a list row.
+ * Shift+P turns the provenance lens on or off.
+ */
 const KEYS: Record<string, string> = { s: 'status', a: 'assignee', p: 'priority', l: 'labels' };
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.repeat || props.readOnly || !singleKeyShortcuts.value) return;
+  if (event.repeat || !singleKeyShortcuts.value) return;
+  if (event.key === 'P' && event.shiftKey && timeline) {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
+      return;
+    event.preventDefault();
+    announce(t(toggleProvenanceLens() ? 'item.lens.on' : 'item.lens.off'));
+    return;
+  }
+  if (props.readOnly) return;
   const field = KEYS[event.key];
   if (!field) return;
   const target = event.target as HTMLElement | null;
@@ -204,7 +250,7 @@ const common = computed(() => ({
 </script>
 
 <template>
-  <div class="item-pickers">
+  <div :class="['item-pickers', { lens: provenanceLens }]">
     <div class="row">
       <span class="label" aria-hidden="true">{{ t('item.field.status') }}</span>
       <MbPicker
@@ -222,6 +268,11 @@ const common = computed(() => ({
           <StatusGlyph v-if="statusOf(option)" :category="statusOf(option)!.category" />
         </template>
       </MbPicker>
+      <PropertySignature
+        v-if="signatures.status"
+        :class="{ unconfirmed: signatures.status.actor.kind !== 'human' }"
+        v-bind="signatures.status"
+      />
     </div>
     <div class="row">
       <span class="label" aria-hidden="true">{{ t('item.field.priority') }}</span>
@@ -240,6 +291,11 @@ const common = computed(() => ({
           <PriorityMark :priority="Number(option.id)" />
         </template>
       </MbPicker>
+      <PropertySignature
+        v-if="signatures.priority"
+        :class="{ unconfirmed: signatures.priority.actor.kind !== 'human' }"
+        v-bind="signatures.priority"
+      />
     </div>
     <div class="row">
       <span class="label" aria-hidden="true">{{ t('item.field.assignee') }}</span>
@@ -266,6 +322,11 @@ const common = computed(() => ({
           <span v-else class="unassigned" aria-hidden="true"></span>
         </template>
       </MbPicker>
+      <PropertySignature
+        v-if="signatures.assignee"
+        :class="{ unconfirmed: signatures.assignee.actor.kind !== 'human' }"
+        v-bind="signatures.assignee"
+      />
     </div>
     <div v-if="labels.length > 0" class="row">
       <span class="label" aria-hidden="true">{{ t('item.field.labels') }}</span>
@@ -300,6 +361,11 @@ const common = computed(() => ({
           ></span>
         </template>
       </MbPicker>
+      <PropertySignature
+        v-if="signatures.labels"
+        :class="{ unconfirmed: signatures.labels.actor.kind !== 'human' }"
+        v-bind="signatures.labels"
+      />
     </div>
     <div class="row">
       <span class="label" aria-hidden="true">{{ t('item.field.cycle') }}</span>
@@ -314,6 +380,11 @@ const common = computed(() => ({
         <MbIcon name="cycle" :class="{ empty: !cycle }" />
         <span :class="{ empty: !cycle }">{{ cycle ? cycle.name : t('item.noCycle') }}</span>
       </MbPicker>
+      <PropertySignature
+        v-if="signatures.cycle"
+        :class="{ unconfirmed: signatures.cycle.actor.kind !== 'human' }"
+        v-bind="signatures.cycle"
+      />
     </div>
     <div class="row">
       <span class="label" aria-hidden="true">{{ t('item.field.release') }}</span>
@@ -328,6 +399,11 @@ const common = computed(() => ({
         <MbIcon name="release" :class="{ empty: !release }" />
         <span :class="{ empty: !release }">{{ release ? release.name : t('item.noRelease') }}</span>
       </MbPicker>
+      <PropertySignature
+        v-if="signatures.release"
+        :class="{ unconfirmed: signatures.release.actor.kind !== 'human' }"
+        v-bind="signatures.release"
+      />
     </div>
   </div>
 </template>
@@ -338,10 +414,10 @@ const common = computed(() => ({
   flex-direction: column;
 }
 
-/* A row: the label in a narrow column, the value button filling the rest. */
+/* A row: the label in a narrow column, the value button, and who set it at the end. */
 .row {
   display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--mb-space-2);
   min-block-size: var(--mb-control-md);
@@ -355,6 +431,22 @@ const common = computed(() => ({
 
 .value {
   min-inline-size: 0;
+}
+
+/*
+ * Signatures stay out of the way until the row is hovered or focused, or the lens is on. A value
+ * an agent or app set, which no person has set since, always shows who set it. Hidden ones stay
+ * in the accessibility tree, so a screen reader can always read them.
+ */
+.row > .signature {
+  opacity: 0;
+}
+
+.row:hover > .signature,
+.row:focus-within > .signature,
+.lens .row > .signature,
+.row > .signature.unconfirmed {
+  opacity: 1;
 }
 
 .value :deep(.mb-picker__trigger) {
@@ -416,6 +508,11 @@ const common = computed(() => ({
   }
 
   .row > .label {
+    display: none;
+  }
+
+  /* On a phone, signatures only show with the lens, each after its property's pill. */
+  .item-pickers:not(.lens) .row > .signature {
     display: none;
   }
 

@@ -237,3 +237,37 @@ export function foldRuns<T extends FoldableLine>(lines: T[]): (T & { lines: T[] 
   }
   return entries;
 }
+
+/** The item properties whose value can show who set it. */
+export type SignedProperty = 'status' | 'priority' | 'assignee' | 'labels' | 'cycle' | 'release';
+
+const SIGNED_FIELDS: Record<string, SignedProperty> = {
+  status_id: 'status',
+  priority: 'priority',
+  assignee_actor_id: 'assignee',
+  label_ids: 'labels',
+  cycle_id: 'cycle',
+  release_id: 'release',
+};
+
+/**
+ * For each property, the newest event that set it: a change to that field, or else the item's
+ * creation. Events come newest first; a property the loaded events don't cover is left out.
+ */
+export function lastSetters(
+  events: TimelineEvent[],
+): Partial<Record<SignedProperty, TimelineEvent>> {
+  const found: Partial<Record<SignedProperty, TimelineEvent>> = {};
+  for (const event of events) {
+    if (event.type === 'item.updated') {
+      const changes = (event.payload?.changes ?? {}) as Record<string, unknown>;
+      for (const field of Object.keys(changes)) {
+        const property = SIGNED_FIELDS[field];
+        if (property) found[property] ??= event;
+      }
+    } else if (event.type === 'item.created') {
+      for (const property of Object.values(SIGNED_FIELDS)) found[property] ??= event;
+    }
+  }
+  return found;
+}

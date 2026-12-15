@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { MbButton } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, useId } from 'vue';
 import type { LocalRecord } from '@meadowboard/sync-core';
 import type { Field } from '../connection/config.ts';
-import { readTimeline, type TimelineEvent } from '../connection/timeline.ts';
+import type { TimelineEvent } from '../connection/timeline.ts';
 import { valueInWords } from '../fields/item-fields.ts';
 import { useI18n } from '../i18n/index.ts';
 import {
@@ -19,6 +19,7 @@ import {
 import { fullTime, relativeTime } from '../public/format.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { activityLines, foldRuns, type ActivityNames } from './activity.ts';
+import { useItemTimeline } from './item-timeline.ts';
 import { formatDay } from './releases.ts';
 import { statusName } from './status-name.ts';
 
@@ -106,47 +107,15 @@ function who(event: TimelineEvent): string {
   return principal ? t('activity.onBehalf', { actor, principal }) : actor;
 }
 
-const events = ref<TimelineEvent[]>([]);
-const cursor = ref<string | null>(null);
-const state = ref<'loading' | 'ready' | 'failed'>('loading');
-const loadingMore = ref(false);
-
-async function load() {
-  const itemId = props.item.id;
-  const page = await readTimeline(itemId);
-  if (itemId !== props.item.id) return;
-  if (!page) {
-    state.value = 'failed';
-    return;
-  }
-  events.value = page.events;
-  cursor.value = page.next_cursor;
-  state.value = 'ready';
-}
-
-async function loadMore() {
-  if (!cursor.value || loadingMore.value) return;
-  loadingMore.value = true;
-  const page = await readTimeline(props.item.id, cursor.value);
-  loadingMore.value = false;
-  if (!page) return;
-  const seen = new Set(events.value.map((e) => e.id));
-  events.value = [...events.value, ...page.events.filter((e) => !seen.has(e.id))];
-  cursor.value = page.next_cursor;
-}
-
-// Load again for another item, and when a change to this one has reached the server.
-watch(
-  () => [props.item.id, props.item.updated_at] as const,
-  ([itemId], old) => {
-    if (!old || old[0] !== itemId) {
-      state.value = 'loading';
-      events.value = [];
-    }
-    void load();
-  },
-  { immediate: true },
+const timeline = useItemTimeline(
+  () => props.item.id,
+  () => props.item.updated_at,
 );
+const events = computed(() => timeline.value?.events ?? []);
+const state = computed(() => timeline.value?.state ?? 'loading');
+const cursor = computed(() => timeline.value?.cursor ?? null);
+const loadingMore = computed(() => timeline.value?.loadingMore ?? false);
+const loadMore = () => timeline.value?.loadMore();
 
 type Shape = Pick<Actor, 'kind' | 'display_name'>;
 

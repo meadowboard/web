@@ -75,6 +75,7 @@ const RUN = [
     { occurred_at: '2026-12-01T10:04:00Z', actor: { id: 'bot', kind: 'agent' } },
   ),
   event('r3', 'comment.created', { comment: {} }),
+  event('r4', 'item.created', { item: {} }, { occurred_at: '2026-12-01T09:00:00Z' }),
 ];
 
 /** A fake server with two pages of activity for the first item. */
@@ -154,6 +155,40 @@ test('keyboard only: open a folded run of changes', async ({ page }) => {
     'Triage bot renamed it from “Login broken” to “Login fails on Safari”',
   );
   await expectNoAxeViolations(page);
+});
+
+test('keyboard only: the provenance lens shows who set each value', async ({ page }) => {
+  await fakeServer(page, { run: true });
+  await page.goto('/projects/WEB/items/i1');
+  const priority = page.locator('.item-pickers .row').filter({ hasText: 'Priority' });
+  const signature = priority.locator('.signature');
+  const phone = test.info().project.name === 'phone';
+  // The agent set the priority and no person has since, so it is signed even without the lens
+  // (on a phone, signatures only show with the lens).
+  if (!phone) {
+    await expect(signature).toBeVisible();
+    await expect(signature).toHaveCSS('opacity', '1');
+  }
+  await expect(signature).toContainText('Set by Triage bot');
+  const status = page
+    .locator('.item-pickers .row')
+    .filter({ hasText: 'Status' })
+    .locator('.signature');
+  if (!phone) await expect(status).toHaveCSS('opacity', '0');
+  await page.locator('body').press('Shift+P');
+  await expect(page.locator('.item-pickers')).toHaveClass(/lens/u);
+  await expect(status).toBeVisible();
+  await expect(status).toHaveCSS('opacity', '1');
+  await expect(status).toContainText('Set by Jana');
+  await expectNoAxeViolations(page);
+  // The More menu says the lens is on, and turns it off.
+  await page.getByRole('button', { name: 'More item actions' }).focus();
+  await page.keyboard.press('Enter');
+  const item = page.getByRole('menuitemcheckbox', { name: 'Show who set each value' });
+  await expect(item).toHaveAttribute('aria-checked', 'true');
+  await item.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.item-pickers')).not.toHaveClass(/lens/u);
 });
 
 for (const theme of THEMES) {
