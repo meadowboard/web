@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { TimelineEvent } from '../connection/timeline.ts';
-import { activityLines, foldRuns, type ActivityNames } from './activity.ts';
+import { activityLines, foldRuns, lastSetters, type ActivityNames } from './activity.ts';
 
 const names: ActivityNames = {
   actor: (id) => ({ a1: 'Jana', a2: 'Triage bot' })[id],
@@ -182,5 +182,37 @@ describe('foldRuns', () => {
     expect(entries.map((e) => e.lines.map((l) => l.key))).toEqual(folded);
     // Each entry reads as its newest line.
     expect(entries.map((e) => e.key)).toEqual(folded.map((run) => run[0]));
+  });
+});
+
+describe('lastSetters', () => {
+  const event = (id: string, type: string, changes: Record<string, unknown> = {}) =>
+    ({
+      id,
+      type,
+      occurred_at: '2026-12-01T10:00:00Z',
+      actor: { id: 'a1', kind: 'human' },
+      payload: { changes },
+    }) as TimelineEvent;
+
+  it('takes the newest change to each property, and the creation for the rest', () => {
+    const setters = lastSetters([
+      event('e3', 'item.updated', { status_id: { to: 's2' }, label_ids: { added: ['l1'] } }),
+      event('e2', 'comment.created'),
+      event('e1', 'item.updated', { status_id: { to: 's1' }, priority: { to: 2 } }),
+      event('e0', 'item.created'),
+    ]);
+    expect(Object.fromEntries(Object.entries(setters).map(([k, v]) => [k, v!.id]))).toEqual({
+      status: 'e3',
+      labels: 'e3',
+      priority: 'e1',
+      assignee: 'e0',
+      cycle: 'e0',
+      release: 'e0',
+    });
+  });
+
+  it('leaves out properties the loaded events do not cover', () => {
+    expect(lastSetters([event('e1', 'item.updated', { title: { to: 'New' } })])).toEqual({});
   });
 });

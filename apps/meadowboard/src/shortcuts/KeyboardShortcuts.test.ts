@@ -32,6 +32,7 @@ describe('keyboard shortcuts', () => {
     expect(rows).toContainEqual(['Write a comment', 'M']);
     expect(rows).toContainEqual(['Change the status', 'S']);
     expect(rows).toContainEqual(['Change the labels', 'L']);
+    expect(rows).toContainEqual(['Show or hide who set each value', 'Shift+P']);
     expect(rows).toContainEqual(['Edit the description', 'Ctrl+Shift+E']);
     wrapper.unmount();
   });
