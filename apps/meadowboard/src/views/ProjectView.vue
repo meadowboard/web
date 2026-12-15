@@ -20,6 +20,7 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import EmptyState from './EmptyState.vue';
 import { cycleDates, useProjectCycles } from './cycles.ts';
 import ItemList from './ItemList.vue';
 import type { ItemMove } from './list-moves.ts';
@@ -824,7 +825,9 @@ async function applyRelease(value: unknown) {
         />
       </template>
     </ProjectHeader>
-    <p v-if="projectItems.length === 0" class="empty">{{ t('items.empty') }}</p>
+    <EmptyState v-if="projectItems.length === 0" :heading="t('items.emptyHeading')">{{
+      t('items.emptyBody')
+    }}</EmptyState>
     <p v-if="items.length > 0 && filtered.length === 0 && !openCycles" class="empty">
       {{ t('items.filter.none') }}
     </p>

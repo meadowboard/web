@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { routeOfView, useRecent, type RecentTarget } from '../recent.ts';
+import EmptyState from './EmptyState.vue';
 import { useInbox } from './inbox.ts';
 import {
   compareRank,
@@ -209,10 +210,13 @@ function ago(iso: string): string {
 
     <section class="block" aria-labelledby="home-mine">
       <h2 id="home-mine">{{ t('home.mine') }}</h2>
-      <div v-if="sections.length === 0" class="empty">
-        <p class="empty-title">{{ t('home.mineEmpty') }}</p>
-        <p>{{ t('home.mineEmptyHint') }}</p>
-      </div>
+      <EmptyState
+        v-if="sections.length === 0"
+        blades="all"
+        :level="3"
+        :heading="t('home.mineEmpty')"
+        >{{ t('home.mineEmptyHint') }}</EmptyState
+      >
       <template v-for="section in sections" :key="section.category">
         <h3 class="group">
           <StatusGlyph :category="section.category" />
@@ -385,20 +389,6 @@ h2 {
 .more {
   margin-block: var(--mb-space-2) 0;
   font-size: var(--mb-font-size-sm);
-}
-
-.empty {
-  padding-block: var(--mb-space-4);
-  color: var(--mb-color-text-muted);
-}
-
-.empty p {
-  margin: 0;
-}
-
-.empty-title {
-  color: var(--mb-color-text);
-  font-weight: 600;
 }
 
 @container (max-width: 30rem) {

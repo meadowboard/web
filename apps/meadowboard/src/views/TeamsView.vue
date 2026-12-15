@@ -4,6 +4,7 @@ import { computed, nextTick, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
+import EmptyState from './EmptyState.vue';
 import TeamDialog from './TeamDialog.vue';
 import { useTeams } from './teams.ts';
 
@@ -31,7 +32,9 @@ async function onCreated(key: string) {
     </MbButton>
   </div>
   <p class="intro">{{ t('teams.intro') }}</p>
-  <p v-if="teams.length === 0" class="empty">{{ t('teams.empty') }}</p>
+  <EmptyState v-if="teams.length === 0" :heading="t('teams.emptyHeading')">{{
+    t('teams.emptyBody')
+  }}</EmptyState>
   <ul v-else class="list">
     <li v-for="{ team, projects } in teams" :key="team.id" class="team" :data-team="team.key">
       <span
@@ -67,8 +70,7 @@ async function onCreated(key: string) {
   margin: 0;
 }
 
-.intro,
-.empty {
+.intro {
   max-inline-size: 40rem;
   margin-block: var(--mb-space-2) var(--mb-space-4);
   color: var(--mb-color-text-muted);

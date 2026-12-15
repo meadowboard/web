@@ -178,10 +178,10 @@ describe('For you', () => {
   it('says when nothing is assigned', async () => {
     const { wrapper } = await mountApp({ path: '/', records: RECORDS, actorId: 'bot-2' });
     const mine = wrapper.get('section[aria-labelledby="home-mine"]');
-    expect(mine.findAll('.empty p').map(text)).toEqual([
-      'Nothing assigned to you',
+    expect(mine.get('.empty-state h3').text()).toBe('Nothing assigned to you');
+    expect(mine.get('.empty-state p').text()).toBe(
       'Items assigned to you show up here, in progress first.',
-    ]);
+    );
     wrapper.unmount();
   });
 

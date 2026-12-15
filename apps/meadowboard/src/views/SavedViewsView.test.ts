@@ -68,7 +68,7 @@ describe('SavedViewsView', () => {
       path: '/views',
       records: [project('p1', 'WEB', 'Website')] as never[],
     });
-    expect(wrapper.text()).toContain('There are no saved views yet.');
+    expect(wrapper.get('.empty-state h2').text()).toBe('No saved views yet');
     wrapper.unmount();
   });
 

@@ -13,6 +13,7 @@ import {
   type Release,
   type Status,
 } from '../workspace/index.ts';
+import EmptyState from './EmptyState.vue';
 import { useItemFilters } from './item-filters.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
@@ -242,7 +243,11 @@ const hasItems = computed(() =>
       <h1 tabindex="-1">{{ t('roadmap.heading') }}</h1>
       <p class="note">{{ t('roadmap.help') }}</p>
     </template>
-    <p v-if="!hasItems" class="empty">{{ t(roadmap ? 'roadmap.empty' : 'items.empty') }}</p>
+    <EmptyState
+      v-if="!hasItems"
+      :heading="t(roadmap ? 'roadmap.emptyHeading' : 'items.emptyHeading')"
+      >{{ t(roadmap ? 'roadmap.emptyBody' : 'items.emptyBody') }}</EmptyState
+    >
     <template v-else>
       <div class="toolbar">
         <h2 :id="`${id}-range`" class="range">{{ rangeLabel }}</h2>
@@ -396,7 +401,6 @@ const hasItems = computed(() =>
 </template>
 
 <style scoped>
-.empty,
 .note {
   color: var(--mb-color-text-muted);
 }
