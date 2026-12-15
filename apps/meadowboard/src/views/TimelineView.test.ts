@@ -156,7 +156,7 @@ describe('TimelineView', () => {
       path: '/roadmap',
       records: records.filter((r) => r.record.id !== 'i1' && r.record.id !== 'i2'),
     });
-    expect(wrapper.text()).toContain('Nothing is planned yet.');
+    expect(wrapper.get('.empty-state h2').text()).toBe('Nothing planned yet');
     wrapper.unmount();
   });
 });

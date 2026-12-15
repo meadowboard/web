@@ -13,6 +13,7 @@ import {
   type Release,
   type Status,
 } from '../workspace/index.ts';
+import EmptyState from './EmptyState.vue';
 import ActorAvatar from './ActorAvatar.vue';
 import { useProjectCycles } from './cycles.ts';
 import { useItemFilters } from './item-filters.ts';
@@ -245,7 +246,9 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
         />
       </template>
     </ProjectHeader>
-    <p v-if="projectItems.length === 0" class="empty">{{ t('items.empty') }}</p>
+    <EmptyState v-if="projectItems.length === 0" :heading="t('items.emptyHeading')">{{
+      t('items.emptyBody')
+    }}</EmptyState>
     <template v-else>
       <p v-if="rows.length === 0" class="empty">{{ t('items.filter.none') }}</p>
       <!-- A wide table scrolls inside its own region, which keyboard users can focus to scroll. -->

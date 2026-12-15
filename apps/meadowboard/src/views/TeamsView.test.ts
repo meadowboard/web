@@ -70,7 +70,7 @@ describe('TeamsView', () => {
 
   it('says when there are no teams', async () => {
     const { wrapper } = await mountApp({ path: '/teams', records: [] });
-    expect(wrapper.text()).toContain('There are no teams yet.');
+    expect(wrapper.get('.empty-state h2').text()).toBe('No teams yet');
     wrapper.unmount();
   });
 

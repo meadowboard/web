@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useRecords } from '../workspace/index.ts';
 import type { Project, SavedView } from '../workspace/records.ts';
+import EmptyState from './EmptyState.vue';
 import { useFavorites } from './favorites.ts';
 import { LAYOUT_ICONS, viewLocation } from './saved-views.ts';
 
@@ -42,7 +43,9 @@ const groups = computed(() =>
 <template>
   <h1 tabindex="-1">{{ t('viewsPage.heading') }}</h1>
   <p class="intro">{{ t('viewsPage.intro') }}</p>
-  <p v-if="groups.length === 0" class="empty">{{ t('viewsPage.empty') }}</p>
+  <EmptyState v-if="groups.length === 0" :heading="t('viewsPage.emptyHeading')">{{
+    t('viewsPage.emptyBody')
+  }}</EmptyState>
   <section
     v-for="{ project, views: projectViews } in groups"
     :key="project.id"
@@ -83,8 +86,7 @@ h1 {
   margin: 0;
 }
 
-.intro,
-.empty {
+.intro {
   max-inline-size: 40rem;
   margin-block: var(--mb-space-2) var(--mb-space-4);
   color: var(--mb-color-text-muted);
