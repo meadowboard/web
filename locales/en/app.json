@@ -108,6 +108,7 @@
   "transfer.problem.permission": "Only owners and admins can import.",
   "transfer.problem.unreachable": "The server couldn't be reached. Check your connection and try again.",
   "transfer.problem.failed": "That didn't work. Try again.",
+  "preferences.sections": "Preferences sections",
   "preferences.heading": "Preferences",
   "preferences.device": "This device",
   "preferences.device.install": "Install app",

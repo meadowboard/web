@@ -7,6 +7,7 @@ import { useInstall } from '../install.ts';
 import { usePageTitle } from '../page-title.ts';
 import NotificationSettings from './NotificationSettings.vue';
 import SecuritySettings from './SecuritySettings.vue';
+import SectionNav from './SectionNav.vue';
 import { shortcutsOpen, singleKeyShortcuts } from '../shortcuts/state.ts';
 import {
   CONTRAST_CHOICES,
@@ -62,6 +63,28 @@ watch(installed, (value) => {
   if (value) announce(t('preferences.device.installed'));
 });
 
+// The page's sections, for the navigation beside them. Some depend on the device or account.
+const sections = computed(() =>
+  [
+    { key: 'appearance', label: 'preferences.appearance', shown: true },
+    { key: 'language', label: 'preferences.language', shown: true },
+    { key: 'keyboard', label: 'preferences.keyboard', shown: true },
+    {
+      key: 'device',
+      label: 'preferences.device',
+      shown: Boolean(installOffer.value || installed.value),
+    },
+    { key: 'account', label: 'preferences.account', shown: Boolean(account) },
+    { key: 'notifications', label: 'push.heading', shown: Boolean(account) },
+    { key: 'security', label: 'security.heading', shown: Boolean(account) },
+  ]
+    .filter((section) => section.shown)
+    .map((section) => ({ id: sectionId(section.key), label: t(section.label) })),
+);
+function sectionId(key: string) {
+  return `preferences-${key}`;
+}
+
 const browserLocale = computed(() => negotiateLocale(navigator.languages));
 
 // The app shell switches the language; announce it here, where the person chose it.
@@ -74,166 +97,199 @@ watch(i18n.locale, (locale) => {
   <h1 tabindex="-1">{{ t('preferences.heading') }}</h1>
   <p class="intro">{{ t('preferences.intro') }}</p>
 
-  <section :aria-labelledby="`${id}-appearance`">
-    <h2 :id="`${id}-appearance`">{{ t('preferences.appearance') }}</h2>
+  <SectionNav :sections="sections" :label="t('preferences.sections')">
+    <section :id="sectionId('appearance')" tabindex="-1" :aria-labelledby="`${id}-appearance`">
+      <h2 :id="`${id}-appearance`">{{ t('preferences.appearance') }}</h2>
 
-    <fieldset class="setting">
-      <legend>{{ t('preferences.theme') }}</legend>
-      <div class="themes">
-        <label v-for="choice in THEME_CHOICES" :key="choice" class="theme-choice">
-          <input v-model="preferences.theme" type="radio" :name="`${id}-theme`" :value="choice" />
-          <span class="preview" :class="`preview--${choice}`" aria-hidden="true">
-            <span class="preview-side" />
-            <span class="preview-main">
-              <span class="preview-line preview-line--title" />
-              <span class="preview-line" />
-              <span class="preview-line preview-line--short" />
-              <span class="preview-chip" />
+      <fieldset class="setting">
+        <legend>{{ t('preferences.theme') }}</legend>
+        <div class="themes">
+          <label v-for="choice in THEME_CHOICES" :key="choice" class="theme-choice">
+            <input v-model="preferences.theme" type="radio" :name="`${id}-theme`" :value="choice" />
+            <span class="preview" :class="`preview--${choice}`" aria-hidden="true">
+              <span class="preview-side" />
+              <span class="preview-main">
+                <span class="preview-line preview-line--title" />
+                <span class="preview-line" />
+                <span class="preview-line preview-line--short" />
+                <span class="preview-chip" />
+              </span>
             </span>
-          </span>
-          <span class="choice-name">{{ t(`preferences.theme.${choice}`) }}</span>
-        </label>
-      </div>
-    </fieldset>
+            <span class="choice-name">{{ t(`preferences.theme.${choice}`) }}</span>
+          </label>
+        </div>
+      </fieldset>
 
-    <fieldset class="setting" :aria-describedby="`${id}-contrast-hint`">
-      <legend>{{ t('preferences.contrast') }}</legend>
-      <p :id="`${id}-contrast-hint`" class="hint">{{ t('preferences.contrast.hint') }}</p>
-      <div class="segments">
-        <label v-for="choice in CONTRAST_CHOICES" :key="choice" class="segment">
-          <input
-            v-model="preferences.contrast"
-            type="radio"
-            :name="`${id}-contrast`"
-            :value="choice"
-          />
-          <span>{{ t(`preferences.contrast.${choice}`) }}</span>
-        </label>
-      </div>
-    </fieldset>
+      <fieldset class="setting" :aria-describedby="`${id}-contrast-hint`">
+        <legend>{{ t('preferences.contrast') }}</legend>
+        <p :id="`${id}-contrast-hint`" class="hint">{{ t('preferences.contrast.hint') }}</p>
+        <div class="segments">
+          <label v-for="choice in CONTRAST_CHOICES" :key="choice" class="segment">
+            <input
+              v-model="preferences.contrast"
+              type="radio"
+              :name="`${id}-contrast`"
+              :value="choice"
+            />
+            <span>{{ t(`preferences.contrast.${choice}`) }}</span>
+          </label>
+        </div>
+      </fieldset>
 
-    <fieldset class="setting" :aria-describedby="`${id}-density-hint`">
-      <legend>{{ t('preferences.density') }}</legend>
-      <p :id="`${id}-density-hint`" class="hint">{{ t('preferences.density.hint') }}</p>
-      <div class="segments">
-        <label v-for="choice in DENSITY_CHOICES" :key="choice" class="segment">
-          <input
-            v-model="preferences.density"
-            type="radio"
-            :name="`${id}-density`"
-            :value="choice"
-          />
-          <span>{{ t(`preferences.density.${choice}`) }}</span>
-        </label>
-      </div>
-    </fieldset>
+      <fieldset class="setting" :aria-describedby="`${id}-density-hint`">
+        <legend>{{ t('preferences.density') }}</legend>
+        <p :id="`${id}-density-hint`" class="hint">{{ t('preferences.density.hint') }}</p>
+        <div class="segments">
+          <label v-for="choice in DENSITY_CHOICES" :key="choice" class="segment">
+            <input
+              v-model="preferences.density"
+              type="radio"
+              :name="`${id}-density`"
+              :value="choice"
+            />
+            <span>{{ t(`preferences.density.${choice}`) }}</span>
+          </label>
+        </div>
+      </fieldset>
 
-    <fieldset class="setting" :aria-describedby="`${id}-motion-hint`">
-      <legend>{{ t('preferences.motion') }}</legend>
-      <p :id="`${id}-motion-hint`" class="hint">{{ t('preferences.motion.hint') }}</p>
-      <div class="segments">
-        <label v-for="choice in MOTION_CHOICES" :key="choice" class="segment">
-          <input v-model="preferences.motion" type="radio" :name="`${id}-motion`" :value="choice" />
-          <span>{{ t(`preferences.motion.${choice}`) }}</span>
-        </label>
-      </div>
-    </fieldset>
+      <fieldset class="setting" :aria-describedby="`${id}-motion-hint`">
+        <legend>{{ t('preferences.motion') }}</legend>
+        <p :id="`${id}-motion-hint`" class="hint">{{ t('preferences.motion.hint') }}</p>
+        <div class="segments">
+          <label v-for="choice in MOTION_CHOICES" :key="choice" class="segment">
+            <input
+              v-model="preferences.motion"
+              type="radio"
+              :name="`${id}-motion`"
+              :value="choice"
+            />
+            <span>{{ t(`preferences.motion.${choice}`) }}</span>
+          </label>
+        </div>
+      </fieldset>
 
-    <fieldset class="setting">
-      <legend>{{ t('preferences.sidebar') }}</legend>
-      <div class="segments">
-        <label v-for="choice in SIDEBAR_CHOICES" :key="choice" class="segment">
-          <input
-            v-model="preferences.sidebar"
-            type="radio"
-            :name="`${id}-sidebar`"
-            :value="choice"
-          />
-          <span>{{ sideName(choice) }}</span>
-        </label>
-      </div>
-    </fieldset>
-  </section>
+      <fieldset class="setting">
+        <legend>{{ t('preferences.sidebar') }}</legend>
+        <div class="segments">
+          <label v-for="choice in SIDEBAR_CHOICES" :key="choice" class="segment">
+            <input
+              v-model="preferences.sidebar"
+              type="radio"
+              :name="`${id}-sidebar`"
+              :value="choice"
+            />
+            <span>{{ sideName(choice) }}</span>
+          </label>
+        </div>
+      </fieldset>
+    </section>
 
-  <section :aria-labelledby="`${id}-language`">
-    <h2 :id="`${id}-language`">{{ t('preferences.language') }}</h2>
-    <div class="setting">
-      <label :for="`${id}-language-select`" class="setting-label">
-        {{ t('preferences.language.label') }}
-      </label>
-      <p :id="`${id}-language-hint`" class="hint">{{ t('preferences.language.hint') }}</p>
-      <select
-        :id="`${id}-language-select`"
-        v-model="preferences.language"
-        :aria-describedby="`${id}-language-hint`"
-      >
-        <option value="system">
-          {{ t('preferences.language.system', { language: endonym(browserLocale) }) }}
-        </option>
-        <option
-          v-for="locale in SUPPORTED_LOCALES"
-          :key="locale"
-          :value="locale"
-          :lang="locale"
-          translate="no"
+    <section :id="sectionId('language')" tabindex="-1" :aria-labelledby="`${id}-language`">
+      <h2 :id="`${id}-language`">{{ t('preferences.language') }}</h2>
+      <div class="setting">
+        <label :for="`${id}-language-select`" class="setting-label">
+          {{ t('preferences.language.label') }}
+        </label>
+        <p :id="`${id}-language-hint`" class="hint">{{ t('preferences.language.hint') }}</p>
+        <select
+          :id="`${id}-language-select`"
+          v-model="preferences.language"
+          :aria-describedby="`${id}-language-hint`"
         >
-          {{ endonym(locale) }}
-        </option>
-      </select>
-    </div>
-  </section>
-
-  <section :aria-labelledby="`${id}-keyboard`" class="keyboard">
-    <h2 :id="`${id}-keyboard`">{{ t('preferences.keyboard') }}</h2>
-    <p class="hint">{{ t('preferences.keyboard.hint') }}</p>
-    <MbSwitch
-      v-model="singleKeyShortcuts"
-      :label="t('preferences.keyboard.singleKeys')"
-      :description="t('preferences.keyboard.singleKeysHint')"
-    />
-    <MbButton variant="secondary" aria-keyshortcuts="?" @click="shortcutsOpen = true">{{
-      t('shortcuts.open')
-    }}</MbButton>
-  </section>
-
-  <section v-if="installOffer || installed" :aria-labelledby="`${id}-device`" class="device">
-    <h2 :id="`${id}-device`">{{ t('preferences.device') }}</h2>
-    <p v-if="installed" class="hint">{{ t('preferences.device.installed') }}</p>
-    <template v-else>
-      <p class="hint">{{ t('preferences.device.installHint') }}</p>
-      <MbButton variant="secondary" @click="install">{{
-        t('preferences.device.install')
-      }}</MbButton>
-    </template>
-  </section>
-
-  <section v-if="account" :aria-labelledby="`${id}-account`">
-    <h2 :id="`${id}-account`">{{ t('preferences.account') }}</h2>
-    <div class="setting">
-      <p class="hint">
-        {{ t('preferences.account.signedIn', { host: account.account.host }) }}
-      </p>
-      <p class="hint">{{ t('preferences.account.signOutHint') }}</p>
-      <p v-if="signOutError" class="sign-out-error">
-        {{ t('preferences.account.signOutFailed') }}
-      </p>
-      <div>
-        <MbButton variant="secondary" :busy="signingOut" @click="signOut">{{
-          t('preferences.account.signOut')
-        }}</MbButton>
+          <option value="system">
+            {{ t('preferences.language.system', { language: endonym(browserLocale) }) }}
+          </option>
+          <option
+            v-for="locale in SUPPORTED_LOCALES"
+            :key="locale"
+            :value="locale"
+            :lang="locale"
+            translate="no"
+          >
+            {{ endonym(locale) }}
+          </option>
+        </select>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section v-if="account" :aria-labelledby="`${id}-notifications`">
-    <h2 :id="`${id}-notifications`">{{ t('push.heading') }}</h2>
-    <NotificationSettings />
-  </section>
+    <section
+      :id="sectionId('keyboard')"
+      tabindex="-1"
+      :aria-labelledby="`${id}-keyboard`"
+      class="keyboard"
+    >
+      <h2 :id="`${id}-keyboard`">{{ t('preferences.keyboard') }}</h2>
+      <p class="hint">{{ t('preferences.keyboard.hint') }}</p>
+      <MbSwitch
+        v-model="singleKeyShortcuts"
+        :label="t('preferences.keyboard.singleKeys')"
+        :description="t('preferences.keyboard.singleKeysHint')"
+      />
+      <MbButton variant="secondary" aria-keyshortcuts="?" @click="shortcutsOpen = true">{{
+        t('shortcuts.open')
+      }}</MbButton>
+    </section>
 
-  <section v-if="account" :aria-labelledby="`${id}-security`">
-    <h2 :id="`${id}-security`">{{ t('security.heading') }}</h2>
-    <SecuritySettings :account="account" />
-  </section>
+    <section
+      v-if="installOffer || installed"
+      :id="sectionId('device')"
+      tabindex="-1"
+      :aria-labelledby="`${id}-device`"
+      class="device"
+    >
+      <h2 :id="`${id}-device`">{{ t('preferences.device') }}</h2>
+      <p v-if="installed" class="hint">{{ t('preferences.device.installed') }}</p>
+      <template v-else>
+        <p class="hint">{{ t('preferences.device.installHint') }}</p>
+        <MbButton variant="secondary" @click="install">{{
+          t('preferences.device.install')
+        }}</MbButton>
+      </template>
+    </section>
+
+    <section
+      v-if="account"
+      :id="sectionId('account')"
+      tabindex="-1"
+      :aria-labelledby="`${id}-account`"
+    >
+      <h2 :id="`${id}-account`">{{ t('preferences.account') }}</h2>
+      <div class="setting">
+        <p class="hint">
+          {{ t('preferences.account.signedIn', { host: account.account.host }) }}
+        </p>
+        <p class="hint">{{ t('preferences.account.signOutHint') }}</p>
+        <p v-if="signOutError" class="sign-out-error">
+          {{ t('preferences.account.signOutFailed') }}
+        </p>
+        <div>
+          <MbButton variant="secondary" :busy="signingOut" @click="signOut">{{
+            t('preferences.account.signOut')
+          }}</MbButton>
+        </div>
+      </div>
+    </section>
+
+    <section
+      v-if="account"
+      :id="sectionId('notifications')"
+      tabindex="-1"
+      :aria-labelledby="`${id}-notifications`"
+    >
+      <h2 :id="`${id}-notifications`">{{ t('push.heading') }}</h2>
+      <NotificationSettings />
+    </section>
+
+    <section
+      v-if="account"
+      :id="sectionId('security')"
+      tabindex="-1"
+      :aria-labelledby="`${id}-security`"
+    >
+      <h2 :id="`${id}-security`">{{ t('security.heading') }}</h2>
+      <SecuritySettings :account="account" />
+    </section>
+  </SectionNav>
 </template>
 
 <style scoped>
@@ -252,10 +308,6 @@ section {
   max-inline-size: 44rem;
 }
 
-section + section {
-  margin-block-start: var(--mb-space-8);
-}
-
 .keyboard,
 .device {
   display: flex;
@@ -266,6 +318,12 @@ section + section {
 
 .keyboard .hint {
   margin: 0;
+}
+
+/* The heading's rule spans the section, as in the others. */
+.keyboard h2,
+.device h2 {
+  align-self: stretch;
 }
 
 h2 {
