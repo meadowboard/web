@@ -81,3 +81,17 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('an empty project offers New item from the keyboard', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_PROJECTS);
+  await page.goto('/projects/WEB');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'No items yet' })).toBeVisible();
+  await main.getByRole('button', { name: 'New item' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New item' });
+  await expect(dialog).toBeVisible();
+  // The project on screen is the one the item goes to.
+  await expect(dialog.getByRole('combobox', { name: 'Project' })).toHaveCount(0);
+});

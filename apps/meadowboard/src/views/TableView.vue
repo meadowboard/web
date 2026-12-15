@@ -19,6 +19,7 @@ import { useProjectCycles } from './cycles.ts';
 import { useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import LabelChips from './LabelChips.vue';
+import NewItemButton from './NewItemButton.vue';
 import NotFoundView from './NotFoundView.vue';
 import PriorityMark from './PriorityMark.vue';
 import ProjectHeader from './ProjectHeader.vue';
@@ -248,9 +249,18 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
         />
       </template>
     </ProjectHeader>
-    <EmptyState v-if="projectItems.length === 0" :heading="t('items.emptyHeading')">{{
-      t('items.emptyBody')
-    }}</EmptyState>
+    <EmptyState v-if="projectItems.length === 0" blades="one" :heading="t('items.emptyHeading')">
+      {{ t('items.emptyBody') }}
+      <template #actions>
+        <NewItemButton :project="project">
+          <template #trigger="{ start }">
+            <MbButton variant="secondary" icon="plus" @click="start">{{
+              t('newItem.button')
+            }}</MbButton>
+          </template>
+        </NewItemButton>
+      </template>
+    </EmptyState>
     <template v-else>
       <EmptyState v-if="rows.length === 0" blades="none" :heading="t('items.filter.none')">
         <template #actions>
