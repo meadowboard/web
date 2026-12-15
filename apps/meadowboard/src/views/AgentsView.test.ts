@@ -24,7 +24,9 @@ const agent = (id: string, name: string, owner: string, extra: Record<string, un
 type Call = { path: string; method: string; body?: Record<string, unknown> };
 
 /** A fake server. `role` is the viewer's role; `reject` rejects every mutation. */
-function fakeServer(options: { role?: string; reject?: string; elevated?: boolean } = {}) {
+function fakeServer(
+  options: { role?: string; reject?: string; elevated?: boolean; none?: boolean } = {},
+) {
   const calls: Call[] = [];
   const agents = [
     agent('g1', 'Triage bot', ME),
@@ -55,7 +57,8 @@ function fakeServer(options: { role?: string; reject?: string; elevated?: boolea
       const method = init?.method ?? 'GET';
       const body = init?.body ? JSON.parse(init.body as string) : undefined;
       calls.push({ path, method, body });
-      if (path.startsWith('/v1/agents?')) return json({ agents, next_cursor: null });
+      if (path.startsWith('/v1/agents?'))
+        return json({ agents: options.none ? [] : agents, next_cursor: null });
       if (path.startsWith('/v1/members'))
         return json({
           members: [member(ME, 'Jana', options.role ?? 'member'), member('a2', 'Ada', 'admin')],
@@ -300,6 +303,15 @@ describe('AgentsView', () => {
     );
     // No numbers where they couldn't be read.
     expect(rows[0]!.text()).not.toContain('Last 30 days');
+    wrapper.unmount();
+  });
+
+  it('explains agents when there are none yet', async () => {
+    fakeServer({ none: true });
+    const { wrapper } = await open();
+    const empty = wrapper.get('main .empty-state');
+    expect(empty.get('h3').text()).toBe('No agents yet');
+    expect(empty.get('p').text()).toContain('Agents work through the same API as you');
     wrapper.unmount();
   });
 
