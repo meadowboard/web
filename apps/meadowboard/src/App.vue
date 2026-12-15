@@ -28,6 +28,7 @@ import { singleKeyShortcuts } from './shortcuts/state.ts';
 import NewItemButton from './views/NewItemButton.vue';
 import SyncState from './SyncState.vue';
 import ErrorBoundary from './ErrorBoundary.vue';
+import { watchOutcomes } from './outcomes.ts';
 import UpdatePrompt from './UpdatePrompt.vue';
 import { useWorkspaceName } from './workspace-name.ts';
 import {
@@ -45,6 +46,8 @@ const { t, locale } = i18n;
 // changes made here are sent.
 const preferences = usePreferences();
 onUnmounted(syncPreferences(preferences, useEngine()));
+// A change the server refused, or that became a proposal, says so instead of quietly reverting.
+onUnmounted(watchOutcomes(useEngine(), t));
 // Ctrl+Z (⌘Z) undoes the newest change made on this device, anywhere outside a field.
 const undoKey = (event: KeyboardEvent) => void onUndoKey(event, t);
 
