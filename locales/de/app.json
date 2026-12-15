@@ -2320,5 +2320,6 @@
   "crash.reload": "",
   "app.sync.failingAnnounce": "",
   "item.fewerProperties": "",
-  "item.embargo.done": ""
+  "item.embargo.done": "",
+  "items.filter.none": "Keine Einträge entsprechen diesen Filtern."
 }
