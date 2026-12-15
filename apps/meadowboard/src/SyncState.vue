@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { announce, MbButton, toast } from '@meadowboard/ui';
-import { computed, onMounted, watch } from 'vue';
+import { announce, dismissToast, MbButton, toast } from '@meadowboard/ui';
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { useAccount } from './connection/account.ts';
 import { useI18n } from './i18n/index.ts';
 import { useOnline } from './online.ts';
@@ -34,10 +34,32 @@ onMounted(() => {
 });
 // Announce only the change of connection; the count is visible but not read out on every edit.
 watch(online, (now) => announce(t(now ? 'app.sync.backOnline' : 'app.sync.wentOffline')));
+/** After this long failing while online, a toast that stays says so too. */
+const PERSISTENT_AFTER_MS = 60_000;
+let persistentTimer: ReturnType<typeof setTimeout> | undefined;
+let persistentToast: number | undefined;
+
+function clearPersistent() {
+  if (persistentTimer !== undefined) clearTimeout(persistentTimer);
+  persistentTimer = undefined;
+  if (persistentToast !== undefined) dismissToast(persistentToast);
+  persistentToast = undefined;
+}
+
 watch(failing, (now, before) => {
-  if (now) announce(t('app.sync.failingAnnounce'));
-  else if (before && online.value) announce(t('app.sync.backOnline'));
+  clearPersistent();
+  if (now) {
+    announce(t('app.sync.failingAnnounce'));
+    persistentTimer = setTimeout(() => {
+      persistentTimer = undefined;
+      persistentToast = toast(t('app.sync.stillFailing', { count: pending.value }), {
+        kind: 'error',
+        action: { label: t('app.sync.retry'), run: () => sync.retry() },
+      });
+    }, PERSISTENT_AFTER_MS);
+  } else if (before && online.value) announce(t('app.sync.backOnline'));
 });
+onBeforeUnmount(clearPersistent);
 </script>
 
 <template>
