@@ -104,6 +104,16 @@ describe('FirstRun', () => {
     wrapper.unmount();
   });
 
+  it('stops saying the playbooks are loading once they are shown', async () => {
+    fakeServer('admin', [], CHAT);
+    const { wrapper } = await open('/projects');
+    const panel = wrapper.get('[data-first-run]');
+    expect(panel.find('a[href="/setup/playbooks/core.support_desk"]').exists()).toBe(true);
+    expect(panel.text()).not.toContain('Loading playbooks');
+    expect(panel.find('[aria-busy="true"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('offers a chat model when there is none', async () => {
     fakeServer('owner');
     const { wrapper } = await open('/projects');

@@ -85,10 +85,10 @@ watch(
       <p v-else class="body">{{ t('firstRun.body') }}</p>
       <LanguageNote />
       <PlaybookCards v-if="playbooks" :playbooks="playbooks" :heading-level="3" />
+      <p v-else class="hint" aria-busy="true">{{ t('setup.loading') }}</p>
       <p v-if="chat === null" class="hint add-model">
         <RouterLink :to="{ name: 'models' }">{{ t('firstRun.addModel') }}</RouterLink>
       </p>
-      <p v-else class="hint" aria-busy="true">{{ t('setup.loading') }}</p>
       <div class="empty-project">
         <p class="hint">{{ t('firstRun.empty') }}</p>
         <NewProjectButton />
