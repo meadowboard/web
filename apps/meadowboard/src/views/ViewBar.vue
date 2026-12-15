@@ -254,6 +254,8 @@ async function remove(field: FilterField | 'q') {
   (target ?? bar.value?.querySelector<HTMLElement>('.filter-menu button'))?.focus();
 }
 
+defineExpose({ clear });
+
 async function clear() {
   await clearFilters();
   pending.value = new Set();

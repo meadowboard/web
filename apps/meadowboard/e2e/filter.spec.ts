@@ -63,10 +63,23 @@ test('keyboard only: filter by title and status without losing focus', async ({ 
 test('filters come from the URL and say when nothing matches', async ({ page }) => {
   await openList(page, '?q=nothing-like-this');
   await expect(itemList(page)).toHaveCount(0);
-  await expect(page.getByText('No items match these filters.')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'No items match these filters' }),
+  ).toBeVisible();
   await expect(page.getByRole('searchbox', { name: 'Title contains' })).toHaveValue(
     'nothing-like-this',
   );
+});
+
+test('keyboard only: clear filters from the empty result', async ({ page }) => {
+  await openList(page, '?q=nothing-like-this');
+  const clear = page.getByRole('main').getByRole('button', { name: 'Clear filters' });
+  await clear.focus();
+  await page.keyboard.press('Enter');
+  await expect(itemList(page)).toHaveCount(1);
+  await expect(page).not.toHaveURL(/q=/);
+  await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeFocused();
+  await expectNoAxeViolations(page);
 });
 
 for (const theme of THEMES) {
