@@ -90,4 +90,41 @@ describe('ProjectsView', () => {
     expect(wrapper.get('main .project-row button').attributes('aria-pressed')).toBe('true');
     wrapper.unmount();
   });
+  it('moves between projects with J and K or the arrow keys, across groups', async () => {
+    const { wrapper } = await mountApp({
+      records: [
+        { kind: 'team', record: { id: 't1', key: 'CORE', name: 'Core' } },
+        {
+          kind: 'project',
+          record: { id: 'p1', key: 'WEB', name: 'Website', team_id: 't1', archived_at: null },
+        },
+        { kind: 'project', record: { id: 'p2', key: 'API', name: 'API', archived_at: null } },
+        { kind: 'project', record: { id: 'p3', key: 'OPS', name: 'Ops', archived_at: null } },
+      ],
+    });
+    const links = () => wrapper.findAll('main .project-link').map((l) => l.element as HTMLElement);
+    const press = (key: string) => {
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+    };
+    const focused = () => document.activeElement?.textContent?.replace(/\s+/g, ' ').trim();
+    // With nothing focused, J starts at the first project.
+    (document.activeElement as HTMLElement | null)?.blur();
+    press('j');
+    expect(focused()).toBe('WEB Website');
+    press('j');
+    expect(focused()).toBe('API API');
+    press('ArrowDown');
+    expect(focused()).toBe('OPS Ops');
+    press('j');
+    expect(focused()).toBe('OPS Ops');
+    press('k');
+    expect(focused()).toBe('API API');
+    press('Home');
+    expect(document.activeElement).toBe(links()[0]);
+    press('End');
+    expect(document.activeElement).toBe(links()[2]);
+    wrapper.unmount();
+  });
 });

@@ -40,6 +40,14 @@ test('keyboard: open a project, land on its heading, and go back through the bre
     .focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeFocused();
+
+  // J and K, or the arrow keys, move between the projects.
+  await page.keyboard.press('j');
+  await expect(main.getByRole('link', { name: 'API API gateway' })).toBeFocused();
+  await page.keyboard.press('j');
+  await expect(main.getByRole('link', { name: 'WEB Website' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(main.getByRole('link', { name: 'API API gateway' })).toBeFocused();
 });
 
 test('the main navigation marks the current section', async ({ page }) => {
