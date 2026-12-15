@@ -227,20 +227,23 @@ const hasItems = computed(() =>
 
 <template>
   <template v-if="project || roadmap">
-    <ProjectHeader v-if="project" :project="project" />
+    <ProjectHeader v-if="project" :project="project">
+      <template #tools>
+        <ViewBar
+          v-if="hasItems"
+          :project="project"
+          :statuses="statuses"
+          with-status
+          @cleared="cleared = true"
+        />
+      </template>
+    </ProjectHeader>
     <template v-else>
       <h1 tabindex="-1">{{ t('roadmap.heading') }}</h1>
       <p class="note">{{ t('roadmap.help') }}</p>
     </template>
     <p v-if="!hasItems" class="empty">{{ t(roadmap ? 'roadmap.empty' : 'items.empty') }}</p>
     <template v-else>
-      <ViewBar
-        v-if="project"
-        :project="project"
-        :statuses="statuses"
-        with-status
-        @cleared="cleared = true"
-      />
       <div class="toolbar">
         <h2 :id="`${id}-range`" class="range">{{ rangeLabel }}</h2>
         <div class="moves">

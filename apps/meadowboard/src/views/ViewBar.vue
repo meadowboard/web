@@ -372,6 +372,42 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
 
 <template>
   <div ref="bar" class="view-bar">
+    <div class="actions">
+      <MbMenuButton
+        ref="filterMenu"
+        class="filter-menu"
+        variant="quiet"
+        align="end"
+        :items="filterItems"
+        shortcut="F"
+        @select="addFilter"
+      >
+        <MbIcon name="filter" />
+        <span class="action-label">{{ t('items.filter.add') }}</span>
+      </MbMenuButton>
+      <MbMenuButton
+        v-if="display"
+        class="display-menu"
+        variant="quiet"
+        align="end"
+        :items="display"
+        @select="emit('display', $event)"
+      >
+        <MbIcon name="display" />
+        <span class="action-label">{{ t('items.display.label') }}</span>
+      </MbMenuButton>
+      <MbMenuButton
+        class="view-menu"
+        variant="quiet"
+        align="end"
+        :items="viewItems"
+        @select="onView"
+      >
+        <MbIcon name="views" />
+        <span class="action-label">{{ t('savedViews.menu') }}</span>
+        <span v-if="modified" class="unsaved">{{ t('savedViews.unsaved') }}</span>
+      </MbMenuButton>
+    </div>
     <div class="filters">
       <div
         v-if="chips.length > 0 || titleChip"
@@ -459,42 +495,6 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
       </div>
       <p v-if="openView && !representable" class="view-note">{{ t('savedViews.apiFilter') }}</p>
     </div>
-    <div class="actions">
-      <MbMenuButton
-        ref="filterMenu"
-        class="filter-menu"
-        variant="quiet"
-        align="end"
-        :items="filterItems"
-        shortcut="F"
-        @select="addFilter"
-      >
-        <MbIcon name="filter" />
-        <span class="action-label">{{ t('items.filter.add') }}</span>
-      </MbMenuButton>
-      <MbMenuButton
-        v-if="display"
-        class="display-menu"
-        variant="quiet"
-        align="end"
-        :items="display"
-        @select="emit('display', $event)"
-      >
-        <MbIcon name="display" />
-        <span class="action-label">{{ t('items.display.label') }}</span>
-      </MbMenuButton>
-      <MbMenuButton
-        class="view-menu"
-        variant="quiet"
-        align="end"
-        :items="viewItems"
-        @select="onView"
-      >
-        <MbIcon name="views" />
-        <span class="action-label">{{ t('savedViews.menu') }}</span>
-        <span v-if="modified" class="unsaved">{{ t('savedViews.unsaved') }}</span>
-      </MbMenuButton>
-    </div>
     <SavedViewDialog
       v-model:open="viewDialog"
       :project="project"
@@ -542,7 +542,9 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
   margin-inline-start: auto;
 }
 
+/* The chips come after the actions in reading order; on a bar of its own they sit before them. */
 .filters {
+  order: -1;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -663,6 +665,25 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
 }
 
 /* Below 40rem the actions keep only their icons; the names stay for assistive technology. */
+/*
+ * In a project's header the bar's parts join the row of view tabs: the actions at its end, and
+ * the filter chips (when there are any) on a line of their own below it.
+ */
+.view-row > .view-bar {
+  /* A box-less element can't be a size container; the row is the container instead. */
+  container-type: normal;
+  display: contents;
+}
+
+.view-row > .view-bar .filters {
+  order: 0;
+  flex-basis: 100%;
+}
+
+.view-row > .view-bar .filters:empty {
+  display: none;
+}
+
 @container (max-width: 40rem) {
   .action-label {
     position: absolute;

@@ -359,16 +359,19 @@ const blockersOf = useOpenBlockers();
 
 <template>
   <template v-if="project">
-    <ProjectHeader :project="project" />
+    <ProjectHeader :project="project">
+      <template #tools>
+        <ViewBar
+          v-if="columns.length > 0 && projectItems.length > 0"
+          :project="project"
+          :statuses="statuses"
+          :display="displayItems"
+          @cleared="onCleared"
+          @display="onDisplay"
+        />
+      </template>
+    </ProjectHeader>
     <p v-if="columns.length === 0" class="empty">{{ t('board.empty') }}</p>
-    <ViewBar
-      v-if="columns.length > 0 && projectItems.length > 0"
-      :project="project"
-      :statuses="statuses"
-      :display="displayItems"
-      @cleared="onCleared"
-      @display="onDisplay"
-    />
     <div
       v-if="columns.length > 0"
       ref="board"
