@@ -45,6 +45,7 @@ import {
   type ListProperty,
 } from './saved-views.ts';
 import { formatDay } from './releases.ts';
+import { useRowDrag, type DropTarget } from './row-drag.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { statusName } from './status-name.ts';
 import EmptyState from './EmptyState.vue';
@@ -366,6 +367,65 @@ async function move(item: Item, statusId: string) {
 }
 
 const blockersOf = useOpenBlockers();
+
+/** A column's drop key: its lane and its status. */
+const SEPARATOR = '\u0000';
+const dropKey = (groupId: string, statusId: string) => `${groupId}${SEPARATOR}${statusId}`;
+
+/** A pointer drop: the card goes before `beforeId` in the column, or to its end. */
+async function onDrop(id: string, drop: DropTarget, from: string) {
+  const item = shown.value.find((i) => i.id === id);
+  const [lane, statusId] = drop.groupKey.split(SEPARATOR);
+  const [fromLane] = from.split(SEPARATOR);
+  // A card stays in its lane: changing the lane's field is not what a drag along it means.
+  if (!item || !statusId || lane !== fromLane) return;
+  const column = columnOf({ ...item, status_id: statusId }).filter((i) => i.id !== id);
+  const index = drop.beforeId ? column.findIndex((i) => i.id === drop.beforeId) : column.length;
+  const after = column[index - 1]?.id ?? null;
+  if (statusId === item.status_id) {
+    const current = columnOf(item);
+    if ((current[current.findIndex((i) => i.id === id) - 1]?.id ?? null) === after) return;
+  } else {
+    const confirmed = engine.getConfirmed('item', item.id);
+    await engine.mutate(
+      'setStatus',
+      { item_id: item.id, status_id: statusId },
+      typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
+    );
+  }
+  await engine.mutate('moveItem', { item_id: item.id, after_item_id: after });
+  const status = statuses.value.find((s) => s.id === statusId);
+  await nextTick();
+  const position = columnOf({ ...item, status_id: statusId }).findIndex((i) => i.id === id) + 1;
+  announce(
+    statusId === item.status_id
+      ? t('board.reordered', { title: item.title, position, count: column.length + 1 })
+      : t('board.moved', { title: item.title, status: statusName(i18n, status) }),
+  );
+}
+
+const drag = useRowDrag({
+  root: board,
+  enabled: () => !archived.value,
+  blockedMessage: () => undefined,
+  onDrop: (id, drop, from) => void onDrop(id, drop, from),
+  rows: 'li.card',
+  across: () =>
+    (lanesBy.value ? board.value : board.value?.querySelector<HTMLElement>('.board')) ?? undefined,
+});
+const draggedItem = computed(() =>
+  drag.dragging.value ? shown.value.find((i) => i.id === drag.dragging.value!.id) : undefined,
+);
+/** While a card is dragged, only the columns of the lane it came from take the drop. */
+const dropsInto = (groupId: string) => {
+  const from = drag.dragging.value?.from;
+  return from === undefined || from.split(SEPARATOR)[0] === groupId;
+};
+const dropBefore = (groupId: string, statusId: string, itemId: string) =>
+  drag.target.value?.groupKey === dropKey(groupId, statusId) &&
+  drag.target.value.beforeId === itemId;
+const dropAtEnd = (groupId: string, statusId: string) =>
+  drag.target.value?.groupKey === dropKey(groupId, statusId) && drag.target.value.beforeId === null;
 </script>
 
 <template>
@@ -426,6 +486,12 @@ const blockersOf = useOpenBlockers();
             :data-group="group.id"
             :data-status="column.status.id"
             :aria-labelledby="columnId(group.id, column.status.id)"
+            :data-group-key="
+              !archived && dropsInto(group.id) ? dropKey(group.id, column.status.id) : undefined
+            "
+            :class="{ target: drag.target.value && dropAtEnd(group.id, column.status.id) }"
+            @pointerdown="drag.onPointerdown"
+            @dragstart.prevent
           >
             <component
               :is="lanesBy ? 'h3' : 'h2'"
@@ -438,9 +504,17 @@ const blockersOf = useOpenBlockers();
                 t('board.column.count', { count: column.items.length })
               }}</span>
             </component>
-            <p v-if="column.items.length === 0" class="empty">{{ t('board.column.empty') }}</p>
-            <ul v-else class="cards">
-              <li v-for="item in column.items" :key="item.id" class="card" :data-item-id="item.id">
+            <ul v-if="column.items.length > 0" class="cards">
+              <li
+                v-for="item in column.items"
+                :key="item.id"
+                class="card"
+                :class="{
+                  lifted: drag.dragging.value?.id === item.id,
+                  'drop-before': dropBefore(group.id, column.status.id, item.id),
+                }"
+                :data-item-id="item.id"
+              >
                 <!-- The title comes first, so heading navigation lands on each card; line 1
                      (reference, priority, assignee) is drawn above it. -->
                 <component :is="lanesBy ? 'h4' : 'h3'" class="card-title">
@@ -533,9 +607,26 @@ const blockersOf = useOpenBlockers();
                 </p>
               </li>
             </ul>
+            <!-- While a card is dragged, an empty column shows where it would land. -->
+            <div
+              v-if="drag.dragging.value && dropsInto(group.id) && column.items.length === 0"
+              class="drop-area"
+              :class="{ active: dropAtEnd(group.id, column.status.id) }"
+              aria-hidden="true"
+            ></div>
           </section>
         </div>
       </component>
+      <div
+        v-if="drag.dragging.value && draggedItem"
+        class="drag-ghost"
+        aria-hidden="true"
+        :style="{
+          transform: `translate(${drag.dragging.value.x}px, ${drag.dragging.value.y}px)`,
+        }"
+      >
+        {{ draggedItem.title }}
+      </div>
       <EmptyState
         v-if="lanesBy && groups.length === 0"
         blades="none"
@@ -808,6 +899,62 @@ const blockersOf = useOpenBlockers();
 
 .id {
   font-family: var(--mb-font-mono);
+}
+
+/* Cards are drag handles: no text selection or touch callout while pressing them. */
+.card {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.card.lifted {
+  opacity: 0.4;
+}
+
+/* Where a dragged card would land: a line above a card, or below the column's last card. */
+.card.drop-before {
+  box-shadow: 0 -3px 0 0 var(--mb-color-accent);
+}
+
+.column.target .card:last-child {
+  box-shadow: 0 3px 0 0 var(--mb-color-accent);
+}
+
+.drop-area {
+  block-size: 2.5rem;
+  border: 1px dashed var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+}
+
+.drop-area.active {
+  border-color: var(--mb-color-accent);
+  background: var(--mb-color-selected, transparent);
+}
+
+.drag-ghost {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 10;
+  max-inline-size: 16rem;
+  margin: var(--mb-space-2) 0 0 var(--mb-space-2);
+  padding: var(--mb-space-2) var(--mb-space-3);
+  overflow: hidden;
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-2);
+  font-size: var(--mb-font-size-sm);
+  pointer-events: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .card.drop-before,
+  .column.target .card:last-child {
+    outline: 2px solid Highlight;
+  }
 }
 
 .empty {
