@@ -8,6 +8,7 @@ import {
 } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useDockedEnd } from '../docked-end.ts';
 import { offerUndo } from '../undo.ts';
@@ -91,7 +92,7 @@ const items = computed(() => {
       (!open || !item.cycle_id || open.has(item.cycle_id)),
   );
 });
-const { ofItem } = useItemLabels();
+const { ofItem, byProject: labelsByProject } = useItemLabels();
 const projectStatuses = computed(() =>
   statuses.value
     .filter((s) => s.project_id === project.value?.id)
@@ -615,6 +616,31 @@ const cycleOptions = computed<PickerOption[]>(() => [
     description: cycleDates(i18n, c),
   })),
 ]);
+// Labels toggle: picking one adds it to the selected items that lack it, or, when every one
+// already has it, takes it off them all. Each option says how many of them have it now.
+const projectLabels = computed(() => {
+  const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
+  return labelsByProject(project.value?.id).toSorted((a, b) => collator.compare(a.name, b.name));
+});
+const labelOptions = computed<PickerOption[]>(() => {
+  const total = selectedItems.value.length;
+  return projectLabels.value.map((label) => {
+    const count = selectedItems.value.filter((i) => i.label_ids?.includes(label.id)).length;
+    return {
+      id: label.id,
+      label: label.name,
+      description:
+        count === 0
+          ? undefined
+          : count === total
+            ? t('items.bulk.labelOnAll')
+            : t('items.bulk.labelOnSome', { count, total }),
+    };
+  });
+});
+const labelColor = (option: PickerOption) =>
+  projectLabels.value.find((label) => label.id === option.id)?.color;
+
 const hasReleases = computed(
   () => projectReleases.value.unreleased.length + projectReleases.value.released.length > 0,
 );
@@ -733,6 +759,28 @@ async function applyCycle(value: unknown) {
   );
 }
 
+async function applyLabel(value: unknown) {
+  const label = projectLabels.value.find((l) => l.id === value);
+  if (!label) return;
+  const has = (item: Item) => Boolean(item.label_ids?.includes(label.id));
+  const removing = selectedItems.value.every(has);
+  // addLabel and removeLabel commute, so they need no base version.
+  const change = (remove: boolean) => (itemId: string) =>
+    engine.mutate(remove ? 'removeLabel' : 'addLabel', { item_id: itemId, label_id: label.id });
+  await applyToSelected(
+    (item) => has(item) === removing,
+    (item) => change(removing)(item.id),
+    ({ id }) =>
+      () =>
+        change(!removing)(id),
+    (count) =>
+      t(removing ? 'items.bulk.labelRemoved' : 'items.bulk.labelAdded', {
+        count,
+        label: label.name,
+      }),
+  );
+}
+
 async function applyRelease(value: unknown) {
   const all = [...projectReleases.value.unreleased, ...projectReleases.value.released];
   const release = value === NONE ? undefined : all.find((r) => r.id === value);
@@ -848,6 +896,23 @@ async function applyRelease(value: unknown) {
         <span aria-hidden="true">{{ t('items.bulk.assignee') }}</span>
       </MbPicker>
       <MbPicker
+        v-if="projectLabels.length > 0"
+        v-bind="pickerCommon"
+        :label="t('items.bulk.labels')"
+        :options="labelOptions"
+        data-bulk="labels"
+        @update:model-value="applyLabel"
+      >
+        <span aria-hidden="true">{{ t('items.bulk.labels') }}</span>
+        <template #option="{ option }">
+          <span
+            v-if="labelColor(option)"
+            class="swatch"
+            :style="{ backgroundColor: `var(--mb-label-${labelColor(option)})` }"
+          ></span>
+        </template>
+      </MbPicker>
+      <MbPicker
         v-if="projectCycles.length > 0"
         v-bind="pickerCommon"
         :label="t('items.bulk.cycle')"
@@ -882,6 +947,13 @@ async function applyRelease(value: unknown) {
 </template>
 
 <style scoped>
+.swatch {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+}
+
 /* Floats at the end of the viewport while something is selected, above the phone's bottom bar. */
 .bulk {
   position: sticky;

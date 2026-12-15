@@ -251,6 +251,29 @@ test('keyboard only: assign and prioritise several items at once', async ({ page
   await expect(itemRow(page, 'Register the domain')).toContainText('Triage bot');
 });
 
+test('keyboard only: add a label to several items, then take it off them all', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const select = async () => {
+    for (const name of ['WEB-2 Pick the hero illustration', 'WEB-3 Set up the contact form']) {
+      await page.getByRole('checkbox', { name: `Select ${name}` }).focus();
+      await page.keyboard.press('Space');
+    }
+  };
+  await select();
+  await pickBulk(page, 'Labels', 'Copy');
+  await expect(page.getByRole('status')).toHaveText('Added Copy to 2 items.');
+  await expect(itemRow(page, 'Set up the contact form')).toContainText('Copy');
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Copy');
+
+  await select();
+  await pickBulk(page, 'Labels', 'Copy');
+  await expect(page.getByRole('status')).toHaveText('Took Copy off 2 items.');
+  await expect(itemRow(page, 'Set up the contact form')).not.toContainText('Copy');
+  await expectNoAxeViolations(page);
+});
+
 test('keyboard only: undo a bulk change from its toast or with Ctrl+Z', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
