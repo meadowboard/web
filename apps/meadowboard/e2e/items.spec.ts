@@ -351,6 +351,36 @@ test('keyboard only: X selects a row, Shift+arrows extend, Escape clears', async
   await expect(bulk).toHaveCount(0);
 });
 
+test('keyboard only: P on a row sets its priority, and on a selection sets theirs', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const title = page.getByRole('link', { name: 'Pick the hero illustration' });
+  await title.focus();
+  await page.keyboard.press('p');
+  const filter = page.getByRole('combobox', { name: 'Priority' });
+  await expect(filter).toBeFocused();
+  await page.keyboard.type('Urgent');
+  await expect(page.getByRole('option').first()).toContainText('Urgent');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Set 1 item to priority Urgent.');
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Urgent');
+  // The change clears the selection, and focus comes back to the row.
+  await expect(page.getByRole('toolbar', { name: 'Change several items' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Set up the contact form' }).focus();
+  await page.keyboard.press('x');
+  await page.keyboard.press('Shift+ArrowUp');
+  await page.keyboard.press('p');
+  await expect(filter).toBeFocused();
+  await page.keyboard.type('Low');
+  await expect(page.getByRole('option').first()).toContainText('Low');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Set 2 items to priority Low.');
+});
+
 test('keyboard only: assign and prioritise several items at once', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
