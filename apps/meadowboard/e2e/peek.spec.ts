@@ -87,6 +87,50 @@ test.describe('wide screens', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Write the landing page copy');
   });
 
+  test('keyboard only: resize the panel with its separator, and the width is remembered', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await seedLocalData(page, SAMPLE_WORKSPACE);
+    await page.goto('/projects/WEB');
+    await page.getByRole('link', { name: 'Pick the hero illustration' }).focus();
+    await page.keyboard.press('Space');
+    const handle = panel(page).getByRole('separator', { name: 'Resize the item panel' });
+    await expect(handle).toHaveAttribute('aria-valuenow', '30');
+    const width = () => panel(page).evaluate((el) => el.getBoundingClientRect().width);
+    const before = await width();
+    await handle.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(handle).toHaveAttribute('aria-valuenow', '31');
+    expect(await width()).toBeGreaterThan(before);
+    await page.keyboard.press('End');
+    await expect(handle).toHaveAttribute('aria-valuenow', '40');
+    await page.keyboard.press('Home');
+    await expect(handle).toHaveAttribute('aria-valuenow', '26');
+    await page.reload();
+    await expect(
+      panel(page).getByRole('separator', { name: 'Resize the item panel' }),
+    ).toHaveAttribute('aria-valuenow', '26');
+    await panel(page).getByRole('separator').focus();
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByRole('separator')).toHaveAttribute('aria-valuenow', '30');
+  });
+
+  test('drag the separator to resize the panel', async ({ page }) => {
+    await openApp(page);
+    await seedLocalData(page, SAMPLE_WORKSPACE);
+    await page.goto('/projects/WEB');
+    await page.getByRole('link', { name: 'Pick the hero illustration' }).focus();
+    await page.keyboard.press('Space');
+    const handle = panel(page).getByRole('separator');
+    const box = (await handle.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x - 80, box.y + 200, { steps: 4 });
+    await page.mouse.up();
+    await expect(handle).toHaveAttribute('aria-valuenow', '35');
+  });
+
   for (const theme of THEMES) {
     test(`the panel has no axe violations (${theme.name})`, async ({ page }) => {
       await page.emulateMedia(theme.media);

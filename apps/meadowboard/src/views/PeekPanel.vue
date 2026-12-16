@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { useRecords, type Item, type Project } from '../workspace/index.ts';
 import ItemView from './ItemView.vue';
+import PeekSplitter from './PeekSplitter.vue';
 
 /**
  * One item beside the list, without leaving it: an `<aside>` landmark at the inline end with
@@ -63,6 +64,7 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <aside ref="panel" class="peek" :aria-label="t('peek.label', { reference })" @keydown="onKeydown">
+    <PeekSplitter class="splitter" />
     <div class="peek-header">
       <span class="reference" translate="no">{{ reference }}</span>
       <div v-if="order.length > 1 && index >= 0" class="pager">
@@ -111,7 +113,7 @@ function onKeydown(event: KeyboardEvent) {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  inline-size: min(var(--mb-peek-width), 50vw);
+  inline-size: var(--mb-peek-width);
   border-inline-start: 1px solid var(--mb-color-hairline);
   background-color: var(--mb-color-bg);
 }
@@ -145,6 +147,13 @@ function onKeydown(event: KeyboardEvent) {
     opacity: 0;
     translate: -1rem 0;
   }
+}
+
+.splitter {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: -0.375rem;
 }
 
 .peek-header {
