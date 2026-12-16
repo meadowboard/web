@@ -76,7 +76,7 @@ const statuses = computed(() =>
 );
 const { matches, filtering, actorById, setQuery } = useItemFilters(project);
 const projectItems = computed(() =>
-  allItems.value.filter((item) => item.project_id === project.value?.id),
+  allItems.value.filter((item) => item.project_id === project.value?.id && !item.archived_at),
 );
 const route = useRoute();
 /**

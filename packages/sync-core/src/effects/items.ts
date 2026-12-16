@@ -201,6 +201,12 @@ export const itemEffects: Record<string, OptimisticEffect> = {
       embargo_until: args.embargo_until,
     })),
 
+  // "The local time" is when the mutation was issued, so replays give the same result.
+  archiveItem: (view, args, { mutation }) =>
+    updateItem(view, args, (item) => ({ archived_at: item.archived_at || mutation.issued_at })),
+
+  unarchiveItem: (view, args) => updateItem(view, args, () => ({ archived_at: null })),
+
   setCustomFieldValue: (view, args) =>
     updateItem(view, args, (item) => ({
       custom_fields: setCustomField(

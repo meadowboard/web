@@ -85,7 +85,9 @@ const statuses = useRecords<Status>('status');
 const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
 const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])));
 const projectItems = computed(() =>
-  allItems.value.filter((item) => item.project_id === project.value?.id).toSorted(compareRank),
+  allItems.value
+    .filter((item) => item.project_id === project.value?.id && !item.archived_at)
+    .toSorted(compareRank),
 );
 const projectCycles = useProjectCycles(() => project.value?.id);
 const projectReleases = useProjectReleases(() => project.value?.id);
@@ -657,9 +659,38 @@ async function assignToMe(row: HTMLElement) {
 }
 
 /**
+ * Backspace archives the selection, or the focused row alone, and offers Undo. Focus moves on to
+ * the next row that stays in the list.
+ */
+async function archiveRows(row: HTMLElement) {
+  if (selectedItems.value.length === 0) {
+    const id = row.dataset.itemId;
+    if (!id) return;
+    selected.value = new Set([id]);
+  }
+  const going = new Set(selectedItems.value.map((item) => item.id));
+  const rows = [...document.querySelectorAll<HTMLElement>('.item-list [data-item-id]')].filter(
+    (el) => shown(el),
+  );
+  const at = rows.indexOf(row);
+  const next = [...rows.slice(at + 1), ...rows.slice(0, Math.max(at, 0)).reverse()].find(
+    (el) => !going.has(el.dataset.itemId ?? ''),
+  );
+  lastRowId = next?.dataset.itemId;
+  await applyToSelected(
+    (item) => !item.archived_at,
+    (item, base) => engine.mutate('archiveItem', { item_id: item.id }, base),
+    ({ id }) =>
+      () =>
+        engine.mutate('unarchiveItem', { item_id: id }),
+    (count) => t('items.bulk.archived', { count }),
+  );
+}
+
+/**
  * Ctrl/⌘+A in the list selects every item shown; Escape in the list or the bar clears it. S, A,
  * P, L, Shift+C and Shift+M on a row change the selection, or that row alone; I assigns it to
- * the person signed in.
+ * the person signed in, and Backspace archives it.
  */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || archived.value || filtered.value.length === 0) return;
@@ -679,6 +710,9 @@ function onKeydown(event: KeyboardEvent) {
   ) {
     event.preventDefault();
     void assignToMe(row);
+  } else if (event.key === 'Backspace' && plain && row && singleKeyShortcuts.value) {
+    event.preventDefault();
+    void archiveRows(row);
   } else if (
     event.key.toLowerCase() === 'a' &&
     (event.ctrlKey || event.metaKey) &&

@@ -614,6 +614,52 @@ describe('bulk status change', () => {
     wrapper.unmount();
   });
 
+  it('Backspace archives the focused row, or the selection, and Undo restores it', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    const titles = () => wrapper.findAll('.item-list a.title').map((a) => a.text());
+    const title = (name: string) =>
+      wrapper.findAll('.item-list a.title').find((a) => a.text() === name)!;
+    const live = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+    const before = titles();
+    const at = before.indexOf('Pick font');
+
+    (title('Pick font').element as HTMLElement).focus();
+    await title('Pick font').trigger('keydown', { key: 'Backspace' });
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['archiveItem', { item_id: 'i2' }],
+    ]);
+    expect(titles()).toEqual(before.filter((name) => name !== 'Pick font'));
+    await vi.waitFor(() => expect(live()).toBe('Archived 1 item.'));
+    // Focus moves on to the row that took its place.
+    expect(document.activeElement?.closest('[data-item-id]')?.textContent).toContain(
+      before[at + 1] ?? before[at - 1],
+    );
+
+    await wrapper.vm.$nextTick();
+    const undoButton = [...document.querySelectorAll('button')].find((b) =>
+      b.textContent?.trim().startsWith('Undo'),
+    );
+    undoButton!.click();
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'unarchiveItem',
+      args: { item_id: 'i2' },
+    });
+    expect(titles()).toEqual(before);
+
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    await box(wrapper, 'WEB-3 Write tests').setValue(true);
+    await title('Write copy').trigger('keydown', { key: 'Backspace' });
+    await flush();
+    expect(engine.pendingMutations.slice(2).map((m) => [m.name, m.args])).toEqual([
+      ['archiveItem', { item_id: 'i1' }],
+      ['archiveItem', { item_id: 'i3' }],
+    ]);
+    expect(titles()).toEqual(['Pick font']);
+    wrapper.unmount();
+  });
+
   it('leaves I alone without a signed-in account', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     const link = wrapper.findAll('.item-list a.title')[0]!;

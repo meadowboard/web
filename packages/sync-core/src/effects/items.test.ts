@@ -65,6 +65,21 @@ describe('itemEffects', () => {
     });
   });
 
+  it('archiveItem sets archived_at to the time the mutation was issued, once', () => {
+    const issued = { actorId: 'me', mutation: { issued_at: '2026-12-17T00:10:00.000Z' } };
+    const tables = view();
+    itemEffects.archiveItem!(tables, { item_id: 'i1' }, issued as EffectContext);
+    expect(getRecord(tables, 'item', 'i1')).toEqual({
+      ...base,
+      archived_at: '2026-12-17T00:10:00.000Z',
+    });
+    putRecord(tables, 'item', { ...base, id: 'i3', archived_at: '2026-01-01T00:00:00Z' });
+    itemEffects.archiveItem!(tables, { item_id: 'i3' }, issued as EffectContext);
+    expect(getRecord(tables, 'item', 'i3')?.archived_at).toBe('2026-01-01T00:00:00Z');
+    itemEffects.unarchiveItem!(tables, { item_id: 'i1' }, context);
+    expect(getRecord(tables, 'item', 'i1')).toEqual({ ...base, archived_at: null });
+  });
+
   it.each([
     [
       { app: 'com.example.files', key: 'folder', value: 'Specs' },

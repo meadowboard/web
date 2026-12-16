@@ -136,6 +136,7 @@ const projectItems = computed(() =>
   allItems.value.filter(
     (item) =>
       shownIds.value.has(item.project_id) &&
+      !item.archived_at &&
       (!roadmap.value || (!item.parent_item_id && isDay(item.due_on))) &&
       matches(item),
   ),
