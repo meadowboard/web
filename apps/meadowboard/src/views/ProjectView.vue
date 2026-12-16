@@ -408,7 +408,7 @@ async function moveItem(move: ItemMove) {
   }
   await engine.mutate('moveItem', { item_id: item.id, after_item_id: after?.id ?? null });
   const group = statusName(i18n, statusById.value.get(statusId));
-  announceMove(item, after, group, async () => {
+  announceMove(item, after, group, move, async () => {
     if (changesStatus) await engine.mutate('setStatus', { item_id: item.id, status_id: oldStatus });
     await engine.mutate('moveItem', { item_id: item.id, after_item_id: before });
   });
@@ -444,7 +444,7 @@ async function moveInBacklog({ item, cycleId = null, after }: ItemMove) {
   const group = cycleId
     ? (openCycles.value?.find((c) => c.id === cycleId)?.name ?? '')
     : t('items.group.noCycle');
-  announceMove(item, after, group, async () => {
+  announceMove(item, after, group, { item, statusId: item.status_id, cycleId, after }, async () => {
     if (changesCycle)
       await engine.mutate('updateItemFields', { item_id: item.id, fields: { cycle_id: oldCycle } });
     await engine.mutate('moveItem', { item_id: item.id, after_item_id: before });
@@ -504,18 +504,25 @@ async function moveInLane({ item, lane = '', fromLane, after }: ItemMove, by: La
     );
   }
   await engine.mutate('moveItem', { item_id: item.id, after_item_id: after?.id ?? null });
-  announceMove(item, after, laneName(t, by, lane, actorById.value, field), async () => {
+  const again = { item, statusId: item.status_id, lane, fromLane, after };
+  announceMove(item, after, laneName(t, by, lane, actorById.value, field), again, async () => {
     if (changes) await restore();
     await engine.mutate('moveItem', { item_id: item.id, after_item_id: before });
   });
 }
 
-/** Says where a moved item went and offers Undo. */
-function announceMove(item: Item, after: Item | null, group: string, undo: () => Promise<void>) {
+/** Says where a moved item went and offers Undo; Redo makes the same move again. */
+function announceMove(
+  item: Item,
+  after: Item | null,
+  group: string,
+  move: ItemMove,
+  undo: () => Promise<void>,
+) {
   const message = after
     ? t('items.move.after', { item: referenceOf(item), other: referenceOf(after), group })
     : t('items.move.first', { item: referenceOf(item), group });
-  offerUndo(t, message, { undo });
+  offerUndo(t, message, { undo, redo: () => moveItem(move) });
 }
 
 const selectedItems = computed(() => filtered.value.filter((i) => selected.value.has(i.id)));
@@ -736,6 +743,7 @@ const pickerCommon = computed(() => ({
 /**
  * Sends one mutation per selected item that `needsChange`, then confirms with an Undo that puts
  * each changed item back as it was (`restore` is built before the change, from the old item).
+ * Redo sends the same mutations again.
  */
 async function applyToSelected(
   needsChange: (item: Item) => boolean,
@@ -745,20 +753,29 @@ async function applyToSelected(
 ) {
   const changing = selectedItems.value.filter(needsChange);
   const undoers = changing.map(restore);
-  for (const item of changing) {
-    const confirmed = engine.getConfirmed('item', item.id);
-    await mutate(
-      item,
-      typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
-    );
-  }
-  if (changing.length === 0) announce(message(0));
-  else
+  const apply = async () => {
+    for (const item of changing) {
+      const confirmed = engine.getConfirmed('item', item.id);
+      await mutate(
+        item,
+        typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
+      );
+    }
+  };
+  // Redo applies the same change to the same items again, and offers Undo again.
+  const offer = () =>
     offerUndo(t, message(changing.length), {
       undo: async () => {
         for (const undoOne of undoers) await undoOne();
       },
+      redo: async () => {
+        await apply();
+        offer();
+      },
     });
+  await apply();
+  if (changing.length === 0) announce(message(0));
+  else offer();
   await clearSelection();
 }
 
