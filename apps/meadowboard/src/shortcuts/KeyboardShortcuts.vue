@@ -65,6 +65,7 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
     rows: [
       { keys: [['J'], ['K']], label: 'shortcuts.list.nextPrevious' },
       { keys: [['Home'], ['End']], label: 'shortcuts.list.firstLast' },
+      { keys: [['Space']], label: 'shortcuts.list.peek' },
       { keys: [['Alt+↑'], ['Alt+↓']], label: 'shortcuts.list.move' },
       { keys: [['Alt+Shift+↑'], ['Alt+Shift+↓']], label: 'shortcuts.list.moveToEnd' },
       { keys: [['X']], label: 'shortcuts.list.select' },
@@ -88,6 +89,7 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
     rows: [
       { keys: [['J'], ['K']], label: 'shortcuts.board.nextPrevious' },
       { keys: [['←'], ['→']], label: 'shortcuts.board.column' },
+      { keys: [['Space']], label: 'shortcuts.board.peek' },
       { keys: [['Alt+↑'], ['Alt+↓']], label: 'shortcuts.board.move' },
       { keys: [['Alt+Shift+↑'], ['Alt+Shift+↓']], label: 'shortcuts.board.moveToEnd' },
       { keys: [['Alt+←'], ['Alt+→']], label: 'shortcuts.board.moveColumn' },
