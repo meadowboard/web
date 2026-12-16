@@ -170,6 +170,39 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('moves with J and K, approves with Y, rejects with N and opens the item with O', async () => {
+    const { wrapper, engine, router } = await open();
+    const buttons = () => wrapper.findAll('[data-approve]');
+    expect(buttons()[0]!.attributes('aria-keyshortcuts')).toBe('Y');
+    (buttons()[0]!.element as HTMLElement).focus();
+    await buttons()[0]!.trigger('keydown', { key: 'j' });
+    expect(document.activeElement).toBe(buttons()[1]!.element);
+    await buttons()[1]!.trigger('keydown', { key: 'k' });
+    expect(document.activeElement).toBe(buttons()[0]!.element);
+
+    await buttons()[1]!.trigger('keydown', { key: 'n' });
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'rejectProposal',
+      args: { proposal_id: 'pr2' },
+    });
+    expect(wrapper.findAll('.proposal')).toHaveLength(1);
+
+    await buttons()[0]!.trigger('keydown', { key: 'o' });
+    await flush();
+    await vi.waitUntil(() => router.currentRoute.value.fullPath === '/projects/WEB/items/i1');
+    wrapper.unmount();
+
+    const again = await open();
+    await again.wrapper.findAll('[data-approve]')[0]!.trigger('keydown', { key: 'y' });
+    await flush();
+    expect(again.engine.pendingMutations[0]).toMatchObject({
+      name: 'approveProposal',
+      args: { proposal_id: 'pr1' },
+    });
+    again.wrapper.unmount();
+  });
+
   it('writes each notification from its reason, marks unread ones, and links the item', async () => {
     const { wrapper } = await open();
     const rows = wrapper.findAll('.notification');
