@@ -1227,6 +1227,7 @@
   "undo.done": "Undone.",
   "undo.nothing": "Nothing to undo.",
   "items.row.more": "More for {item}",
+  "items.row.peek": "Peek",
   "items.move.top": "Move to top",
   "items.move.up": "Move up",
   "items.move.down": "Move down",
@@ -2341,5 +2342,11 @@
   "shortcuts.changeSet.nextPrevious": "Next or previous change",
   "shortcuts.changeSet.preview": "Preview again",
   "shortcuts.changeSet.apply": "Apply",
-  "shortcuts.changeSet.discard": "Discard"
+  "shortcuts.changeSet.discard": "Discard",
+  "peek.label": "Item {reference}",
+  "peek.position": "{index, number} of {count, number}",
+  "peek.previous": "Previous item",
+  "peek.next": "Next item",
+  "peek.openFull": "Open full page",
+  "peek.close": "Close"
 }

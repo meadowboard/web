@@ -10,7 +10,15 @@ import { useEngine, type Item } from '../workspace/index.ts';
  * shortcut). While editing, a growing field takes its place inside the same heading: Enter and
  * leaving the field save, Escape puts the title back.
  */
-const props = defineProps<{ item: Item; readOnly?: boolean }>();
+const props = withDefaults(
+  defineProps<{
+    item: Item;
+    readOnly?: boolean;
+    /** The heading level: 1 on the item's own page, 2 in the panel beside a list. */
+    level?: 1 | 2;
+  }>(),
+  { level: 1 },
+);
 const { t } = useI18n();
 const engine = useEngine();
 const id = useId();
@@ -112,7 +120,7 @@ function onBlur() {
 <template>
   <div class="item-title" :class="{ invalid: error }">
     <!-- The heading names the page, and the route focuses it on arrival. -->
-    <h1 tabindex="-1">
+    <component :is="`h${level}`" class="title-heading" tabindex="-1">
       <template v-if="editing">
         <label :for="`${id}-field`" class="mb-visually-hidden">{{ t('item.field.title') }}</label>
         <textarea
@@ -145,7 +153,7 @@ function onBlur() {
         {{ item.title }}
       </button>
       <template v-else>{{ item.title }}</template>
-    </h1>
+    </component>
     <span :id="`${id}-hint`" hidden>{{ t('item.title.editHint') }}</span>
     <p v-if="error" :id="`${id}-error`" class="error">{{ error }}</p>
   </div>
@@ -160,7 +168,7 @@ function onBlur() {
   font-size: var(--mb-font-size-xl);
 }
 
-h1 {
+.title-heading {
   margin: 0;
   font-size: 1em;
   font-weight: 600;
@@ -169,11 +177,11 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-h1:focus {
+.title-heading:focus {
   outline: none;
 }
 
-h1:focus-visible {
+.title-heading:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
   border-radius: var(--mb-radius-xs);
