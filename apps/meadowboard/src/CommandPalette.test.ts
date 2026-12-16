@@ -182,4 +182,30 @@ describe('CommandPalette', () => {
     expect(title?.value).toBe('Fix the login page');
     wrapper.unmount();
   });
+
+  it('opens an item beside its list with Shift+Enter, and in a new tab with Ctrl+Enter', async () => {
+    const { wrapper, router } = await openPalette();
+    const field = wrapper.get('[role="combobox"]');
+    await field.setValue('web-3');
+    await flush();
+    await field.trigger('keydown', { key: 'Enter', shiftKey: true });
+    await vi.waitUntil(() => router.currentRoute.value.name === 'project');
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB?peek=i3');
+
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    // The list now on screen reads its keys from their target, so they start on the page.
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }),
+    );
+    await flush();
+    await wrapper.get('[role="combobox"]').setValue('web-2');
+    await flush();
+    await wrapper.get('[role="combobox"]').trigger('keydown', { key: 'Enter', ctrlKey: true });
+    await flush();
+    expect(opened).toHaveBeenCalledWith('/projects/WEB/items/i2', '_blank', 'noopener');
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB?peek=i3');
+    expect(wrapper.find('dialog [role="combobox"]').exists()).toBe(false);
+    opened.mockRestore();
+    wrapper.unmount();
+  });
 });

@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { MbCombobox, MbDialog, MbIcon, type ComboboxOption, type IconName } from '@meadowboard/ui';
+import {
+  MbCombobox,
+  MbDialog,
+  MbIcon,
+  type ComboboxModifiers,
+  type ComboboxOption,
+  type IconName,
+} from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRouter, type RouteLocationRaw } from 'vue-router';
 import { useI18n } from './i18n/index.ts';
@@ -17,6 +24,7 @@ import { availableCommands, findCommand, selectionSize, type Command } from './c
 import { singleKeyShortcuts } from './shortcuts/state.ts';
 import ActorAvatar from './views/ActorAvatar.vue';
 import StatusGlyph from './views/StatusGlyph.vue';
+import { useMediaQuery } from './views/peek.ts';
 import { statusName } from './views/status-name.ts';
 
 /** Route names and heading keys of the setup and settings pages. */
@@ -64,6 +72,8 @@ type Glyph =
 interface Target extends ComboboxOption {
   /** Where choosing it goes, or what it runs. */
   to?: RouteLocationRaw;
+  /** For an item: its list with the item in the panel beside it (Shift+Enter). */
+  peek?: RouteLocationRaw;
   run?: () => void;
   /** A command that needs a value: choosing it lists the values instead of running it. */
   command?: Command;
@@ -119,6 +129,7 @@ function itemTarget(id: string, item: Item, project: Project): Target {
       status: statusName(i18n, status),
     }),
     to: { name: 'item', params: { projectKey: project.key, itemId: item.id } },
+    peek: { name: 'project', params: { projectKey: project.key }, query: { peek: item.id } },
     glyph: { kind: 'status', category: status?.category ?? 'todo' },
   };
 }
@@ -333,7 +344,10 @@ const status = computed(() =>
 
 const glyphOf = (option: ComboboxOption) => (option as Target).glyph;
 
-async function go(id: string) {
+/** Whether the window has room for the panel beside a list (see `usePeek`). */
+const peekRoom = useMediaQuery('(width >= 64rem)');
+
+async function go(id: string, modifiers?: ComboboxModifiers) {
   const target = targets.value.find((candidate) => candidate.id === id);
   if (!target) return;
   if (target.command) {
@@ -342,10 +356,19 @@ async function go(id: string) {
     query.value = '';
     return;
   }
+  // Ctrl+Enter (⌘+Enter) opens a place in a new tab and leaves this one as it is.
+  const newTab = isApple ? modifiers?.metaKey : modifiers?.ctrlKey;
+  if (newTab && target.to) {
+    window.open(router.resolve(target.to).href, '_blank', 'noopener');
+    open.value = false;
+    return;
+  }
   open.value = false;
   // Let the palette hand focus back before a command opens a dialog of its own.
   await nextTick();
   if (target.run) target.run();
+  // Shift+Enter shows an item beside its list, where there is room for that.
+  else if (modifiers?.shiftKey && target.peek && peekRoom.value) await router.push(target.peek);
   else if (target.to) await router.push(target.to);
 }
 
@@ -473,6 +496,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     <ul class="hints" :aria-label="t('palette.hints')">
       <li>{{ t('palette.hint.move') }}</li>
       <li>{{ t('palette.hint.open') }}</li>
+      <li>{{ t('palette.hint.newTab', { key: isApple ? '⌘' : 'Ctrl' }) }}</li>
+      <li v-if="peekRoom">{{ t('palette.hint.peek') }}</li>
       <li>{{ t('palette.hint.close') }}</li>
     </ul>
   </MbDialog>

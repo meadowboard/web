@@ -1,1 +1,1 @@
-export { default as MbCombobox, type ComboboxOption } from './Combobox.vue';
+export { default as MbCombobox, type ComboboxModifiers, type ComboboxOption } from './Combobox.vue';

@@ -862,6 +862,8 @@
   "palette.hints": "Keys",
   "palette.hint.move": "↑↓ to move",
   "palette.hint.open": "Enter to open",
+  "palette.hint.newTab": "{key}+Enter to open in a new tab",
+  "palette.hint.peek": "Shift+Enter to open beside the list",
   "palette.hint.close": "Esc to close",
   "attachments.heading": "Attachments",
   "attachments.empty": "No attachments.",
