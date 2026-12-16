@@ -19,6 +19,7 @@ test('keyboard only: ? lists the shortcuts, and Escape closes the list', async (
     'Lists',
     'Boards',
     'Item page',
+    'Proposals to review',
     'Change sets',
   ]);
   await page.keyboard.press('Escape');

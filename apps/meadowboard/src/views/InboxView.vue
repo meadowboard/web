@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { announce, MbButton, MbIcon, MbIconButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { getChangeSet } from '../connection/change-sets.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useRowSwipe } from '../row-swipe.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
+import { isTyping } from '../undo.ts';
 import {
   useEngine,
   useRecords,
@@ -151,6 +153,34 @@ async function decide(proposal: Proposal, approve: boolean) {
   (next ?? document.getElementById(`${id}-review`))?.focus();
 }
 
+const router = useRouter();
+
+/**
+ * Keys on a proposal: Y approves it, N declines it, O opens its item, and J/K (or the arrows) move
+ * to the next or previous proposal's Approve button. They follow the single-key shortcuts setting.
+ */
+function onProposalKey(event: KeyboardEvent, proposal: Proposal) {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.shiftKey || !singleKeyShortcuts.value || isTyping(event.target)) return;
+  const key = event.key.toLowerCase();
+  const link = itemLink(proposal.item_id);
+  if (key === 'y' || key === 'n') {
+    event.preventDefault();
+    void decide(proposal, key === 'y');
+  } else if (key === 'o' && link) {
+    event.preventDefault();
+    void router.push(link);
+  } else if (['j', 'k', 'arrowdown', 'arrowup'].includes(key)) {
+    const buttons = [...(reviewList.value?.querySelectorAll<HTMLElement>('[data-approve]') ?? [])];
+    const row = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-approve]');
+    const at = row ? buttons.indexOf(row) : -1;
+    const next = buttons[at + (key === 'j' || key === 'arrowdown' ? 1 : -1)];
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  }
+}
+
 /**
  * One row per item: its notifications collapse into the newest one, which says how many earlier
  * updates it stands for. Notifications without an item (change sets) keep a row each.
@@ -221,7 +251,12 @@ async function markAllRead() {
       <h2 :id="`${id}-review`" tabindex="-1">{{ t('inbox.review.heading') }}</h2>
       <p v-if="proposals.length === 0" class="muted">{{ t('inbox.review.empty') }}</p>
       <ul v-else ref="reviewList" class="list">
-        <li v-for="proposal in proposals" :key="proposal.id" class="proposal">
+        <li
+          v-for="proposal in proposals"
+          :key="proposal.id"
+          class="proposal"
+          @keydown="onProposalKey($event, proposal)"
+        >
           <p class="change">
             <RouterLink v-if="itemLink(proposal.item_id)" :to="itemLink(proposal.item_id)!">{{
               changeText(proposal)
@@ -241,11 +276,19 @@ async function markAllRead() {
           </p>
           <p v-if="proposal.rationale_md" class="rationale">{{ proposal.rationale_md }}</p>
           <div class="actions">
-            <MbButton data-approve @click="decide(proposal, true)">
+            <MbButton
+              data-approve
+              :aria-keyshortcuts="singleKeyShortcuts ? 'Y' : undefined"
+              @click="decide(proposal, true)"
+            >
               {{ t('inbox.review.approve') }}
               <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
             </MbButton>
-            <MbButton variant="secondary" @click="decide(proposal, false)">
+            <MbButton
+              variant="secondary"
+              :aria-keyshortcuts="singleKeyShortcuts ? 'N' : undefined"
+              @click="decide(proposal, false)"
+            >
               {{ t('inbox.review.reject') }}
               <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
             </MbButton>
