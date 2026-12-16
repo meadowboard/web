@@ -1,5 +1,6 @@
 import { resetToastsForTests } from '@meadowboard/ui';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { resetUndoForTests } from '../undo.ts';
 import { flush, listRows, mountApp } from '../test-utils.ts';
 
@@ -525,6 +526,70 @@ describe('bulk status change', () => {
     await flush();
     expect(bar(wrapper).exists()).toBe(false);
     wrapper.unmount();
+  });
+
+  it('S, A, P and Shift+M on a row open the picker for the selection, or for that row alone', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    const title = (name: string) =>
+      wrapper.findAll('.item-list a.title').find((a) => a.text() === name)!;
+    const expanded = (field: string) =>
+      wrapper.get(`.bulk [data-bulk="${field}"] .mb-picker__trigger`).attributes('aria-expanded');
+    const checked = () =>
+      wrapper
+        .findAll('.item-list li.row input.select')
+        .filter((b) => (b.element as HTMLInputElement).checked)
+        .map((b) => b.attributes('aria-label'));
+
+    // Nothing selected: the focused row is selected, and the status picker opens for it.
+    (title('Pick font').element as HTMLElement).focus();
+    await title('Pick font').trigger('keydown', { key: 's' });
+    await flush();
+    expect(checked()).toEqual(['Select WEB-2 Pick font']);
+    expect(expanded('status')).toBe('true');
+    const done = wrapper
+      .get('.bulk [data-bulk="status"]')
+      .findAll('[role="option"]')
+      .find((o) => o.get('.mb-picker__label').text() === 'Done')!;
+    await done.trigger('click');
+    await flush();
+    expect(engine.pendingMutations).toMatchObject([
+      { name: 'setStatus', args: { item_id: 'i2', status_id: 's2' } },
+    ]);
+    // As with the bar, the change clears the selection.
+    expect(checked()).toEqual([]);
+
+    // With a selection, the key acts on it, from any row; the selection stays as it is.
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    await title('Write tests').trigger('keydown', { key: 'p' });
+    await flush();
+    expect(expanded('priority')).toBe('true');
+    expect(checked()).toEqual(['Select WEB-1 Write copy']);
+    await wrapper
+      .get('.bulk [data-bulk="priority"] .mb-picker__trigger')
+      .trigger('keydown', { key: 'Escape' });
+    await flush();
+
+    await title('Write copy').trigger('keydown', { key: 'a' });
+    await flush();
+    expect(expanded('assignee')).toBe('true');
+
+    // Nothing to move to (no other project): the key does nothing.
+    await title('Write copy').trigger('keydown', { key: 'M', shiftKey: true });
+    await flush();
+    expect(wrapper.find('.bulk [data-bulk="move"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('leaves S alone with single-key shortcuts off', async () => {
+    singleKeyShortcuts.value = false;
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    const link = wrapper.findAll('.item-list a.title')[0]!;
+    (link.element as HTMLElement).focus();
+    await link.trigger('keydown', { key: 's' });
+    await flush();
+    expect(bar(wrapper).exists()).toBe(false);
+    wrapper.unmount();
+    singleKeyShortcuts.value = true;
   });
 
   it('leaves Ctrl+A alone in a text field', async () => {

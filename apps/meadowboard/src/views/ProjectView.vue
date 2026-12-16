@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useCommand, useCommandSelection } from '../commands.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import {
   announce,
   MbButton,
@@ -605,12 +606,55 @@ function placeOf(event: KeyboardEvent) {
   };
 }
 
-/** Ctrl/⌘+A in the list selects every item shown; Escape in the list or the bar clears it. */
+/** The bulk bar's pickers, which S, A, P, L, Shift+C and Shift+M open from the list. */
+type BulkField = 'status' | 'assignee' | 'priority' | 'labels' | 'cycle' | 'move';
+const bulkPickers: Partial<Record<BulkField, { show: () => void } | null>> = {};
+const bulkRef = (field: BulkField) => (picker: unknown) => {
+  bulkPickers[field] = picker as { show: () => void } | null;
+};
+function bulkFieldOf(event: KeyboardEvent): BulkField | undefined {
+  if (event.ctrlKey || event.metaKey || event.altKey || !singleKeyShortcuts.value) return undefined;
+  if (event.shiftKey) return ({ C: 'cycle', M: 'move' } as const)[event.key as 'C' | 'M'];
+  return ({ s: 'status', a: 'assignee', p: 'priority', l: 'labels' } as const)[
+    event.key as 's' | 'a' | 'p' | 'l'
+  ];
+}
+const bulkFieldShown = (field: BulkField) =>
+  field === 'labels'
+    ? projectLabels.value.length > 0
+    : field === 'cycle'
+      ? projectCycles.value.length > 0
+      : field === 'move'
+        ? moveOptions.value.length > 0
+        : true;
+
+/**
+ * Opens a bulk picker for the selection or, with nothing selected, selects the focused row first,
+ * so the same key changes one item or many.
+ */
+async function openBulkPicker(field: BulkField, row: HTMLElement) {
+  if (selectedItems.value.length === 0) {
+    const id = row.dataset.itemId;
+    if (!id) return;
+    selected.value = new Set([id]);
+    await nextTick();
+  }
+  bulkPickers[field]?.show();
+}
+
+/**
+ * Ctrl/⌘+A in the list selects every item shown; Escape in the list or the bar clears it. S, A,
+ * P, L, Shift+C and Shift+M on a row change the selection, or that row alone.
+ */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || archived.value || filtered.value.length === 0) return;
   const { target, row, inBar } = placeOf(event);
   if (target?.closest(`${TEXT_ENTRY}, dialog, [role="dialog"], [role="menu"]`)) return;
-  if (
+  const field = bulkFieldOf(event);
+  if (field && row && bulkFieldShown(field)) {
+    event.preventDefault();
+    void openBulkPicker(field, row);
+  } else if (
     event.key.toLowerCase() === 'a' &&
     (event.ctrlKey || event.metaKey) &&
     !event.altKey &&
@@ -1070,6 +1114,7 @@ selectionCommand(
           v-bind="pickerCommon"
           :label="t('items.bulk.status')"
           :options="statusOptions"
+          :ref="bulkRef('status')"
           data-bulk="status"
           @update:model-value="applyStatus"
         >
@@ -1079,6 +1124,7 @@ selectionCommand(
           v-bind="pickerCommon"
           :label="t('items.bulk.priority')"
           :options="priorityOptions"
+          :ref="bulkRef('priority')"
           data-bulk="priority"
           @update:model-value="applyPriority"
         >
@@ -1088,6 +1134,7 @@ selectionCommand(
           v-bind="pickerCommon"
           :label="t('items.bulk.assignee')"
           :options="assigneeOptions"
+          :ref="bulkRef('assignee')"
           data-bulk="assignee"
           @update:model-value="applyAssignee"
         >
@@ -1098,6 +1145,7 @@ selectionCommand(
           v-bind="pickerCommon"
           :label="t('items.bulk.labels')"
           :options="labelOptions"
+          :ref="bulkRef('labels')"
           data-bulk="labels"
           @update:model-value="applyLabel"
         >
@@ -1115,6 +1163,7 @@ selectionCommand(
           v-bind="pickerCommon"
           :label="t('items.bulk.cycle')"
           :options="cycleOptions"
+          :ref="bulkRef('cycle')"
           data-bulk="cycle"
           @update:model-value="applyCycle"
         >
@@ -1135,6 +1184,7 @@ selectionCommand(
           v-bind="pickerCommon"
           :label="t('items.bulk.move')"
           :options="moveOptions"
+          :ref="bulkRef('move')"
           data-bulk="move"
           @update:model-value="applyMove"
         >
