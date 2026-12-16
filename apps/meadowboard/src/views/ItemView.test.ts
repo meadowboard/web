@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { enableAutoUnmount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { flush, mountApp } from '../test-utils.ts';
+
+// Pages left mounted by a test would still take the next test's keys.
+enableAutoUnmount(afterEach);
 
 const records = [
   { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
@@ -66,7 +70,7 @@ async function more(wrapper: Wrapper, label: string) {
   const entry = wrapper
     .get('.top-bar')
     .findAll('[role="menuitem"]')
-    .find((o) => o.text() === label);
+    .find((o) => o.find('.mb-menu-button__label').text() === label);
   if (!entry) throw new Error(`No menu item ${label}`);
   await entry.trigger('click');
   await flush();
@@ -469,6 +473,21 @@ describe('ItemView cycles', () => {
     ]);
     wrapper.unmount();
   });
+
+  it('opens the cycle picker on Shift+C', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: [...records, cycle('c1', 'p1', 'Sooner', '2026-12-01')],
+    });
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'C', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(pickerOf(wrapper, 'Cycle').get('.mb-picker__trigger').attributes('aria-expanded')).toBe(
+      'true',
+    );
+    wrapper.unmount();
+  });
 });
 
 describe('ItemView releases', () => {
@@ -624,6 +643,28 @@ describe('ItemView move to project', () => {
       ),
     );
     wrapper.unmount();
+  });
+
+  it('opens the move on Shift+M, which its menu entry shows', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: withProjects,
+    });
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'M', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(wrapper.get('dialog[open] h2').text()).toBe('Move “Write copy” to another project');
+    wrapper.unmount();
+
+    const again = await mountApp({ path: '/projects/WEB/items/i1', records: withProjects });
+    await again.wrapper.get('.top-bar [aria-haspopup="menu"]').trigger('click');
+    await flush();
+    const entry = again.wrapper
+      .findAll('.top-bar [role="menuitem"]')
+      .find((o) => o.find('.mb-menu-button__label').text() === 'Move to project')!;
+    expect(entry.attributes('aria-keyshortcuts')).toBe('Shift+M');
+    again.wrapper.unmount();
   });
 
   it('offers no move when there is no other open project', async () => {

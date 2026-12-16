@@ -220,7 +220,8 @@ const pickers = ref<Record<string, Picker | null>>({});
 
 /**
  * S, A, P and L open the status, assignee, priority and label pickers, as on a list row.
- * I assigns the item to the person signed in. Shift+P turns the provenance lens on or off.
+ * I assigns the item to the person signed in. Shift+C opens the cycle picker, and Shift+P turns
+ * the provenance lens on or off.
  */
 const KEYS: Record<string, string> = { s: 'status', a: 'assignee', p: 'priority', l: 'labels' };
 const inScope = useShortcutScope();
@@ -238,7 +239,7 @@ function onKeydown(event: KeyboardEvent) {
   }
   if (props.readOnly) return;
   const me = event.key === 'i' ? account?.account.actorId : undefined;
-  const field = KEYS[event.key];
+  const field = event.key === 'C' && event.shiftKey ? 'cycle' : KEYS[event.key];
   if (!field && !me) return;
   const target = event.target as HTMLElement | null;
   if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
@@ -391,6 +392,7 @@ const common = computed(() => ({
       <MbPicker
         v-bind="common"
         class="value"
+        :ref="(p) => (pickers.cycle = p as Picker | null)"
         :label="t('item.field.cycle')"
         :options="cycleOptions"
         :model-value="item.cycle_id ?? NONE"

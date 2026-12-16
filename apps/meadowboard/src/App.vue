@@ -62,7 +62,14 @@ useCommand({
   run: (text) => newItem.value?.startWith(text ?? ''),
 });
 function onNewItemKey(event: KeyboardEvent) {
-  if (event.key.toLowerCase() !== 'c' || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (
+    event.key.toLowerCase() !== 'c' ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey
+  )
+    return;
   if (event.defaultPrevented || event.repeat || isTyping(event.target)) return;
   if (!singleKeyShortcuts.value) return;
   // Not while a dialog, menu or sheet is open (they are only rendered while open).

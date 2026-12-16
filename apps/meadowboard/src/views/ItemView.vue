@@ -6,6 +6,7 @@ import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
+import { isApple } from '../undo.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
 import ItemAccess from './ItemAccess.vue';
 import ItemActivity from './ItemActivity.vue';
@@ -86,19 +87,32 @@ const blockersOf = useOpenBlockers();
 const titleEditor = ref<InstanceType<typeof ItemTitle>>();
 
 /**
- * E edits the title and D goes to the due date, from anywhere on the page but a field or a
- * dialog.
+ * E edits the title, D goes to the due date and Shift+M moves the item to another project,
+ * from anywhere on the page but a field or a dialog.
  */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   if (props.peek && !(event.target instanceof Node && page.value?.contains(event.target))) return;
-  if (event.repeat || (event.key !== 'e' && event.key !== 'd')) return;
-  if (!singleKeyShortcuts.value || archived.value) return;
+  const action =
+    event.key === 'e' && !event.shiftKey
+      ? 'title'
+      : event.key === 'd' && !event.shiftKey
+        ? 'due'
+        : event.key === 'M' && event.shiftKey
+          ? 'move'
+          : undefined;
+  if (event.repeat || !action || !singleKeyShortcuts.value || archived.value) return;
   const target = event.target as HTMLElement | null;
   if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
     return;
   if (document.querySelector('dialog[open], [role="menu"], [popover]:popover-open')) return;
-  if (event.key === 'd') {
+  if (action === 'move') {
+    if (moveTargets.value.length === 0) return;
+    event.preventDefault();
+    moving.value = true;
+    return;
+  }
+  if (action === 'due') {
     event.preventDefault();
     // On a phone the dates sit with the less used properties, which open first.
     allProperties.value = true;
@@ -172,7 +186,17 @@ const moreItems = computed(() => [
     ? []
     : [
         ...(moveTargets.value.length > 0
-          ? [{ id: 'move', label: t('item.move.button'), icon: 'project' as const }]
+          ? [
+              {
+                id: 'move',
+                label: t('item.move.button'),
+                icon: 'project' as const,
+                // The key works only while single-key shortcuts are on.
+                ...(singleKeyShortcuts.value
+                  ? { keys: [[isApple ? '⇧' : 'Shift', 'M']], ariaKeys: 'Shift+M' }
+                  : {}),
+              },
+            ]
           : []),
         { id: 'delete', label: t('item.delete.button'), icon: 'trash' as const, danger: true },
       ]),
@@ -212,6 +236,7 @@ if (!props.peek) {
     id: 'item.move',
     label: 'item.move.button',
     icon: 'project',
+    keys: { shown: 'Shift+M', aria: 'Shift+M', single: true },
     available: () => !archived.value && moveTargets.value.length > 0,
     run: () => void onMore('move'),
   });

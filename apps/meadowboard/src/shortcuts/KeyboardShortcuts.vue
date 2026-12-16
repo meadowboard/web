@@ -87,6 +87,8 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
       { keys: [['P']], label: 'shortcuts.item.priority' },
       { keys: [['L']], label: 'shortcuts.item.labels' },
       { keys: [['D']], label: 'shortcuts.item.due' },
+      { keys: [['Shift+C']], label: 'shortcuts.item.cycle' },
+      { keys: [['Shift+M']], label: 'shortcuts.item.move' },
       { keys: [['Shift+P']], label: 'shortcuts.item.provenance' },
     ],
   },
