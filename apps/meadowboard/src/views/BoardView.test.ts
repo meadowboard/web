@@ -191,6 +191,61 @@ describe('BoardView', () => {
     wrapper.unmount();
   });
 
+  it('moves focus between cards with J and K, the arrow keys, and Home and End', async () => {
+    const more = [
+      ...records,
+      {
+        kind: 'item',
+        record: {
+          id: 'i4',
+          project_id: 'p1',
+          number: 4,
+          title: 'Write tests',
+          status_id: 's1',
+          rank: 'a3',
+          priority: 0,
+          version: 5,
+        },
+      },
+    ];
+    const { wrapper } = await mountApp({ path: '/projects/WEB/board', records: more });
+    const title = (id: string) =>
+      wrapper.get(`[data-item-id="${id}"] .card-title a`).element as HTMLElement;
+    const press = async (key: string) => {
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+      await flush();
+    };
+    // To do: Pick font (i2), Write copy (i1), Write tests (i4). Done: Buy domain (i3).
+    (document.activeElement as HTMLElement | null)?.blur();
+    await press('j');
+    expect(document.activeElement).toBe(title('i2'));
+    await press('j');
+    expect(document.activeElement).toBe(title('i1'));
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(title('i4'));
+    await press('j');
+    expect(document.activeElement).toBe(title('i4'));
+    await press('Home');
+    expect(document.activeElement).toBe(title('i2'));
+    await press('End');
+    expect(document.activeElement).toBe(title('i4'));
+    await press('k');
+    expect(document.activeElement).toBe(title('i1'));
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(title('i2'));
+    // Right skips the empty Doing column and lands on the card at the nearest place.
+    await press('End');
+    await press('ArrowRight');
+    expect(document.activeElement).toBe(title('i3'));
+    await press('ArrowRight');
+    expect(document.activeElement).toBe(title('i3'));
+    await press('ArrowLeft');
+    expect(document.activeElement).toBe(title('i2'));
+    wrapper.unmount();
+  });
+
   it('offers no reorder for a card alone in its column', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/board', records });
     const card = wrapper.get('[data-item-id="i3"]');

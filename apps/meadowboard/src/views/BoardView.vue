@@ -47,6 +47,7 @@ import {
 import { formatDay } from './releases.ts';
 import { useRowDrag, type DropTarget } from './row-drag.ts';
 import { formattingLocale } from '../i18n/locales.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { statusName } from './status-name.ts';
 import EmptyState from './EmptyState.vue';
 import ViewBar from './ViewBar.vue';
@@ -388,7 +389,11 @@ async function move(item: Item, statusId: string, focus = focusMoveButton) {
  * stays in its swimlane, and focus stays on the control that had it.
  */
 function onKeydown(event: KeyboardEvent) {
-  if (!event.altKey || event.ctrlKey || event.metaKey || archived.value) return;
+  if (!event.altKey) {
+    moveFocus(event);
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || archived.value) return;
   const target = event.target as HTMLElement;
   const card = target.closest<HTMLElement>('li.card');
   const item = card && shown.value.find((i) => i.id === card.dataset.itemId);
@@ -408,6 +413,59 @@ function onKeydown(event: KeyboardEvent) {
     if (index >= 0 && next) void move(item, next.id, focus);
   }
 }
+
+const titlesIn = (column: Element) => [
+  ...column.querySelectorAll<HTMLAnchorElement>('li.card .card-title a'),
+];
+
+/**
+ * The cursor on a board: J and K or the arrow keys move focus to the next or previous card in
+ * the column, Home and End to its first or last card, and Left and Right to the card at the
+ * same place (or the nearest) in the next column with cards, in reading direction.
+ */
+function moveFocus(event: KeyboardEvent) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const target = event.target as HTMLElement;
+  const onTitle = target.matches('li.card .card-title a');
+  const column = target.closest('section.column');
+  if (!onTitle || !column) return;
+  const titles = titlesIn(column);
+  const index = titles.indexOf(target as HTMLAnchorElement);
+  const letters = singleKeyShortcuts.value;
+  let next: HTMLElement | undefined;
+  if ((letters && event.key === 'j') || event.key === 'ArrowDown') next = titles[index + 1];
+  else if ((letters && event.key === 'k') || event.key === 'ArrowUp') next = titles[index - 1];
+  else if (event.key === 'Home') next = titles[0];
+  else if (event.key === 'End') next = titles.at(-1);
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    const rtl = getComputedStyle(column).direction === 'rtl';
+    const forward = (event.key === 'ArrowRight') !== rtl;
+    const columns = [...(column.parentElement?.querySelectorAll('section.column') ?? [])];
+    const others = forward
+      ? columns.slice(columns.indexOf(column) + 1)
+      : columns.slice(0, columns.indexOf(column)).reverse();
+    const cards = others.map(titlesIn).find((list) => list.length > 0);
+    next = cards?.[Math.min(index, cards.length - 1)];
+  } else return;
+  event.preventDefault();
+  if (!next) return;
+  next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  next.focus();
+}
+
+/** J or K with nothing focused puts focus on the first card, so the cursor is one key away. */
+function onDocumentKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if ((event.key !== 'j' && event.key !== 'k') || !singleKeyShortcuts.value) return;
+  const active = document.activeElement;
+  if (active && active !== document.body && active !== document.documentElement) return;
+  const first = board.value?.querySelector<HTMLElement>('li.card .card-title a');
+  if (!first) return;
+  event.preventDefault();
+  first.focus();
+}
+onMounted(() => document.addEventListener('keydown', onDocumentKeydown));
+onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown));
 
 const blockersOf = useOpenBlockers();
 
