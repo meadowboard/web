@@ -122,6 +122,29 @@ test('keyboard only: move a card with Alt and the arrow keys from its title', as
   await expect(title).toBeFocused();
 });
 
+test('keyboard only: J, K and the arrow keys move between cards and columns', async ({ page }) => {
+  await openBoard(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('j');
+  const link = (name: string) => page.getByRole('link', { name });
+  const first = await page.locator('li.card .card-title a').first().textContent();
+  await expect(link(first!)).toBeFocused();
+
+  await link('Pick the hero illustration').focus();
+  await page.keyboard.press('j');
+  await expect(link('Set up the contact form')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(link('Pick the hero illustration')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  const inProgress = await column(page, 'In progress')
+    .getByRole('heading', { level: 3 })
+    .first()
+    .textContent();
+  await expect(link(inProgress!)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(link('Pick the hero illustration')).toBeFocused();
+});
+
 test('pointer: move a card with two clicks, and the change survives a reload', async ({ page }) => {
   await openBoard(page);
   await page.getByRole('button', { name: 'Move Register the domain' }).click();

@@ -2361,6 +2361,8 @@
   "shortcuts.list.layout": "Show as {layout}",
   "shortcuts.list.clearFilters": "Clear the filters",
   "shortcuts.section.board": "Boards",
+  "shortcuts.board.nextPrevious": "Next or previous card",
+  "shortcuts.board.column": "Card in the previous or next column",
   "shortcuts.board.move": "Move the card up or down",
   "shortcuts.board.moveToEnd": "Move the card to the top or bottom of its column",
   "shortcuts.board.moveColumn": "Move the card to the previous or next column",
