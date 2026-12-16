@@ -338,6 +338,14 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
       if (payload.preferences && typeof payload.preferences === 'object')
         put(PREFERENCES.kind, { id: PREFERENCES.id, values: payload.preferences });
       break;
+    case 'notification.archived':
+    case 'notification.unarchived': {
+      const archivedAt = event.type === 'notification.archived' ? payload.archived_at : null;
+      for (const notificationId of (payload.notification_ids as string[] | undefined) ?? []) {
+        update('notification', notificationId, (r) => ({ ...r, archived_at: archivedAt }));
+      }
+      break;
+    }
     case 'notification.read':
     case 'notification.unread': {
       const readAt = event.type === 'notification.read' ? payload.read_at : null;

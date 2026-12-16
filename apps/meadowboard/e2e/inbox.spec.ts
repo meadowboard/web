@@ -214,8 +214,27 @@ test('keyboard only: mark one notification read without opening it', async ({ pa
   ).toBeFocused();
 });
 
+test('keyboard only: E archives a notification, and Undo brings it back', async ({ page }) => {
+  const sent = await signedIn(page);
+  const archives = () =>
+    sent
+      .map((m) => (m as { mutation?: { name: string; args: unknown } }).mutation)
+      .filter((m) => m?.name === 'archiveNotifications' || m?.name === 'unarchiveNotifications')
+      .map((m) => m!.name);
+  const link = page.getByRole('link', { name: 'Triage bot commented on Dark mode' });
+  await link.focus();
+  await page.keyboard.press('e');
+  await expect(link).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText('Archived the notification.');
+  await expect.poll(archives).toEqual(['archiveNotifications']);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(link).toBeVisible();
+  await expect.poll(archives).toEqual(['archiveNotifications', 'unarchiveNotifications']);
+});
+
 /** Drags a row sideways by `share` of its width, pausing before letting go. */
 async function swipe(page: Page, row: Locator, share: number) {
+  await row.scrollIntoViewIfNeeded();
   const box = (await row.boundingBox())!;
   const x = box.x + box.width * 0.3;
   const y = box.y + box.height / 2;

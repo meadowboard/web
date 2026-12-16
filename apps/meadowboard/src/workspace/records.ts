@@ -185,6 +185,8 @@ export interface Notification extends LocalRecord {
   item_id: string | null;
   created_at: string;
   read_at: string | null;
+  /** Set while the notification is archived: it is out of the inbox. */
+  archived_at?: string | null;
 }
 
 /** A change an agent or app proposed, waiting for a person (the Proposal schema). */

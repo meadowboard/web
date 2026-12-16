@@ -58,6 +58,22 @@ describe('inboxEffects', () => {
     expect(getRecord(view, 'notification', 'n2')?.read_at).toBeNull();
   });
 
+  it('archiveNotifications sets archived_at once, and unarchiveNotifications clears it', () => {
+    const view = setUp();
+    inboxEffects().archiveNotifications!(view, { notification_ids: ['n1'] }, context);
+    expect(getRecord(view, 'notification', 'n1')?.archived_at).toBe('2026-12-04T18:30:00.000Z');
+    expect(getRecord(view, 'notification', 'n2')?.archived_at).toBeUndefined();
+    putRecord(view, 'notification', {
+      ...getRecord(view, 'notification', 'n2')!,
+      archived_at: '2026-12-01T00:00:00Z',
+    });
+    inboxEffects().archiveNotifications!(view, { notification_ids: ['n2'] }, context);
+    expect(getRecord(view, 'notification', 'n2')?.archived_at).toBe('2026-12-01T00:00:00Z');
+    inboxEffects().unarchiveNotifications!(view, { notification_ids: ['n1', 'n2'] }, context);
+    expect(getRecord(view, 'notification', 'n1')?.archived_at).toBeNull();
+    expect(getRecord(view, 'notification', 'n2')?.archived_at).toBeNull();
+  });
+
   it('approveProposal approves an open proposal and applies the proposed change', () => {
     const view: Tables = new Map();
     putRecord(view, 'item', { id: 'i1', status_id: 's1' });

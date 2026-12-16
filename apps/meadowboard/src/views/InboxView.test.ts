@@ -282,6 +282,36 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('E archives a row with all its notifications, and Undo brings it back', async () => {
+    const { wrapper, engine } = await open();
+    const texts = () => wrapper.findAll('.notification .text').map((r) => r.text());
+    expect(texts()).toEqual([
+      'Zoe commented on Fix login',
+      "Your agent's proposal for an item was rejected",
+    ]);
+    const first = wrapper.findAll('.notification')[0]!;
+    expect(first.get('button.archive').attributes('aria-keyshortcuts')).toBe('E');
+    await first.get('.text').trigger('keydown', { key: 'e' });
+    await flush();
+    const archived = engine.pendingMutations.at(-1)!;
+    expect(archived.name).toBe('archiveNotifications');
+    expect([...(archived.args.notification_ids as string[])].sort()).toEqual(['n1', 'n3']);
+    expect(texts()).toEqual(["Your agent's proposal for an item was rejected"]);
+    await vi.waitFor(() => expect(liveText()).toBe('Archived the notification.'));
+
+    [...document.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim().startsWith('Undo'))!
+      .click();
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({ name: 'unarchiveNotifications' });
+    expect(texts()).toHaveLength(2);
+
+    await wrapper.findAll('.notification')[1]!.get('button.archive').trigger('click');
+    await flush();
+    expect(texts()).toEqual(['Zoe commented on Fix login']);
+    wrapper.unmount();
+  });
+
   it('marks a notification read when it is opened, and all of them at once', async () => {
     const { wrapper, engine } = await open();
     await wrapper.findAll('.notification')[0]!.get('a').trigger('click');

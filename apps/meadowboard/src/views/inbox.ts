@@ -12,8 +12,10 @@ export function useInbox(): {
 } {
   const records = useRecords<Notification>('notification');
   const proposalRecords = useRecords<Proposal>('proposal');
-  const notifications = computed(() => [...records.value].sort(newestFirst));
-  const unread = computed(() => records.value.filter((n) => !n.read_at).length);
+  // Archived notifications are out of the inbox until they are restored.
+  const shown = computed(() => records.value.filter((n) => !n.archived_at));
+  const notifications = computed(() => [...shown.value].sort(newestFirst));
+  const unread = computed(() => shown.value.filter((n) => !n.read_at).length);
   /** Proposals waiting for a decision, newest first. */
   const proposals = computed(() =>
     proposalRecords.value.filter((p) => p.status === 'open').sort(newestFirst),
