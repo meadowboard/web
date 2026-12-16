@@ -39,8 +39,20 @@ async function openPalette() {
   return app;
 }
 
+const groupNames = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
+  wrapper
+    .findAll('[role="listbox"] [role="group"]')
+    .map((group) => document.getElementById(group.attributes('aria-labelledby')!)?.textContent);
+
+/** Each option's name and, after it, the keys it shows. */
 const options = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
-  wrapper.findAll('[role="option"]').map((option) => option.text().replace(/\s+/g, ' '));
+  wrapper.findAll('[role="option"]').map((option) => {
+    const keys = option.find('kbd');
+    const name = option.text().replace(keys.exists() ? keys.text() : '', '');
+    return [name.replace(/\s+/g, ' ').trim(), keys.exists() ? keys.text() : '']
+      .filter(Boolean)
+      .join(' ');
+  });
 
 describe('CommandPalette', () => {
   it('lists what was opened lately first, under Recent', async () => {
@@ -52,17 +64,20 @@ describe('CommandPalette', () => {
     const groups = wrapper.findAll('[role="listbox"] [role="group"]');
     const name = (group: (typeof groups)[number]) =>
       document.getElementById(group.attributes('aria-labelledby')!)?.textContent;
-    expect(groups.map(name)).toEqual(['Recent', 'Pages', 'Projects']);
+    expect(groups.map(name)).toEqual(['Recent', 'Commands', 'Pages', 'Projects']);
     expect(groups[0]!.findAll('[role="option"]').map((o) => o.text().replace(/\s+/g, ' '))).toEqual(
       ['Website Board · Project WEB', 'WEB-2 Task 2 Website · To do'],
     );
     wrapper.unmount();
   });
 
-  it('opens with Control+K and lists pages and active projects', async () => {
+  it('opens with Control+K and lists commands, pages and active projects', async () => {
     const { wrapper } = await openPalette();
     expect(wrapper.find('[role="combobox"]').exists()).toBe(true);
+    expect(groupNames(wrapper)).toEqual(['Commands', 'Pages', 'Projects']);
     expect(options(wrapper)).toEqual([
+      'New item C',
+      'Keyboard shortcuts ?',
       'For you Page',
       'Inbox Page',
       'Projects Page',
@@ -82,6 +97,7 @@ describe('CommandPalette', () => {
       'WEB-2 Task 2 Website · To do',
       'Search all items for “web-2”',
     ]);
+    expect(groupNames(wrapper)).toEqual(['Items']);
     await wrapper.get('[role="combobox"]').setValue('task');
     await flush();
     expect(options(wrapper)).toEqual([
@@ -90,7 +106,7 @@ describe('CommandPalette', () => {
       'WEB-3 Task 3 Website · To do',
       'Search all items for “task”',
     ]);
-    expect(wrapper.find('.mb-combobox__status').text()).toBe('4 results');
+    expect(wrapper.find('.mb-combobox__status').text()).toBe('3 results');
     wrapper.unmount();
   });
 
@@ -116,6 +132,54 @@ describe('CommandPalette', () => {
     // The first visit loads the page's code, which can take longer than a render.
     await vi.waitUntil(() => router.currentRoute.value.name === 'item');
     expect(router.currentRoute.value.fullPath).toBe('/projects/WEB/items/i3');
+    wrapper.unmount();
+  });
+
+  it('narrows to one kind with a prefix', async () => {
+    const { wrapper } = await openPalette();
+    const field = wrapper.get('[role="combobox"]');
+    await field.setValue('>');
+    await flush();
+    expect(options(wrapper)).toEqual(['New item C', 'Keyboard shortcuts ?']);
+    await field.setValue('> short');
+    await flush();
+    expect(options(wrapper)).toEqual(['Keyboard shortcuts ?']);
+    await field.setValue(':web');
+    await flush();
+    expect(options(wrapper)).toEqual(['Website Project WEB']);
+    await field.setValue('@nobody');
+    await flush();
+    expect(options(wrapper)).toEqual([]);
+    expect(wrapper.text()).toContain('Nothing matches.');
+    wrapper.unmount();
+  });
+
+  it('shows the keys of each command, and runs it', async () => {
+    const { wrapper } = await openPalette();
+    const option = wrapper.findAll('[role="option"]')[1]!;
+    expect(option.attributes('aria-keyshortcuts')).toBe('?');
+    await wrapper.get('[role="combobox"]').setValue('>keyboard');
+    await flush();
+    await wrapper.get('[role="combobox"]').trigger('keydown', { key: 'Enter' });
+    await flush();
+    expect(document.querySelector('dialog[open] h2')?.textContent).toBe('Keyboard shortcuts');
+    wrapper.unmount();
+  });
+
+  it('offers to create the item or search everywhere when nothing matches', async () => {
+    const { wrapper } = await openPalette();
+    await wrapper.get('[role="combobox"]').setValue('Fix the login page');
+    await flush();
+    expect(groupNames(wrapper)).toEqual(['Nothing matches “Fix the login page”']);
+    expect(options(wrapper)).toEqual([
+      'Create item “Fix the login page”',
+      'Search all items for “Fix the login page”',
+    ]);
+    expect(wrapper.find('.mb-combobox__status').text()).toBe('No results');
+    await wrapper.get('[role="combobox"]').trigger('keydown', { key: 'Enter' });
+    await flush();
+    const title = document.querySelector<HTMLInputElement>('dialog[open] input[type="text"]');
+    expect(title?.value).toBe('Fix the login page');
     wrapper.unmount();
   });
 });

@@ -72,6 +72,23 @@ describe('MbCombobox', () => {
     expect(activeLabel()).toBe('Cherry');
   });
 
+  it('shows a shortcut and leading content without adding them to the name', () => {
+    wrapper = mount(MbCombobox, {
+      props: {
+        label: 'Command',
+        inline: true,
+        options: [{ id: 'new', label: 'New item', shortcut: 'C', keyshortcuts: 'C' }],
+      },
+      slots: { leading: '<svg class="glyph"></svg>' },
+      attachTo: document.body,
+    });
+    const option = wrapper.get('[role="option"]');
+    expect(option.attributes('aria-keyshortcuts')).toBe('C');
+    expect(option.get('kbd').attributes('aria-hidden')).toBe('true');
+    expect(option.get('kbd').text()).toBe('C');
+    expect(option.get('.glyph').element.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+
   it('marks the input invalid and describes it with the error', () => {
     mountCombobox({ description: 'Pick one', error: 'Pick a fruit.' });
     const ids = input().attributes('aria-describedby')!.split(' ');

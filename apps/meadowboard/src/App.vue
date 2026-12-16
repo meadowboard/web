@@ -23,6 +23,7 @@ import { useInbox } from './views/inbox.ts';
 import { LAYOUT_ICONS, viewLocation } from './views/saved-views.ts';
 import { isTyping, onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
+import { useCommand } from './commands.ts';
 import KeyboardShortcuts from './shortcuts/KeyboardShortcuts.vue';
 import { singleKeyShortcuts } from './shortcuts/state.ts';
 import NewItemButton from './views/NewItemButton.vue';
@@ -52,7 +53,14 @@ onUnmounted(watchOutcomes(useEngine(), i18n));
 const undoKey = (event: KeyboardEvent) => void onUndoKey(event, t);
 
 // New item: in the sidebar (or the phone bar), and on `C` anywhere outside a field or dialog.
-const newItem = ref<{ start: () => void }>();
+const newItem = ref<{ start: () => void; startWith: (title: string) => void }>();
+useCommand({
+  id: 'newItem',
+  label: 'newItem.button',
+  icon: 'plus',
+  keys: { shown: 'C', aria: 'C', single: true },
+  run: (text) => newItem.value?.startWith(text ?? ''),
+});
 function onNewItemKey(event: KeyboardEvent) {
   if (event.key.toLowerCase() !== 'c' || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.defaultPrevented || event.repeat || isTyping(event.target)) return;
