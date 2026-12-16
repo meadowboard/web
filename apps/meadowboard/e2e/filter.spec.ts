@@ -186,6 +186,21 @@ test('keyboard only: clear all filters and land on the Filter button', async ({ 
   await expectNoAxeViolations(page);
 });
 
+test('keyboard only: Shift+F clears the filters, and the menu shows the key', async ({ page }) => {
+  await openList(page, '?q=contact&label=l1');
+  await expect(itemTitles(page)).toHaveCount(0);
+  await page.keyboard.press('f');
+  await expect(page.getByRole('menuitem', { name: 'Clear filters' })).toHaveAttribute(
+    'aria-keyshortcuts',
+    'Shift+F',
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+F');
+  await expect(page).toHaveURL(/\/projects\/WEB$/);
+  await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Filters cleared. 5 items.');
+});
+
 test('keyboard only: filter by priority on the list and the board', async ({ page }) => {
   await openList(page);
   await addFilter(page, 'Priority', ['High']);

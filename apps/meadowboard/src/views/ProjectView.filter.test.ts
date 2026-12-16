@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { enableAutoUnmount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { flush, mountApp, snapshotOf } from '../test-utils.ts';
+
+// Every test's page goes away after it, so no earlier page still listens for keys.
+enableAutoUnmount(afterEach);
 
 const records = [
   { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
@@ -360,6 +364,24 @@ describe('list filters', () => {
     );
     wrapper.unmount();
   });
+  it('clears the filters on Shift+F, and does nothing without any', async () => {
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB?q=write&status=s1&sort=-title',
+      records,
+    });
+    const shiftF = () =>
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'F', shiftKey: true, bubbles: true, cancelable: true }),
+      );
+    shiftF();
+    await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({ sort: '-title' }));
+    expect(document.activeElement).toBe(wrapper.get('.filter-menu button').element);
+    shiftF();
+    await flush();
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('filters by priority, most urgent first and "no priority" last', async () => {
     const prioritised = records.map((r) =>
       r.kind === 'item'
