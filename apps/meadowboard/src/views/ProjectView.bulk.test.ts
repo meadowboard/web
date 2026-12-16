@@ -110,6 +110,31 @@ describe('bulk status change', () => {
     wrapper.unmount();
   });
 
+  it('makes an undone change again on Ctrl+Shift+Z, with a new Undo', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    const key = (init: KeyboardEventInit) =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    await pick(wrapper, 'status', 'Done');
+    key({ key: 'z', ctrlKey: true });
+    await flush();
+    key({ key: 'Z', ctrlKey: true, shiftKey: true });
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['setStatus', { item_id: 'i1', status_id: 's2' }],
+      ['setStatus', { item_id: 'i1', status_id: 's1' }],
+      ['setStatus', { item_id: 'i1', status_id: 's2' }],
+    ]);
+    expect(wrapper.get('section[aria-label="Notifications"]').text()).toContain(
+      'Moved 1 item to Done.',
+    );
+    // The redone change can be undone again.
+    key({ key: 'z', ctrlKey: true });
+    await flush();
+    expect(engine.pendingMutations.at(-1)?.args).toEqual({ item_id: 'i1', status_id: 's1' });
+    wrapper.unmount();
+  });
+
   it('selects items by row and changes their status together', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     expect(bar(wrapper).exists()).toBe(false);

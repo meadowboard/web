@@ -1,6 +1,15 @@
 import { resetToastsForTests } from '@meadowboard/ui';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { isTyping, onUndoKey, pushUndo, resetUndoForTests, undo, UNDO_DEPTH } from './undo.ts';
+import {
+  isTyping,
+  onRedoKey,
+  onUndoKey,
+  pushUndo,
+  redo,
+  resetUndoForTests,
+  undo,
+  UNDO_DEPTH,
+} from './undo.ts';
 
 const t = (key: string) => key;
 const press = (init: KeyboardEventInit, target: EventTarget = document.body) => {
@@ -59,6 +68,73 @@ describe('undo', () => {
     await onUndoKey(event, t);
     expect(event.defaultPrevented).toBe(true);
     expect(entry.undo).toHaveBeenCalledOnce();
+  });
+
+  it('redoes what was undone, newest first, until a new change is made', async () => {
+    const done: string[] = [];
+    const entry = (name: string) => ({
+      undo: async () => void done.push(`undo ${name}`),
+      redo: async () => void done.push(`redo ${name}`),
+    });
+    pushUndo(entry('a'));
+    pushUndo(entry('b'));
+    await undo();
+    await undo();
+    expect(await redo()).toBe(true);
+    expect(done).toEqual(['undo b', 'undo a', 'redo a']);
+
+    // A new change drops what was left to redo.
+    pushUndo(entry('c'));
+    expect(await redo()).toBe(false);
+  });
+
+  it('keeps the rest to redo when a redo offers a new Undo', async () => {
+    const done: string[] = [];
+    const entry = (name: string) => {
+      const self = {
+        undo: async () => void done.push(`undo ${name}`),
+        redo: async () => {
+          done.push(`redo ${name}`);
+          pushUndo(self);
+        },
+      };
+      return self;
+    };
+    pushUndo(entry('a'));
+    pushUndo(entry('b'));
+    await undo();
+    await undo();
+    await redo();
+    expect(await redo()).toBe(true);
+    expect(done).toEqual(['undo b', 'undo a', 'redo a', 'redo b']);
+    await undo();
+    expect(done.at(-1)).toBe('undo b');
+  });
+
+  it('takes Ctrl+Shift+Z and Ctrl+Y outside fields', async () => {
+    const entry = { undo: vi.fn(async () => {}), redo: vi.fn(async () => {}) };
+    pushUndo(entry);
+    await undo();
+    const field = document.createElement('input');
+    await onRedoKey(press({ key: 'Z', ctrlKey: true, shiftKey: true }, field), t);
+    expect(entry.redo).not.toHaveBeenCalled();
+    for (const init of [
+      { key: 'z', ctrlKey: true },
+      { key: 'Z', shiftKey: true },
+    ]) {
+      const event = press(init);
+      await onRedoKey(event, t);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    const event = press({ key: 'Z', ctrlKey: true, shiftKey: true });
+    await onRedoKey(event, t);
+    expect(event.defaultPrevented).toBe(true);
+    expect(entry.redo).toHaveBeenCalledOnce();
+
+    const again = press({ key: 'y', ctrlKey: true });
+    await onRedoKey(again, t);
+    expect(again.defaultPrevented).toBe(true);
+    expect(entry.redo).toHaveBeenCalledOnce();
   });
 
   it('knows fields, including content-editable ones', () => {

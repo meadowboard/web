@@ -393,6 +393,15 @@ test('keyboard only: undo a bulk change from its toast or with Ctrl+Z', async ({
   await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Medium');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('[data-mb-live="polite"]')).toHaveText('Nothing to undo.');
+
+  // Ctrl+Shift+Z makes the undone change again, and it can be undone once more.
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Urgent');
+  await expect(toasts).toContainText('Set 1 item to priority Urgent.');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(page.locator('[data-mb-live="polite"]')).toHaveText('Nothing to redo.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Medium');
 });
 
 test('keyboard only: reorder an item with Alt+arrows, then undo it', async ({ page }) => {
@@ -419,6 +428,8 @@ test('keyboard only: reorder an item with Alt+arrows, then undo it', async ({ pa
   await expect(itemTitles(page).nth(2)).toHaveText('Set up the contact form');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(itemTitles(page).nth(1)).toHaveText('Set up the contact form');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(itemTitles(page).nth(2)).toHaveText('Set up the contact form');
 });
 
 test('single pointer: reorder an item from its row menu', async ({ page }) => {

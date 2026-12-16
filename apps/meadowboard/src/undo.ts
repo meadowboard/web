@@ -6,22 +6,33 @@ type Translate = I18n['t'];
 /**
  * Undo for changes made on this device. Every undoable change pushes how to reverse it; `Ctrl+Z`
  * (`⌘Z` on Apple platforms) and the Undo button on the change's toast both run the newest one.
+ * `Ctrl+Shift+Z` makes an undone change again, until a new change is made.
  * Undoing sends new mutations, so the server checks them like any other change and the audit
  * log keeps both. The stack lives in memory only: it is cleared when the page reloads.
  */
 export interface UndoEntry {
   /** Reverses the change by sending the inverse mutations. */
   undo: () => Promise<unknown>;
+  /**
+   * Makes the change again after it was undone, for `Ctrl+Shift+Z`. It usually runs the original
+   * action, which offers a new Undo of its own.
+   */
+  redo?: () => Promise<unknown>;
 }
 
 export const UNDO_DEPTH = 20;
 export const isApple = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
 
 const stack: UndoEntry[] = [];
+/** What undoing took back, newest last, so it can be made again. */
+const redoStack: (() => Promise<unknown>)[] = [];
+let redoing = false;
 
 export function pushUndo(entry: UndoEntry): void {
   stack.push(entry);
   if (stack.length > UNDO_DEPTH) stack.shift();
+  // A new change starts a new history: what was undone before it can no longer be redone.
+  if (!redoing) redoStack.splice(0);
 }
 
 /** Runs the given entry, or the newest one, and takes it off the stack. False if none was left. */
@@ -30,6 +41,23 @@ export async function undo(entry?: UndoEntry): Promise<boolean> {
   if (index < 0) return false;
   const [taken] = stack.splice(index, 1);
   await taken!.undo();
+  if (taken!.redo) {
+    redoStack.push(taken!.redo);
+    if (redoStack.length > UNDO_DEPTH) redoStack.shift();
+  }
+  return true;
+}
+
+/** Makes the newest undone change again. False if there was nothing to redo. */
+export async function redo(): Promise<boolean> {
+  const again = redoStack.pop();
+  if (!again) return false;
+  redoing = true;
+  try {
+    await again();
+  } finally {
+    redoing = false;
+  }
   return true;
 }
 
@@ -83,7 +111,22 @@ export async function onUndoKey(event: KeyboardEvent, t: Translate): Promise<voi
   announce(t((await undo()) ? 'undo.done' : 'undo.nothing'));
 }
 
-/** Empties the stack, for tests. */
+/**
+ * `Ctrl+Shift+Z` / `⌘⇧Z` (and `Ctrl+Y` off Apple platforms) outside fields makes the newest undone
+ * change again; the change confirms itself. Says so when there is nothing to redo.
+ */
+export async function onRedoKey(event: KeyboardEvent, t: Translate): Promise<void> {
+  if (event.altKey || event.defaultPrevented || isTyping(event.target)) return;
+  const key = event.key.toLowerCase();
+  const shiftZ = key === 'z' && event.shiftKey && (isApple ? event.metaKey : event.ctrlKey);
+  const ctrlY = !isApple && key === 'y' && event.ctrlKey && !event.shiftKey && !event.metaKey;
+  if (!shiftZ && !ctrlY) return;
+  event.preventDefault();
+  if (!(await redo())) announce(t('undo.nothingToRedo'));
+}
+
+/** Empties the stacks, for tests. */
 export function resetUndoForTests(): void {
   stack.splice(0);
+  redoStack.splice(0);
 }

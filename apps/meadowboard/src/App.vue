@@ -21,7 +21,7 @@ import { trackRecent } from './recent.ts';
 import { useFavorites } from './views/favorites.ts';
 import { useInbox } from './views/inbox.ts';
 import { LAYOUT_ICONS, viewLocation } from './views/saved-views.ts';
-import { isTyping, onUndoKey } from './undo.ts';
+import { isTyping, onRedoKey, onUndoKey } from './undo.ts';
 import CommandPalette from './CommandPalette.vue';
 import { useCommand } from './commands.ts';
 import KeyboardShortcuts from './shortcuts/KeyboardShortcuts.vue';
@@ -51,8 +51,12 @@ const preferences = usePreferences();
 onUnmounted(syncPreferences(preferences, useEngine()));
 // A change the server refused, or that became a proposal, says so instead of quietly reverting.
 onUnmounted(watchOutcomes(useEngine(), i18n));
-// Ctrl+Z (⌘Z) undoes the newest change made on this device, anywhere outside a field.
-const undoKey = (event: KeyboardEvent) => void onUndoKey(event, t);
+// Ctrl+Z (⌘Z) undoes the newest change made on this device, anywhere outside a field, and
+// Ctrl+Shift+Z (⌘⇧Z) makes it again.
+const undoKey = (event: KeyboardEvent) => {
+  void onUndoKey(event, t);
+  void onRedoKey(event, t);
+};
 
 // New item: in the sidebar (or the phone bar), and on `C` anywhere outside a field or dialog.
 const newItem = ref<{ start: () => void; startWith: (title: string) => void }>();
