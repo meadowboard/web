@@ -80,7 +80,7 @@ describe('item list', () => {
     wrapper.unmount();
   });
 
-  it('offers Peek and the moves in each row menu, with the impossible ones unavailable', async () => {
+  it('offers Peek, copying and the moves in each row menu, with the impossible ones unavailable', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     const row = wrapper.findAll('.item-list li.row').find((r) => r.text().includes('Write copy'))!;
     expect(row.get('.row-menu button').text()).toBe('More for WEB-1');
@@ -91,17 +91,49 @@ describe('item list', () => {
     ).toEqual([
       // The test window is wide enough for the panel beside the list.
       ['Peek', undefined],
+      ['Copy reference', undefined],
+      ['Copy link', undefined],
       ['Move to top', 'true'],
       ['Move up', 'true'],
       ['Move down', undefined],
       ['Move to bottom', undefined],
     ]);
-    await items[3]!.trigger('click');
+    await items[5]!.trigger('click');
     await flush();
     expect(engine.pendingMutations.map((m) => m.args)).toEqual([
       { item_id: 'i1', after_item_id: 'i4' },
     ]);
     wrapper.unmount();
+  });
+
+  it('copies the reference with Ctrl+C on a row, and the link with Ctrl+Shift+C', async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    const link = wrapper.findAll('.item-list a.title').find((a) => a.text() === 'Write copy')!;
+    const live = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+
+    await link.trigger('keydown', { key: 'c', ctrlKey: true });
+    await flush();
+    expect(writeText).toHaveBeenLastCalledWith('WEB-1');
+    await vi.waitFor(() => expect(live()).toBe('Copied WEB-1.'));
+
+    await link.trigger('keydown', { key: 'C', ctrlKey: true, shiftKey: true });
+    await flush();
+    expect(writeText).toHaveBeenLastCalledWith(
+      new URL(link.attributes('href')!, location.href).href,
+    );
+    await vi.waitFor(() => expect(live()).toBe('Link copied.'));
+
+    // Selected text is copied as usual.
+    const selection = window.getSelection()!;
+    selection.selectAllChildren(link.element);
+    await link.trigger('keydown', { key: 'c', ctrlKey: true });
+    expect(writeText).toHaveBeenCalledTimes(2);
+    selection.removeAllRanges();
+
+    wrapper.unmount();
+    Reflect.deleteProperty(navigator, 'clipboard');
   });
 
   it('does not move rows while the list is sorted, and says how to', async () => {
@@ -125,11 +157,11 @@ describe('item list', () => {
         : r,
     );
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: archived });
-    // The row menu only offers to peek.
+    // The row menu only offers to peek and to copy.
     await wrapper.get('.row-menu button').trigger('click');
     expect(
       wrapper.findAll('[role="menuitem"] .mb-menu-button__label').map((l) => l.text()),
-    ).toEqual(['Peek']);
+    ).toEqual(['Peek', 'Copy reference', 'Copy link']);
     await wrapper.get('.row-menu button').trigger('click');
     const link = wrapper.get('.item-list a.title');
     await link.trigger('keydown', { key: 'ArrowDown', altKey: true });
