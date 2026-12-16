@@ -65,6 +65,9 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
       { keys: [['Home'], ['End']], label: 'shortcuts.list.firstLast' },
       { keys: [['Alt+↑'], ['Alt+↓']], label: 'shortcuts.list.move' },
       { keys: [['Alt+Shift+↑'], ['Alt+Shift+↓']], label: 'shortcuts.list.moveToEnd' },
+      { keys: [['X']], label: 'shortcuts.list.select' },
+      { keys: [['Shift+↑'], ['Shift+↓']], label: 'shortcuts.list.extend' },
+      { keys: [[`${ctrl}+A`]], label: 'shortcuts.list.selectAll' },
       { keys: [['F']], label: 'shortcuts.list.filter' },
       ...VIEWS.map((view) => ({
         keys: [['V', view.key]],

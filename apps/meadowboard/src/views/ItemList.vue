@@ -417,6 +417,14 @@ function onKeydown(event: KeyboardEvent) {
     return;
   }
   const letters = singleKeyShortcuts.value;
+  // X selects the row or clears it, as its checkbox does.
+  if (onTitle && letters && props.selectable && event.key === 'x' && !event.shiftKey) {
+    const item = props.items.find((i) => i.id === row.dataset.itemId);
+    if (!item) return;
+    event.preventDefault();
+    emit('toggle', item, !props.selected.has(item.id));
+    return;
+  }
   const links = titleLinks();
   const current = links.indexOf(target.closest('li.row')!.querySelector('a.title')!);
   let next: number | undefined;
@@ -427,7 +435,15 @@ function onKeydown(event: KeyboardEvent) {
   else if (onTitle && event.key === 'End') next = links.length - 1;
   if (next === undefined) return;
   event.preventDefault();
-  links[Math.max(0, Math.min(links.length - 1, next))]?.focus();
+  const link = links[Math.max(0, Math.min(links.length - 1, next))];
+  link?.focus();
+  // Shift+Up/Down extends the selection: the row left and the row reached are both selected.
+  if (event.shiftKey && props.selectable && /^Arrow(Up|Down)$/.test(event.key)) {
+    for (const id of [row.dataset.itemId, link?.closest<HTMLElement>('li.row')?.dataset.itemId]) {
+      const item = props.items.find((i) => i.id === id);
+      if (item && !props.selected.has(item.id)) emit('toggle', item, true);
+    }
+  }
 }
 
 /** J or K with nothing focused puts focus on the first title, so the cursor is one key away. */
