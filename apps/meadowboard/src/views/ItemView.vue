@@ -6,7 +6,7 @@ import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
-import { isApple } from '../undo.ts';
+import { isApple, offerUndo } from '../undo.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
 import ItemAccess from './ItemAccess.vue';
 import ItemActivity from './ItemActivity.vue';
@@ -67,6 +67,8 @@ const item = computed(() =>
 );
 // The server rejects every change to an archived project's items, so offer none.
 const archived = computed(() => Boolean(project.value?.archived_at));
+/** The item itself is archived: lists leave it out, but it can still be changed. */
+const itemArchived = computed(() => Boolean(item.value?.archived_at));
 const statuses = computed(() =>
   allStatuses.value
     .filter((s) => s.project_id === project.value?.id)
@@ -141,6 +143,30 @@ const moveTargets = computed(() =>
   projects.value.filter((p) => p.id !== project.value?.id && !p.archived_at),
 );
 
+/** Archives the item and offers Undo; the page stays, with a note and a Restore button. */
+async function archiveItem() {
+  const current = item.value;
+  if (!current || current.archived_at) return;
+  const archive = () => engine.mutate('archiveItem', { item_id: current.id }, base());
+  const offer = () =>
+    offerUndo(t, t('item.archive.done', { title: current.title }), {
+      undo: () => engine.mutate('unarchiveItem', { item_id: current.id }),
+      redo: async () => {
+        await archive();
+        offer();
+      },
+    });
+  await archive();
+  offer();
+}
+
+async function restoreItem() {
+  const current = item.value;
+  if (!current?.archived_at) return;
+  await engine.mutate('unarchiveItem', { item_id: current.id }, base());
+  announce(t('item.restore.done', { title: current.title }));
+}
+
 async function deleteItem() {
   const current = item.value;
   const currentProject = project.value;
@@ -198,6 +224,9 @@ const moreItems = computed(() => [
               },
             ]
           : []),
+        itemArchived.value
+          ? { id: 'restore', label: t('item.restore.command'), icon: 'archive' as const }
+          : { id: 'archive', label: t('item.archive.button'), icon: 'archive' as const },
         { id: 'delete', label: t('item.delete.button'), icon: 'trash' as const, danger: true },
       ]),
 ]);
@@ -206,6 +235,8 @@ async function onMore(choice: string) {
   if (choice === 'provenance')
     announce(t(toggleProvenanceLens() ? 'item.lens.on' : 'item.lens.off'));
   else if (choice === 'move') moving.value = true;
+  else if (choice === 'archive') await archiveItem();
+  else if (choice === 'restore') await restoreItem();
   else if (choice === 'delete') confirmingDelete.value = true;
   else {
     try {
@@ -239,6 +270,20 @@ if (!props.peek) {
     keys: { shown: 'Shift+M', aria: 'Shift+M', single: true },
     available: () => !archived.value && moveTargets.value.length > 0,
     run: () => void onMore('move'),
+  });
+  useCommand({
+    id: 'item.archive',
+    label: 'item.archive.button',
+    icon: 'archive',
+    available: () => !archived.value && !itemArchived.value,
+    run: () => void onMore('archive'),
+  });
+  useCommand({
+    id: 'item.restore',
+    label: 'item.restore.command',
+    icon: 'archive',
+    available: () => !archived.value && itemArchived.value,
+    run: () => void onMore('restore'),
   });
 }
 
@@ -403,6 +448,12 @@ function noteEditing(event: FocusEvent) {
     </div>
     <ItemPresence v-if="account" :item-id="item.id" :editing="editingField" />
     <p v-if="archived" class="archived-note">{{ t('item.archivedNote') }}</p>
+    <p v-else-if="itemArchived" class="archived-note">
+      {{ t('item.archive.note') }}
+      <MbButton variant="quiet" size="sm" @click="restoreItem">{{
+        t('item.restore.button')
+      }}</MbButton>
+    </p>
     <p v-if="item.confidential || embargoed" class="restricted-note">
       {{
         item.confidential
