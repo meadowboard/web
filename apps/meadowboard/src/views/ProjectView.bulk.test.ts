@@ -660,6 +660,44 @@ describe('bulk status change', () => {
     wrapper.unmount();
   });
 
+  it('E renames the focused row in a dialog, and Undo puts the title back', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    const title = (name: string) =>
+      wrapper.findAll('.item-list a.title').find((a) => a.text() === name);
+    (title('Pick font')!.element as HTMLElement).focus();
+    await title('Pick font')!.trigger('keydown', { key: 'e' });
+    await flush();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.get('h2').text()).toBe('Rename WEB-2');
+    const field = dialog.get('input');
+    expect((field.element as HTMLInputElement).value).toBe('Pick font');
+
+    await field.setValue('  ');
+    await dialog.get('form').trigger('submit');
+    await flush();
+    expect(dialog.text()).toContain('Enter a title.');
+    expect(engine.pendingMutations).toEqual([]);
+
+    await field.setValue('Pick a font');
+    await dialog.get('form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['updateItemFields', { item_id: 'i2', fields: { title: 'Pick a font' } }],
+    ]);
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    expect(title('Pick a font')).toBeDefined();
+
+    [...document.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim().startsWith('Undo'))!
+      .click();
+    await flush();
+    expect(engine.pendingMutations.at(-1)?.args).toEqual({
+      item_id: 'i2',
+      fields: { title: 'Pick font' },
+    });
+    wrapper.unmount();
+  });
+
   it('leaves I alone without a signed-in account', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     const link = wrapper.findAll('.item-list a.title')[0]!;
