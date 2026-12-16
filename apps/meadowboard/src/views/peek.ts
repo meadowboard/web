@@ -51,7 +51,14 @@ export const peekWidthCss = () => `min(${peekWidth.value}rem, 50vw)`;
  * undefined and the list opens items as full pages. From 80rem the panel sits beside the list,
  * which leaves it room (`--mb-peek-inline`); between the two it floats above the list.
  */
-export function usePeek(listed: () => readonly { id: string }[]) {
+export function usePeek(
+  listed: () => readonly { id: string }[],
+  /** The link of an item in the list or board, which focus goes back to. */
+  linkOf: (id: string) => HTMLElement | null = (id) =>
+    document.querySelector<HTMLElement>(
+      `.item-list li.row[data-item-id="${CSS.escape(id)}"] a.title`,
+    ),
+) {
   const route = useRoute();
   const router = useRouter();
   const room = useMediaQuery('(width >= 64rem)');
@@ -68,11 +75,7 @@ export function usePeek(listed: () => readonly { id: string }[]) {
     void router.replace({ query: { ...route.query, peek: id } });
   }
 
-  /** The row link of an item in the list. */
-  const rowLink = (id: string) =>
-    document.querySelector<HTMLElement>(
-      `.item-list li.row[data-item-id="${CSS.escape(id)}"] a.title`,
-    );
+  const rowLink = linkOf;
 
   /** Closes the panel; with `refocus`, focus goes back to the item's row in the list. */
   async function close(refocus = false) {
