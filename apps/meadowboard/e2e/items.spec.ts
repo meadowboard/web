@@ -297,6 +297,31 @@ test('keyboard only: select a whole group from the checkbox in its header', asyn
   await expect(page.getByRole('button', { name: /^To do/ })).toBeFocused();
 });
 
+test('keyboard only: X selects a row, Shift+arrows extend, Escape clears', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const title = page.getByRole('link', { name: 'Pick the hero illustration' });
+  await title.focus();
+  await page.keyboard.press('x');
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
+  await expect(bulk).toContainText('1 selected');
+  await expect(
+    page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }),
+  ).toBeChecked();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(page.getByRole('link', { name: 'Set up the contact form' })).toBeFocused();
+  await expect(bulk).toContainText('2 selected');
+  await expect(page.getByRole('status')).toHaveText('2 selected');
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(bulk).toContainText('3 selected');
+  await page.keyboard.press('x');
+  await expect(bulk).toContainText('2 selected');
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(bulk).toHaveCount(0);
+});
+
 test('keyboard only: assign and prioritise several items at once', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);

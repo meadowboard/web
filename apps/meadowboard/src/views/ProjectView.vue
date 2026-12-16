@@ -546,6 +546,13 @@ watch(
     if (shown) announce(t('items.bulk.shown', { count: selectedItems.value.length }));
   },
 );
+// Later changes to the selection (X, Shift+arrows, a checkbox) say the new count.
+watch(
+  () => selectedItems.value.length,
+  (count, before) => {
+    if (count > 0 && before > 0 && count !== before) announce(t('items.bulk.selected', { count }));
+  },
+);
 
 /** A row's checkbox, while it is shown (a folded group keeps its rows hidden). */
 const shown = (el: HTMLElement | null | undefined) =>

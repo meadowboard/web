@@ -470,6 +470,38 @@ describe('bulk status change', () => {
     wrapper.unmount();
   });
 
+  it('X selects the focused row, and Shift+arrows extend the selection', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records });
+    const title = (name: string) =>
+      wrapper.findAll('.item-list a.title').find((a) => a.text() === name)!;
+    const live = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+    const checked = () =>
+      wrapper
+        .findAll('.item-list li.row input.select')
+        .filter((b) => (b.element as HTMLInputElement).checked)
+        .map((b) => b.attributes('aria-label'));
+
+    (title('Write copy').element as HTMLElement).focus();
+    await title('Write copy').trigger('keydown', { key: 'x' });
+    await flush();
+    expect(checked()).toEqual(['Select WEB-1 Write copy']);
+    expect(bar(wrapper).exists()).toBe(true);
+
+    await title('Write copy').trigger('keydown', { key: 'ArrowDown', shiftKey: true });
+    await flush();
+    expect(document.activeElement).toBe(title('Pick font').element);
+    expect(checked()).toEqual(['Select WEB-1 Write copy', 'Select WEB-2 Pick font']);
+    await vi.waitFor(() => expect(live()).toBe('2 selected'));
+
+    await title('Pick font').trigger('keydown', { key: 'x' });
+    await flush();
+    expect(checked()).toEqual(['Select WEB-1 Write copy']);
+    await title('Write copy').trigger('keydown', { key: 'x' });
+    await flush();
+    expect(bar(wrapper).exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('leaves Ctrl+A alone in a text field', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
     const input = document.createElement('input');
