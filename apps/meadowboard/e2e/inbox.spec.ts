@@ -237,7 +237,7 @@ test('on a phone, swiping an unread notification toward the end marks it read', 
   await swipe(page, row, 0.6);
   await expect.poll(() => readMarks(sent)).toEqual([{ notification_ids: ['n2'] }]);
   await expect(page).toHaveURL(/\/inbox$/);
-  await expect(row.getByText('Unread')).toHaveCount(0);
+  await expect(row.getByText('Unread', { exact: true })).toHaveCount(0);
 });
 
 test('on a phone, a short swipe leaves the mark read button showing to tap', async ({

@@ -24,6 +24,15 @@ export function inboxEffects(
       }
     },
 
+    // Clears `read_at` on the matching local notifications.
+    markNotificationsUnread(view, args) {
+      const ids = new Set(Array.isArray(args.notification_ids) ? args.notification_ids : []);
+      for (const notification of listRecords(view, 'notification')) {
+        if (notification.read_at && ids.has(notification.id))
+          putRecord(view, 'notification', { ...notification, read_at: null });
+      }
+    },
+
     approveProposal(view, args, context) {
       const proposal = getRecord(view, 'proposal', String(args.proposal_id));
       if (!proposal || proposal.status !== 'open') return;

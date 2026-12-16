@@ -20,7 +20,7 @@ import {
   type Proposal,
 } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
-import { decision, markRead, useInbox } from './inbox.ts';
+import { decision, markRead, markUnread, useInbox } from './inbox.ts';
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -233,6 +233,25 @@ async function markOne(row: NotificationRow) {
   (text?.matches('a[href]') ? text : document.getElementById(`${id}-notifications`))?.focus();
 }
 
+/** Marks a read row unread again: its newest notification, which the row stands for. */
+async function markOneUnread(row: NotificationRow) {
+  await markUnread(engine, [row.newest.id]);
+  announce(t('inbox.markedUnread'));
+  await nextTick();
+  document.getElementById(`${id}-n-${row.key}`)?.focus();
+}
+
+/** U on a notification row marks it read, or unread again. It follows single-key shortcuts. */
+function onNotificationKey(event: KeyboardEvent, row: NotificationRow) {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.shiftKey || !singleKeyShortcuts.value || isTyping(event.target)) return;
+  if (event.key.toLowerCase() !== 'u') return;
+  event.preventDefault();
+  if (row.unreadIds.length > 0) {
+    void markOne(row).then(() => announce(t('inbox.markedRead')));
+  } else void markOneUnread(row);
+}
+
 async function markAllRead() {
   const newest = notifications.value[0];
   if (!newest) return;
@@ -312,6 +331,7 @@ async function markAllRead() {
           class="notification"
           :class="{ unread: row.unreadIds.length > 0, revealed: revealed === row.key }"
           :data-swipe-row="row.key"
+          @keydown="onNotificationKey($event, row)"
         >
           <button
             v-if="row.unreadIds.length > 0"
@@ -352,7 +372,19 @@ async function markAllRead() {
               class="mark"
               :label="t('inbox.markRead')"
               :aria-describedby="`${id}-n-${row.key}`"
+              :aria-keyshortcuts="singleKeyShortcuts ? 'U' : undefined"
               @click="markOne(row)"
+            />
+            <MbIconButton
+              v-else
+              icon="inbox"
+              size="sm"
+              variant="quiet"
+              class="mark"
+              :label="t('inbox.markUnread')"
+              :aria-describedby="`${id}-n-${row.key}`"
+              :aria-keyshortcuts="singleKeyShortcuts ? 'U' : undefined"
+              @click="markOneUnread(row)"
             />
           </div>
         </li>

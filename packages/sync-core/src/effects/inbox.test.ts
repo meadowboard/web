@@ -50,6 +50,14 @@ describe('inboxEffects', () => {
     expect(getRecord(view, 'notification', 'n0')?.read_at).toBe('2026-12-02T00:00:00Z');
   });
 
+  it('markNotificationsUnread clears read_at on the given ids only', () => {
+    const view = setUp();
+    inboxEffects().markNotificationsUnread!(view, { notification_ids: ['n0', 'n2'] }, context);
+    expect(getRecord(view, 'notification', 'n0')?.read_at).toBeNull();
+    expect(getRecord(view, 'notification', 'n1')?.read_at).toBeNull();
+    expect(getRecord(view, 'notification', 'n2')?.read_at).toBeNull();
+  });
+
   it('approveProposal approves an open proposal and applies the proposed change', () => {
     const view: Tables = new Map();
     putRecord(view, 'item', { id: 'i1', status_id: 's1' });

@@ -28,6 +28,7 @@ describe('keyboard shortcuts', () => {
       'Boards',
       'Item page',
       'Proposals to review',
+      'Inbox',
       'Change sets',
     ]);
     const rows = dialog.findAll('.row').map((row) => [row.get('dt').text(), row.get('dd').text()]);
