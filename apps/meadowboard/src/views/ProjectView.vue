@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useCommand, useCommandSelection } from '../commands.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
+import { useAccount } from '../connection/account.ts';
 import {
   announce,
   MbButton,
@@ -642,18 +643,42 @@ async function openBulkPicker(field: BulkField, row: HTMLElement) {
   bulkPickers[field]?.show();
 }
 
+const account = useAccount();
+/** I assigns the selection, or the focused row alone, to the person signed in. */
+async function assignToMe(row: HTMLElement) {
+  const me = account?.account.actorId;
+  if (!me || !actorById.value.has(me)) return;
+  if (selectedItems.value.length === 0) {
+    const id = row.dataset.itemId;
+    if (!id) return;
+    selected.value = new Set([id]);
+  }
+  await applyAssignee(me);
+}
+
 /**
  * Ctrl/⌘+A in the list selects every item shown; Escape in the list or the bar clears it. S, A,
- * P, L, Shift+C and Shift+M on a row change the selection, or that row alone.
+ * P, L, Shift+C and Shift+M on a row change the selection, or that row alone; I assigns it to
+ * the person signed in.
  */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || archived.value || filtered.value.length === 0) return;
   const { target, row, inBar } = placeOf(event);
   if (target?.closest(`${TEXT_ENTRY}, dialog, [role="dialog"], [role="menu"]`)) return;
   const field = bulkFieldOf(event);
+  const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
   if (field && row && bulkFieldShown(field)) {
     event.preventDefault();
     void openBulkPicker(field, row);
+  } else if (
+    event.key === 'i' &&
+    plain &&
+    row &&
+    singleKeyShortcuts.value &&
+    account?.account.actorId
+  ) {
+    event.preventDefault();
+    void assignToMe(row);
   } else if (
     event.key.toLowerCase() === 'a' &&
     (event.ctrlKey || event.metaKey) &&
