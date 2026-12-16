@@ -25,6 +25,7 @@ describe('keyboard shortcuts', () => {
     expect(dialog.findAll('h3').map((h) => h.text())).toEqual([
       'Anywhere',
       'Lists',
+      'Boards',
       'Item page',
       'Change sets',
     ]);

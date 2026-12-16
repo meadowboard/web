@@ -122,6 +122,75 @@ describe('BoardView', () => {
     wrapper.unmount();
   });
 
+  it('moves a card with Alt and the arrow keys and keeps focus where it was', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB/board', records });
+    const title = (id: string) =>
+      wrapper.get(`[data-item-id="${id}"] .card-title a`).element as HTMLElement;
+    const press = async (element: HTMLElement, key: string, shiftKey = false) => {
+      element.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key,
+          altKey: true,
+          shiftKey,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await flush();
+    };
+
+    title('i2').focus();
+    await press(title('i2'), 'ArrowDown');
+    expect(columnsOf(wrapper)[0]!.cards).toEqual(['Write copy', 'Pick font']);
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'moveItem',
+      args: { item_id: 'i2', after_item_id: 'i1' },
+    });
+    expect(document.activeElement).toBe(title('i2'));
+
+    // Already last: nothing changes.
+    await press(title('i2'), 'ArrowDown');
+    expect(engine.pendingMutations).toHaveLength(1);
+
+    await press(title('i2'), 'ArrowUp', true);
+    expect(columnsOf(wrapper)[0]!.cards).toEqual(['Pick font', 'Write copy']);
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'moveItem',
+      args: { item_id: 'i2', after_item_id: null },
+    });
+
+    await press(title('i2'), 'ArrowRight');
+    expect(columnsOf(wrapper)[1]).toEqual({ heading: 'Doing 1 item', cards: ['Pick font'] });
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'setStatus',
+      args: { item_id: 'i2', status_id: 's2' },
+      base: { item_version: 5 },
+    });
+    expect(document.activeElement).toBe(title('i2'));
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Moved Pick font to Doing.',
+      ),
+    );
+
+    await press(title('i2'), 'ArrowLeft');
+    expect(columnsOf(wrapper)[0]!.cards).toContain('Pick font');
+
+    // From the menu button, too, without opening the menu; and not past the first column.
+    const button = wrapper.get('[data-item-id="i2"] [aria-haspopup="menu"]').element as HTMLElement;
+    button.focus();
+    const count = engine.pendingMutations.length;
+    await press(button, 'ArrowLeft');
+    expect(engine.pendingMutations).toHaveLength(count);
+    await press(button, 'ArrowDown');
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false);
+    expect(engine.pendingMutations).toHaveLength(count + 1);
+    expect(document.activeElement).toBe(
+      wrapper.get('[data-item-id="i2"] [aria-haspopup="menu"]').element,
+    );
+    wrapper.unmount();
+  });
+
   it('offers no reorder for a card alone in its column', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/board', records });
     const card = wrapper.get('[data-item-id="i3"]');

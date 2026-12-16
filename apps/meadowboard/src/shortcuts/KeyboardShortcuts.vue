@@ -81,6 +81,14 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
     ],
   },
   {
+    title: 'shortcuts.section.board',
+    rows: [
+      { keys: [['Alt+↑'], ['Alt+↓']], label: 'shortcuts.board.move' },
+      { keys: [['Alt+Shift+↑'], ['Alt+Shift+↓']], label: 'shortcuts.board.moveToEnd' },
+      { keys: [['Alt+←'], ['Alt+→']], label: 'shortcuts.board.moveColumn' },
+    ],
+  },
+  {
     title: 'shortcuts.section.item',
     rows: [
       { keys: [['J'], ['K']], label: 'shortcuts.item.nextPrevious' },
