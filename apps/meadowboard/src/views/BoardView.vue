@@ -305,6 +305,10 @@ function showColumn(groupId: string, statusId: string) {
 
 const UP = 'order:up';
 const DOWN = 'order:down';
+const TOP = 'order:top';
+const BOTTOM = 'order:bottom';
+type Order = typeof UP | typeof DOWN | typeof TOP | typeof BOTTOM;
+const ORDERS: readonly string[] = [UP, DOWN, TOP, BOTTOM];
 
 /** The item's column, in board order, within its swimlane when the board has them. */
 function columnOf(item: Item): Item[] {
@@ -327,29 +331,41 @@ function moveTargets(item: Item) {
   ];
 }
 
-/** Moves a card one place up or down in its column, using moveItem's after_item_id. */
-async function reorder(item: Item, direction: typeof UP | typeof DOWN) {
+/**
+ * Moves a card one place up or down in its column, or to its top or bottom, using moveItem's
+ * after_item_id. A card already at that end stays put.
+ */
+async function reorder(item: Item, order: Order, focus = focusMoveButton) {
   const column = columnOf(item);
   const index = column.findIndex((i) => i.id === item.id);
+  if (index < 0) return;
+  const first = index === 0;
+  const last = index === column.length - 1;
   // Up: after the card two places above (or first). Down: after the next card.
-  const anchor = direction === UP ? (column[index - 2]?.id ?? null) : column[index + 1]?.id;
+  let anchor: string | null | undefined;
+  if (order === UP) anchor = first ? undefined : (column[index - 2]?.id ?? null);
+  else if (order === TOP) anchor = first ? undefined : null;
+  else if (order === DOWN) anchor = last ? undefined : column[index + 1]?.id;
+  else anchor = last ? undefined : column.at(-1)?.id;
   if (anchor === undefined) return;
   await engine.mutate('moveItem', { item_id: item.id, after_item_id: anchor });
   await nextTick();
   const position = columnOf(item).findIndex((i) => i.id === item.id) + 1;
   announce(t('board.reordered', { title: item.title, position, count: column.length }));
-  focusMoveButton(item);
+  focus(item);
 }
 
+const cardSelector = (item: Item) => `[data-item-id="${CSS.escape(item.id)}"]`;
 function focusMoveButton(item: Item) {
-  board.value
-    ?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(item.id)}"] [aria-haspopup="menu"]`)
-    ?.focus();
+  board.value?.querySelector<HTMLElement>(`${cardSelector(item)} [aria-haspopup="menu"]`)?.focus();
+}
+function focusTitle(item: Item) {
+  board.value?.querySelector<HTMLElement>(`${cardSelector(item)} .card-title a`)?.focus();
 }
 
-async function move(item: Item, statusId: string) {
-  if (statusId === UP || statusId === DOWN) {
-    await reorder(item, statusId);
+async function move(item: Item, statusId: string, focus = focusMoveButton) {
+  if (ORDERS.includes(statusId)) {
+    await reorder(item, statusId as Order, focus);
     return;
   }
   const status = statuses.value.find((s) => s.id === statusId);
@@ -361,9 +377,36 @@ async function move(item: Item, statusId: string) {
     typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
   );
   announce(t('board.moved', { title: item.title, status: statusName(i18n, status) }));
-  // The card is now in another column; keep focus on its move button there.
+  // The card is now in another column; keep focus on the same control there.
   await nextTick();
-  focusMoveButton(item);
+  focus(item);
+}
+
+/**
+ * Alt with the arrow keys moves the focused card: up or down one place (with Shift to the top
+ * or bottom of its column), or to the column before or after it, in reading direction. The card
+ * stays in its swimlane, and focus stays on the control that had it.
+ */
+function onKeydown(event: KeyboardEvent) {
+  if (!event.altKey || event.ctrlKey || event.metaKey || archived.value) return;
+  const target = event.target as HTMLElement;
+  const card = target.closest<HTMLElement>('li.card');
+  const item = card && shown.value.find((i) => i.id === card.dataset.itemId);
+  if (!card || !item) return;
+  const focus = target.matches('.card-title a') ? focusTitle : focusMoveButton;
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    event.preventDefault();
+    const up = event.key === 'ArrowUp';
+    const order = event.shiftKey ? (up ? TOP : BOTTOM) : up ? UP : DOWN;
+    void reorder(item, order, focus);
+  } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.shiftKey) {
+    event.preventDefault();
+    const rtl = getComputedStyle(card).direction === 'rtl';
+    const step = (event.key === 'ArrowRight') === rtl ? -1 : 1;
+    const index = statuses.value.findIndex((s) => s.id === item.status_id);
+    const next = statuses.value[index + step];
+    if (index >= 0 && next) void move(item, next.id, focus);
+  }
 }
 
 const blockersOf = useOpenBlockers();
@@ -449,6 +492,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
       ref="board"
       :class="{ lanes: lanesBy }"
       :style="{ '--columns': columns.length }"
+      @keydown="onKeydown"
     >
       <component
         :is="lanesBy ? 'section' : 'div'"

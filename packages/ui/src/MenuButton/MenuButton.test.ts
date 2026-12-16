@@ -83,6 +83,22 @@ describe('MbMenuButton', () => {
     expect(focusedLabel()).toBe('Delete');
   });
 
+  it('leaves an arrow key with Alt, Ctrl or Meta to the page', async () => {
+    mountMenu();
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      const event = new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        bubbles: true,
+        cancelable: true,
+        [modifier]: true,
+      });
+      trigger().element.dispatchEvent(event);
+      await tick();
+      expect(event.defaultPrevented).toBe(false);
+      expect(wrapper.find('[role="menu"]').exists()).toBe(false);
+    }
+  });
+
   it.each([
     [['ArrowDown'], 'Archive'],
     [['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'], 'Rename'],

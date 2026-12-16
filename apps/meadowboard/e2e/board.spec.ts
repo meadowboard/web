@@ -90,6 +90,38 @@ test('keyboard only: reorder a card within its column, and the order survives a 
   await expect(cards).toHaveText(['Set up the contact form', 'Pick the hero illustration']);
 });
 
+test('keyboard only: move a card with Alt and the arrow keys from its title', async ({ page }) => {
+  await openBoard(page);
+  const title = page.getByRole('link', { name: 'Pick the hero illustration' });
+  await title.focus();
+
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(column(page, 'To do').getByRole('heading', { level: 3 })).toHaveText([
+    'Set up the contact form',
+    'Pick the hero illustration',
+  ]);
+  await expect(title).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText(
+    'Moved Pick the hero illustration to position 2 of 2.',
+  );
+
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(column(page, 'In progress').getByRole('heading', { level: 3 })).toContainText([
+    'Pick the hero illustration',
+  ]);
+  await expect(title).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText(
+    'Moved Pick the hero illustration to In progress.',
+  );
+  // Still on the board: Alt+Left did not go back in history.
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(column(page, 'To do').getByRole('heading', { level: 3 })).toContainText([
+    'Pick the hero illustration',
+  ]);
+  await expect(page).toHaveURL(/\/projects\/WEB\/board/);
+  await expect(title).toBeFocused();
+});
+
 test('pointer: move a card with two clicks, and the change survives a reload', async ({ page }) => {
   await openBoard(page);
   await page.getByRole('button', { name: 'Move Register the domain' }).click();

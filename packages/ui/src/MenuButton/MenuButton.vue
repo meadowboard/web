@@ -168,6 +168,8 @@ function onTriggerClick() {
 }
 
 function onTriggerKeydown(event: KeyboardEvent) {
+  // With a modifier the arrow belongs to the page, such as Alt+ArrowDown to move a row.
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault();
     show(event.key === 'ArrowDown' ? 'first' : 'last');
