@@ -6,6 +6,10 @@ function press(key: string, target: EventTarget = document.body) {
   target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 }
 
+const viewRecords = [
+  { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+];
+
 describe('keyboard shortcuts', () => {
   afterEach(() => {
     shortcutsOpen.value = false;
@@ -26,6 +30,7 @@ describe('keyboard shortcuts', () => {
     ]);
     const rows = dialog.findAll('.row').map((row) => [row.get('dt').text(), row.get('dd').text()]);
     expect(rows).toContainEqual(['Inbox', 'GthenI']);
+    expect(rows).toContainEqual(['Show as Board', 'VthenB']);
     expect(rows).toContainEqual(['Next or previous item', 'J/K']);
     expect(rows).toContainEqual(['Next or previous item in the project', 'J/K']);
     expect(rows).toContainEqual(['Edit the title', 'E']);
@@ -46,6 +51,30 @@ describe('keyboard shortcuts', () => {
     press('G');
     press('p');
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('projects'));
+    wrapper.unmount();
+  });
+
+  it('shows the project on screen in another layout with V then a letter', async () => {
+    const { wrapper, router } = await mountApp({ records: viewRecords, path: '/projects/WEB' });
+    press('v');
+    press('b');
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('board'));
+    expect(router.currentRoute.value.params.projectKey).toBe('WEB');
+    press('V');
+    press('t');
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('table'));
+    press('v');
+    press('l');
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('project'));
+    wrapper.unmount();
+  });
+
+  it('takes no V sequence outside a project', async () => {
+    const { wrapper, router } = await mountApp({ path: '/projects' });
+    press('v');
+    press('b');
+    await flush();
+    expect(router.currentRoute.value.name).toBe('projects');
     wrapper.unmount();
   });
 
