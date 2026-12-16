@@ -37,6 +37,8 @@ export interface Command {
   values?: () => CommandValue[];
   /** Message key of the field's label while the values are listed, such as "Status". */
   valueLabel?: string;
+  /** Whether the command can run now; it is listed only while this returns true. */
+  available?: () => boolean;
   /** True for a command that acts on the selected items; it is listed only while some are. */
   onSelection?: boolean;
   /**
@@ -54,7 +56,9 @@ const selection = shallowRef<Ref<number> | undefined>();
 /** The commands available on screen, in the order they were registered. */
 export function availableCommands(): Command[] {
   const count = selectionSize();
-  return [...registry.values()].filter((command) => !command.onSelection || count > 0);
+  return [...registry.values()].filter(
+    (command) => (!command.onSelection || count > 0) && (command.available?.() ?? true),
+  );
 }
 
 /** Looks up one available command. */

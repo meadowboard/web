@@ -36,6 +36,7 @@ import { formattingLocale } from '../i18n/locales.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { provenanceLens, toggleProvenanceLens } from './provenance-lens.ts';
 import { provideShortcutScope } from './shortcut-scope.ts';
+import { useCommand } from '../commands.ts';
 
 const props = defineProps<{
   projectKey: string;
@@ -179,6 +180,30 @@ async function onMore(choice: string) {
       announce(t('item.linkNotCopied'));
     }
   }
+}
+
+// The More menu's actions, in the command palette too, while this is the page on screen.
+if (!props.peek) {
+  useCommand({
+    id: 'item.copyLink',
+    label: 'item.copyLink',
+    icon: 'link',
+    run: () => void onMore('copy-link'),
+  });
+  useCommand({
+    id: 'item.provenance',
+    label: 'item.lens.menu',
+    keys: { shown: 'Shift+P', aria: 'Shift+P', single: true },
+    available: () => Boolean(account),
+    run: () => void onMore('provenance'),
+  });
+  useCommand({
+    id: 'item.move',
+    label: 'item.move.button',
+    icon: 'project',
+    available: () => !archived.value && moveTargets.value.length > 0,
+    run: () => void onMore('move'),
+  });
 }
 
 /** Why the last date or estimate change was refused, shown under that field. */

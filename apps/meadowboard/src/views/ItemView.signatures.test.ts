@@ -146,4 +146,31 @@ describe('who set each property', () => {
     expect(calls.filter((c) => c.includes('/events'))).toEqual([]);
     wrapper.unmount();
   });
+
+  it('offers the page actions in the command palette, and turns the lens on from there', async () => {
+    fakeServer();
+    const { wrapper } = await open();
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }),
+    );
+    await flush();
+    const field = wrapper.get('dialog [role="combobox"]');
+    await field.setValue('>');
+    await flush();
+    const names = () =>
+      wrapper.findAll('dialog [role="option"] .mb-combobox__option-label').map((o) => o.text());
+    expect(names()).toEqual([
+      'New item',
+      'Keyboard shortcuts',
+      'Copy link',
+      'Show who set each value',
+    ]);
+    await field.setValue('>who');
+    await flush();
+    expect(wrapper.get('dialog [role="option"]').attributes('aria-keyshortcuts')).toBe('Shift+P');
+    await field.trigger('keydown', { key: 'Enter' });
+    await flush();
+    expect(wrapper.get('.item-pickers').classes()).toContain('lens');
+    wrapper.unmount();
+  });
 });
