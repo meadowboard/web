@@ -44,6 +44,7 @@ import NewItemButton from './NewItemButton.vue';
 import NotFoundView from './NotFoundView.vue';
 import { toolbarEntry, useRovingToolbar } from './roving-toolbar.ts';
 import PeekPanel from './PeekPanel.vue';
+import RenameItemDialog from './RenameItemDialog.vue';
 import { peekWidthCss, usePeek } from './peek.ts';
 import ProjectHeader from './ProjectHeader.vue';
 import { useProjectReleases } from './releases.ts';
@@ -645,6 +646,15 @@ async function openBulkPicker(field: BulkField, row: HTMLElement) {
   bulkPickers[field]?.show();
 }
 
+/** The item E renames from its row, while the dialog is open. */
+const renaming = ref<Item>();
+const renameOpen = computed({
+  get: () => renaming.value !== undefined,
+  set: (open) => {
+    if (!open) renaming.value = undefined;
+  },
+});
+
 const account = useAccount();
 /** I assigns the selection, or the focused row alone, to the person signed in. */
 async function assignToMe(row: HTMLElement) {
@@ -690,7 +700,7 @@ async function archiveRows(row: HTMLElement) {
 /**
  * Ctrl/⌘+A in the list selects every item shown; Escape in the list or the bar clears it. S, A,
  * P, L, Shift+C and Shift+M on a row change the selection, or that row alone; I assigns it to
- * the person signed in, and Backspace archives it.
+ * the person signed in, and Backspace archives it. E renames the focused row's item.
  */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || archived.value || filtered.value.length === 0) return;
@@ -713,6 +723,12 @@ function onKeydown(event: KeyboardEvent) {
   } else if (event.key === 'Backspace' && plain && row && singleKeyShortcuts.value) {
     event.preventDefault();
     void archiveRows(row);
+  } else if (event.key === 'e' && plain && row && singleKeyShortcuts.value) {
+    const item = filtered.value.find((it) => it.id === row.dataset.itemId);
+    if (item) {
+      event.preventDefault();
+      renaming.value = item;
+    }
   } else if (
     event.key.toLowerCase() === 'a' &&
     (event.ctrlKey || event.metaKey) &&
@@ -1268,6 +1284,12 @@ selectionCommand(
       :style="{ '--mb-peek-width': peekWidthCss() }"
       @go="onPeekGo"
       @close="(refocus: boolean) => peek.close(refocus)"
+    />
+    <RenameItemDialog
+      v-if="renaming"
+      v-model:open="renameOpen"
+      :item="renaming"
+      :reference="referenceOf(renaming)"
     />
   </template>
   <NotFoundView v-else />
