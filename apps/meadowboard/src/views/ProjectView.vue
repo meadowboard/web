@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCommand, useCommandSelection } from '../commands.ts';
 import {
   announce,
   MbButton,
@@ -883,6 +884,73 @@ async function applyRelease(value: unknown) {
         : t('items.bulk.releaseCleared', { count }),
   );
 }
+
+// The bulk bar's actions, in the command palette too: it lists them first while items are selected.
+useCommandSelection(computed(() => selectedItems.value.length));
+const selectionCommand = (
+  id: string,
+  label: string,
+  valueLabel: string,
+  values: () => PickerOption[],
+  apply: (value: unknown) => Promise<void>,
+) =>
+  useCommand({
+    id: `selection.${id}`,
+    label,
+    valueLabel,
+    onSelection: true,
+    values,
+    run: (value) => void apply(value),
+  });
+selectionCommand(
+  'status',
+  'palette.command.setStatus',
+  'items.bulk.status',
+  () => statusOptions.value,
+  applyStatus,
+);
+selectionCommand(
+  'priority',
+  'palette.command.setPriority',
+  'items.bulk.priority',
+  () => priorityOptions.value,
+  applyPriority,
+);
+selectionCommand(
+  'assignee',
+  'palette.command.assign',
+  'items.bulk.assignee',
+  () => assigneeOptions.value,
+  applyAssignee,
+);
+selectionCommand(
+  'labels',
+  'palette.command.label',
+  'items.bulk.labels',
+  () => labelOptions.value,
+  applyLabel,
+);
+selectionCommand(
+  'cycle',
+  'palette.command.setCycle',
+  'items.bulk.cycle',
+  () => (projectCycles.value.length > 0 ? cycleOptions.value : []),
+  applyCycle,
+);
+selectionCommand(
+  'release',
+  'palette.command.setRelease',
+  'items.bulk.release',
+  () => (hasReleases.value ? releaseOptions.value : []),
+  applyRelease,
+);
+selectionCommand(
+  'move',
+  'palette.command.move',
+  'items.bulk.move',
+  () => moveOptions.value,
+  applyMove,
+);
 </script>
 
 <template>

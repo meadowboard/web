@@ -119,6 +119,41 @@ test('keyboard only: narrow to commands with >, then create an item from what wa
   );
 });
 
+test('keyboard only: set the status of the selected items from the palette, one step at a time', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  for (const name of ['WEB-2 Pick the hero illustration', 'WEB-3 Set up the contact form']) {
+    await page.getByRole('checkbox', { name: `Select ${name}` }).focus();
+    await page.keyboard.press('Space');
+  }
+  await page.keyboard.press('ControlOrMeta+k');
+  const dialog = page.getByRole('dialog', { name: 'Go to' });
+  const chips = dialog.getByRole('list', { name: 'Acting on' }).getByRole('listitem');
+  await expect(chips).toHaveText(['2 items']);
+  const actions = dialog.getByRole('group', { name: 'For the 2 selected items' });
+  await expect(actions.getByRole('option').first()).toHaveText('Set status…');
+  await expect(actions.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+
+  await expect(chips).toHaveText(['2 items', 'Set status…']);
+  const field = dialog.getByRole('combobox', { name: 'Status' });
+  await expect(field).toBeFocused();
+  await expectNoAxeViolations(page);
+  // Backspace in the empty field goes back a step, and the command can be chosen again.
+  await page.keyboard.press('Backspace');
+  await expect(chips).toHaveText(['2 items']);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('done');
+  await page.keyboard.press('Enter');
+
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('Moved 2 items to Done.');
+  await expect(page.getByRole('toolbar', { name: 'Change several items' })).toHaveCount(0);
+});
+
 for (const theme of THEMES) {
   test(`the palette has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);

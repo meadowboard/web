@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MbCombobox, MbDialog, MbIcon, type ComboboxOption, type IconName } from '@meadowboard/ui';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRouter, type RouteLocationRaw } from 'vue-router';
 import { useI18n } from './i18n/index.ts';
 import { formattingLocale } from './i18n/locales.ts';
@@ -13,7 +13,7 @@ import {
   type Status,
 } from './workspace/index.ts';
 import { routeOfView, useRecent } from './recent.ts';
-import { availableCommands, findCommand } from './commands.ts';
+import { availableCommands, findCommand, selectionSize, type Command } from './commands.ts';
 import { singleKeyShortcuts } from './shortcuts/state.ts';
 import ActorAvatar from './views/ActorAvatar.vue';
 import StatusGlyph from './views/StatusGlyph.vue';
@@ -65,8 +65,17 @@ interface Target extends ComboboxOption {
   /** Where choosing it goes, or what it runs. */
   to?: RouteLocationRaw;
   run?: () => void;
+  /** A command that needs a value: choosing it lists the values instead of running it. */
+  command?: Command;
   glyph?: Glyph;
 }
+
+/** The command whose values are listed, after choosing a command that needs one. */
+const step = shallowRef<Command>();
+/** Set when the "N items" chip was removed: the palette then ignores the selection. */
+const selectionDropped = ref(false);
+/** How many selected items the palette acts on. */
+const selectionCount = computed(() => (selectionDropped.value ? 0 : selectionSize()));
 
 /**
  * A query may start with a prefix that narrows it to one kind: `>` commands, `@` people and
@@ -75,13 +84,15 @@ interface Target extends ComboboxOption {
 const PREFIXES = { '>': 'commands', '@': 'actors', ':': 'projects' } as const;
 type Scope = (typeof PREFIXES)[keyof typeof PREFIXES] | 'all';
 
-const scope = computed<Scope>(
-  () => PREFIXES[query.value.trimStart().charAt(0) as keyof typeof PREFIXES] ?? 'all',
+const scope = computed<Scope | 'values'>(() =>
+  step.value
+    ? 'values'
+    : (PREFIXES[query.value.trimStart().charAt(0) as keyof typeof PREFIXES] ?? 'all'),
 );
 /** What was typed, without the prefix. */
 const text = computed(() => {
   const trimmed = query.value.trim();
-  return scope.value === 'all' ? trimmed : trimmed.slice(1).trim();
+  return scope.value === 'all' || scope.value === 'values' ? trimmed : trimmed.slice(1).trim();
 });
 
 function itemLabel(item: Item, project: Project): string {
@@ -117,6 +128,10 @@ const grouped = (targets: Target[], group: string) =>
 
 const commandTargets = computed<Target[]>(() =>
   availableCommands()
+    // Commands on the selection first; none while the selection is set aside.
+    .filter((command) => !command.onSelection || selectionCount.value > 0)
+    .filter((command) => !command.values || command.values().length > 0)
+    .toSorted((a, b) => Number(Boolean(b.onSelection)) - Number(Boolean(a.onSelection)))
     .map((command) => ({ command, label: t(command.label) }))
     .filter(({ label }) => matches(label))
     .map(({ command, label }) => {
@@ -129,7 +144,8 @@ const commandTargets = computed<Target[]>(() =>
         label,
         shortcut: keys?.shown,
         keyshortcuts: keys?.aria,
-        run: () => command.run(),
+        run: command.values ? undefined : () => command.run(),
+        command: command.values ? command : undefined,
         glyph: command.icon ? { kind: 'icon', name: command.icon } : undefined,
       } satisfies Target;
     }),
@@ -234,9 +250,27 @@ const recentTargets = computed<Target[]>(() =>
 
 const VIEW_ICONS = { list: 'layout-list', board: 'layout-board', backlog: 'layout-list' } as const;
 
+/** The values of the chosen command that match the text. */
+const valueTargets = computed<Target[]>(() => {
+  const command = step.value;
+  if (!command?.values) return [];
+  return command
+    .values()
+    .filter((value) => matches(value.label) || (value.description && matches(value.description)))
+    .map((value) => ({
+      id: `value:${value.id}`,
+      label: value.label,
+      description: value.description,
+      group: value.group,
+      run: () => command.run(value.id),
+    }));
+});
+
 /** What matches the text, grouped in the order the palette lists them. */
 const found = computed<Target[]>(() => {
   switch (scope.value) {
+    case 'values':
+      return valueTargets.value;
     case 'commands':
       return commandTargets.value;
     case 'actors':
@@ -244,13 +278,18 @@ const found = computed<Target[]>(() => {
     case 'projects':
       return projectTargets.value;
     default:
-      if (!needle.value)
+      if (!needle.value) {
+        // With items selected, what can be done to them comes first.
+        const onSelection = commandTargets.value.filter((target) => target.command?.onSelection);
+        const others = commandTargets.value.filter((target) => !target.command?.onSelection);
         return [
+          ...grouped(onSelection, t('palette.group.selection', { count: selectionCount.value })),
           ...grouped(recentTargets.value, t('palette.group.recent')),
-          ...grouped(commandTargets.value, t('palette.group.commands')),
+          ...grouped(others, t('palette.group.commands')),
           ...grouped(pageTargets.value, t('palette.group.pages')),
           ...grouped(projectTargets.value, t('palette.group.projects')),
         ];
+      }
       return [
         ...grouped(itemTargets.value, t('palette.group.items')),
         ...grouped(projectTargets.value, t('palette.group.projects')),
@@ -297,6 +336,12 @@ const glyphOf = (option: ComboboxOption) => (option as Target).glyph;
 async function go(id: string) {
   const target = targets.value.find((candidate) => candidate.id === id);
   if (!target) return;
+  if (target.command) {
+    // A command that needs a value stays open and lists them.
+    step.value = target.command;
+    query.value = '';
+    return;
+  }
   open.value = false;
   // Let the palette hand focus back before a command opens a dialog of its own.
   await nextTick();
@@ -313,8 +358,47 @@ function onKeydown(event: KeyboardEvent) {
 
 // Start fresh each time it opens. The dialog is only rendered while open.
 watch(open, (value) => {
-  if (value) query.value = '';
+  if (!value) return;
+  query.value = '';
+  step.value = undefined;
+  selectionDropped.value = false;
 });
+
+/** The chips before the field: what the palette acts on, then the chosen command. */
+const chips = computed(() => {
+  const result: { id: 'selection' | 'step'; label: string }[] = [];
+  if (selectionCount.value > 0 && (!step.value || step.value.onSelection))
+    result.push({
+      id: 'selection',
+      label: t('palette.scope.selection', { count: selectionCount.value }),
+    });
+  if (step.value) result.push({ id: 'step', label: t(step.value.label) });
+  return result;
+});
+
+const fieldLabel = computed(() =>
+  step.value ? t(step.value.valueLabel ?? step.value.label) : t('palette.field'),
+);
+
+const field = ref<{ $el: HTMLElement }>();
+function removeChip(id: 'selection' | 'step') {
+  if (id === 'step') step.value = undefined;
+  else {
+    selectionDropped.value = true;
+    // The chosen command acted on the selection, so it goes too.
+    step.value = undefined;
+  }
+  field.value?.$el.querySelector('input')?.focus();
+}
+
+/** Backspace in an empty field takes off the last chip: one step back. */
+function onFieldKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Backspace' || query.value !== '') return;
+  const last = chips.value.at(-1);
+  if (!last) return;
+  event.preventDefault();
+  removeChip(last.id);
+}
 
 onMounted(() => document.addEventListener('keydown', onKeydown));
 onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
@@ -338,9 +422,23 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     :title="t('palette.title')"
     :close-label="t('palette.close')"
   >
+    <ul v-if="chips.length > 0" class="chips" :aria-label="t('palette.chips')">
+      <li v-for="chip in chips" :key="chip.id" class="chip">
+        <span>{{ chip.label }}</span>
+        <button
+          type="button"
+          class="chip-remove"
+          :aria-label="t('palette.removeChip', { name: chip.label })"
+          @click="removeChip(chip.id)"
+        >
+          <MbIcon name="close" />
+        </button>
+      </li>
+    </ul>
     <MbCombobox
+      ref="field"
       v-model="query"
-      :label="t('palette.field')"
+      :label="fieldLabel"
       :options="targets"
       :status="status"
       :empty-text="t('palette.empty')"
@@ -349,6 +447,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
       autocapitalize="off"
       enterkeyhint="go"
       @select="go"
+      @keydown="onFieldKeydown"
     >
       <template #leading="{ option }">
         <StatusGlyph
@@ -366,7 +465,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
         />
       </template>
     </MbCombobox>
-    <ul v-if="!query.trim()" class="prefixes" :aria-label="t('palette.prefixes')">
+    <ul v-if="!query.trim() && !step" class="prefixes" :aria-label="t('palette.prefixes')">
       <li><kbd translate="no">&gt;</kbd> {{ t('palette.prefix.commands') }}</li>
       <li><kbd translate="no">@</kbd> {{ t('palette.prefix.actors') }}</li>
       <li><kbd translate="no">:</kbd> {{ t('palette.prefix.projects') }}</li>
@@ -414,6 +513,44 @@ kbd {
   color: var(--mb-color-text-muted);
   font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1);
+  margin: 0 0 var(--mb-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  padding-inline: var(--mb-space-2) 0;
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-surface);
+  font-size: var(--mb-font-size-sm);
+}
+
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.5rem;
+  min-block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mb-radius-pill);
+  background: none;
+  color: var(--mb-color-text-muted);
+  cursor: pointer;
+}
+
+.chip-remove:hover {
+  color: var(--mb-color-text);
 }
 
 .prefixes,
