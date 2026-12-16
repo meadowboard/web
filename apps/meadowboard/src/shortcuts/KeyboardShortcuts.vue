@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { MbDialog } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
-import { useRouter, type RouteLocationRaw } from 'vue-router';
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { isApple, isTyping } from '../undo.ts';
 import { useCommand } from '../commands.ts';
@@ -9,6 +9,7 @@ import { shortcutsOpen, singleKeyShortcuts } from './state.ts';
 
 const { t } = useI18n();
 const router = useRouter();
+const route = useRoute();
 const id = useId();
 
 useCommand({
@@ -27,6 +28,19 @@ const GO_TO: { key: string; label: string; to: RouteLocationRaw }[] = [
   { key: 'A', label: 'shortcuts.goPeople', to: { name: 'team' } },
   { key: 'S', label: 'shortcuts.goSettings', to: { name: 'members' } },
 ];
+
+/** `V` then one of these keys shows the current project in that layout. */
+const VIEWS: { key: string; label: string; route: string }[] = [
+  { key: 'L', label: 'views.list', route: 'project' },
+  { key: 'B', label: 'views.board', route: 'board' },
+  { key: 'T', label: 'views.table', route: 'table' },
+  { key: 'I', label: 'views.timeline', route: 'timeline' },
+];
+
+/** The project on screen, whose layouts `V` switches between. */
+const projectKey = computed(() =>
+  typeof route.params.projectKey === 'string' ? route.params.projectKey : undefined,
+);
 
 const ctrl = isApple ? '⌘' : 'Ctrl';
 type Row = { keys: string[][]; label: string; values?: Record<string, string> };
@@ -52,6 +66,11 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
       { keys: [['Alt+↑'], ['Alt+↓']], label: 'shortcuts.list.move' },
       { keys: [['Alt+Shift+↑'], ['Alt+Shift+↓']], label: 'shortcuts.list.moveToEnd' },
       { keys: [['F']], label: 'shortcuts.list.filter' },
+      ...VIEWS.map((view) => ({
+        keys: [['V', view.key]],
+        label: 'shortcuts.list.layout',
+        values: { layout: t(view.label) },
+      })),
     ],
   },
   {
@@ -79,13 +98,16 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
   },
 ]);
 
-/** A `G` waiting for its second key; the hint shows after a short pause, so it can be learnt. */
-const pending = ref(false);
+/**
+ * A `G` or `V` waiting for its second key; the hint shows after a short pause, so it can be
+ * learnt.
+ */
+const pending = ref<'go' | 'view'>();
 const hint = ref(false);
 let hintTimer: ReturnType<typeof setTimeout> | undefined;
 let endTimer: ReturnType<typeof setTimeout> | undefined;
 function endSequence() {
-  pending.value = false;
+  pending.value = undefined;
   hint.value = false;
   clearTimeout(hintTimer);
   clearTimeout(endTimer);
@@ -102,11 +124,20 @@ function busy(event: KeyboardEvent): boolean {
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
   if (pending.value) {
-    const go = GO_TO.find((g) => g.key === event.key.toUpperCase());
+    const sequence = pending.value;
+    const key = event.key.toUpperCase();
     endSequence();
-    // The key after G belongs to the sequence, even when it goes nowhere.
+    // The key after G or V belongs to the sequence, even when it goes nowhere.
     event.preventDefault();
-    if (go && !event.shiftKey) void router.push(go.to);
+    if (event.shiftKey) return;
+    if (sequence === 'go') {
+      const go = GO_TO.find((g) => g.key === key);
+      if (go) void router.push(go.to);
+    } else {
+      const view = VIEWS.find((v) => v.key === key);
+      if (view && projectKey.value)
+        void router.push({ name: view.route, params: { projectKey: projectKey.value } });
+    }
     return;
   }
   if (event.repeat || !singleKeyShortcuts.value || busy(event)) return;
@@ -116,9 +147,14 @@ function onKeydown(event: KeyboardEvent) {
   } else if (event.key === '/') {
     event.preventDefault();
     void router.push({ name: 'search' });
-  } else if ((event.key === 'g' || event.key === 'G') && !event.shiftKey) {
+  } else if (
+    (event.key === 'g' ||
+      event.key === 'G' ||
+      ((event.key === 'v' || event.key === 'V') && projectKey.value)) &&
+    !event.shiftKey
+  ) {
     event.preventDefault();
-    pending.value = true;
+    pending.value = event.key.toLowerCase() === 'g' ? 'go' : 'view';
     hintTimer = setTimeout(() => (hint.value = true), 400);
     endTimer = setTimeout(endSequence, 1500);
   }
@@ -132,10 +168,12 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="hint" class="sequence-hint" role="status">
-    <p class="sequence-title">{{ t('shortcuts.goTo') }}</p>
+    <p class="sequence-title">
+      {{ t(pending === 'view' ? 'shortcuts.showAs' : 'shortcuts.goTo') }}
+    </p>
     <ul>
-      <li v-for="go in GO_TO" :key="go.key">
-        <kbd translate="no">{{ go.key }}</kbd> {{ t(go.label) }}
+      <li v-for="next in pending === 'view' ? VIEWS : GO_TO" :key="next.key">
+        <kbd translate="no">{{ next.key }}</kbd> {{ t(next.label) }}
       </li>
     </ul>
   </div>
@@ -154,7 +192,7 @@ onBeforeUnmount(() => {
       <h3 :id="`${id}-${index}`">{{ t(section.title) }}</h3>
       <dl>
         <div v-for="row in section.rows" :key="row.label + row.keys.join()" class="row">
-          <dt>{{ t(row.label) }}</dt>
+          <dt>{{ t(row.label, row.values) }}</dt>
           <dd translate="no">
             <template v-for="(alternative, a) in row.keys" :key="a">
               <span v-if="a > 0" class="or">/</span>

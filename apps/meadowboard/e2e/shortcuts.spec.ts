@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { expectNoAxeViolations, openApp, sidebar, THEMES } from './fixtures.ts';
+import {
+  expectNoAxeViolations,
+  openApp,
+  SAMPLE_WORKSPACE,
+  seedLocalData,
+  sidebar,
+  THEMES,
+} from './fixtures.ts';
 
 test('keyboard only: ? lists the shortcuts, and Escape closes the list', async ({ page }) => {
   await openApp(page);
@@ -27,6 +34,30 @@ test('keyboard only: G shows where it can go, then the letter goes there', async
   await page.keyboard.press('i');
   await expect(hint).toBeHidden();
   await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeFocused();
+});
+
+test('keyboard only: V shows the layouts, then the letter shows the project that way', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  await page.getByRole('heading', { level: 1, name: 'Website' }).focus();
+  await page.keyboard.press('v');
+  const hint = page.getByRole('status').filter({ hasText: 'Show as…' });
+  await expect(hint).toBeVisible();
+  await expect(hint.getByRole('listitem')).toHaveText([
+    'L List',
+    'B Board',
+    'T Table',
+    'I Timeline',
+  ]);
+  await page.keyboard.press('b');
+  await expect(hint).toBeHidden();
+  await expect(page).toHaveURL(/\/projects\/WEB\/board$/);
+  await page.keyboard.press('v');
+  await page.keyboard.press('l');
+  await expect(page).toHaveURL(/\/projects\/WEB$/);
 });
 
 test('Preferences opens the same list', async ({ page }) => {
