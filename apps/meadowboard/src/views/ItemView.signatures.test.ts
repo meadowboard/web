@@ -173,4 +173,24 @@ describe('who set each property', () => {
     expect(wrapper.get('.item-pickers').classes()).toContain('lens');
     wrapper.unmount();
   });
+
+  it('assigns the item to the person signed in on I, and goes to the due date on D', async () => {
+    fakeServer();
+    const { wrapper, engine } = await open();
+    const press = (key: string) =>
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+    press('i');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['assign', { item_id: 'i1', assignee_actor_id: 'a1' }],
+    ]);
+    expect(rowOf(wrapper, 'Assignee').text()).toContain('Jana');
+    press('d');
+    await flush();
+    expect((document.activeElement as HTMLInputElement | null)?.type).toBe('date');
+    expect(document.activeElement?.id).toMatch(/-due_on$/);
+    wrapper.unmount();
+  });
 });
