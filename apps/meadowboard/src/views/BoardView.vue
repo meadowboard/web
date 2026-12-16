@@ -28,6 +28,8 @@ import { useOpenBlockers } from './blockers.ts';
 import { useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
+import PeekPanel from './PeekPanel.vue';
+import { peekWidthCss, usePeek } from './peek.ts';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import ProjectHeader from './ProjectHeader.vue';
@@ -429,6 +431,19 @@ function moveFocus(event: KeyboardEvent) {
   const onTitle = target.matches('li.card .card-title a');
   const column = target.closest('section.column');
   if (!onTitle || !column) return;
+  const id = target.closest<HTMLElement>('li.card')?.dataset.itemId;
+  // Space shows the card in the panel beside the board; Escape closes the panel.
+  if (event.key === ' ' && id) {
+    event.preventDefault();
+    peek.show(id);
+    return;
+  }
+  if (event.key === 'Escape' && peek.peekId.value) {
+    if (document.querySelector('[popover]:popover-open, [role="menu"]')) return;
+    event.preventDefault();
+    void peek.close();
+    return;
+  }
   const titles = titlesIn(column);
   const index = titles.indexOf(target as HTMLAnchorElement);
   const letters = singleKeyShortcuts.value;
@@ -451,6 +466,35 @@ function moveFocus(event: KeyboardEvent) {
   if (!next) return;
   next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   next.focus();
+}
+
+// A card can open in the panel beside the board (Space on its title), as rows do in a list.
+const cardTitle = (id: string) =>
+  board.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"] .card-title a`) ??
+  null;
+const peek = usePeek(() => shown.value, cardTitle);
+/** The ids of the cards in board order, column by column, for the panel's pager. */
+const boardOrder = ref<string[]>([]);
+watch(
+  [groups, peek.peekId],
+  () => {
+    if (!peek.peekId.value) return;
+    const cards = [...(board.value?.querySelectorAll<HTMLElement>('li.card[data-item-id]') ?? [])];
+    boardOrder.value = [...new Set(cards.map((card) => card.dataset.itemId!))];
+  },
+  { flush: 'post', immediate: true },
+);
+/** While the panel is open, it follows focus from card to card. */
+function onFocusin(event: FocusEvent) {
+  const target = event.target as HTMLElement;
+  if (!target.matches('li.card .card-title a')) return;
+  const id = target.closest<HTMLElement>('li.card')?.dataset.itemId;
+  if (id) peek.follow(id);
+}
+async function onPeekGo(id: string) {
+  peek.show(id);
+  await nextTick();
+  cardTitle(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** J or K with nothing focused puts focus on the first card, so the cursor is one key away. */
@@ -551,6 +595,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
       :class="{ lanes: lanesBy }"
       :style="{ '--columns': columns.length }"
       @keydown="onKeydown"
+      @focusin="onFocusin"
     >
       <component
         :is="lanesBy ? 'section' : 'div'"
@@ -616,6 +661,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                   'drop-before': dropBefore(group.id, column.status.id, item.id),
                 }"
                 :data-item-id="item.id"
+                :aria-current="peek.peekId.value === item.id ? 'true' : undefined"
               >
                 <!-- The title comes first, so heading navigation lands on each card; line 1
                      (reference, priority, assignee) is drawn above it. -->
@@ -739,6 +785,15 @@ const dropAtEnd = (groupId: string, statusId: string) =>
         </template>
       </EmptyState>
     </div>
+    <PeekPanel
+      v-if="peek.peekId.value"
+      :project="project"
+      :item-id="peek.peekId.value"
+      :order="boardOrder"
+      :style="{ '--mb-peek-width': peekWidthCss() }"
+      @go="onPeekGo"
+      @close="(refocus: boolean) => peek.close(refocus)"
+    />
   </template>
   <NotFoundView v-else />
 </template>
@@ -1011,6 +1066,19 @@ const dropAtEnd = (groupId: string, statusId: string) =>
 
 .card.lifted {
   opacity: 0.4;
+}
+
+/* The card open in the panel beside the board: the selected fill and the accent border. */
+.card[aria-current='true'] {
+  border-color: var(--mb-color-accent);
+  background-color: var(--mb-color-selected);
+}
+
+@media (forced-colors: active) {
+  .card[aria-current='true'] {
+    border-color: Highlight;
+    border-width: 2px;
+  }
 }
 
 /* Where a dragged card would land: a line above a card, or below the column's last card. */

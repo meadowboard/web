@@ -131,6 +131,36 @@ test.describe('wide screens', () => {
     await expect(handle).toHaveAttribute('aria-valuenow', '35');
   });
 
+  test('keyboard only: on a board, Space peeks at a card and the panel follows the cursor', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await seedLocalData(page, SAMPLE_WORKSPACE);
+    await page.goto('/projects/WEB/board');
+    const first = page.getByRole('link', { name: 'Pick the hero illustration' });
+    await first.focus();
+    await page.keyboard.press('Space');
+    await expect(panel(page).getByRole('heading', { level: 2 }).first()).toHaveText(
+      'Pick the hero illustration',
+    );
+    await expect(first).toBeFocused();
+    await expect(page.locator('li.card[aria-current="true"]')).toContainText(
+      'Pick the hero illustration',
+    );
+
+    await page.keyboard.press('j');
+    const second = page.getByRole('link', { name: 'Set up the contact form' });
+    await expect(second).toBeFocused();
+    await expect(panel(page).getByRole('heading', { level: 2 }).first()).toHaveText(
+      'Set up the contact form',
+    );
+    await expectNoAxeViolations(page);
+
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toHaveCount(0);
+    await expect(second).toBeFocused();
+  });
+
   for (const theme of THEMES) {
     test(`the panel has no axe violations (${theme.name})`, async ({ page }) => {
       await page.emulateMedia(theme.media);
