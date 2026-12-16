@@ -633,6 +633,27 @@ test('keyboard only: D goes to the due date, on a phone too', async ({ page }) =
   await expect(page.getByLabel('Due', { exact: true })).toBeFocused();
 });
 
+test('keyboard only: Shift+C opens the cycle picker and Shift+M the move', async ({ page }) => {
+  await openItem(page);
+  await page.keyboard.press('Shift+C');
+  const cycle = page.getByRole('combobox', { name: 'Cycle' });
+  await expect(cycle).toBeFocused();
+  await expect(page.getByRole('option', { name: 'No cycle' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(propertyButton(page, 'Cycle')).toBeFocused();
+  // No new item: Shift+C is not C.
+  await expect(page.getByRole('dialog', { name: /^New item/ })).toHaveCount(0);
+
+  await page.getByRole('heading', { level: 1 }).focus();
+  await page.keyboard.press('Shift+M');
+  const dialog = page.getByRole('dialog', {
+    name: 'Move “Pick the hero illustration” to another project',
+  });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
 test('keyboard only: M moves to the new comment field', async ({ page }) => {
   await openItem(page);
   await page.keyboard.press('m');
