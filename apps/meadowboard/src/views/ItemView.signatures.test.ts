@@ -161,6 +161,7 @@ describe('who set each property', () => {
       wrapper.findAll('dialog [role="option"] .mb-combobox__option-label').map((o) => o.text());
     expect(names()).toEqual([
       'New item',
+      'Show or hide the sidebar',
       'Keyboard shortcuts',
       'Copy link',
       'Show who set each value',

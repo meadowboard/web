@@ -77,6 +77,7 @@ describe('CommandPalette', () => {
     expect(groupNames(wrapper)).toEqual(['Commands', 'Pages', 'Projects']);
     expect(options(wrapper)).toEqual([
       'New item C',
+      'Show or hide the sidebar [',
       'Keyboard shortcuts ?',
       'For you Page',
       'Inbox Page',
@@ -140,7 +141,11 @@ describe('CommandPalette', () => {
     const field = wrapper.get('[role="combobox"]');
     await field.setValue('>');
     await flush();
-    expect(options(wrapper)).toEqual(['New item C', 'Keyboard shortcuts ?']);
+    expect(options(wrapper)).toEqual([
+      'New item C',
+      'Show or hide the sidebar [',
+      'Keyboard shortcuts ?',
+    ]);
     await field.setValue('> short');
     await flush();
     expect(options(wrapper)).toEqual(['Keyboard shortcuts ?']);
@@ -156,7 +161,7 @@ describe('CommandPalette', () => {
 
   it('shows the keys of each command, and runs it', async () => {
     const { wrapper } = await openPalette();
-    const option = wrapper.findAll('[role="option"]')[1]!;
+    const option = wrapper.findAll('[role="option"]')[2]!;
     expect(option.attributes('aria-keyshortcuts')).toBe('?');
     await wrapper.get('[role="combobox"]').setValue('>keyboard');
     await flush();
