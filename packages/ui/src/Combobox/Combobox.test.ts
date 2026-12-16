@@ -9,6 +9,8 @@ const fruits: ComboboxOption[] = [
   { id: 'cherry', label: 'Cherry' },
 ];
 
+const NO_MODIFIERS = { ctrlKey: false, metaKey: false, shiftKey: false };
+
 let wrapper: VueWrapper;
 
 function mountCombobox(props: Record<string, unknown> = {}) {
@@ -89,6 +91,16 @@ describe('MbCombobox', () => {
     expect(option.get('.glyph').element.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
+  it('reports the modifier keys held while choosing', async () => {
+    mountCombobox({ inline: true });
+    await press('Enter', { ctrlKey: true });
+    await wrapper.findAll('[role="option"]')[1]!.trigger('click', { shiftKey: true });
+    expect(wrapper.emitted('select')).toEqual([
+      ['apple', { ctrlKey: true, metaKey: false, shiftKey: false }],
+      ['banana', { ctrlKey: false, metaKey: false, shiftKey: true }],
+    ]);
+  });
+
   it('marks the input invalid and describes it with the error', () => {
     mountCombobox({ description: 'Pick one', error: 'Pick a fruit.' });
     const ids = input().attributes('aria-describedby')!.split(' ');
@@ -139,7 +151,7 @@ describe('MbCombobox', () => {
     await press('ArrowDown');
     await press('ArrowDown');
     await press('Enter');
-    expect(wrapper.emitted('select')).toEqual([['banana']]);
+    expect(wrapper.emitted('select')).toEqual([['banana', NO_MODIFIERS]]);
     expect(input().attributes('aria-expanded')).toBe('false');
     expect(input().attributes('aria-activedescendant')).toBeUndefined();
   });
@@ -198,7 +210,7 @@ describe('MbCombobox', () => {
     mountCombobox();
     await press('ArrowDown');
     await wrapper.findAll('[role="option"]')[2]!.trigger('click');
-    expect(wrapper.emitted('select')).toEqual([['cherry']]);
+    expect(wrapper.emitted('select')).toEqual([['cherry', NO_MODIFIERS]]);
   });
 
   it('collapses on a pointer down outside', async () => {
@@ -229,7 +241,7 @@ describe('MbCombobox', () => {
     it('Enter runs the top match and stays expanded', async () => {
       mountCombobox({ inline: true });
       await press('Enter');
-      expect(wrapper.emitted('select')).toEqual([['apple']]);
+      expect(wrapper.emitted('select')).toEqual([['apple', NO_MODIFIERS]]);
       expect(input().attributes('aria-expanded')).toBe('true');
     });
 

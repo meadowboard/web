@@ -53,7 +53,13 @@ defineSlots<{
   /** Decorative content before an option's label: a glyph, an avatar or an icon. */
   leading?(props: { option: ComboboxOption }): unknown;
 }>();
-const emit = defineEmits<{ select: [id: string] }>();
+/** Modifier keys held while choosing, so a caller can open a choice somewhere else. */
+export interface ComboboxModifiers {
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+}
+const emit = defineEmits<{ select: [id: string, modifiers: ComboboxModifiers] }>();
 
 const id = useId();
 const inputId = `${id}-input`;
@@ -126,10 +132,14 @@ function move(offset: number) {
   else setActive((active.value + offset + count) % count);
 }
 
-function choose(index: number) {
+function choose(index: number, event?: KeyboardEvent | MouseEvent) {
   const option = props.options[index];
   if (!option) return;
-  emit('select', option.id);
+  emit('select', option.id, {
+    ctrlKey: event?.ctrlKey ?? false,
+    metaKey: event?.metaKey ?? false,
+    shiftKey: event?.shiftKey ?? false,
+  });
   collapse();
 }
 
@@ -153,7 +163,7 @@ function onKeydown(event: KeyboardEvent) {
   } else if (key === 'Enter') {
     if (expanded.value && active.value >= 0) {
       event.preventDefault();
-      choose(active.value);
+      choose(active.value, event);
     }
   } else if (key === 'Escape') {
     if (props.inline) {
@@ -309,7 +319,7 @@ onBeforeUnmount(() => {
             role="option"
             class="mb-combobox__option"
             :aria-selected="index === active ? 'true' : undefined"
-            @click="choose(index)"
+            @click="choose(index, $event)"
             :aria-keyshortcuts="option.keyshortcuts"
             @pointermove="active = index"
           >

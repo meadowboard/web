@@ -154,6 +154,26 @@ test('keyboard only: set the status of the selected items from the palette, one 
   await expect(page.getByRole('toolbar', { name: 'Change several items' })).toHaveCount(0);
 });
 
+test('keyboard only: Shift+Enter opens an item beside its list where there is room', async ({
+  page,
+  viewport,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects');
+  await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('web-3');
+  await page.keyboard.press('Shift+Enter');
+  if ((viewport?.width ?? 0) >= 1024) {
+    await expect(page).toHaveURL(/\/projects\/WEB\?peek=i3$/);
+    await expect(page.getByRole('complementary', { name: 'Item WEB-3' })).toBeVisible();
+  } else {
+    // No room for the panel on a phone: the item opens as a page.
+    await expect(page).toHaveURL(/\/projects\/WEB\/items\/i3$/);
+  }
+});
+
 for (const theme of THEMES) {
   test(`the palette has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);

@@ -1,7 +1,7 @@
 // Public entry point of @meadowboard/ui.
 export { ANNOUNCE_DELAY_MS, announce, MbLiveRegion, type Politeness } from './Announcer/index.ts';
 export { MbButton } from './Button/index.ts';
-export { MbCombobox, type ComboboxOption } from './Combobox/index.ts';
+export { MbCombobox, type ComboboxModifiers, type ComboboxOption } from './Combobox/index.ts';
 export { MbDialog } from './Dialog/index.ts';
 export {
   DIFF_DETAILS_THRESHOLD,
