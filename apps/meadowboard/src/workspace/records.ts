@@ -112,6 +112,8 @@ export interface Item extends LocalRecord {
    */
   confidential?: boolean;
   embargo_until?: string | null;
+  /** When the item was archived; lists leave archived items out. Null or unset while it is not. */
+  archived_at?: string | null;
   /** Values of app-defined fields, by the app's manifest id, then field key. */
   custom_fields?: Record<string, Record<string, string | number | boolean | null>>;
   created_at?: string;

@@ -49,11 +49,11 @@ const statusById = computed(() => new Map(statuses.value.map((s) => [s.id, s])))
 const actorById = computed(() => new Map(actors.value.map((a) => [a.id, a])));
 const meActor = computed(() => (me ? actorById.value.get(me) : undefined));
 
-/** Items in projects that are not archived. */
+/** Items that are not archived, in projects that are not archived. */
 const live = computed(() =>
   items.value.filter((item) => {
     const project = projectById.value.get(item.project_id);
-    return project && !project.archived_at;
+    return project && !project.archived_at && !item.archived_at;
   }),
 );
 const categoryOf = (item: Item) => statusById.value.get(item.status_id)?.category;

@@ -50,6 +50,7 @@ const activeGroups = computed(() =>
         (item) =>
           projectById.value.has(item.project_id) &&
           !projectById.value.get(item.project_id)?.archived_at &&
+          !item.archived_at &&
           categoryOf.value.get(item.status_id) === category,
       )
       .toSorted(byUrgency),

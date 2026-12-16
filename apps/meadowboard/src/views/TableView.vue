@@ -91,7 +91,7 @@ const collator = computed(() => new Intl.Collator(i18n.locale.value, { sensitivi
 const sort = computed(() => parseTableSort(queryValue('sort')));
 
 const projectItems = computed(() =>
-  allItems.value.filter((item) => item.project_id === project.value?.id),
+  allItems.value.filter((item) => item.project_id === project.value?.id && !item.archived_at),
 );
 const rows = computed(() =>
   sortItems(
