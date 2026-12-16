@@ -105,6 +105,15 @@ async function setAssignee(value: unknown) {
   );
 }
 
+/** Assigns the item to the person signed in, and says so even when it already was. */
+async function assignToMe(actorId: string) {
+  const me = actorsById.value.get(actorId);
+  if (!me) return;
+  if (props.item.assignee_actor_id === actorId)
+    announce(t('item.assigned', { name: me.display_name }));
+  else await setAssignee(actorId);
+}
+
 const itemLabels = computed(() => {
   const chosen = new Set(props.item.label_ids ?? []);
   return labels.value.filter((label) => chosen.has(label.id));
@@ -211,7 +220,7 @@ const pickers = ref<Record<string, Picker | null>>({});
 
 /**
  * S, A, P and L open the status, assignee, priority and label pickers, as on a list row.
- * Shift+P turns the provenance lens on or off.
+ * I assigns the item to the person signed in. Shift+P turns the provenance lens on or off.
  */
 const KEYS: Record<string, string> = { s: 'status', a: 'assignee', p: 'priority', l: 'labels' };
 const inScope = useShortcutScope();
@@ -228,12 +237,19 @@ function onKeydown(event: KeyboardEvent) {
     return;
   }
   if (props.readOnly) return;
+  const me = event.key === 'i' ? account?.account.actorId : undefined;
   const field = KEYS[event.key];
-  if (!field) return;
+  if (!field && !me) return;
   const target = event.target as HTMLElement | null;
   if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
     return;
   if (document.querySelector('dialog[open], [role="menu"], [popover]:popover-open')) return;
+  if (me) {
+    event.preventDefault();
+    void assignToMe(me);
+    return;
+  }
+  if (!field) return;
   const picker = pickers.value[field];
   if (!picker) return;
   event.preventDefault();

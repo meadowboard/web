@@ -627,6 +627,12 @@ test('keyboard only: E edits the title', async ({ page }) => {
   ).toBeAttached();
 });
 
+test('keyboard only: D goes to the due date, on a phone too', async ({ page }) => {
+  await openItem(page);
+  await page.keyboard.press('d');
+  await expect(page.getByLabel('Due', { exact: true })).toBeFocused();
+});
+
 test('keyboard only: M moves to the new comment field', async ({ page }) => {
   await openItem(page);
   await page.keyboard.press('m');

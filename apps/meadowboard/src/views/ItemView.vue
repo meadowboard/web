@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog, MbIcon, MbMenuButton } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -85,15 +85,26 @@ const blockersOf = useOpenBlockers();
 
 const titleEditor = ref<InstanceType<typeof ItemTitle>>();
 
-/** E edits the title, from anywhere on the page but a field or a dialog. */
+/**
+ * E edits the title and D goes to the due date, from anywhere on the page but a field or a
+ * dialog.
+ */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   if (props.peek && !(event.target instanceof Node && page.value?.contains(event.target))) return;
-  if (event.repeat || event.key !== 'e' || !singleKeyShortcuts.value || archived.value) return;
+  if (event.repeat || (event.key !== 'e' && event.key !== 'd')) return;
+  if (!singleKeyShortcuts.value || archived.value) return;
   const target = event.target as HTMLElement | null;
   if (target?.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]'))
     return;
   if (document.querySelector('dialog[open], [role="menu"], [popover]:popover-open')) return;
+  if (event.key === 'd') {
+    event.preventDefault();
+    // On a phone the dates sit with the less used properties, which open first.
+    allProperties.value = true;
+    void nextTick(() => document.getElementById(`${id}-due_on`)?.focus());
+    return;
+  }
   if (!titleEditor.value) return;
   event.preventDefault();
   void titleEditor.value.edit();
