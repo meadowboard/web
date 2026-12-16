@@ -64,6 +64,50 @@ for (const theme of THEMES) {
   });
 }
 
+test('keyboard only: [ hides the sidebar and the bar keeps the button that shows it', async ({
+  page,
+}) => {
+  await open(page);
+  await nav(page).getByRole('link', { name: 'WEB Website' }).click();
+  const heading = page.getByRole('heading', { level: 1, name: 'Website' });
+  await expect(heading).toBeFocused();
+  const toggle = page.getByRole('button', { name: 'Sidebar' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+  await page.keyboard.press('[');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(nav(page)).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('Sidebar hidden');
+  // The page takes the whole width under a slim bar with search and New item.
+  const main = (await page.getByRole('main').boundingBox())!;
+  expect(main.x).toBe(0);
+  expect(main.width).toBe(1280);
+  const bar = (await page.getByRole('banner').boundingBox())!;
+  expect(bar.height).toBeLessThan(80);
+  await expect(page.getByRole('banner').getByRole('button', { name: 'New item' })).toBeVisible();
+  await expect(heading).toBeFocused();
+  await expectNoAxeViolations(page);
+
+  // It stays hidden on this device until shown again.
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav(page)).toBeVisible();
+  await expect(toggle).toBeFocused();
+});
+
+test('[ does nothing while typing in a field', async ({ page }) => {
+  await open(page);
+  await page.goto('/search');
+  const field = page.getByRole('main').getByRole('searchbox').first();
+  await field.focus();
+  await page.keyboard.type('[');
+  await expect(field).toHaveValue('[');
+  await expect(nav(page)).toBeVisible();
+});
+
 test('keyboard only: reorder favourites from their menus', async ({ page }) => {
   await open(page);
   for (const key of ['WEB', 'API']) {

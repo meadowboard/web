@@ -112,6 +112,8 @@ test('keyboard only: move the sidebar to the right; Tab order stays navigation f
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Sidebar' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Go to…' })).toBeFocused();
   await expectNoAxeViolations(page);
 });

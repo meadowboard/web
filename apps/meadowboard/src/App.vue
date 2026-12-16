@@ -26,6 +26,8 @@ import CommandPalette from './CommandPalette.vue';
 import { useCommand } from './commands.ts';
 import KeyboardShortcuts from './shortcuts/KeyboardShortcuts.vue';
 import { singleKeyShortcuts } from './shortcuts/state.ts';
+import { sidebarHidden, toggleSidebar } from './sidebar.ts';
+import { useMediaQuery } from './views/peek.ts';
 import NewItemButton from './views/NewItemButton.vue';
 import SyncState from './SyncState.vue';
 import ErrorBoundary from './ErrorBoundary.vue';
@@ -78,6 +80,38 @@ function onNewItemKey(event: KeyboardEvent) {
   newItem.value?.start();
 }
 onMounted(() => document.addEventListener('keydown', onNewItemKey));
+
+// `[` hides the sidebar on wide screens, leaving a slim bar with the button that shows it again.
+// Narrower screens already have a top bar (and phones a drawer), so it does nothing there.
+const wide = useMediaQuery('(width >= 60rem)');
+const collapsed = computed(() => wide.value && sidebarHidden.value);
+function onSidebarToggle() {
+  // Focus inside the navigation would be lost when it hides, so it moves to the button.
+  const nav = document.getElementById(`${navId}-nav`);
+  const hidden = toggleSidebar();
+  if (hidden && nav?.contains(document.activeElement)) {
+    document.getElementById(`${navId}-sidebar`)?.focus();
+  }
+  announce(t(hidden ? 'nav.sidebarHidden' : 'nav.sidebarShown'));
+}
+useCommand({
+  id: 'toggleSidebar',
+  label: 'nav.toggleSidebar',
+  icon: 'sidebar',
+  keys: { shown: '[', aria: '[', single: true },
+  available: () => wide.value,
+  run: onSidebarToggle,
+});
+function onSidebarKey(event: KeyboardEvent) {
+  if (event.key !== '[' || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.defaultPrevented || event.repeat || isTyping(event.target)) return;
+  if (!singleKeyShortcuts.value || !wide.value) return;
+  if (document.querySelector('dialog[open], [role="menu"], [popover]')) return;
+  event.preventDefault();
+  onSidebarToggle();
+}
+onMounted(() => document.addEventListener('keydown', onSidebarKey));
+onUnmounted(() => document.removeEventListener('keydown', onSidebarKey));
 
 // F6 and Shift+F6 move focus between the page's regions: the sidebar (or the phone's top bar),
 // the main content, the phone's bottom bar and, when any are showing, the notifications.
@@ -329,7 +363,7 @@ router.afterEach(async (to, from, failure) => {
 
 <template>
   <a class="skip-link" href="#main">{{ t('app.skipToMain') }}</a>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'is-collapsed': collapsed }">
     <header ref="header" class="app-header">
       <!-- Review lives in the drawer, so changes waiting for review show as a dot on its button. -->
       <span v-if="phone" class="drawer-toggle">
@@ -347,18 +381,32 @@ router.afterEach(async (to, from, failure) => {
         />
         <span v-if="openChanges.waiting.value > 0" class="drawer-dot" aria-hidden="true"></span>
       </span>
-      <div class="identity">
-        <span class="brand" translate="no">
-          <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" width="26" height="26">
-            <path class="blade" d="M4 29V20Q4 14 10 14V29Z" />
-            <path class="blade" d="M13 29V10Q13 3 19 3V29Z" />
-            <path class="blade blade--light" d="M22 29V15Q22 9 28 9V29Z" />
-          </svg>
-          <span>meadowboard</span>
-        </span>
-        <p v-if="workspaceName" class="workspace-name" translate="no" data-workspace-name>
-          {{ workspaceName }}
-        </p>
+      <div class="shell-top">
+        <div class="identity">
+          <span class="brand" translate="no">
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" width="26" height="26">
+              <path class="blade" d="M4 29V20Q4 14 10 14V29Z" />
+              <path class="blade" d="M13 29V10Q13 3 19 3V29Z" />
+              <path class="blade blade--light" d="M22 29V15Q22 9 28 9V29Z" />
+            </svg>
+            <span>meadowboard</span>
+          </span>
+          <p v-if="workspaceName" class="workspace-name" translate="no" data-workspace-name>
+            {{ workspaceName }}
+          </p>
+        </div>
+        <MbIconButton
+          v-if="wide"
+          :id="`${navId}-sidebar`"
+          class="sidebar-toggle"
+          icon="sidebar"
+          :label="t('nav.sidebar')"
+          :keys="[['[']]"
+          aria-keyshortcuts="["
+          :aria-expanded="!collapsed"
+          :aria-controls="`${navId}-nav`"
+          @click="onSidebarToggle"
+        />
       </div>
       <CommandPalette />
       <NewItemButton v-if="!phone" ref="newItem" :project="projectOnScreen">
@@ -378,7 +426,11 @@ router.afterEach(async (to, from, failure) => {
       <KeyboardShortcuts />
       <!-- On a phone the navigation moves into the drawer. -->
       <Teleport defer :to="`#${navId}-drawer`" :disabled="!phone">
-        <nav :aria-label="phone ? t('nav.menu') : t('nav.main')" class="app-nav">
+        <nav
+          :id="`${navId}-nav`"
+          :aria-label="phone ? t('nav.menu') : t('nav.main')"
+          class="app-nav"
+        >
           <ul class="nav-list">
             <li class="in-bar">
               <RouterLink :to="{ name: 'home' }">
@@ -757,6 +809,69 @@ router.afterEach(async (to, from, failure) => {
   min-inline-size: 0;
 }
 
+/* The brand and workspace, with the button that hides the sidebar at the row's end. */
+.shell-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mb-space-2);
+  min-inline-size: 0;
+}
+
+/*
+ * A hidden sidebar (wide screens only) leaves a slim bar across the top: the button that shows
+ * it again, the workspace mark, search and New item. The navigation stays in the page, hidden.
+ */
+.app-shell.is-collapsed {
+  display: block;
+}
+
+/* It scrolls away with the page, as the narrow screens' top bar does, so it never covers focus. */
+.is-collapsed .app-header {
+  position: static;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--mb-space-3);
+  block-size: auto;
+  padding-block: var(--mb-space-2);
+  border-inline: 0;
+  border-block-end: 1px solid var(--mb-color-hairline);
+}
+
+.is-collapsed .shell-top {
+  align-items: center;
+}
+
+/* The button (inside its tooltip wrapper) leads the bar, before the workspace mark. */
+.is-collapsed .shell-top > :last-child {
+  order: -1;
+}
+
+.is-collapsed .identity {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.is-collapsed .app-nav {
+  display: none;
+}
+
+.is-collapsed .app-header :deep(.palette-button) {
+  inline-size: 20rem;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+
+.is-collapsed .sidebar-new {
+  inline-size: auto;
+}
+
+.is-collapsed .shell-status {
+  flex-direction: row;
+  margin-block-start: 0;
+}
+
 .workspace-name {
   overflow: hidden;
   max-inline-size: 100%;
@@ -1028,6 +1143,11 @@ router.afterEach(async (to, from, failure) => {
 
   .identity {
     min-inline-size: 0;
+  }
+
+  /* The sidebar can't be hidden here, so its brand row joins the top bar as it is. */
+  .shell-top {
+    display: contents;
   }
 }
 

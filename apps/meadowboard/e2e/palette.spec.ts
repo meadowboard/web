@@ -17,8 +17,11 @@ test('keyboard only: open with the shortcut, find an item by ID and go to it', a
   await expect(dialog).toBeVisible();
   const field = dialog.getByRole('combobox', { name: 'Project, item or page' });
   await expect(field).toBeFocused();
+  // Hiding the sidebar is offered where there is one to hide (60rem and up).
+  const wide = page.viewportSize()!.width >= 960;
   await expect(dialog.getByRole('option')).toHaveText([
     /^New item\s*C$/,
+    ...(wide ? [/^Show or hide the sidebar\s*\[$/] : []),
     /^Keyboard shortcuts\s*\?$/,
     'For you Page',
     'Inbox Page',
@@ -82,7 +85,11 @@ test('search all items from the palette', async ({ page }) => {
   await page.getByRole('button', { name: 'Go to…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Go to' });
   await dialog.getByRole('combobox').fill('the');
-  await expect(dialog.getByRole('status').filter({ hasText: 'results' })).toHaveText('6 results');
+  // "Show or hide the sidebar" matches too where the sidebar can be hidden.
+  const wide = page.viewportSize()!.width >= 960;
+  await expect(dialog.getByRole('status').filter({ hasText: 'results' })).toHaveText(
+    wide ? '7 results' : '6 results',
+  );
   await dialog.getByRole('option', { name: 'Search all items for “the”' }).click();
   await expect(page).toHaveURL(/\/search\?q=the$/);
 });
@@ -97,12 +104,18 @@ test('keyboard only: narrow to commands with >, then create an item from what wa
   await page.keyboard.press('ControlOrMeta+k');
   const dialog = page.getByRole('dialog', { name: 'Go to' });
   await page.keyboard.type('>');
-  await expect(dialog.getByRole('option')).toHaveText([/^New item/, /^Keyboard shortcuts/]);
+  const wide = page.viewportSize()!.width >= 960;
+  await expect(dialog.getByRole('option')).toHaveText([
+    /^New item/,
+    ...(wide ? [/^Show or hide the sidebar/] : []),
+    /^Keyboard shortcuts/,
+  ]);
   await expect(dialog.getByRole('option', { name: 'New item' })).toHaveAttribute(
     'aria-keyshortcuts',
     'C',
   );
   await page.keyboard.press('ArrowDown');
+  if (wide) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
   await page.keyboard.press('Escape');

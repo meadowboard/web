@@ -129,6 +129,7 @@ describe('command palette on a selection', () => {
       'Set priority…',
       'Assign to…',
       'New item',
+      'Show or hide the sidebar',
       'Keyboard shortcuts',
     ]);
     wrapper.unmount();
