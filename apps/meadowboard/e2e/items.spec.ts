@@ -78,6 +78,35 @@ test('keyboard only: J, K and the arrow keys move between items across groups', 
   await expect(itemList(page).getByRole('button', { name: /^Backlog/ })).toBeFocused();
 });
 
+test('keyboard only: Control+C on a row copies its reference, with Shift its link', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const title = page.getByRole('link', { name: 'Write the landing page copy' });
+  await title.focus();
+  await page.keyboard.press('Control+C');
+  await expect(page.getByRole('status')).toHaveText('Copied WEB-1.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('WEB-1');
+  await page.keyboard.press('Control+Shift+C');
+  await expect(page.getByRole('status')).toHaveText('Link copied.');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(new URL(link).pathname).toMatch(/^\/projects\/WEB\/items\/[^/]+$/);
+  await expect(title).toBeFocused();
+
+  // The row menu does the same, and shows the keys.
+  await itemRow(page, 'Set up the contact form')
+    .getByRole('button', { name: 'More for WEB-3' })
+    .click();
+  const copy = page.getByRole('menuitem', { name: 'Copy reference' });
+  await expect(copy).toHaveAttribute('aria-keyshortcuts', 'Control+C');
+  await copy.click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('WEB-3');
+});
+
 test('the list fits a narrow screen without sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openApp(page);

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { announce, MbIcon, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import type { Field } from '../connection/config.ts';
 import { useI18n } from '../i18n/index.ts';
 import type { Actor, Cycle, Item, Label, Project, Status } from '../workspace/index.ts';
@@ -248,6 +248,37 @@ const STEP_KEYS: Record<MoveStep, { keys: string[][]; ariaKeys: string }> = {
   down: { keys: [[ALT, '↓']], ariaKeys: 'Alt+ArrowDown' },
   bottom: { keys: [[ALT, SHIFT, '↓']], ariaKeys: 'Alt+Shift+ArrowDown' },
 };
+const CTRL = isApple ? '⌘' : 'Ctrl';
+const CTRL_ARIA = isApple ? 'Meta' : 'Control';
+const COPY_KEYS = {
+  'copy-reference': { keys: [[CTRL, 'C']], ariaKeys: `${CTRL_ARIA}+C` },
+  'copy-link': { keys: [[CTRL, SHIFT, 'C']], ariaKeys: `${CTRL_ARIA}+Shift+C` },
+};
+
+const router = useRouter();
+/** The item's address, to paste anywhere. */
+function itemLink(item: Item): string {
+  const to = router.resolve({
+    name: 'item',
+    params: { projectKey: props.project.key, itemId: item.id },
+  });
+  return new URL(to.href, location.href).href;
+}
+
+/**
+ * Copies the item's reference ("WEB-12") or its link. An item without a number yet has no
+ * reference to share, so its link is copied instead.
+ */
+async function copy(item: Item, what: 'reference' | 'link') {
+  const ref = what === 'reference' ? reference(item) : undefined;
+  try {
+    await navigator.clipboard.writeText(ref ?? itemLink(item));
+    announce(ref ? t('items.row.referenceCopied', { reference: ref }) : t('item.linkCopied'));
+  } catch {
+    announce(t('items.row.notCopied'));
+  }
+}
+
 /** The group the item is listed in: the given one when it is listed in several. */
 const groupOf = (item: Item, key?: string) =>
   (key === undefined ? undefined : groups.value.find((g) => g.key === key)) ??
@@ -259,8 +290,22 @@ function menuItems(item: Item, groupKey?: string) {
   const peek = props.peekable
     ? [{ id: 'peek', label: t('items.row.peek'), icon: 'peek' as const, keys: [['Space']] }]
     : [];
-  if (!props.move) return peek;
-  return [...peek, ...moveItems(item, group)];
+  const copying = [
+    {
+      id: 'copy-reference',
+      label: t('items.row.copyReference'),
+      icon: 'copy' as const,
+      ...COPY_KEYS['copy-reference'],
+    },
+    {
+      id: 'copy-link',
+      label: t('item.copyLink'),
+      icon: 'link' as const,
+      ...COPY_KEYS['copy-link'],
+    },
+  ];
+  if (!props.move) return [...peek, ...copying];
+  return [...peek, ...copying, ...moveItems(item, group)];
 }
 
 function moveItems(item: Item, group: Group | undefined) {
@@ -330,6 +375,8 @@ function titleOf(id: string) {
 
 function onMenu(item: Item, step: string, groupKey: string) {
   if (step === 'peek') emit('peek', item);
+  else if (step === 'copy-reference') void copy(item, 'reference');
+  else if (step === 'copy-link') void copy(item, 'link');
   else void moveBy(item, step as MoveStep, groupKey);
 }
 
@@ -406,8 +453,19 @@ function onKeydown(event: KeyboardEvent) {
     void moveBy(item, event.shiftKey ? (up ? 'top' : 'bottom') : up ? 'up' : 'down', groupKey);
     return;
   }
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
   const onTitle = target.matches('a.title');
+  // Ctrl+C (⌘C) on a row copies its reference, with Shift its link. Selected text is copied
+  // as usual.
+  const command = isApple ? event.metaKey : event.ctrlKey;
+  if (onTitle && command && !event.altKey && event.key.toLowerCase() === 'c') {
+    if (window.getSelection()?.isCollapsed === false) return;
+    const item = props.items.find((i) => i.id === row.dataset.itemId);
+    if (!item) return;
+    event.preventDefault();
+    void copy(item, event.shiftKey ? 'link' : 'reference');
+    return;
+  }
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   // Space on a title shows the item in the panel beside the list; focus stays on the row.
   if (onTitle && event.key === ' ' && props.peekable && !event.shiftKey) {
     const item = props.items.find((i) => i.id === row.dataset.itemId);
