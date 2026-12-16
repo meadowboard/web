@@ -698,6 +698,50 @@ describe('bulk status change', () => {
     wrapper.unmount();
   });
 
+  it('D sets or removes the due date of the focused row, and checks it against the start', async () => {
+    const withStart = records.map((r) =>
+      r.kind === 'item' && r.record.id === 'i2'
+        ? { ...r, record: { ...r.record, start_on: '2027-01-10', due_on: '2027-01-20' } }
+        : r,
+    );
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records: withStart });
+    const title = (name: string) =>
+      wrapper.findAll('.item-list a.title').find((a) => a.text() === name)!;
+    const openDialog = async () => {
+      (title('Pick font').element as HTMLElement).focus();
+      await title('Pick font').trigger('keydown', { key: 'd' });
+      await flush();
+      return wrapper.get('dialog[open]');
+    };
+    let dialog = await openDialog();
+    expect(dialog.get('h2').text()).toBe('Due date of WEB-2');
+    const field = dialog.get('input[type="date"]');
+    expect((field.element as HTMLInputElement).value).toBe('2027-01-20');
+
+    await field.setValue('2027-01-05');
+    await dialog.get('form').trigger('submit');
+    await flush();
+    expect(dialog.text()).toContain("The due date can't be before the start date.");
+    expect(engine.pendingMutations).toEqual([]);
+
+    await field.setValue('2027-01-15');
+    await dialog.get('form').trigger('submit');
+    await flush();
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+
+    dialog = await openDialog();
+    await dialog
+      .findAll('button')
+      .find((b) => b.text() === 'Remove due date')!
+      .trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+      { item_id: 'i2', fields: { due_on: '2027-01-15' } },
+      { item_id: 'i2', fields: { due_on: null } },
+    ]);
+    wrapper.unmount();
+  });
+
   it('leaves I alone without a signed-in account', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     const link = wrapper.findAll('.item-list a.title')[0]!;
