@@ -580,6 +580,51 @@ describe('bulk status change', () => {
     wrapper.unmount();
   });
 
+  it('I assigns the focused row, or the selection, to the person signed in', async () => {
+    const withActor = [
+      ...records,
+      { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Ada' } },
+    ];
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB',
+      records: withActor,
+      account: { account: { host: 'acme.test', actorId: 'a1' }, signOut: async () => 'x' } as never,
+    });
+    const title = (name: string) =>
+      wrapper.findAll('.item-list a.title').find((a) => a.text() === name)!;
+    const live = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+
+    (title('Pick font').element as HTMLElement).focus();
+    await title('Pick font').trigger('keydown', { key: 'i' });
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['assign', { item_id: 'i2', assignee_actor_id: 'a1' }],
+    ]);
+    await vi.waitFor(() => expect(live()).toBe('Assigned 1 item to Ada.'));
+    expect(bar(wrapper).exists()).toBe(false);
+
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    await box(wrapper, 'WEB-3 Write tests').setValue(true);
+    await title('Write copy').trigger('keydown', { key: 'i' });
+    await flush();
+    expect(engine.pendingMutations.slice(1).map((m) => m.args)).toEqual([
+      { item_id: 'i1', assignee_actor_id: 'a1' },
+      { item_id: 'i3', assignee_actor_id: 'a1' },
+    ]);
+    wrapper.unmount();
+  });
+
+  it('leaves I alone without a signed-in account', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    const link = wrapper.findAll('.item-list a.title')[0]!;
+    (link.element as HTMLElement).focus();
+    await link.trigger('keydown', { key: 'i' });
+    await flush();
+    expect(engine.pendingMutations).toEqual([]);
+    expect(bar(wrapper).exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('leaves S alone with single-key shortcuts off', async () => {
     singleKeyShortcuts.value = false;
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
