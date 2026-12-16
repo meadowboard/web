@@ -14,7 +14,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { useRoute, useRouter } from 'vue-router';
-import { isTyping } from '../undo.ts';
+import { isApple, isTyping } from '../undo.ts';
 import { useEngine } from '../workspace/index.ts';
 import type { Project, Status } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
@@ -184,7 +184,17 @@ const filterItems = computed<MenuItem[]>(() => [
     ...(isFieldFilter(field) ? { group: t('items.filter.fieldsGroup') } : {}),
   })),
   ...(filtering.value
-    ? [{ id: CLEAR, label: t('items.filter.clear'), icon: 'close' as const }]
+    ? [
+        {
+          id: CLEAR,
+          label: t('items.filter.clear'),
+          icon: 'close' as const,
+          // Only while single keys are on, as with the menu's own F.
+          ...(singleKeyShortcuts.value
+            ? { keys: [[isApple ? '⇧' : 'Shift', 'F']], ariaKeys: 'Shift+F' }
+            : {}),
+        },
+      ]
     : []),
 ]);
 
@@ -275,13 +285,22 @@ function onTitleKeydown(event: KeyboardEvent) {
   }
 }
 
-/** `F` opens the Filter menu from anywhere on the page but a text field. */
+/**
+ * `F` opens the Filter menu from anywhere on the page but a text field; `Shift+F` clears the
+ * filters, when there are any.
+ */
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'f' && event.key !== 'F') return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
   if (!singleKeyShortcuts.value) return;
   if (isTyping(event.target) || document.querySelector('[role="dialog"][aria-modal="true"]'))
     return;
+  if (event.shiftKey) {
+    if (chips.value.length === 0 && !titleChip.value) return;
+    event.preventDefault();
+    void clear();
+    return;
+  }
   event.preventDefault();
   filterMenu.value?.show('first');
 }

@@ -369,7 +369,7 @@ describe('BoardView filters', () => {
     expect(await menuLabels()).toContain('Clear filters');
     await wrapper
       .findAll('.filter-menu [role="menuitem"]')
-      .find((i) => i.text() === 'Clear filters')!
+      .find((i) => i.get('.mb-menu-button__label').text() === 'Clear filters')!
       .trigger('click');
     await flush();
     expect(router.currentRoute.value.query).toEqual({});

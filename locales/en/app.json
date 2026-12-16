@@ -2345,6 +2345,7 @@
   "shortcuts.list.moveToEnd": "Move the item to the top or bottom of its group",
   "shortcuts.list.filter": "Add a filter",
   "shortcuts.list.layout": "Show as {layout}",
+  "shortcuts.list.clearFilters": "Clear the filters",
   "shortcuts.item.nextPrevious": "Next or previous item in the project",
   "shortcuts.item.title": "Edit the title",
   "shortcuts.item.description": "Edit the description",
