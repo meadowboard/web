@@ -420,6 +420,31 @@ describe('ItemView', () => {
     expect(wrapper.text()).not.toContain('Write copy');
   });
 
+  it('archives the item, keeps the page with a note, and restores it', async () => {
+    const { wrapper, engine } = await open();
+    await more(wrapper, 'Archive item');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      ['archiveItem', { item_id: 'i1' }, { item_version: 4 }],
+    ]);
+    expect(wrapper.get('.archived-note').text()).toContain(
+      'This item is archived, so lists leave it out.',
+    );
+    // Restore from the More menu, archive again, then restore from the note's button.
+    await more(wrapper, 'Restore item');
+    expect(wrapper.find('.archived-note').exists()).toBe(false);
+    await more(wrapper, 'Archive item');
+    await wrapper.get('.archived-note button').trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => m.name)).toEqual([
+      'archiveItem',
+      'unarchiveItem',
+      'archiveItem',
+      'unarchiveItem',
+    ]);
+    expect(wrapper.find('.archived-note').exists()).toBe(false);
+  });
+
   it('shows labels in the list', async () => {
     const { wrapper } = await open('/projects/WEB');
     expect(wrapper.get('.item-list .labels ul').attributes('aria-label')).toBe('Labels');
@@ -672,7 +697,7 @@ describe('ItemView move to project', () => {
       path: '/projects/WEB/items/i1',
       records: records.filter((r) => !(r.kind === 'project' && r.record.id === 'p2')),
     });
-    expect(await menuLabels(wrapper)).toEqual(['Copy link', 'Delete item']);
+    expect(await menuLabels(wrapper)).toEqual(['Copy link', 'Archive item', 'Delete item']);
     wrapper.unmount();
   });
 });
