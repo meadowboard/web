@@ -44,6 +44,7 @@ import NewItemButton from './NewItemButton.vue';
 import NotFoundView from './NotFoundView.vue';
 import { toolbarEntry, useRovingToolbar } from './roving-toolbar.ts';
 import PeekPanel from './PeekPanel.vue';
+import DueDateDialog from './DueDateDialog.vue';
 import RenameItemDialog from './RenameItemDialog.vue';
 import { peekWidthCss, usePeek } from './peek.ts';
 import ProjectHeader from './ProjectHeader.vue';
@@ -655,6 +656,15 @@ const renameOpen = computed({
   },
 });
 
+/** The item D sets the due date of, while the dialog is open. */
+const dating = ref<Item>();
+const dueOpen = computed({
+  get: () => dating.value !== undefined,
+  set: (open) => {
+    if (!open) dating.value = undefined;
+  },
+});
+
 const account = useAccount();
 /** I assigns the selection, or the focused row alone, to the person signed in. */
 async function assignToMe(row: HTMLElement) {
@@ -700,7 +710,7 @@ async function archiveRows(row: HTMLElement) {
 /**
  * Ctrl/⌘+A in the list selects every item shown; Escape in the list or the bar clears it. S, A,
  * P, L, Shift+C and Shift+M on a row change the selection, or that row alone; I assigns it to
- * the person signed in, and Backspace archives it. E renames the focused row's item.
+ * the person signed in, and Backspace archives it. E renames the focused row's item and D sets its due date.
  */
 function onKeydown(event: KeyboardEvent) {
   if (event.defaultPrevented || archived.value || filtered.value.length === 0) return;
@@ -723,11 +733,12 @@ function onKeydown(event: KeyboardEvent) {
   } else if (event.key === 'Backspace' && plain && row && singleKeyShortcuts.value) {
     event.preventDefault();
     void archiveRows(row);
-  } else if (event.key === 'e' && plain && row && singleKeyShortcuts.value) {
+  } else if ((event.key === 'e' || event.key === 'd') && plain && row && singleKeyShortcuts.value) {
     const item = filtered.value.find((it) => it.id === row.dataset.itemId);
     if (item) {
       event.preventDefault();
-      renaming.value = item;
+      if (event.key === 'e') renaming.value = item;
+      else dating.value = item;
     }
   } else if (
     event.key.toLowerCase() === 'a' &&
@@ -1284,6 +1295,12 @@ selectionCommand(
       :style="{ '--mb-peek-width': peekWidthCss() }"
       @go="onPeekGo"
       @close="(refocus: boolean) => peek.close(refocus)"
+    />
+    <DueDateDialog
+      v-if="dating"
+      v-model:open="dueOpen"
+      :item="dating"
+      :reference="referenceOf(dating)"
     />
     <RenameItemDialog
       v-if="renaming"
