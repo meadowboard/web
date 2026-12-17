@@ -131,6 +131,30 @@ describe('applyEvent for notifications and proposals', () => {
     }
   });
 
+  it('proposal.reopened puts a rejected proposal back in review', () => {
+    const tables: Tables = new Map();
+    putRecord(tables, 'proposal', {
+      id: 'pr1',
+      status: 'rejected',
+      reviewed_by_actor_id: 'a9',
+      reviewed_at: '2026-12-04T17:00:00Z',
+    });
+    applyEvent(
+      tables,
+      event({
+        seq: 3,
+        type: 'proposal.reopened',
+        subject: { kind: 'proposal', id: 'pr1' },
+        payload: { reopened_by_actor_id: 'a9' },
+      }),
+    );
+    expect(getRecord(tables, 'proposal', 'pr1')).toMatchObject({
+      status: 'open',
+      reviewed_by_actor_id: null,
+      reviewed_at: null,
+    });
+  });
+
   it("purges an item's proposals with the item", () => {
     const tables: Tables = new Map();
     putRecord(tables, 'item', { id: 'i1', project_id: 'p1' });

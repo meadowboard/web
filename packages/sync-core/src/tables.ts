@@ -366,6 +366,14 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
       }
       break;
     }
+    case 'proposal.reopened':
+      update(kind, id, (r) => ({
+        ...r,
+        status: 'open',
+        reviewed_by_actor_id: null,
+        reviewed_at: null,
+      }));
+      break;
     case 'proposal.approved':
     case 'proposal.rejected':
     case 'proposal.conflict':

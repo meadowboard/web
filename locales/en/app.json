@@ -2393,6 +2393,7 @@
   "shortcuts.review.editApprove": "Edit the proposal, then approve it",
   "shortcuts.review.select": "Select the proposal, to decide on several at once",
   "shortcuts.review.open": "Open the item it changes",
+  "shortcuts.review.undo": "Undo the last rejection",
   "shortcuts.palette": "Open the command palette",
   "shortcuts.search": "Search",
   "shortcuts.newItem": "New item",
