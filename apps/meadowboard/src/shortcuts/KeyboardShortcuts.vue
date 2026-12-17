@@ -148,7 +148,9 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
   {
     title: 'shortcuts.section.inbox',
     rows: [
+      { keys: [['J'], ['K']], label: 'shortcuts.inbox.nextPrevious' },
       { keys: [['U']], label: 'shortcuts.inbox.readUnread' },
+      { keys: [['Shift+U']], label: 'shortcuts.inbox.markAllRead' },
       { keys: [['H']], label: 'shortcuts.inbox.snooze' },
       { keys: [['E'], [isApple ? '⌫' : 'Backspace']], label: 'shortcuts.inbox.archive' },
     ],

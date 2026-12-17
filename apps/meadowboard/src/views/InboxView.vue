@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { announce, MbButton, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
-import { computed, nextTick, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { getChangeSet } from '../connection/change-sets.ts';
@@ -462,11 +462,13 @@ async function snoozeRow(row: NotificationRow, choice: string) {
 
 /**
  * U on a notification row marks it read, or unread again; H opens its snooze menu; E or
- * Backspace archives it. They follow the single-key shortcuts setting.
+ * Backspace archives it; J and K move between rows. Letters follow the single-key shortcuts
+ * setting.
  */
 function onNotificationKey(event: KeyboardEvent, row: NotificationRow) {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.shiftKey || !singleKeyShortcuts.value || isTyping(event.target)) return;
+  if (event.shiftKey || isTyping(event.target)) return;
+  if (moveBetweenRows(event) || !singleKeyShortcuts.value) return;
   if (event.key === 'Backspace' || event.key.toLowerCase() === 'e') {
     event.preventDefault();
     void archiveRow(row);
@@ -484,12 +486,60 @@ function onNotificationKey(event: KeyboardEvent, row: NotificationRow) {
   } else void markOneUnread(row);
 }
 
+/**
+ * Marks every notification read, and offers Undo, which marks the ones that were unread
+ * unread again.
+ */
 async function markAllRead() {
   const newest = notifications.value[0];
-  if (!newest) return;
-  await engine.mutate('markNotificationsRead', { up_to: newest.created_at });
-  announce(t('inbox.markedAllRead'));
+  const wereUnread = notifications.value.filter((n) => !n.read_at).map((n) => n.id);
+  if (!newest || wereUnread.length === 0) return;
+  const mark = () => engine.mutate('markNotificationsRead', { up_to: newest.created_at });
+  const offer = () =>
+    offerUndo(t, t('inbox.markedAllRead'), {
+      undo: () => markUnread(engine, wereUnread),
+      redo: async () => {
+        await mark();
+        offer();
+      },
+    });
+  await mark();
+  offer();
 }
+
+/** Where focus goes on a notification row: its link, or its first button when it has none. */
+const rowTarget = (row: Element) =>
+  row.querySelector<HTMLElement>('.row a.text[href], .row button');
+
+/** J and K (or the arrows) on a notification row move to the next or previous row. */
+function moveBetweenRows(event: KeyboardEvent): boolean {
+  const key = event.key.toLowerCase();
+  const down = key === 'arrowdown' || (key === 'j' && singleKeyShortcuts.value);
+  const up = key === 'arrowup' || (key === 'k' && singleKeyShortcuts.value);
+  if (!down && !up) return false;
+  const target = event.target as HTMLElement;
+  // In a menu, and on the button that opens one, the arrows belong to the menu.
+  if (target.closest('[role="menu"], [aria-haspopup]')) return false;
+  const rowsShown = [...(notificationList.value?.querySelectorAll('li.notification') ?? [])];
+  const at = rowsShown.findIndex((row) => row.contains(target));
+  const next = rowsShown[at + (down ? 1 : -1)];
+  if (at < 0) return false;
+  event.preventDefault();
+  if (next) rowTarget(next)?.focus();
+  return true;
+}
+
+/** Shift+U anywhere on the page marks every notification read, outside fields and dialogs. */
+function onPageKey(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!event.shiftKey || event.key !== 'U' || !singleKeyShortcuts.value) return;
+  if (isTyping(event.target) || !account) return;
+  if (document.querySelector('dialog[open], [role="menu"], [popover]:popover-open')) return;
+  event.preventDefault();
+  void markAllRead();
+}
+onMounted(() => document.addEventListener('keydown', onPageKey));
+onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey));
 </script>
 
 <template>
@@ -592,9 +642,14 @@ async function markAllRead() {
     <section :aria-labelledby="`${id}-notifications`">
       <div class="section-head">
         <h2 :id="`${id}-notifications`" tabindex="-1">{{ t('inbox.notifications.heading') }}</h2>
-        <MbButton v-if="unread > 0" variant="quiet" size="sm" @click="markAllRead">{{
-          t('inbox.markAllRead')
-        }}</MbButton>
+        <MbButton
+          v-if="unread > 0"
+          variant="quiet"
+          size="sm"
+          :aria-keyshortcuts="singleKeyShortcuts ? 'Shift+U' : undefined"
+          @click="markAllRead"
+          >{{ t('inbox.markAllRead') }}</MbButton
+        >
       </div>
       <p v-if="notifications.length === 0" class="muted">{{ t('inbox.notifications.empty') }}</p>
       <ul v-else ref="notificationList" class="list">

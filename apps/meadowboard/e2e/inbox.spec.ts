@@ -450,3 +450,33 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: J and K move between notifications, Shift+U marks all read, and Undo takes it back', async ({
+  page,
+}) => {
+  const sent = await signedIn(page);
+  const names = () =>
+    sent
+      .map((m) => (m as { mutation?: { name: string; args: unknown } }).mutation)
+      .filter((m) => m?.name.startsWith('markNotifications'))
+      .map((m) => [m!.name, m!.args]);
+  const first = page.getByRole('link', { name: 'Triage bot proposed a change to Fix login' });
+  const last = page.getByRole('link', { name: 'Triage bot commented on Dark mode' });
+  await first.focus();
+  await page.keyboard.press('j');
+  await page.keyboard.press('j');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('k');
+  await page.keyboard.press('k');
+  await expect(first).toBeFocused();
+
+  await page.keyboard.press('Shift+U');
+  await expect(page.getByRole('status')).toHaveText('Marked all notifications as read.');
+  await expect(page.getByRole('button', { name: 'Mark as read' })).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByRole('button', { name: 'Mark as read' })).toHaveCount(2);
+  await expect.poll(names).toEqual([
+    ['markNotificationsRead', { up_to: expect.any(String) }],
+    ['markNotificationsUnread', { notification_ids: ['n1', 'n2'] }],
+  ]);
+});
