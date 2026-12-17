@@ -310,10 +310,12 @@ describe('BoardView', () => {
     );
     const { wrapper } = await mountApp({ path: '/projects/WEB/board', records: archivedRecords });
     expect(columnsOf(wrapper)[0]!.cards).toEqual(['Pick font', 'Write copy']);
+    // A column can still be collapsed, but nothing offers to change or add items.
     const cardMenus = wrapper
       .findAll('[aria-haspopup="menu"]')
-      .filter((button) => !button.element.closest('.top-bar, .view-bar'));
+      .filter((button) => !button.element.closest('.top-bar, .view-bar, .column-head'));
     expect(cardMenus).toEqual([]);
+    expect(wrapper.html()).not.toContain('Add an item to');
     wrapper.unmount();
   });
 });
