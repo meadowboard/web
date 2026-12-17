@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, type Ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, type ComputedRef, type Ref } from 'vue';
 import { useCommand, useCommandSelection } from '../commands.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
@@ -376,3 +376,51 @@ export function useBulkEdit(options: BulkEditOptions) {
 }
 
 export type BulkEdit = ReturnType<typeof useBulkEdit>;
+
+/**
+ * Keys between a view's items and its bulk bar while the bar shows: F6 from an item goes to the
+ * bar and Shift+F6 from the bar back to that item; Escape in the bar clears the selection. F6
+ * listens in the capture phase, before the page's own region handler.
+ */
+export function useBulkBarKeys(options: {
+  shown: () => boolean;
+  bar: () => { element?: HTMLElement; focus: () => void } | null | undefined;
+  /** The item the event's target is in, if any. */
+  itemOf: (target: HTMLElement) => string | undefined;
+  /** Focuses the item F6 came from, or the first selected one. */
+  back: (itemId: string | undefined) => void;
+  clear: () => void;
+}) {
+  let from: string | undefined;
+  const inBar = (target: HTMLElement | null) =>
+    Boolean(target && options.bar()?.element?.contains(target));
+  function onRegionKey(event: KeyboardEvent) {
+    if (event.key !== 'F6' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!options.shown() || document.querySelector('dialog[open]')) return;
+    const target = event.target as HTMLElement | null;
+    const item = target ? options.itemOf(target) : undefined;
+    if (item && !event.shiftKey) {
+      event.preventDefault();
+      from = item;
+      options.bar()?.focus();
+    } else if (inBar(target) && event.shiftKey) {
+      event.preventDefault();
+      options.back(from);
+    }
+  }
+  function onEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.defaultPrevented || !options.shown()) return;
+    if (!inBar(event.target as HTMLElement | null)) return;
+    if (document.querySelector('[popover]:popover-open')) return;
+    event.preventDefault();
+    options.clear();
+  }
+  onMounted(() => {
+    document.addEventListener('keydown', onRegionKey, true);
+    document.addEventListener('keydown', onEscape);
+  });
+  onBeforeUnmount(() => {
+    document.removeEventListener('keydown', onRegionKey, true);
+    document.removeEventListener('keydown', onEscape);
+  });
+}

@@ -47,6 +47,56 @@ async function open() {
 }
 
 describe('BoardView card keys', () => {
+  it('X selects cards, and the bulk bar sets the priority of every selected card', async () => {
+    const { wrapper, engine, press } = await open();
+    await press('i1', 'x');
+    await press('i3', 'x');
+    expect(wrapper.find('[data-item-id="i1"]').classes()).toContain('selected');
+    const bar = wrapper.get('[role="toolbar"]');
+    expect(bar.text()).toContain('2 selected');
+    await press('i3', 'p');
+    await flush();
+    const field = document.activeElement as HTMLInputElement;
+    expect(field.getAttribute('role')).toBe('combobox');
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) =>
+      el.textContent?.includes('High'),
+    )!;
+    option.click();
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args.item_id])).toEqual([
+      ['updateItemFields', 'i1'],
+      ['updateItemFields', 'i3'],
+    ]);
+    expect(wrapper.find('[role="toolbar"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('A with nothing selected opens the assignee picker for the focused card alone', async () => {
+    const { wrapper, engine, press } = await open();
+    await press('i2', 'a');
+    await flush();
+    expect(wrapper.get('[role="toolbar"]').text()).toContain('1 selected');
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) =>
+      el.textContent?.includes('Ada'),
+    )!;
+    option.click();
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['assign', { item_id: 'i2', assignee_actor_id: 'me' }],
+    ]);
+    wrapper.unmount();
+  });
+
+  it('Escape clears the selection and keeps focus on the card', async () => {
+    const { wrapper, press, title } = await open();
+    await press('i2', 'x');
+    expect(wrapper.find('[role="toolbar"]').exists()).toBe(true);
+    await press('i2', 'Escape');
+    expect(wrapper.find('[role="toolbar"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(title('i2'));
+    wrapper.unmount();
+  });
+
   it('I assigns the focused card to the person signed in, with Undo', async () => {
     const { wrapper, engine, press } = await open();
     await press('i2', 'i');

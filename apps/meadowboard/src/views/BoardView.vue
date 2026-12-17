@@ -11,6 +11,7 @@ import {
   watch,
 } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import {
@@ -31,6 +32,8 @@ import NotFoundView from './NotFoundView.vue';
 import PeekPanel from './PeekPanel.vue';
 import RenameItemDialog from './RenameItemDialog.vue';
 import DueDateDialog from './DueDateDialog.vue';
+import BulkBar from './BulkBar.vue';
+import { useBulkBarKeys, useBulkEdit, type BulkField } from './bulk-edit.ts';
 import { useItemActions } from './item-actions.ts';
 import { peekWidthCss, usePeek } from './peek.ts';
 import PriorityMark from './PriorityMark.vue';
@@ -77,7 +80,7 @@ const statuses = computed(() =>
     .filter((s) => s.project_id === project.value?.id)
     .toSorted((a, b) => a.position - b.position),
 );
-const { matches, filtering, actorById, setQuery } = useItemFilters(project);
+const { matches, filtering, actorById, assigneeGroups, setQuery } = useItemFilters(project);
 const projectItems = computed(() =>
   allItems.value.filter((item) => item.project_id === project.value?.id && !item.archived_at),
 );
@@ -452,8 +455,34 @@ function moveFocus(event: KeyboardEvent) {
     void peek.close();
     return;
   }
+  if (event.key === 'Escape' && selected.value.size > 0) {
+    if (document.querySelector('[popover]:popover-open, [role="menu"]')) return;
+    event.preventDefault();
+    void clearSelection();
+    return;
+  }
   const item = id ? shown.value.find((i) => i.id === id) : undefined;
+  if (item) lastCardId = item.id;
   if (item && !archived.value && singleKeyShortcuts.value && !event.altKey) {
+    // X selects the card or clears it, as its checkbox does.
+    if (event.key === 'x') {
+      event.preventDefault();
+      toggle(item, !selected.value.has(item.id));
+      return;
+    }
+    const field = bulkFieldOf(event);
+    if (field && bulk.shows(field)) {
+      event.preventDefault();
+      void openBulkPicker(field, item);
+      return;
+    }
+    if (selected.value.size > 0 && (event.key === 'i' || event.key === 'Backspace')) {
+      event.preventDefault();
+      const me = actions.canAssignToMe.value ? account?.account.actorId : undefined;
+      if (event.key === 'Backspace') void archiveSelected();
+      else if (me) void bulk.apply.assignee(me);
+      return;
+    }
     if (event.key === 'e') {
       event.preventDefault();
       renaming.value = item;
@@ -512,6 +541,88 @@ const referenceOf = (item: Item) =>
   item.number != null && project.value ? `${project.value.key}-${item.number}` : item.title;
 
 const actions = useItemActions();
+const account = useAccount();
+
+/**
+ * Cards can be selected (X, or a card's checkbox) and changed together from the bulk bar, as
+ * rows in the list are. A, P, L, Shift+C and Shift+M (and S once something is selected) open
+ * its pickers for the selection, or for the focused card alone.
+ */
+const selected = ref(new Set<string>());
+const selectedItems = computed(() => shown.value.filter((item) => selected.value.has(item.id)));
+const showBulk = computed(() => !archived.value && selectedItems.value.length > 0);
+const allSelected = computed(
+  () => shown.value.length > 0 && selectedItems.value.length === shown.value.length,
+);
+const someSelected = computed(() => selectedItems.value.length > 0 && !allSelected.value);
+const bulkBar = useTemplateRef('bulkBar');
+/** The card to come back to when the selection clears: the one focused last. */
+let lastCardId: string | undefined;
+
+function toggle(item: Item, checked: boolean) {
+  const next = new Set(selected.value);
+  if (checked) next.add(item.id);
+  else next.delete(item.id);
+  selected.value = next;
+}
+function toggleAll(checked: boolean) {
+  selected.value = checked ? new Set(shown.value.map((item) => item.id)) : new Set();
+}
+async function clearSelection() {
+  const back = lastCardId ?? selectedItems.value[0]?.id;
+  selected.value = new Set();
+  await nextTick();
+  (back ? cardTitle(back) : undefined)?.focus();
+}
+// The bar announces itself when it appears; later changes say the new count.
+watch(
+  () => selectedItems.value.length,
+  (count, before) => {
+    if (count > 0 && before === 0) announce(t('items.bulk.shown', { count }));
+    else if (count > 0 && count !== before) announce(t('items.bulk.selected', { count }));
+  },
+);
+const bulk = useBulkEdit({
+  project,
+  statuses,
+  selected: selectedItems,
+  assigneeGroups,
+  actorById,
+  done: clearSelection,
+});
+
+function bulkFieldOf(event: KeyboardEvent): BulkField | undefined {
+  if (event.ctrlKey || event.metaKey || event.altKey) return undefined;
+  if (event.shiftKey) return ({ C: 'cycle', M: 'move' } as const)[event.key as 'C' | 'M'];
+  const field = ({ a: 'assignee', p: 'priority', l: 'labels' } as const)[
+    event.key as 'a' | 'p' | 'l'
+  ];
+  // With nothing selected, S opens the card's own Move menu instead.
+  return field ?? (event.key === 's' && selected.value.size > 0 ? 'status' : undefined);
+}
+/** Opens a bulk picker for the selection, or selects the focused card first. */
+async function openBulkPicker(field: BulkField, item: Item) {
+  if (selectedItems.value.length === 0) {
+    selected.value = new Set([item.id]);
+    await nextTick();
+  }
+  bulkBar.value?.show(field);
+}
+useBulkBarKeys({
+  shown: () => showBulk.value,
+  bar: () => bulkBar.value,
+  itemOf: (target) => target.closest<HTMLElement>('li.card')?.dataset.itemId,
+  back: (itemId) => {
+    const back = itemId ?? selectedItems.value[0]?.id;
+    if (back) cardTitle(back)?.focus();
+  },
+  clear: () => void clearSelection(),
+});
+/** Archives the selection from the bar or with Backspace, with Undo. */
+async function archiveSelected() {
+  lastCardId = undefined;
+  await bulk.archive();
+}
 
 /** Each card's Move menu, so S can open it. */
 const cardMenus = new Map<string, InstanceType<typeof MbMenuButton>>();
@@ -662,7 +773,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
     <div
       v-if="columns.length > 0"
       ref="board"
-      :class="{ lanes: lanesBy }"
+      :class="{ lanes: lanesBy, selecting: selected.size > 0 }"
       :style="{ '--columns': columns.length }"
       @keydown="onKeydown"
       @focusin="onFocusin"
@@ -729,6 +840,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                 :class="{
                   lifted: drag.dragging.value?.id === item.id,
                   'drop-before': dropBefore(group.id, column.status.id, item.id),
+                  selected: selected.has(item.id),
                 }"
                 :data-item-id="item.id"
                 :aria-current="peek.peekId.value === item.id ? 'true' : undefined"
@@ -741,6 +853,22 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                     >{{ item.title }}</RouterLink
                   >
                 </component>
+                <input
+                  v-if="!archived"
+                  type="checkbox"
+                  class="card-select"
+                  :checked="selected.has(item.id)"
+                  :aria-label="
+                    t('items.bulk.selectItem', {
+                      id:
+                        item.number != null
+                          ? `${project.key}-${item.number}`
+                          : t('items.numberPending'),
+                      title: item.title,
+                    })
+                  "
+                  @change="toggle(item, ($event.target as HTMLInputElement).checked)"
+                />
                 <MbMenuButton
                   v-if="!archived"
                   :ref="(menu) => setCardMenu(item.id, menu)"
@@ -857,6 +985,17 @@ const dropAtEnd = (groupId: string, statusId: string) =>
         </template>
       </EmptyState>
     </div>
+    <BulkBar
+      v-if="showBulk"
+      ref="bulkBar"
+      :bulk="bulk"
+      :count="selectedItems.length"
+      :all-selected="allSelected"
+      :some-selected="someSelected"
+      @toggle-all="toggleAll"
+      @archive="archiveSelected"
+      @clear="clearSelection"
+    />
     <PeekPanel
       v-if="peek.peekId.value"
       :project="project"
@@ -1044,6 +1183,63 @@ const dropAtEnd = (groupId: string, statusId: string) =>
 
 .card-title a:hover {
   text-decoration: underline;
+}
+
+/*
+ * The checkbox sits at the top inline-start, before line 1, and stays in the tab order. On a
+ * fine pointer it shows on hover or focus, and on every card while something is selected; on
+ * touch screens it always shows. Line 1 makes room for it while it shows.
+ */
+.card-select {
+  position: absolute;
+  inset-block-start: calc(var(--mb-card-padding, var(--mb-space-3)) + 0.125rem);
+  inset-inline-start: var(--mb-card-padding, var(--mb-space-3));
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0;
+  accent-color: var(--mb-color-accent);
+}
+
+/* A 24px target around the 16px box (WCAG 2.5.8). */
+.card-select::before {
+  content: '';
+  position: absolute;
+  inset: -0.25rem;
+}
+
+.card-select:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+.card:has(.card-select) .card-meta {
+  padding-inline-start: 1.5rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:not(.selecting .card, :hover, :focus-within) .card-select {
+    opacity: 0;
+  }
+
+  .card:not(.selecting .card, :hover, :focus-within) .card-meta {
+    padding-inline-start: 0;
+  }
+}
+
+/* Selected: the selected fill and a 2px accent border (the inset shadow adds the second pixel). */
+.card.selected {
+  border-color: var(--mb-color-accent);
+  background-color: var(--mb-color-selected);
+  box-shadow:
+    inset 0 0 0 1px var(--mb-color-accent),
+    var(--mb-shadow-1);
+}
+
+@media (forced-colors: active) {
+  .card.selected {
+    border-color: Highlight;
+    border-width: 2px;
+  }
 }
 
 /* No "More" at rest: it shows over the avatar's place on hover or focus, and always on touch. */

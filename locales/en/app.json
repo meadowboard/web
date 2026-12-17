@@ -2446,6 +2446,8 @@
   "shortcuts.board.moveToEnd": "Move the card to the top or bottom of its column",
   "shortcuts.board.moveColumn": "Move the card to the previous or next column",
   "shortcuts.board.status": "Move the card to another status, from its menu",
+  "shortcuts.board.select": "Select the card, or clear it",
+  "shortcuts.board.properties": "Change the assignee, priority or labels of the selected cards, or of the focused one",
   "shortcuts.board.rename": "Rename the card's item",
   "shortcuts.board.due": "Set the due date of the card's item",
   "shortcuts.board.archive": "Archive the card's item",
