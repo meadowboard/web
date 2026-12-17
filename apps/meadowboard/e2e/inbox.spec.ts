@@ -419,3 +419,34 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+/** Opens Fix login from the inbox, so its proposal shows on the item page. */
+async function openItem(page: Page) {
+  await page.getByRole('link', { name: 'Fix login' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Fix login' })).toBeVisible();
+  return page.getByRole('region', { name: 'A proposed change' });
+}
+
+test('keyboard only: approve a proposal from the item page', async ({ page }) => {
+  const sent = await signedIn(page);
+  const strip = await openItem(page);
+  await expect(strip.getByText('Proposed by Triage bot for Jana')).toBeVisible();
+  await expect(strip.getByText('The fix is merged.')).toBeVisible();
+  await strip.getByRole('button', { name: 'Approve Change the status of Fix login' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Approved: Change the status of Fix login.');
+  await expect(strip).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Fix login' })).toBeFocused();
+  await expect
+    .poll(() => sent.map((m) => (m as { mutation?: { name: string } }).mutation?.name))
+    .toContain('approveProposal');
+});
+
+for (const theme of THEMES) {
+  test(`the item page with a proposal has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await signedIn(page);
+    await expect(await openItem(page)).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}
