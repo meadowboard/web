@@ -100,5 +100,17 @@ export function inboxEffects(
         reviewed_at: mutation.issued_at,
       });
     },
+
+    reopenProposal(view, args, { actorId }) {
+      const proposal = getRecord(view, 'proposal', String(args.proposal_id));
+      if (!proposal || proposal.status !== 'rejected') return;
+      if (proposal.reviewed_by_actor_id !== (actorId ?? null)) return;
+      putRecord(view, 'proposal', {
+        ...proposal,
+        status: 'open',
+        reviewed_by_actor_id: null,
+        reviewed_at: null,
+      });
+    },
   };
 }

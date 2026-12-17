@@ -225,6 +225,31 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('Z takes a rejection back: the proposal is reopened and focused again', async () => {
+    const { wrapper, engine } = await open();
+    await wrapper.findAll('[data-approve]')[1]!.trigger('keydown', { key: 'n' });
+    await flush();
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(wrapper.findAll('.proposal')).toHaveLength(1);
+    const heading = wrapper.findAll('h2').find((h) => h.text() === 'Waiting for your review')!;
+    await heading.trigger('keydown', { key: 'z' });
+    await flush();
+    await vi.waitFor(() =>
+      expect(engine.pendingMutations.at(-1)).toMatchObject({
+        name: 'reopenProposal',
+        args: { proposal_id: 'pr2' },
+      }),
+    );
+    await vi.waitFor(() => expect(wrapper.findAll('.proposal')).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        wrapper.get('[data-proposal="pr2"] [data-approve]').element,
+      ),
+    );
+    wrapper.unmount();
+  });
+
   it('Cancel in the reject dialog keeps the proposal', async () => {
     const { wrapper, engine } = await open();
     await wrapper.findAll('[data-approve]')[0]!.trigger('keydown', { key: 'n' });
@@ -401,8 +426,10 @@ describe('InboxView', () => {
     expect(texts()).toEqual(["Your agent's proposal for an item was rejected"]);
     await vi.waitFor(() => expect(liveText()).toBe('Archived the notification.'));
 
+    // The newest toast's Undo: earlier tests may have left toasts of their own.
     [...document.querySelectorAll('button')]
-      .find((b) => b.textContent?.trim().startsWith('Undo'))!
+      .filter((b) => b.textContent?.trim().startsWith('Undo'))
+      .at(-1)!
       .click();
     await flush();
     expect(engine.pendingMutations.at(-1)).toMatchObject({ name: 'unarchiveNotifications' });

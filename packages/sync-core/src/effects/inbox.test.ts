@@ -152,4 +152,21 @@ describe('inboxEffects', () => {
     expect(getRecord(view, 'proposal', 'pr1')?.status).toBe('rejected');
     expect(getRecord(view, 'proposal', 'pr2')?.status).toBe('approved');
   });
+
+  it('reopenProposal reopens a proposal the actor rejected, and nothing else', () => {
+    const view: Tables = new Map();
+    putRecord(view, 'proposal', { id: 'pr1', status: 'rejected', reviewed_by_actor_id: 'me' });
+    putRecord(view, 'proposal', { id: 'pr2', status: 'rejected', reviewed_by_actor_id: 'other' });
+    putRecord(view, 'proposal', { id: 'pr3', status: 'approved', reviewed_by_actor_id: 'me' });
+    const effects = inboxEffects();
+    for (const id of ['pr1', 'pr2', 'pr3'])
+      effects.reopenProposal!(view, { proposal_id: id }, context);
+    expect(getRecord(view, 'proposal', 'pr1')).toMatchObject({
+      status: 'open',
+      reviewed_by_actor_id: null,
+      reviewed_at: null,
+    });
+    expect(getRecord(view, 'proposal', 'pr2')?.status).toBe('rejected');
+    expect(getRecord(view, 'proposal', 'pr3')?.status).toBe('approved');
+  });
 });

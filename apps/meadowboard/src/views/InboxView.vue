@@ -9,7 +9,7 @@ import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useRowSwipe } from '../row-swipe.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
-import { isTyping, offerUndo } from '../undo.ts';
+import { isTyping, offerUndo, undo } from '../undo.ts';
 import {
   useEngine,
   useRecords,
@@ -153,17 +153,62 @@ async function decide(
 ) {
   const index = proposals.value.findIndex((p) => p.id === proposal.id);
   const change = changeText(proposal);
-  await engine.mutate(approve ? 'approveProposal' : 'rejectProposal', {
-    proposal_id: proposal.id,
-    ...(approve && extra.args ? { args: extra.args } : {}),
-    ...(!approve && extra.reason ? { reason_md: extra.reason } : {}),
-  });
-  announce(t(approve ? 'inbox.review.approved' : 'inbox.review.rejected', { change }));
+  if (approve) {
+    await engine.mutate('approveProposal', {
+      proposal_id: proposal.id,
+      ...(extra.args ? { args: extra.args } : {}),
+    });
+    announce(t('inbox.review.approved', { change }));
+  } else {
+    await reject([proposal], extra.reason ?? '', t('inbox.review.rejected', { change }));
+  }
   // The decided proposal leaves the list; focus the next one's Approve button, or the heading.
   await nextTick();
   const buttons = reviewList.value?.querySelectorAll<HTMLElement>('[data-approve]');
   const next = buttons?.[Math.min(index, (buttons?.length ?? 1) - 1)];
   (next ?? document.getElementById(`${id}-review`))?.focus();
+}
+
+/**
+ * Rejects proposals with one reason, and offers Undo, which reopens them (`reopenProposal`) and
+ * focuses the first one again.
+ */
+async function reject(chosen: Proposal[], reason: string, message: string) {
+  const send = async () => {
+    for (const proposal of chosen) {
+      await engine.mutate('rejectProposal', {
+        proposal_id: proposal.id,
+        ...(reason ? { reason_md: reason } : {}),
+      });
+    }
+  };
+  const offer = () =>
+    offerUndo(t, message, {
+      undo: async () => {
+        for (const proposal of chosen) {
+          await engine.mutate('reopenProposal', { proposal_id: proposal.id });
+        }
+        await nextTick();
+        reviewList.value
+          ?.querySelector<HTMLElement>(`[data-proposal="${chosen[0]!.id}"] [data-approve]`)
+          ?.focus();
+      },
+      redo: async () => {
+        await send();
+        offer();
+      },
+    });
+  await send();
+  offer();
+}
+
+/** Z undoes the newest change, such as the last rejection, as Ctrl+Z does. */
+async function onReviewKey(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.shiftKey || !singleKeyShortcuts.value || isTyping(event.target)) return;
+  if (event.key.toLowerCase() !== 'z') return;
+  event.preventDefault();
+  if (await undo()) announce(t('undo.done'));
 }
 
 /** Rejects one proposal, or each selected one, with the same reason. */
@@ -194,18 +239,16 @@ function toggleSelected(proposal: Proposal) {
 
 /** Approves or rejects every selected proposal, then focuses the first one left, or the heading. */
 async function decideMany(chosen: Proposal[], approve: boolean, reason = '') {
-  for (const proposal of chosen) {
-    await engine.mutate(approve ? 'approveProposal' : 'rejectProposal', {
-      proposal_id: proposal.id,
-      ...(!approve && reason ? { reason_md: reason } : {}),
-    });
+  const count = chosen.length;
+  if (approve) {
+    for (const proposal of chosen) {
+      await engine.mutate('approveProposal', { proposal_id: proposal.id });
+    }
+    announce(t('inbox.review.batch.approved', { count }));
+  } else {
+    await reject(chosen, reason, t('inbox.review.batch.rejected', { count }));
   }
   selected.value = [];
-  announce(
-    t(approve ? 'inbox.review.batch.approved' : 'inbox.review.batch.rejected', {
-      count: chosen.length,
-    }),
-  );
   await nextTick();
   (
     reviewList.value?.querySelector<HTMLElement>('[data-approve]') ??
@@ -455,7 +498,7 @@ async function markAllRead() {
   <p v-if="!account" class="muted">{{ t('inbox.noServer') }}</p>
 
   <template v-else>
-    <section :aria-labelledby="`${id}-review`">
+    <section :aria-labelledby="`${id}-review`" @keydown="onReviewKey">
       <h2 :id="`${id}-review`" tabindex="-1">{{ t('inbox.review.heading') }}</h2>
       <p v-if="proposals.length === 0" class="muted">{{ t('inbox.review.empty') }}</p>
       <div

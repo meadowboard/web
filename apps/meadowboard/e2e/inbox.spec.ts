@@ -241,6 +241,28 @@ test('keyboard only: N rejects a proposed change, saying why', async ({ page }) 
     .toEqual([{ proposal_id: 'pr1', reason_md: 'It is not done yet.' }]);
 });
 
+test('keyboard only: Z takes back a rejection', async ({ page }) => {
+  const sent = await signedIn(page);
+  const approve = page.getByRole('button', {
+    name: 'Approve Change the status of Fix login',
+    exact: true,
+  });
+  await approve.focus();
+  await page.keyboard.press('n');
+  await page.keyboard.press('Control+Enter');
+  await expect(approve).toBeHidden();
+  await page.keyboard.press('z');
+  await expect(approve).toBeFocused();
+  await expect
+    .poll(() =>
+      sent
+        .map((m) => (m as { mutation?: { name: string; args: unknown } }).mutation)
+        .filter((m) => m?.name === 'reopenProposal')
+        .map((m) => m!.args),
+    )
+    .toEqual([{ proposal_id: 'pr1' }]);
+});
+
 test('keyboard only: X selects two proposals, then approve them both at once', async ({ page }) => {
   const sent = await signedIn(page);
   await page
