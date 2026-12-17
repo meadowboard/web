@@ -115,6 +115,30 @@ describe('command palette on a selection', () => {
     wrapper.unmount();
   });
 
+  it('archives the selected items from the palette, or from the bulk bar', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
+    await box(wrapper, 'WEB-1 Write copy').setValue(true);
+    await box(wrapper, 'WEB-3 Write tests').setValue(true);
+    await openPalette();
+    await choose(wrapper, 'Archive');
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['archiveItem', { item_id: 'i1' }],
+      ['archiveItem', { item_id: 'i3' }],
+    ]);
+    expect(listRows(wrapper).map((row) => row.title)).toEqual(['Pick font']);
+
+    await box(wrapper, 'WEB-2 Pick font').setValue(true);
+    const archive = wrapper.get('.bulk [data-bulk="archive"]');
+    expect(archive.attributes('aria-keyshortcuts')).toBe('Backspace');
+    await archive.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'archiveItem',
+      args: { item_id: 'i2' },
+    });
+    wrapper.unmount();
+  });
+
   it('offers no selection actions while nothing is selected', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB', records });
     await openPalette();
@@ -128,6 +152,7 @@ describe('command palette on a selection', () => {
       'Set status…',
       'Set priority…',
       'Assign to…',
+      'Archive',
       'New item',
       'Show or hide the sidebar',
       'Keyboard shortcuts',
