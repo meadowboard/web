@@ -286,6 +286,24 @@ test('keyboard only: E archives a notification, and Undo brings it back', async 
   await expect.poll(archives).toEqual(['archiveNotifications', 'unarchiveNotifications']);
 });
 
+test('keyboard only: H snoozes a notification until tomorrow morning', async ({ page }) => {
+  const sent = await signedIn(page);
+  const snoozes = () =>
+    sent
+      .map((m) => (m as { mutation?: { name: string; args: { until?: string } } }).mutation)
+      .filter((m) => m?.name === 'snoozeNotifications');
+  const link = page.getByRole('link', { name: 'Triage bot commented on Dark mode' });
+  await link.focus();
+  await page.keyboard.press('h');
+  await expect(page.getByRole('menuitem', { name: 'In 3 hours' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(link).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText(/^Snoozed until .+\.$/);
+  await expect.poll(() => snoozes().length).toBe(1);
+  expect(new Date(snoozes()[0]!.args.until!).getHours()).toBe(9);
+});
+
 /** Drags a row sideways by `share` of its width, pausing before letting go. */
 async function swipe(page: Page, row: Locator, share: number) {
   await row.scrollIntoViewIfNeeded();

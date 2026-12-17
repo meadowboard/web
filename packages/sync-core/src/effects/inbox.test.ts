@@ -74,6 +74,26 @@ describe('inboxEffects', () => {
     expect(getRecord(view, 'notification', 'n2')?.archived_at).toBeNull();
   });
 
+  it('snoozeNotifications sets snoozed_until and clears read_at; unsnooze clears it', () => {
+    const view = setUp();
+    putRecord(view, 'notification', {
+      ...getRecord(view, 'notification', 'n1')!,
+      read_at: '2026-12-04T11:00:00Z',
+    });
+    const until = '2026-12-05T08:00:00.000Z';
+    inboxEffects().snoozeNotifications!(view, { notification_ids: ['n1'], until }, context);
+    expect(getRecord(view, 'notification', 'n1')).toMatchObject({
+      snoozed_until: until,
+      read_at: null,
+    });
+    expect(getRecord(view, 'notification', 'n2')?.snoozed_until).toBeUndefined();
+    inboxEffects().snoozeNotifications!(view, { notification_ids: ['n2'] }, context);
+    expect(getRecord(view, 'notification', 'n2')?.snoozed_until).toBeUndefined();
+    inboxEffects().unsnoozeNotifications!(view, { notification_ids: ['n1', 'n2'] }, context);
+    expect(getRecord(view, 'notification', 'n1')?.snoozed_until).toBeNull();
+    expect(getRecord(view, 'notification', 'n2')?.snoozed_until).toBeUndefined();
+  });
+
   it('approveProposal approves an open proposal and applies the proposed change', () => {
     const view: Tables = new Map();
     putRecord(view, 'item', { id: 'i1', status_id: 's1' });

@@ -368,6 +368,41 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('H opens the snooze menu; a choice snoozes the row, and Undo brings it back', async () => {
+    const { wrapper, engine } = await open();
+    const texts = () => wrapper.findAll('.notification .text').map((r) => r.text());
+    const first = wrapper.findAll('.notification')[0]!;
+    expect(first.get('.snooze button').attributes('aria-keyshortcuts')).toBe('H');
+    await first.get('.text').trigger('keydown', { key: 'h' });
+    await flush();
+    const choices = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(choices.map((c) => c.textContent?.trim())).toEqual([
+      'In 3 hours',
+      'Tomorrow morning',
+      'Next week',
+    ]);
+    expect(document.activeElement).toBe(choices[0]);
+    choices[1]!.click();
+    await flush();
+    const snoozed = engine.pendingMutations.at(-1)!;
+    expect(snoozed.name).toBe('snoozeNotifications');
+    expect([...(snoozed.args.notification_ids as string[])].sort()).toEqual(['n1', 'n3']);
+    const until = new Date(String(snoozed.args.until));
+    expect(until.getHours()).toBe(9);
+    expect(until.getTime()).toBeGreaterThan(Date.now());
+    expect(texts()).toEqual(["Your agent's proposal for an item was rejected"]);
+    await vi.waitFor(() => expect(liveText()).toMatch(/^Snoozed until .+\.$/));
+
+    [...document.querySelectorAll('button')]
+      .filter((b) => b.textContent?.trim().startsWith('Undo'))
+      .at(-1)!
+      .click();
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({ name: 'unsnoozeNotifications' });
+    expect(texts()).toHaveLength(2);
+    wrapper.unmount();
+  });
+
   it('marks a notification read when it is opened, and all of them at once', async () => {
     const { wrapper, engine } = await open();
     await wrapper.findAll('.notification')[0]!.get('a').trigger('click');
