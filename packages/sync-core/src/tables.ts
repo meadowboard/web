@@ -346,6 +346,18 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
       }
       break;
     }
+    case 'notification.snoozed':
+    case 'notification.unsnoozed': {
+      const snoozed = event.type === 'notification.snoozed';
+      for (const notificationId of (payload.notification_ids as string[] | undefined) ?? []) {
+        update('notification', notificationId, (r) =>
+          snoozed
+            ? { ...r, snoozed_until: payload.snoozed_until, read_at: null }
+            : { ...r, snoozed_until: null },
+        );
+      }
+      break;
+    }
     case 'notification.read':
     case 'notification.unread': {
       const readAt = event.type === 'notification.read' ? payload.read_at : null;

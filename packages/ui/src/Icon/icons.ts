@@ -138,6 +138,7 @@ export const ICONS = {
     { d: 'M5.5 7V5a2.5 2.5 0 0 1 5 0v2' },
   ],
   history: [{ d: 'M2.5 8a5.5 5.5 0 1 0 1.6-3.9' }, { d: 'M2.5 2.5v3h3M8 5v3l2 1.5' }],
+  clock: [{ d: 'M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z' }, { d: 'M8 4.5V8l2.5 1.5' }],
 } satisfies Record<string, IconStroke[]>;
 
 export type IconName = keyof typeof ICONS;

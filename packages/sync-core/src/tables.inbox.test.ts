@@ -71,6 +71,29 @@ describe('applyEvent for notifications and proposals', () => {
       }),
     );
     expect(getRecord(tables, 'notification', 'n1')?.archived_at).toBeNull();
+    applyEvent(
+      tables,
+      event({
+        seq: 6,
+        type: 'notification.snoozed',
+        subject: { kind: 'notification', id: 'n1' },
+        payload: { notification_ids: ['n1'], snoozed_until: '2026-12-05T08:00:00Z' },
+      }),
+    );
+    expect(getRecord(tables, 'notification', 'n1')).toMatchObject({
+      snoozed_until: '2026-12-05T08:00:00Z',
+      read_at: null,
+    });
+    applyEvent(
+      tables,
+      event({
+        seq: 7,
+        type: 'notification.unsnoozed',
+        subject: { kind: 'notification', id: 'n1' },
+        payload: { notification_ids: ['n1'] },
+      }),
+    );
+    expect(getRecord(tables, 'notification', 'n1')?.snoozed_until).toBeNull();
   });
 
   it('adds a proposal and moves it through its statuses', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { markRead } from './inbox.ts';
+import { markRead, snoozeUntil } from './inbox.ts';
 
 describe('markRead', () => {
   it('sends each notification once, however many places mark it read', async () => {
@@ -23,5 +23,22 @@ describe('markRead', () => {
     mutate.mockImplementation(() => Promise.resolve());
     await markRead(engine, ['n-fail']);
     expect(mutate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('snoozeUntil', () => {
+  // Wednesday 16 December 2026, 22:30 local time.
+  const from = new Date(2026, 11, 16, 22, 30);
+
+  it('is three hours later, tomorrow at 9:00, or next Monday at 9:00', () => {
+    expect(snoozeUntil('later', from)).toEqual(new Date(2026, 11, 17, 1, 30));
+    expect(snoozeUntil('tomorrow', from)).toEqual(new Date(2026, 11, 17, 9, 0));
+    expect(snoozeUntil('nextWeek', from)).toEqual(new Date(2026, 11, 21, 9, 0));
+  });
+
+  it('goes to the following Monday when today is a Monday', () => {
+    expect(snoozeUntil('nextWeek', new Date(2026, 11, 21, 8, 0))).toEqual(
+      new Date(2026, 11, 28, 9, 0),
+    );
   });
 });

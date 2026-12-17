@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbIcon, MbIconButton } from '@meadowboard/ui';
+import { announce, MbButton, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
@@ -22,7 +22,7 @@ import {
 import ActorAvatar from './ActorAvatar.vue';
 import EditProposalDialog from './EditProposalDialog.vue';
 import RejectProposalDialog from './RejectProposalDialog.vue';
-import { decision, markRead, markUnread, useInbox } from './inbox.ts';
+import { decision, markRead, markUnread, snoozeUntil, useInbox } from './inbox.ts';
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -318,9 +318,57 @@ async function archiveRow(row: NotificationRow) {
   )?.focus();
 }
 
+const snoozeChoices = computed(() => [
+  { id: 'later', label: t('inbox.snooze.later') },
+  { id: 'tomorrow', label: t('inbox.snooze.tomorrow') },
+  { id: 'nextWeek', label: t('inbox.snooze.nextWeek') },
+]);
+
+/** Each row's snooze menu, so H can open it. */
+const snoozeMenus = new Map<string, InstanceType<typeof MbMenuButton>>();
+function setSnoozeMenu(key: string, menu: unknown) {
+  if (menu) snoozeMenus.set(key, menu as InstanceType<typeof MbMenuButton>);
+  else snoozeMenus.delete(key);
+}
+
 /**
- * U on a notification row marks it read, or unread again; E or Backspace archives it. They
- * follow the single-key shortcuts setting.
+ * Snoozes every notification of a row until the chosen time, offers Undo, and moves focus to
+ * the next row like archiving does.
+ */
+async function snoozeRow(row: NotificationRow, choice: string) {
+  const ids = [...row.ids];
+  const until = snoozeUntil(choice);
+  const keys = rows.value.map((r) => r.key);
+  const at = keys.indexOf(row.key);
+  const nextKey = keys[at + 1] ?? keys[at - 1];
+  const when = new Intl.DateTimeFormat(formattingLocale(i18n.locale.value), {
+    weekday: 'long',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(until);
+  const snooze = () =>
+    engine.mutate('snoozeNotifications', { notification_ids: ids, until: until.toISOString() });
+  const offer = () =>
+    offerUndo(t, t('inbox.snoozed', { when }), {
+      undo: () => engine.mutate('unsnoozeNotifications', { notification_ids: ids }),
+      redo: async () => {
+        await snooze();
+        offer();
+      },
+    });
+  await snooze();
+  offer();
+  await nextTick();
+  const next = nextKey && document.getElementById(`${id}-n-${nextKey}`);
+  (next && next.matches('a[href]')
+    ? next
+    : document.getElementById(`${id}-notifications`)
+  )?.focus();
+}
+
+/**
+ * U on a notification row marks it read, or unread again; H opens its snooze menu; E or
+ * Backspace archives it. They follow the single-key shortcuts setting.
  */
 function onNotificationKey(event: KeyboardEvent, row: NotificationRow) {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -328,6 +376,11 @@ function onNotificationKey(event: KeyboardEvent, row: NotificationRow) {
   if (event.key === 'Backspace' || event.key.toLowerCase() === 'e') {
     event.preventDefault();
     void archiveRow(row);
+    return;
+  }
+  if (event.key.toLowerCase() === 'h') {
+    event.preventDefault();
+    snoozeMenus.get(row.key)?.show('first');
     return;
   }
   if (event.key.toLowerCase() !== 'u') return;
@@ -481,6 +534,20 @@ async function markAllRead() {
               :aria-keyshortcuts="singleKeyShortcuts ? 'U' : undefined"
               @click="markOneUnread(row)"
             />
+            <MbMenuButton
+              :ref="(menu) => setSnoozeMenu(row.key, menu)"
+              :items="snoozeChoices"
+              variant="quiet"
+              align="end"
+              class="snooze"
+              :shortcut="singleKeyShortcuts ? 'H' : undefined"
+              @select="snoozeRow(row, $event)"
+            >
+              <MbIcon name="clock" />
+              <span class="mb-visually-hidden">{{
+                t('inbox.snooze.label', { notification: notificationText(row.newest) })
+              }}</span>
+            </MbMenuButton>
             <MbIconButton
               icon="archive"
               size="sm"
@@ -627,9 +694,15 @@ h2 {
 }
 
 .mark,
+.snooze,
 .archive {
   flex: none;
   align-self: center;
+}
+
+/* The menu's wrapper is inline-block; as a flex box it lines up with the other buttons. */
+.snooze {
+  display: flex;
 }
 
 /* Uncovered by swiping the row toward the inline end (phones only). */
@@ -670,6 +743,22 @@ h2 {
     touch-action: pan-y;
     user-select: none;
     -webkit-user-select: none;
+  }
+
+  /* The text gets the full first line; the time and the buttons share a second one under it. */
+  .row {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .body {
+    flex-basis: calc(100% - 3rem);
+  }
+
+  .when {
+    flex: 1;
+    align-self: center;
+    padding-inline-start: 2rem;
   }
 }
 

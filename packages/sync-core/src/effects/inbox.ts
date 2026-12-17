@@ -51,6 +51,26 @@ export function inboxEffects(
       }
     },
 
+    // Sets `snoozed_until` and clears `read_at`, so the notifications come back unread.
+    snoozeNotifications(view, args) {
+      const ids = new Set(Array.isArray(args.notification_ids) ? args.notification_ids : []);
+      const until = typeof args.until === 'string' ? args.until : undefined;
+      if (!until) return;
+      for (const notification of listRecords(view, 'notification')) {
+        if (ids.has(notification.id))
+          putRecord(view, 'notification', { ...notification, snoozed_until: until, read_at: null });
+      }
+    },
+
+    // Clears `snoozed_until` on the matching local notifications.
+    unsnoozeNotifications(view, args) {
+      const ids = new Set(Array.isArray(args.notification_ids) ? args.notification_ids : []);
+      for (const notification of listRecords(view, 'notification')) {
+        if (notification.snoozed_until && ids.has(notification.id))
+          putRecord(view, 'notification', { ...notification, snoozed_until: null });
+      }
+    },
+
     approveProposal(view, args, context) {
       const proposal = getRecord(view, 'proposal', String(args.proposal_id));
       if (!proposal || proposal.status !== 'open') return;

@@ -1,4 +1,4 @@
-import { computed, watch, type ComputedRef } from 'vue';
+import { computed, getCurrentScope, onScopeDispose, ref, watch, type ComputedRef } from 'vue';
 import { useEngine, useRecords, type Notification, type Proposal } from '../workspace/index.ts';
 
 const newestFirst = <T extends { created_at: string }>(a: T, b: T) =>
@@ -13,7 +13,17 @@ export function useInbox(): {
   const records = useRecords<Notification>('notification');
   const proposalRecords = useRecords<Proposal>('proposal');
   // Archived notifications are out of the inbox until they are restored.
-  const shown = computed(() => records.value.filter((n) => !n.archived_at));
+  // Snoozed notifications come back when their time passes, so the clock is checked each minute.
+  const now = ref(Date.now());
+  if (getCurrentScope()) {
+    const timer = setInterval(() => (now.value = Date.now()), 60_000);
+    onScopeDispose(() => clearInterval(timer));
+  }
+  const shown = computed(() =>
+    records.value.filter(
+      (n) => !n.archived_at && !(n.snoozed_until && Date.parse(n.snoozed_until) > now.value),
+    ),
+  );
   const notifications = computed(() => [...shown.value].sort(newestFirst));
   const unread = computed(() => shown.value.filter((n) => !n.read_at).length);
   /** Proposals waiting for a decision, newest first. */
@@ -21,6 +31,16 @@ export function useInbox(): {
     proposalRecords.value.filter((p) => p.status === 'open').sort(newestFirst),
   );
   return { notifications, unread, proposals };
+}
+
+/** When each snooze choice ends: in three hours, tomorrow at 9:00, or next Monday at 9:00. */
+export function snoozeUntil(choice: string, from = new Date()): Date {
+  if (choice === 'later') return new Date(from.getTime() + 3 * 60 * 60_000);
+  const day = new Date(from);
+  day.setHours(9, 0, 0, 0);
+  if (choice === 'tomorrow') day.setDate(day.getDate() + 1);
+  else day.setDate(day.getDate() + ((8 - day.getDay()) % 7 || 7));
+  return day;
 }
 
 /** How a proposal event decided it, for `proposal_decided` notifications. */
