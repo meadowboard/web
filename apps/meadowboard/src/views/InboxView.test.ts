@@ -203,6 +203,36 @@ describe('InboxView', () => {
     again.wrapper.unmount();
   });
 
+  it('E edits a proposed title before approving it', async () => {
+    const { wrapper, engine } = await open();
+    const proposal = wrapper.findAll('.proposal').find((p) => p.text().includes('Add tests'))!;
+    const edit = proposal.findAll('button').find((b) => b.text().startsWith('Edit and approve'))!;
+    expect(edit.attributes('aria-keyshortcuts')).toBe('E');
+    await proposal.get('[data-approve]').trigger('keydown', { key: 'e' });
+    await flush();
+    const dialog = wrapper.get('dialog[open]');
+    const field = dialog.get('input');
+    expect((field.element as HTMLInputElement).value).toBe('Add tests');
+    await field.setValue('  ');
+    await dialog.get('form').trigger('submit');
+    expect(dialog.text()).toContain('Enter a title.');
+    expect(engine.pendingMutations).toHaveLength(0);
+    await field.setValue('Add unit tests');
+    await dialog.get('form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'approveProposal',
+      args: { proposal_id: 'pr2', args: { title: 'Add unit tests' } },
+    });
+    // A proposal with nothing to edit offers no Edit and approve.
+    expect(
+      wrapper.findAll('button').filter((b) => b.text().startsWith('Edit and approve')),
+    ).toHaveLength(
+      wrapper.findAll('.proposal').filter((p) => p.text().includes('Fix login')).length,
+    );
+    wrapper.unmount();
+  });
+
   it('writes each notification from its reason, marks unread ones, and links the item', async () => {
     const { wrapper } = await open();
     const rows = wrapper.findAll('.notification');

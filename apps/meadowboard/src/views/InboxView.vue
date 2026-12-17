@@ -20,6 +20,7 @@ import {
   type Proposal,
 } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
+import EditProposalDialog from './EditProposalDialog.vue';
 import { decision, markRead, markUnread, useInbox } from './inbox.ts';
 
 const i18n = useI18n();
@@ -139,11 +140,12 @@ function ago(iso: string): string {
 
 const reviewList = ref<HTMLElement>();
 
-async function decide(proposal: Proposal, approve: boolean) {
+async function decide(proposal: Proposal, approve: boolean, args?: Record<string, unknown>) {
   const index = proposals.value.findIndex((p) => p.id === proposal.id);
   const change = changeText(proposal);
   await engine.mutate(approve ? 'approveProposal' : 'rejectProposal', {
     proposal_id: proposal.id,
+    ...(args ? { args } : {}),
   });
   announce(t(approve ? 'inbox.review.approved' : 'inbox.review.rejected', { change }));
   // The decided proposal leaves the list; focus the next one's Approve button, or the heading.
@@ -155,9 +157,28 @@ async function decide(proposal: Proposal, approve: boolean) {
 
 const router = useRouter();
 
+/** Proposals the reviewer can change before approving: a title, or the status to set. */
+function editable(proposal: Proposal): boolean {
+  const { name, args } = proposal.mutation;
+  if (name === 'createItem') return typeof args.title === 'string';
+  if (name === 'updateItemFields')
+    return typeof (args.fields as Record<string, unknown> | undefined)?.title === 'string';
+  return name === 'setStatus' && itemById.value.has(String(proposal.item_id));
+}
+
+/** The proposal being edited before approval, while its dialog is open. */
+const editing = ref<Proposal>();
+const editOpen = computed({
+  get: () => editing.value !== undefined,
+  set: (isOpen) => {
+    if (!isOpen) editing.value = undefined;
+  },
+});
+
 /**
- * Keys on a proposal: Y approves it, N declines it, O opens its item, and J/K (or the arrows) move
- * to the next or previous proposal's Approve button. They follow the single-key shortcuts setting.
+ * Keys on a proposal: Y approves it, N declines it, E edits it before approving, O opens its
+ * item, and J/K (or the arrows) move to the next or previous proposal's Approve button. They
+ * follow the single-key shortcuts setting.
  */
 function onProposalKey(event: KeyboardEvent, proposal: Proposal) {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -167,6 +188,9 @@ function onProposalKey(event: KeyboardEvent, proposal: Proposal) {
   if (key === 'y' || key === 'n') {
     event.preventDefault();
     void decide(proposal, key === 'y');
+  } else if (key === 'e' && editable(proposal)) {
+    event.preventDefault();
+    editing.value = proposal;
   } else if (key === 'o' && link) {
     event.preventDefault();
     void router.push(link);
@@ -304,6 +328,15 @@ async function markAllRead() {
               <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
             </MbButton>
             <MbButton
+              v-if="editable(proposal)"
+              variant="secondary"
+              :aria-keyshortcuts="singleKeyShortcuts ? 'E' : undefined"
+              @click="editing = proposal"
+            >
+              {{ t('inbox.review.editApprove') }}
+              <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
+            </MbButton>
+            <MbButton
               variant="secondary"
               :aria-keyshortcuts="singleKeyShortcuts ? 'N' : undefined"
               @click="decide(proposal, false)"
@@ -390,6 +423,13 @@ async function markAllRead() {
         </li>
       </ul>
     </section>
+    <EditProposalDialog
+      v-if="editing"
+      v-model:open="editOpen"
+      :proposal="editing"
+      :change="changeText(editing)"
+      @approve="(args: Record<string, unknown>) => decide(editing!, true, args)"
+    />
   </template>
 </template>
 

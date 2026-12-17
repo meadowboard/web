@@ -157,12 +157,15 @@ async function signedIn(page: Page) {
 
 test('keyboard only: approve a proposed change, then mark notifications read', async ({ page }) => {
   const sent = await signedIn(page);
-  const approve = page.getByRole('button', { name: 'Approve Change the status of Fix login' });
+  const approve = page.getByRole('button', {
+    name: 'Approve Change the status of Fix login',
+    exact: true,
+  });
   await approve.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Approved: Change the status of Fix login.');
   await expect(
-    page.getByRole('button', { name: 'Approve Create the item “Add tests”' }),
+    page.getByRole('button', { name: 'Approve Create the item “Add tests”', exact: true }),
   ).toBeFocused();
   await expect
     .poll(() => sent.map((m) => (m as { mutation?: { name: string } }).mutation?.name))
@@ -172,6 +175,31 @@ test('keyboard only: approve a proposed change, then mark notifications read', a
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Marked all notifications as read.');
   await expect(page.getByRole('button', { name: 'Mark all as read' })).toBeHidden();
+});
+
+test('keyboard only: E edits a proposed status change, then approves it', async ({ page }) => {
+  const sent = await signedIn(page);
+  await page
+    .getByRole('button', { name: 'Approve Change the status of Fix login', exact: true })
+    .focus();
+  await page.keyboard.press('e');
+  const dialog = page.getByRole('dialog', { name: 'Edit and approve' });
+  await expect(dialog.getByRole('radio', { name: 'Done' })).toBeFocused();
+  await expect(dialog.getByRole('radio', { name: 'Done' })).toBeChecked();
+  await page.keyboard.press('ArrowUp');
+  await expect(dialog.getByRole('radio', { name: 'To do' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Approve', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('Approved: Change the status of Fix login.');
+  await expect
+    .poll(() =>
+      sent
+        .map((m) => (m as { mutation?: { name: string; args: unknown } }).mutation)
+        .filter((m) => m?.name === 'approveProposal')
+        .map((m) => m!.args),
+    )
+    .toEqual([{ proposal_id: 'pr1', args: { item_id: 'i1', status_id: 's1' } }]);
 });
 
 test('keyboard only: open a decided change set from the inbox, which marks it read', async ({

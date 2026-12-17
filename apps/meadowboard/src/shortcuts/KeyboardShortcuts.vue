@@ -121,6 +121,7 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
       { keys: [['J'], ['K']], label: 'shortcuts.review.nextPrevious' },
       { keys: [['Y']], label: 'shortcuts.review.approve' },
       { keys: [['N']], label: 'shortcuts.review.reject' },
+      { keys: [['E']], label: 'shortcuts.review.editApprove' },
       { keys: [['O']], label: 'shortcuts.review.open' },
     ],
   },
