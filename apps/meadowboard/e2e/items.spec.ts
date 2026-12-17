@@ -874,3 +874,31 @@ test('on a phone the bulk bar stays on one line and its actions scroll sideways'
   await expect(clear).toBeFocused();
   await expectNoAxeViolations(page);
 });
+
+test('pointer: Shift+click selects a range of rows and Ctrl+click toggles one, without opening them', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const list = itemList(page);
+  await list.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).click();
+  await list.getByRole('link', { name: 'Write the landing page copy' }).click({
+    modifiers: ['Shift'],
+  });
+  const bulk = page.getByRole('toolbar', { name: 'Change several items' });
+  await expect(bulk).toContainText('3 selected');
+  await expect(
+    list.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }),
+  ).toBeChecked();
+  await expect(page).toHaveURL(/\/projects\/WEB$/);
+  await list.getByRole('link', { name: 'Set up the contact form' }).click({
+    modifiers: ['ControlOrMeta'],
+  });
+  await expect(bulk).toContainText('2 selected');
+  await expect(
+    list.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }),
+  ).not.toBeChecked();
+  await expect(page).toHaveURL(/\/projects\/WEB$/);
+  expect(page.context().pages()).toHaveLength(1);
+});

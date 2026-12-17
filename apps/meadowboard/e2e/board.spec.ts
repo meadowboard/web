@@ -658,3 +658,29 @@ test('keyboard only: a card reached with Shift+Tab on a board scrolled sideways 
   });
   expect(inView).toBe(true);
 });
+
+test('pointer: Ctrl+click selects a card without opening it, and Shift+click selects a range', async ({
+  page,
+}) => {
+  await openBoard(page);
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).click({
+    modifiers: ['ControlOrMeta'],
+  });
+  const bar = page.getByRole('toolbar', { name: 'Change several items' });
+  await expect(bar).toContainText('1 selected');
+  await expect(page).toHaveURL(/\/projects\/WEB\/board$/);
+  await page.getByRole('link', { name: 'Set up the contact form' }).click({ modifiers: ['Shift'] });
+  await expect(bar).toContainText('2 selected');
+  await expect(
+    page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }),
+  ).toBeChecked();
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).click({
+    modifiers: ['ControlOrMeta'],
+  });
+  await expect(bar).toContainText('1 selected');
+  await expect(
+    page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }),
+  ).not.toBeChecked();
+  await expect(page).toHaveURL(/\/projects\/WEB\/board$/);
+  expect(page.context().pages()).toHaveLength(1);
+});

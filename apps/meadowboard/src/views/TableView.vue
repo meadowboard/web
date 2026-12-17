@@ -49,6 +49,7 @@ import RenameItemDialog from './RenameItemDialog.vue';
 import { useItemActions } from './item-actions.ts';
 import BulkBar from './BulkBar.vue';
 import { useBulkBarKeys, useBulkEdit, type BulkField } from './bulk-edit.ts';
+import { useClickSelection } from './click-select.ts';
 import { useAccount } from '../connection/account.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import FieldValue from '../fields/FieldValue.vue';
@@ -265,8 +266,10 @@ const someSelected = computed(() => selectedItems.value.length > 0 && !allSelect
 const bulkBar = useTemplateRef('bulkBar');
 /** The row to come back to when the selection clears: the one focused last. */
 let lastRowId: string | undefined;
+const clicks = useClickSelection({ selected, row: 'tbody tr', enabled: () => !archived.value });
 
 function toggle(item: Item, checked: boolean) {
+  clicks.setAnchor(item.id);
   const next = new Set(selected.value);
   if (checked) next.add(item.id);
   else next.delete(item.id);
@@ -434,7 +437,7 @@ function onRowKey(event: KeyboardEvent) {
       </EmptyState>
       <!-- A wide table scrolls inside its own region, which keyboard users can focus to scroll. -->
       <div v-else class="scroller" role="region" :aria-labelledby="`${id}-caption`" tabindex="0">
-        <table>
+        <table data-click-select>
           <caption :id="`${id}-caption`" class="mb-visually-hidden">
             {{ t('table.caption', { project: project.name, count: rows.length }) }}
           </caption>

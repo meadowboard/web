@@ -323,3 +323,30 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('pointer: Shift+click selects the rows between two checkboxes, and Ctrl+click on a row toggles it', async ({
+  page,
+}) => {
+  await openTable(page);
+  const boxes = page.getByRole('checkbox', { name: /^Select / });
+  await boxes.nth(0).click();
+  await boxes.nth(2).click({ modifiers: ['Shift'] });
+  const bar = page.getByRole('toolbar', { name: 'Change several items' });
+  await expect(bar).toContainText('3 selected');
+  await expect(boxes.nth(1)).toBeChecked();
+  await page
+    .locator('tbody tr')
+    .nth(1)
+    .getByRole('link')
+    .first()
+    .click({
+      modifiers: ['ControlOrMeta'],
+    });
+  await expect(bar).toContainText('2 selected');
+  await expect(boxes.nth(1)).not.toBeChecked();
+  await expect(page).toHaveURL(/\/projects\/WEB\/table$/);
+  // The Ctrl+click moved the range start, so Shift+click on a selected checkbox clears from there.
+  await boxes.nth(2).click({ modifiers: ['Shift'] });
+  await expect(bar).toContainText('1 selected');
+  await expect(boxes.nth(0)).toBeChecked();
+});
