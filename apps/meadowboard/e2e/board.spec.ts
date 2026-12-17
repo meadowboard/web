@@ -559,3 +559,24 @@ test('keyboard only: Ctrl+C copies the reference of a card, Ctrl+Shift+C its lin
   expect(new URL(link).pathname).toMatch(/^\/projects\/WEB\/items\/[^/]+$/);
   await expect(title).toBeFocused();
 });
+
+test('keyboard only: S on a card opens its Move menu on the first other status', async ({
+  page,
+}) => {
+  await openBoard(page);
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).focus();
+  await page.keyboard.press('s');
+  const menu = page.getByRole('menu', { name: 'Move Pick the hero illustration' });
+  await expect(menu.getByRole('menuitem', { name: 'To Backlog' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(column(page, 'In progress').getByRole('heading', { level: 3 })).toContainText([
+    'Pick the hero illustration',
+  ]);
+  await expect(page.getByRole('status')).toHaveText(
+    'Moved Pick the hero illustration to In progress.',
+  );
+  await expect(
+    page.getByRole('button', { name: 'Move Pick the hero illustration' }),
+  ).toHaveAttribute('aria-keyshortcuts', 'S');
+});

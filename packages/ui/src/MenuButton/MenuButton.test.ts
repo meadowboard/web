@@ -287,4 +287,21 @@ describe('MbMenuButton', () => {
     await tick();
     expect(focusedLabel()).toBe('Rename');
   });
+
+  it('opens through show() on the item with a given id, or the first when it is disabled', async () => {
+    wrapper = mount(MbMenuButton, {
+      props: { items },
+      slots: { default: 'Actions' },
+      attachTo: document.body,
+    });
+    const vm = wrapper.vm as unknown as { show(at: { id: string }): void };
+    vm.show({ id: 'duplicate' });
+    await tick();
+    expect(focusedLabel()).toBe('Duplicate');
+    await trigger().trigger('click');
+    await tick();
+    vm.show({ id: 'archive' });
+    await tick();
+    expect(focusedLabel()).toBe('Rename');
+  });
 });

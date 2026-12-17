@@ -7,6 +7,10 @@ const records = [
     kind: 'status',
     record: { id: 's1', project_id: 'p1', name_key: 'status.todo', category: 'todo', position: 0 },
   },
+  {
+    kind: 'status',
+    record: { id: 's2', project_id: 'p1', name_key: 'status.done', category: 'done', position: 1 },
+  },
   ...(
     [
       ['i1', 1, 'Write copy', 'a1'],
@@ -76,6 +80,23 @@ describe('BoardView card keys', () => {
       args: { item_id: 'i1' },
     });
     expect(wrapper.find('[data-item-id="i1"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("S opens the card's Move menu on the first other status, and Enter moves it there", async () => {
+    const { wrapper, engine, press } = await open();
+    await press('i3', 's');
+    await flush();
+    expect(document.activeElement?.getAttribute('role')).toBe('menuitem');
+    expect(document.activeElement?.textContent?.trim()).toBe('To Done');
+    (document.activeElement as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'setStatus',
+      args: { item_id: 'i3', status_id: 's2' },
+    });
     wrapper.unmount();
   });
 
