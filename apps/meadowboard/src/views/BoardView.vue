@@ -394,12 +394,17 @@ async function move(item: Item, statusId: string, focus = focusMoveButton) {
  * stays in its swimlane, and focus stays on the control that had it.
  */
 function onKeydown(event: KeyboardEvent) {
+  const target = event.target as HTMLElement;
+  if (target.matches('li.card .card-title a') && project.value) {
+    const id = target.closest<HTMLElement>('li.card')?.dataset.itemId;
+    const item = shown.value.find((i) => i.id === id);
+    if (item && actions.copyKey(event, item, project.value.key)) return;
+  }
   if (!event.altKey) {
     moveFocus(event);
     return;
   }
   if (event.ctrlKey || event.metaKey || archived.value) return;
-  const target = event.target as HTMLElement;
   const card = target.closest<HTMLElement>('li.card');
   const item = card && shown.value.find((i) => i.id === card.dataset.itemId);
   if (!card || !item) return;

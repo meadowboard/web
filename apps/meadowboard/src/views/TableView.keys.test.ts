@@ -93,4 +93,38 @@ describe('TableView row keys', () => {
     expect(wrapper.get('dialog[open] h2').text()).toContain('WEB-');
     wrapper.unmount();
   });
+
+  it('Ctrl+C copies the row reference, and Ctrl+Shift+C its link', async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { wrapper, titles } = await open();
+    const link = titles().find((a) => a.textContent?.trim() === 'Pick font')!;
+    const key = async (init: KeyboardEventInit) => {
+      link.focus();
+      link.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }),
+      );
+      await flush();
+    };
+
+    await key({ key: 'c', ctrlKey: true });
+    expect(writeText).toHaveBeenLastCalledWith('WEB-2');
+    await vi.waitFor(() => expect(live()).toBe('Copied WEB-2.'));
+
+    await key({ key: 'C', ctrlKey: true, shiftKey: true });
+    expect(writeText).toHaveBeenLastCalledWith(
+      new URL(link.getAttribute('href')!, location.href).href,
+    );
+    await vi.waitFor(() => expect(live()).toBe('Link copied.'));
+
+    // Selected text is copied as usual.
+    const selection = window.getSelection()!;
+    selection.selectAllChildren(link);
+    await key({ key: 'c', ctrlKey: true });
+    expect(writeText).toHaveBeenCalledTimes(2);
+    selection.removeAllRanges();
+
+    wrapper.unmount();
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
 });

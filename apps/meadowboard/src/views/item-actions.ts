@@ -1,8 +1,9 @@
 import { announce } from '@meadowboard/ui';
 import { computed, ref, type Ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
-import { offerUndo } from '../undo.ts';
+import { isApple, offerUndo } from '../undo.ts';
 import { useEngine, useRecords, type Actor, type Item } from '../workspace/index.ts';
 
 /** An item a dialog is open for, and the `v-model:open` that closes it. */
@@ -18,8 +19,9 @@ function dialogFor(): { item: Ref<Item | undefined>; open: Ref<boolean> } {
 }
 
 /**
- * What the single-item keys do on a focused row or card outside the list (I, Backspace, E, D):
- * assign to me and archive with Undo, and the item the rename or due date dialog is open for.
+ * What the single-item keys do on a focused row or card outside the list (I, Backspace, E, D,
+ * Ctrl+C): assign to me and archive with Undo, copy the reference or link, and the item the
+ * rename or due date dialog is open for.
  */
 export function useItemActions() {
   const i18n = useI18n();
@@ -77,12 +79,44 @@ export function useItemActions() {
     );
   }
 
+  const router = useRouter();
+  /**
+   * Copies the item's reference ("WEB-12") or its link. An item without a number yet has no
+   * reference to share, so its link is copied instead.
+   */
+  async function copy(item: Item, projectKey: string, what: 'reference' | 'link') {
+    const reference =
+      what === 'reference' && item.number != null ? `${projectKey}-${item.number}` : undefined;
+    const to = router.resolve({ name: 'item', params: { projectKey, itemId: item.id } });
+    try {
+      await navigator.clipboard.writeText(reference ?? new URL(to.href, location.href).href);
+      announce(reference ? t('items.row.referenceCopied', { reference }) : t('item.linkCopied'));
+    } catch {
+      announce(t('items.row.notCopied'));
+    }
+  }
+
+  /**
+   * Ctrl+C (⌘C) on a focused row or card copies its reference, with Shift its link. Selected
+   * text is copied as usual. True when the key was handled.
+   */
+  function copyKey(event: KeyboardEvent, item: Item, projectKey: string): boolean {
+    const command = isApple ? event.metaKey : event.ctrlKey;
+    if (!command || event.altKey || event.key.toLowerCase() !== 'c') return false;
+    if (window.getSelection()?.isCollapsed === false) return false;
+    event.preventDefault();
+    void copy(item, projectKey, event.shiftKey ? 'link' : 'reference');
+    return true;
+  }
+
   const rename = dialogFor();
   const due = dialogFor();
   return {
     canAssignToMe: computed(() => me.value !== undefined),
     assignToMe,
     archive,
+    copy,
+    copyKey,
     rename,
     due,
   };

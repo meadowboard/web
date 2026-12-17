@@ -541,3 +541,21 @@ test('Escape cancels a card drag', async ({ page }) => {
     'Set up the contact form',
   ]);
 });
+
+test('keyboard only: Ctrl+C copies the reference of a card, Ctrl+Shift+C its link', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openBoard(page);
+  const title = page.getByRole('link', { name: 'Write the landing page copy' });
+  await title.focus();
+  await page.keyboard.press('Control+C');
+  await expect(page.getByRole('status').filter({ hasText: 'Copied WEB-1.' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('WEB-1');
+  await page.keyboard.press('Control+Shift+C');
+  await expect(page.getByRole('status').filter({ hasText: 'Link copied.' })).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(new URL(link).pathname).toMatch(/^\/projects\/WEB\/items\/[^/]+$/);
+  await expect(title).toBeFocused();
+});

@@ -100,6 +100,7 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
       { keys: [['D']], label: 'shortcuts.board.due' },
       { keys: [['I']], label: 'shortcuts.item.assignToMe' },
       { keys: [[isApple ? '⌫' : 'Backspace']], label: 'shortcuts.board.archive' },
+      { keys: [[`${ctrl}+C`], [`${ctrl}+Shift+C`]], label: 'shortcuts.list.copy' },
     ],
   },
   {
@@ -111,6 +112,7 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
       { keys: [['D']], label: 'shortcuts.list.due' },
       { keys: [['I']], label: 'shortcuts.item.assignToMe' },
       { keys: [[isApple ? '⌫' : 'Backspace']], label: 'shortcuts.table.archive' },
+      { keys: [[`${ctrl}+C`], [`${ctrl}+Shift+C`]], label: 'shortcuts.list.copy' },
     ],
   },
   {
