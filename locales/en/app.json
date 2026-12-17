@@ -307,6 +307,8 @@
   "newItem.error.tooLong": "{max, plural, one {Use at most # character.} other {Use at most # characters.}}",
   "newItem.created": "Created {title}.",
   "item.properties": "Properties",
+  "item.proposals.heading": "{count, plural, one {A proposed change} other {# proposed changes}}",
+  "item.proposals.review": "Review in the inbox",
   "item.allProperties": "Show all properties",
   "item.fewerProperties": "Show fewer properties",
   "item.field.title": "Title",

@@ -17,6 +17,7 @@ import ItemCustomFields from './ItemCustomFields.vue';
 import ItemLinks from './ItemLinks.vue';
 import ItemSimilar from './ItemSimilar.vue';
 import ItemPresence from './ItemPresence.vue';
+import ItemProposals from './ItemProposals.vue';
 import ItemWatch from './ItemWatch.vue';
 import ItemVisibility from './ItemVisibility.vue';
 import ItemAppPanels from '../app-ui/ItemAppPanels.vue';
@@ -461,6 +462,7 @@ function noteEditing(event: FocusEvent) {
           : t('item.restrictedNote.embargoed', { date: formatTime(item.embargo_until!) })
       }}
     </p>
+    <ItemProposals v-if="account" :item="item" :read-only="archived || itemArchived" />
 
     <div class="layout">
       <div class="main-column" @focusin="noteEditing" @focusout="editingField = undefined">
