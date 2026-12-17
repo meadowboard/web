@@ -177,6 +177,19 @@ test('keyboard only: approve a proposed change, then mark notifications read', a
   await expect(page.getByRole('button', { name: 'Mark all as read' })).toBeHidden();
 });
 
+test('a proposal shows the value now and the proposed one', async ({ page }) => {
+  await signedIn(page);
+  const changes = page
+    .getByRole('listitem')
+    .filter({ hasText: 'Change the status of Fix login' })
+    .getByRole('list');
+  // Screen readers get one sentence; the struck-through and proposed values are hidden from them.
+  await expect(changes.getByRole('listitem')).toHaveCount(1);
+  await expect(changes.getByRole('listitem')).toContainText('Status: To do to Done');
+  await expect(changes.locator('del')).toHaveText('To do');
+  await expect(changes.locator('ins')).toHaveText('Done');
+});
+
 test('keyboard only: E edits a proposed status change, then approves it', async ({ page }) => {
   const sent = await signedIn(page);
   await page
