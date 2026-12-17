@@ -82,6 +82,29 @@ describe('inboxEffects', () => {
     expect(getRecord(view, 'item', 'i1')?.status_id).toBe('s2');
   });
 
+  it('approveProposal applies the edited args instead of the proposed ones', () => {
+    const view: Tables = new Map();
+    putRecord(view, 'item', { id: 'i1', status_id: 's1' });
+    putRecord(view, 'proposal', {
+      id: 'pr1',
+      item_id: 'i1',
+      status: 'open',
+      mutation: { name: 'setStatus', version: 1, args: { item_id: 'i1', status_id: 's2' } },
+    });
+    const effects = inboxEffects({
+      setStatus(tables, args) {
+        const item = getRecord(tables, 'item', String(args.item_id))!;
+        putRecord(tables, 'item', { ...item, status_id: args.status_id });
+      },
+    });
+    effects.approveProposal!(
+      view,
+      { proposal_id: 'pr1', args: { item_id: 'i1', status_id: 's3' } },
+      context,
+    );
+    expect(getRecord(view, 'item', 'i1')?.status_id).toBe('s3');
+  });
+
   it('rejectProposal rejects an open proposal; neither touches a decided one', () => {
     const view: Tables = new Map();
     putRecord(view, 'proposal', { id: 'pr1', status: 'open' });

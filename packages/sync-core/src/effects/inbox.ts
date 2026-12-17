@@ -43,7 +43,13 @@ export function inboxEffects(
         reviewed_at: context.mutation.issued_at,
       });
       const proposed = proposal.mutation as { name?: string; args?: Record<string, unknown> };
-      if (proposed?.name && proposed.args) effects[proposed.name]?.(view, proposed.args, context);
+      // With edited args the reviewer's version is applied instead of the proposed one.
+      const edited =
+        args.args && typeof args.args === 'object' && !Array.isArray(args.args)
+          ? (args.args as Record<string, unknown>)
+          : undefined;
+      const applied = edited ?? proposed?.args;
+      if (proposed?.name && applied) effects[proposed.name]?.(view, applied, context);
     },
 
     rejectProposal(view, args, { actorId, mutation }) {
