@@ -21,6 +21,7 @@ import {
 } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import EditProposalDialog from './EditProposalDialog.vue';
+import ProposalChanges from './ProposalChanges.vue';
 import RejectProposalDialog from './RejectProposalDialog.vue';
 import { decision, markRead, markUnread, snoozeUntil, useInbox } from './inbox.ts';
 
@@ -480,6 +481,7 @@ async function markAllRead() {
           v-for="proposal in proposals"
           :key="proposal.id"
           class="proposal"
+          :data-proposal="proposal.id"
           @keydown="onProposalKey($event, proposal)"
         >
           <label class="pick">
@@ -510,6 +512,7 @@ async function markAllRead() {
             }}
             · <time :datetime="proposal.created_at">{{ ago(proposal.created_at) }}</time>
           </p>
+          <ProposalChanges :proposal="proposal" />
           <p v-if="proposal.rationale_md" class="rationale">{{ proposal.rationale_md }}</p>
           <div class="actions">
             <MbButton
