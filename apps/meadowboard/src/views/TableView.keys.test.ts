@@ -40,6 +40,42 @@ async function open() {
 }
 
 describe('TableView row keys', () => {
+  it('X selects rows, and P sets the priority of every selected row from the bulk bar', async () => {
+    const { wrapper, engine, titles, press } = await open();
+    const [first, , third] = titles();
+    first!.focus();
+    await press('x');
+    third!.focus();
+    await press('x');
+    expect(wrapper.find('tr[data-item-id="i3"]').classes()).toContain('selected');
+    expect(wrapper.get('[role="toolbar"]').text()).toContain('2 selected');
+    await press('p');
+    await flush();
+    expect((document.activeElement as HTMLElement).getAttribute('role')).toBe('combobox');
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+      .find((el) => el.textContent?.includes('Low'))!
+      .click();
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['updateItemFields', { item_id: 'i1', fields: { priority: 4 } }],
+      ['updateItemFields', { item_id: 'i3', fields: { priority: 4 } }],
+    ]);
+    expect(wrapper.find('[role="toolbar"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(titles()[2]);
+    wrapper.unmount();
+  });
+
+  it("a row's checkbox selects it, and Escape clears the selection", async () => {
+    const { wrapper, titles, press } = await open();
+    await wrapper.get('tr[data-item-id="i2"] input.select').setValue(true);
+    expect(wrapper.find('[role="toolbar"]').exists()).toBe(true);
+    titles()[1]!.focus();
+    await press('Escape');
+    expect(wrapper.find('[role="toolbar"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(titles()[1]);
+    wrapper.unmount();
+  });
+
   it('J, K, Home and End move between rows', async () => {
     const { wrapper, titles, press } = await open();
     const [first, second, third] = titles();
