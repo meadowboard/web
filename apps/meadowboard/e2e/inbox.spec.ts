@@ -202,6 +202,32 @@ test('keyboard only: E edits a proposed status change, then approves it', async 
     .toEqual([{ proposal_id: 'pr1', args: { item_id: 'i1', status_id: 's1' } }]);
 });
 
+test('keyboard only: N rejects a proposed change, saying why', async ({ page }) => {
+  const sent = await signedIn(page);
+  await page
+    .getByRole('button', { name: 'Approve Change the status of Fix login', exact: true })
+    .focus();
+  await page.keyboard.press('n');
+  const dialog = page.getByRole('dialog', { name: 'Reject the proposal' });
+  const reason = dialog.getByRole('textbox', { name: 'Tell the proposer why (optional)' });
+  await expect(reason).toBeFocused();
+  await page.keyboard.type('It is not done yet.');
+  await page.keyboard.press('Control+Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('Rejected: Change the status of Fix login.');
+  await expect(
+    page.getByRole('button', { name: 'Approve Create the item “Add tests”', exact: true }),
+  ).toBeFocused();
+  await expect
+    .poll(() =>
+      sent
+        .map((m) => (m as { mutation?: { name: string; args: unknown } }).mutation)
+        .filter((m) => m?.name === 'rejectProposal')
+        .map((m) => m!.args),
+    )
+    .toEqual([{ proposal_id: 'pr1', reason_md: 'It is not done yet.' }]);
+});
+
 test('keyboard only: open a decided change set from the inbox, which marks it read', async ({
   page,
 }) => {
