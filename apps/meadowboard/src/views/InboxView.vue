@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { announce, MbButton, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { getChangeSet } from '../connection/change-sets.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -333,7 +333,7 @@ interface NotificationRow {
   /** Every notification the row stands for. */
   ids: string[];
 }
-const rows = computed(() => {
+const allRows = computed(() => {
   const byKey = new Map<string, NotificationRow>();
   for (const notification of notifications.value) {
     const key = notification.item_id ? `item:${notification.item_id}` : notification.id;
@@ -349,6 +349,30 @@ const rows = computed(() => {
   }
   return [...byKey.values()];
 });
+
+const route = useRoute();
+/** Unread only, kept in the address (`?show=unread`) so a reload or a link keeps it. */
+const unreadOnly = computed({
+  get: () => route.query.show === 'unread',
+  set: (on: boolean) => {
+    void router.replace({ query: { ...route.query, show: on ? 'unread' : undefined } });
+  },
+});
+const rows = computed(() =>
+  unreadOnly.value ? allRows.value.filter((row) => row.unreadIds.length > 0) : allRows.value,
+);
+
+/** Turns the unread filter on or off and says what the list shows now. */
+function setUnreadOnly(on: boolean) {
+  unreadOnly.value = on;
+  announce(
+    on
+      ? t('inbox.filter.unreadShown', {
+          count: allRows.value.filter((r) => r.unreadIds.length).length,
+        })
+      : t('inbox.filter.allShown'),
+  );
+}
 
 async function open(row: NotificationRow) {
   if (row.unreadIds.length) await markRead(engine, row.unreadIds);
@@ -370,9 +394,15 @@ const { revealed } = useRowSwipe(notificationList, {
 
 /** Marks a row read from its button, then moves focus to the notification. */
 async function markOne(row: NotificationRow) {
+  // With unread only, the row leaves the list: focus goes to the next one instead.
+  const keys = rows.value.map((r) => r.key);
+  const at = keys.indexOf(row.key);
+  const nextKey = keys[at + 1] ?? keys[at - 1];
   await markRead(engine, row.unreadIds);
   await nextTick();
-  const text = document.getElementById(`${id}-n-${row.key}`);
+  const text =
+    document.getElementById(`${id}-n-${row.key}`) ??
+    (nextKey ? document.getElementById(`${id}-n-${nextKey}`) : null);
   (text?.matches('a[href]') ? text : document.getElementById(`${id}-notifications`))?.focus();
 }
 
@@ -642,16 +672,27 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey));
     <section :aria-labelledby="`${id}-notifications`">
       <div class="section-head">
         <h2 :id="`${id}-notifications`" tabindex="-1">{{ t('inbox.notifications.heading') }}</h2>
-        <MbButton
-          v-if="unread > 0"
-          variant="quiet"
-          size="sm"
-          :aria-keyshortcuts="singleKeyShortcuts ? 'Shift+U' : undefined"
-          @click="markAllRead"
-          >{{ t('inbox.markAllRead') }}</MbButton
-        >
+        <div class="head-actions">
+          <MbButton
+            v-if="unread > 0"
+            variant="quiet"
+            size="sm"
+            :aria-keyshortcuts="singleKeyShortcuts ? 'Shift+U' : undefined"
+            @click="markAllRead"
+            >{{ t('inbox.markAllRead') }}</MbButton
+          >
+          <MbButton
+            v-if="notifications.length > 0"
+            variant="secondary"
+            size="sm"
+            :pressed="unreadOnly"
+            @update:pressed="setUnreadOnly"
+            >{{ t('inbox.filter.unread') }}</MbButton
+          >
+        </div>
       </div>
       <p v-if="notifications.length === 0" class="muted">{{ t('inbox.notifications.empty') }}</p>
+      <p v-else-if="rows.length === 0" class="muted">{{ t('inbox.notifications.noUnread') }}</p>
       <ul v-else ref="notificationList" class="list">
         <li
           v-for="row in rows"
@@ -777,6 +818,12 @@ section {
 
 section + section {
   margin-block-start: var(--mb-space-8);
+}
+
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
 }
 
 .section-head {
