@@ -18,6 +18,7 @@ test('keyboard only: ? lists the shortcuts, and Escape closes the list', async (
     'Anywhere',
     'Lists',
     'Boards',
+    'Tables',
     'Item page',
     'Proposals to review',
     'Inbox',

@@ -1,0 +1,96 @@
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { flush, mountApp } from '../test-utils.ts';
+
+const records = [
+  { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+  {
+    kind: 'status',
+    record: { id: 's1', project_id: 'p1', name_key: 'status.todo', category: 'todo', position: 0 },
+  },
+  ...(
+    [
+      ['i1', 1, 'Write copy'],
+      ['i2', 2, 'Pick font'],
+      ['i3', 3, 'Buy domain'],
+    ] as const
+  ).map(([id, number, title]) => ({
+    kind: 'item',
+    record: { id, project_id: 'p1', number, title, status_id: 's1', priority: 0, version: 5 },
+  })),
+  { kind: 'actor', record: { id: 'me', kind: 'human', display_name: 'Ada' } },
+];
+
+const live = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+
+async function open() {
+  const mounted = await mountApp({
+    path: '/projects/WEB/table',
+    records,
+    account: { account: { host: 'acme.test', actorId: 'me' }, signOut: async () => 'x' } as never,
+  });
+  const titles = () =>
+    mounted.wrapper.findAll('tbody th.col-title a').map((a) => a.element as HTMLElement);
+  const press = async (key: string) => {
+    (document.activeElement as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
+    await flush();
+  };
+  return { ...mounted, titles, press };
+}
+
+describe('TableView row keys', () => {
+  it('J, K, Home and End move between rows', async () => {
+    const { wrapper, titles, press } = await open();
+    const [first, second, third] = titles();
+    first!.focus();
+    await press('j');
+    expect(document.activeElement).toBe(second);
+    await press('End');
+    expect(document.activeElement).toBe(third);
+    await press('k');
+    expect(document.activeElement).toBe(second);
+    await press('Home');
+    expect(document.activeElement).toBe(first);
+    wrapper.unmount();
+  });
+
+  it('I assigns the focused row to me; Backspace archives it and focus moves on', async () => {
+    const { wrapper, engine, titles, press } = await open();
+    const ids = () => wrapper.findAll('tbody tr').map((tr) => tr.attributes('data-item-id'));
+    const before = ids();
+    titles()[0]!.focus();
+    await press('i');
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'assign',
+      args: { item_id: before[0], assignee_actor_id: 'me' },
+    });
+    await vi.waitFor(() => expect(live()).toBe('Assigned 1 item to Ada.'));
+
+    await press('Backspace');
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'archiveItem',
+      args: { item_id: before[0] },
+    });
+    expect(ids()).toEqual(before.slice(1));
+    await vi.waitFor(() => expect(document.activeElement).toBe(titles()[0]));
+    wrapper.unmount();
+  });
+
+  it('E opens the rename dialog and D the due date dialog for the focused row', async () => {
+    const { wrapper, titles, press } = await open();
+    titles()[1]!.focus();
+    const name = titles()[1]!.textContent;
+    await press('e');
+    expect(wrapper.get('dialog[open] input').element).toHaveProperty('value', name);
+    await wrapper
+      .findAll('dialog[open] button')
+      .find((b) => b.text() === 'Cancel')!
+      .trigger('click');
+    await flush();
+    titles()[1]!.focus();
+    await press('d');
+    expect(wrapper.get('dialog[open] h2').text()).toContain('WEB-');
+    wrapper.unmount();
+  });
+});

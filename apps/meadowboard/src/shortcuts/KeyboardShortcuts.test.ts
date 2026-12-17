@@ -26,6 +26,7 @@ describe('keyboard shortcuts', () => {
       'Anywhere',
       'Lists',
       'Boards',
+      'Tables',
       'Item page',
       'Proposals to review',
       'Inbox',
