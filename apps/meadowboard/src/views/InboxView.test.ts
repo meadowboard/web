@@ -503,6 +503,52 @@ describe('InboxView', () => {
     second.wrapper.unmount();
   });
 
+  it('Shift+U marks every notification read, and Undo marks those unread again', async () => {
+    const { wrapper, engine } = await open();
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'U', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({ name: 'markNotificationsRead' });
+    expect(wrapper.findAll('.notification.unread')).toHaveLength(0);
+    await vi.waitFor(() => expect(liveText()).toBe('Marked all notifications as read.'));
+
+    [...document.querySelectorAll('button')]
+      .filter((b) => b.textContent?.trim().startsWith('Undo'))
+      .at(-1)!
+      .click();
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'markNotificationsUnread',
+      args: { notification_ids: ['n1', 'n2'] },
+    });
+    expect(wrapper.findAll('.notification.unread')).toHaveLength(2);
+    wrapper.unmount();
+  });
+
+  it('J and K move between notification rows, to a row without a link too', async () => {
+    const { wrapper } = await open();
+    const rows = wrapper.findAll('.notification');
+    const first = rows[0]!.get('a.text').element as HTMLElement;
+    const key = async (key: string) => {
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+      await flush();
+    };
+    first.focus();
+    await key('j');
+    expect(rows[1]!.element.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.tagName).toBe('BUTTON');
+    await key('j');
+    expect(rows[1]!.element.contains(document.activeElement)).toBe(true);
+    await key('k');
+    expect(document.activeElement).toBe(first);
+    await key('ArrowDown');
+    expect(rows[1]!.element.contains(document.activeElement)).toBe(true);
+    wrapper.unmount();
+  });
+
   it('says the inbox needs a server, instead of claiming nothing is waiting', async () => {
     const { wrapper } = await mountApp({ path: '/inbox' });
     expect(wrapper.text()).toContain(
