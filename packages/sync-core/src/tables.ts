@@ -339,10 +339,13 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
         put(PREFERENCES.kind, { id: PREFERENCES.id, values: payload.preferences });
       break;
     case 'notification.read':
+    case 'notification.unread': {
+      const readAt = event.type === 'notification.read' ? payload.read_at : null;
       for (const notificationId of (payload.notification_ids as string[] | undefined) ?? []) {
-        update('notification', notificationId, (r) => ({ ...r, read_at: payload.read_at }));
+        update('notification', notificationId, (r) => ({ ...r, read_at: readAt }));
       }
       break;
+    }
     case 'proposal.approved':
     case 'proposal.rejected':
     case 'proposal.conflict':

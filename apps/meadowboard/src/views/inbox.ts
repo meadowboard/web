@@ -77,3 +77,13 @@ export function useMarkSubjectRead(subjectId: () => string): void {
     { immediate: true },
   );
 }
+
+/** Marks notifications unread again, so a later mark can make them read once more. */
+export async function markUnread(
+  engine: ReturnType<typeof useEngine>,
+  ids: readonly string[],
+): Promise<void> {
+  if (ids.length === 0) return;
+  for (const id of ids) markedRead.delete(id);
+  await engine.mutate('markNotificationsUnread', { notification_ids: [...ids] });
+}

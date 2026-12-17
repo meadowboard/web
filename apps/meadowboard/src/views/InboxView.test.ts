@@ -243,6 +243,45 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('U marks a row read, then unread again, and a read row offers Mark as unread', async () => {
+    // Ids of their own: a notification is only ever marked read once per page load.
+    const records = RECORDS.map((r) =>
+      r.kind === 'notification' ? { ...r, record: { ...r.record, id: `u${r.record.id}` } } : r,
+    );
+    const { wrapper, engine } = await mountApp({
+      path: '/inbox',
+      records: records as never[],
+      account: ACCOUNT,
+      actorId: 'me',
+    });
+    const row = () => wrapper.findAll('.notification')[1]!;
+    const id = engine.pendingMutations.length;
+    await row().get('.text').trigger('keydown', { key: 'u' });
+    await flush();
+    expect(engine.pendingMutations[id]).toMatchObject({ name: 'markNotificationsRead' });
+    expect(row().classes('unread')).toBe(false);
+    await vi.waitFor(() => expect(liveText()).toBe('Marked as read.'));
+
+    const button = row().get('button.mark');
+    expect(button.attributes('aria-label') ?? button.text()).toContain('Mark as unread');
+    expect(button.attributes('aria-keyshortcuts')).toBe('U');
+    await row().get('.text').trigger('keydown', { key: 'u' });
+    await flush();
+    const ids = engine.pendingMutations[id]!.args.notification_ids as string[];
+    expect(engine.pendingMutations[id + 1]).toMatchObject({
+      name: 'markNotificationsUnread',
+      args: { notification_ids: [ids.at(-1)] },
+    });
+    expect(row().classes('unread')).toBe(true);
+    await vi.waitFor(() => expect(liveText()).toBe('Marked as unread.'));
+
+    // Read again from the button: the earlier mark doesn't block it.
+    await row().get('button.mark').trigger('click');
+    await flush();
+    expect(engine.pendingMutations[id + 2]).toMatchObject({ name: 'markNotificationsRead' });
+    wrapper.unmount();
+  });
+
   it('marks a notification read when it is opened, and all of them at once', async () => {
     const { wrapper, engine } = await open();
     await wrapper.findAll('.notification')[0]!.get('a').trigger('click');

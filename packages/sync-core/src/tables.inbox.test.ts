@@ -40,6 +40,17 @@ describe('applyEvent for notifications and proposals', () => {
     expect(getRecord(tables, 'notification', 'n1')?.read_at).toBe('2026-12-04T18:01:00Z');
     expect(getRecord(tables, 'notification', 'n2')?.read_at).toBe('2026-12-04T18:01:00Z');
     expect(getRecord(tables, 'notification', 'unknown')).toBeUndefined();
+    applyEvent(
+      tables,
+      event({
+        seq: 3,
+        type: 'notification.unread',
+        subject: { kind: 'notification', id: 'n2' },
+        payload: { notification_ids: ['n2'] },
+      }),
+    );
+    expect(getRecord(tables, 'notification', 'n2')?.read_at).toBeNull();
+    expect(getRecord(tables, 'notification', 'n1')?.read_at).toBe('2026-12-04T18:01:00Z');
   });
 
   it('adds a proposal and moves it through its statuses', () => {
