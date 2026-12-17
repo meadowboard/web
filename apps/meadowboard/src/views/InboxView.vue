@@ -21,6 +21,7 @@ import {
 } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import EditProposalDialog from './EditProposalDialog.vue';
+import RejectProposalDialog from './RejectProposalDialog.vue';
 import { decision, markRead, markUnread, useInbox } from './inbox.ts';
 
 const i18n = useI18n();
@@ -140,12 +141,21 @@ function ago(iso: string): string {
 
 const reviewList = ref<HTMLElement>();
 
-async function decide(proposal: Proposal, approve: boolean, args?: Record<string, unknown>) {
+/**
+ * Approves (with edited args, when given) or rejects (with the reviewer's reason, when given) a
+ * proposal, then moves focus on.
+ */
+async function decide(
+  proposal: Proposal,
+  approve: boolean,
+  extra: { args?: Record<string, unknown>; reason?: string } = {},
+) {
   const index = proposals.value.findIndex((p) => p.id === proposal.id);
   const change = changeText(proposal);
   await engine.mutate(approve ? 'approveProposal' : 'rejectProposal', {
     proposal_id: proposal.id,
-    ...(args ? { args } : {}),
+    ...(approve && extra.args ? { args: extra.args } : {}),
+    ...(!approve && extra.reason ? { reason_md: extra.reason } : {}),
   });
   announce(t(approve ? 'inbox.review.approved' : 'inbox.review.rejected', { change }));
   // The decided proposal leaves the list; focus the next one's Approve button, or the heading.
@@ -166,6 +176,15 @@ function editable(proposal: Proposal): boolean {
   return name === 'setStatus' && itemById.value.has(String(proposal.item_id));
 }
 
+/** The proposal being rejected, while the dialog asking why is open. */
+const rejecting = ref<Proposal>();
+const rejectOpen = computed({
+  get: () => rejecting.value !== undefined,
+  set: (isOpen) => {
+    if (!isOpen) rejecting.value = undefined;
+  },
+});
+
 /** The proposal being edited before approval, while its dialog is open. */
 const editing = ref<Proposal>();
 const editOpen = computed({
@@ -185,9 +204,12 @@ function onProposalKey(event: KeyboardEvent, proposal: Proposal) {
   if (event.shiftKey || !singleKeyShortcuts.value || isTyping(event.target)) return;
   const key = event.key.toLowerCase();
   const link = itemLink(proposal.item_id);
-  if (key === 'y' || key === 'n') {
+  if (key === 'y') {
     event.preventDefault();
-    void decide(proposal, key === 'y');
+    void decide(proposal, true);
+  } else if (key === 'n') {
+    event.preventDefault();
+    rejecting.value = proposal;
   } else if (key === 'e' && editable(proposal)) {
     event.preventDefault();
     editing.value = proposal;
@@ -378,7 +400,8 @@ async function markAllRead() {
             <MbButton
               variant="secondary"
               :aria-keyshortcuts="singleKeyShortcuts ? 'N' : undefined"
-              @click="decide(proposal, false)"
+              aria-haspopup="dialog"
+              @click="rejecting = proposal"
             >
               {{ t('inbox.review.reject') }}
               <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
@@ -476,7 +499,13 @@ async function markAllRead() {
       v-model:open="editOpen"
       :proposal="editing"
       :change="changeText(editing)"
-      @approve="(args: Record<string, unknown>) => decide(editing!, true, args)"
+      @approve="(args: Record<string, unknown>) => decide(editing!, true, { args })"
+    />
+    <RejectProposalDialog
+      v-if="rejecting"
+      v-model:open="rejectOpen"
+      :change="changeText(rejecting)"
+      @reject="(reason: string) => decide(rejecting!, false, { reason })"
     />
   </template>
 </template>

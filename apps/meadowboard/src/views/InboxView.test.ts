@@ -155,7 +155,7 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
-  it('rejects a proposal', async () => {
+  it('rejects a proposal with the reason the reviewer gives', async () => {
     const { wrapper, engine } = await open();
     await wrapper
       .findAll('.proposal')[1]!
@@ -163,10 +163,33 @@ describe('InboxView', () => {
       .find((b) => b.text().startsWith('Reject'))!
       .trigger('click');
     await flush();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.get('h2').text()).toBe('Reject the proposal');
+    const field = dialog.get('textarea');
+    expect(document.activeElement).toBe(field.element);
+    expect(engine.pendingMutations).toHaveLength(0);
+    await field.setValue('  We keep this label for bugs.  ');
+    await field.trigger('keydown', { key: 'Enter', ctrlKey: true });
+    await flush();
     expect(engine.pendingMutations[0]).toMatchObject({
       name: 'rejectProposal',
-      args: { proposal_id: 'pr2' },
+      args: { proposal_id: 'pr2', reason_md: 'We keep this label for bugs.' },
     });
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('Cancel in the reject dialog keeps the proposal', async () => {
+    const { wrapper, engine } = await open();
+    await wrapper.findAll('[data-approve]')[0]!.trigger('keydown', { key: 'n' });
+    await flush();
+    await wrapper
+      .findAll('dialog[open] button')
+      .find((b) => b.text() === 'Cancel')!
+      .trigger('click');
+    await flush();
+    expect(engine.pendingMutations).toHaveLength(0);
+    expect(wrapper.findAll('.proposal')).toHaveLength(2);
     wrapper.unmount();
   });
 
@@ -182,10 +205,13 @@ describe('InboxView', () => {
 
     await buttons()[1]!.trigger('keydown', { key: 'n' });
     await flush();
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
     expect(engine.pendingMutations[0]).toMatchObject({
       name: 'rejectProposal',
       args: { proposal_id: 'pr2' },
     });
+    expect(engine.pendingMutations[0]!.args).not.toHaveProperty('reason_md');
     expect(wrapper.findAll('.proposal')).toHaveLength(1);
 
     await buttons()[0]!.trigger('keydown', { key: 'o' });
