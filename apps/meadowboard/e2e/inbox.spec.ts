@@ -480,3 +480,24 @@ test('keyboard only: J and K move between notifications, Shift+U marks all read,
     ['markNotificationsUnread', { notification_ids: ['n1', 'n2'] }],
   ]);
 });
+
+test('keyboard only: reject a proposal from the item page, then take it back with Undo', async ({
+  page,
+}) => {
+  const sent = await signedIn(page);
+  const strip = await openItem(page);
+  await strip.getByRole('button', { name: 'Reject Change the status of Fix login' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(page.getByRole('status')).toHaveText('Rejected: Change the status of Fix login.');
+  await expect(strip).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(
+    strip.getByRole('button', { name: 'Approve Change the status of Fix login' }),
+  ).toBeFocused();
+  await expect
+    .poll(() => sent.map((m) => (m as { mutation?: { name: string } }).mutation?.name))
+    .toEqual(expect.arrayContaining(['rejectProposal', 'reopenProposal']));
+});

@@ -3,6 +3,7 @@ import { announce, MbButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
+import { offerUndo } from '../undo.ts';
 import { useEngine, useRecords, type Actor, type Item, type Proposal } from '../workspace/index.ts';
 import ProposalChanges from './ProposalChanges.vue';
 import RejectProposalDialog from './RejectProposalDialog.vue';
@@ -10,7 +11,8 @@ import RejectProposalDialog from './RejectProposalDialog.vue';
 /**
  * The open proposals on an item, above its description: who proposes what, the changes, the
  * reason, and Approve and Reject, so a reviewer can decide without leaving the item. Shown only
- * while there are some. Read-only items show the proposals without the buttons.
+ * while there are some. A rejection offers Undo. Read-only items show the proposals without the
+ * buttons.
  */
 const props = defineProps<{ item: Item; readOnly?: boolean }>();
 
@@ -75,14 +77,34 @@ const rejectOpen = computed({
   },
 });
 
+/**
+ * Rejects a proposal with the reviewer's reason and offers Undo, which reopens it
+ * (`reopenProposal`) and puts focus back on its Approve button.
+ */
 async function reject(proposal: Proposal, reason: string) {
   const index = proposals.value.indexOf(proposal);
   const change = changeText(proposal);
-  await engine.mutate('rejectProposal', {
-    proposal_id: proposal.id,
-    ...(reason ? { reason_md: reason } : {}),
-  });
-  announce(t('inbox.review.rejected', { change }));
+  const send = () =>
+    engine.mutate('rejectProposal', {
+      proposal_id: proposal.id,
+      ...(reason ? { reason_md: reason } : {}),
+    });
+  const offer = () =>
+    offerUndo(t, t('inbox.review.rejected', { change }), {
+      undo: async () => {
+        await engine.mutate('reopenProposal', { proposal_id: proposal.id });
+        await nextTick();
+        list.value
+          ?.querySelector<HTMLElement>(`[data-proposal="${proposal.id}"] [data-approve]`)
+          ?.focus();
+      },
+      redo: async () => {
+        await send();
+        offer();
+      },
+    });
+  await send();
+  offer();
   await moveFocus(index);
 }
 </script>

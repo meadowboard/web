@@ -127,6 +127,20 @@ describe('ItemProposals', () => {
       args: { proposal_id: 'pr2', reason_md: 'Not yet.' },
     });
     await vi.waitFor(() => expect(live()).toBe('Rejected: Edit Fix login.'));
+    expect(wrapper.findAll('.item-proposals li[data-proposal]')).toHaveLength(1);
+
+    // Undo reopens it, and focus goes back to its Approve button.
+    [...document.querySelectorAll('button')]
+      .filter((b) => b.textContent?.trim().startsWith('Undo'))
+      .at(-1)!
+      .click();
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'reopenProposal',
+      args: { proposal_id: 'pr2' },
+    });
+    const approve = wrapper.get('[data-proposal="pr2"] [data-approve]');
+    expect(document.activeElement).toBe(approve.element);
     wrapper.unmount();
   });
 });
