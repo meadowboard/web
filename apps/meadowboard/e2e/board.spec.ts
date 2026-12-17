@@ -580,3 +580,57 @@ test('keyboard only: S on a card opens its Move menu on the first other status',
     page.getByRole('button', { name: 'Move Pick the hero illustration' }),
   ).toHaveAttribute('aria-keyshortcuts', 'S');
 });
+
+test('keyboard only: select cards with X and set their priority from the bulk bar', async ({
+  page,
+}) => {
+  await openBoard(page);
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).focus();
+  await page.keyboard.press('x');
+  await expect(page.getByRole('status')).toHaveText('1 item selected. Press F6 for bulk actions.');
+  await page.keyboard.press('j');
+  await expect(page.getByRole('link', { name: 'Set up the contact form' })).toBeFocused();
+  await page.keyboard.press('x');
+  const bar = page.getByRole('toolbar', { name: 'Change several items' });
+  await expect(bar).toContainText('2 selected');
+  await expect(
+    page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }),
+  ).toBeChecked();
+  await page.keyboard.press('p');
+  const picker = page.getByRole('combobox', { name: 'Priority' });
+  await expect(picker).toBeFocused();
+  await page.keyboard.type('High');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Set 2 items to priority High.');
+  await expect(bar).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Set up the contact form' })).toBeFocused();
+});
+
+test('keyboard only: F6 moves from a selected card to the bulk bar and back, and Escape there clears the selection', async ({
+  page,
+}) => {
+  await openBoard(page);
+  await page.getByRole('link', { name: 'Register the domain' }).focus();
+  await page.keyboard.press('x');
+  await page.keyboard.press('F6');
+  const bar = page.getByRole('toolbar', { name: 'Change several items' });
+  await expect(bar.getByRole('checkbox', { name: 'Select all' })).toBeFocused();
+  await page.keyboard.press('Shift+F6');
+  await expect(page.getByRole('link', { name: 'Register the domain' })).toBeFocused();
+  await page.keyboard.press('F6');
+  await page.keyboard.press('Escape');
+  await expect(bar).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Register the domain' })).toBeFocused();
+});
+
+for (const theme of THEMES) {
+  test(`a board with selected cards and the bulk bar has no axe violations (${theme.name})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia(theme.media);
+    await openBoard(page);
+    await page.getByRole('checkbox', { name: 'Select WEB-4 Register the domain' }).check();
+    await expect(page.getByRole('toolbar', { name: 'Change several items' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}
