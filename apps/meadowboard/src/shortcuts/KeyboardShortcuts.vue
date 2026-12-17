@@ -131,7 +131,10 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
   },
   {
     title: 'shortcuts.section.inbox',
-    rows: [{ keys: [['U']], label: 'shortcuts.inbox.readUnread' }],
+    rows: [
+      { keys: [['U']], label: 'shortcuts.inbox.readUnread' },
+      { keys: [['E'], [isApple ? '⌫' : 'Backspace']], label: 'shortcuts.inbox.archive' },
+    ],
   },
   {
     title: 'shortcuts.section.changeSets',

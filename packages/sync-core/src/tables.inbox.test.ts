@@ -51,6 +51,26 @@ describe('applyEvent for notifications and proposals', () => {
     );
     expect(getRecord(tables, 'notification', 'n2')?.read_at).toBeNull();
     expect(getRecord(tables, 'notification', 'n1')?.read_at).toBe('2026-12-04T18:01:00Z');
+    applyEvent(
+      tables,
+      event({
+        seq: 4,
+        type: 'notification.archived',
+        subject: { kind: 'notification', id: 'n1' },
+        payload: { notification_ids: ['n1'], archived_at: '2026-12-04T18:02:00Z' },
+      }),
+    );
+    expect(getRecord(tables, 'notification', 'n1')?.archived_at).toBe('2026-12-04T18:02:00Z');
+    applyEvent(
+      tables,
+      event({
+        seq: 5,
+        type: 'notification.unarchived',
+        subject: { kind: 'notification', id: 'n1' },
+        payload: { notification_ids: ['n1'] },
+      }),
+    );
+    expect(getRecord(tables, 'notification', 'n1')?.archived_at).toBeNull();
   });
 
   it('adds a proposal and moves it through its statuses', () => {

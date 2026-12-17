@@ -33,6 +33,24 @@ export function inboxEffects(
       }
     },
 
+    // Sets `archived_at` on the matching local notifications, to when the mutation was issued.
+    archiveNotifications(view, args, { mutation }) {
+      const ids = new Set(Array.isArray(args.notification_ids) ? args.notification_ids : []);
+      for (const notification of listRecords(view, 'notification')) {
+        if (!notification.archived_at && ids.has(notification.id))
+          putRecord(view, 'notification', { ...notification, archived_at: mutation.issued_at });
+      }
+    },
+
+    // Clears `archived_at` on the matching local notifications.
+    unarchiveNotifications(view, args) {
+      const ids = new Set(Array.isArray(args.notification_ids) ? args.notification_ids : []);
+      for (const notification of listRecords(view, 'notification')) {
+        if (notification.archived_at && ids.has(notification.id))
+          putRecord(view, 'notification', { ...notification, archived_at: null });
+      }
+    },
+
     approveProposal(view, args, context) {
       const proposal = getRecord(view, 'proposal', String(args.proposal_id));
       if (!proposal || proposal.status !== 'open') return;

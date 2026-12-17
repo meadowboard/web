@@ -9,7 +9,7 @@ import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useRowSwipe } from '../row-swipe.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
-import { isTyping } from '../undo.ts';
+import { isTyping, offerUndo } from '../undo.ts';
 import {
   useEngine,
   useRecords,
@@ -214,6 +214,8 @@ interface NotificationRow {
   newest: Notification;
   earlier: number;
   unreadIds: string[];
+  /** Every notification the row stands for. */
+  ids: string[];
 }
 const rows = computed(() => {
   const byKey = new Map<string, NotificationRow>();
@@ -224,8 +226,9 @@ const rows = computed(() => {
     else
       byKey.set(
         key,
-        (row = { key: notification.id, newest: notification, earlier: 0, unreadIds: [] }),
+        (row = { key: notification.id, newest: notification, earlier: 0, unreadIds: [], ids: [] }),
       );
+    row.ids.push(notification.id);
     if (!notification.read_at) row.unreadIds.push(notification.id);
   }
   return [...byKey.values()];
@@ -265,10 +268,46 @@ async function markOneUnread(row: NotificationRow) {
   document.getElementById(`${id}-n-${row.key}`)?.focus();
 }
 
-/** U on a notification row marks it read, or unread again. It follows single-key shortcuts. */
+/**
+ * Archives every notification of a row, offers Undo, and moves focus to the next row (or the
+ * previous one, or the heading).
+ */
+async function archiveRow(row: NotificationRow) {
+  const ids = [...row.ids];
+  const keys = rows.value.map((r) => r.key);
+  const at = keys.indexOf(row.key);
+  const nextKey = keys[at + 1] ?? keys[at - 1];
+  const archive = () => engine.mutate('archiveNotifications', { notification_ids: ids });
+  const offer = () =>
+    offerUndo(t, t('inbox.archived'), {
+      undo: () => engine.mutate('unarchiveNotifications', { notification_ids: ids }),
+      redo: async () => {
+        await archive();
+        offer();
+      },
+    });
+  await archive();
+  offer();
+  await nextTick();
+  const next = nextKey && document.getElementById(`${id}-n-${nextKey}`);
+  (next && next.matches('a[href]')
+    ? next
+    : document.getElementById(`${id}-notifications`)
+  )?.focus();
+}
+
+/**
+ * U on a notification row marks it read, or unread again; E or Backspace archives it. They
+ * follow the single-key shortcuts setting.
+ */
 function onNotificationKey(event: KeyboardEvent, row: NotificationRow) {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.shiftKey || !singleKeyShortcuts.value || isTyping(event.target)) return;
+  if (event.key === 'Backspace' || event.key.toLowerCase() === 'e') {
+    event.preventDefault();
+    void archiveRow(row);
+    return;
+  }
   if (event.key.toLowerCase() !== 'u') return;
   event.preventDefault();
   if (row.unreadIds.length > 0) {
@@ -419,6 +458,15 @@ async function markAllRead() {
               :aria-keyshortcuts="singleKeyShortcuts ? 'U' : undefined"
               @click="markOneUnread(row)"
             />
+            <MbIconButton
+              icon="archive"
+              size="sm"
+              class="archive"
+              :label="t('inbox.archive')"
+              :aria-describedby="`${id}-n-${row.key}`"
+              :aria-keyshortcuts="singleKeyShortcuts ? 'E' : undefined"
+              @click="archiveRow(row)"
+            />
           </div>
         </li>
       </ul>
@@ -549,7 +597,8 @@ h2 {
   font-size: var(--mb-font-size-xs);
 }
 
-.mark {
+.mark,
+.archive {
   flex: none;
   align-self: center;
 }
