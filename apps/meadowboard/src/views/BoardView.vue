@@ -30,6 +30,8 @@ import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import PeekPanel from './PeekPanel.vue';
 import RenameItemDialog from './RenameItemDialog.vue';
+import DueDateDialog from './DueDateDialog.vue';
+import { useItemActions } from './item-actions.ts';
 import { peekWidthCss, usePeek } from './peek.ts';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
@@ -51,8 +53,6 @@ import { formatDay } from './releases.ts';
 import { useRowDrag, type DropTarget } from './row-drag.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
-import { offerUndo } from '../undo.ts';
-import { useAccount } from '../connection/account.ts';
 import { statusName } from './status-name.ts';
 import EmptyState from './EmptyState.vue';
 import ViewBar from './ViewBar.vue';
@@ -454,9 +454,14 @@ function moveFocus(event: KeyboardEvent) {
       renaming.value = item;
       return;
     }
-    if (event.key === 'i' && account?.account.actorId) {
+    if (event.key === 'd') {
       event.preventDefault();
-      void assignToMe(item);
+      dueFor.value = item;
+      return;
+    }
+    if (event.key === 'i' && actions.canAssignToMe.value) {
+      event.preventDefault();
+      void actions.assignToMe(item);
       return;
     }
     if (event.key === 'Backspace') {
@@ -492,45 +497,11 @@ function moveFocus(event: KeyboardEvent) {
 const referenceOf = (item: Item) =>
   item.number != null && project.value ? `${project.value.key}-${item.number}` : item.title;
 
-/** The item E renames from its card, while the dialog is open. */
-const renaming = ref<Item>();
-const renameOpen = computed({
-  get: () => renaming.value !== undefined,
-  set: (open) => {
-    if (!open) renaming.value = undefined;
-  },
-});
-
-const baseOf = (item: Item) => {
-  const confirmed = engine.getConfirmed('item', item.id);
-  return typeof confirmed?.version === 'number'
-    ? { base: { item_version: confirmed.version } }
-    : {};
-};
-
-const account = useAccount();
-/** I assigns the focused card's item to the person signed in, and offers Undo. */
-async function assignToMe(item: Item) {
-  const me = actorById.value.get(account?.account.actorId ?? '');
-  if (!me) return;
-  const before = item.assignee_actor_id ?? null;
-  if (before === me.id) {
-    announce(t('items.bulk.assigned', { count: 0, name: me.display_name }));
-    return;
-  }
-  const apply = () =>
-    engine.mutate('assign', { item_id: item.id, assignee_actor_id: me.id }, baseOf(item));
-  const offer = () =>
-    offerUndo(t, t('items.bulk.assigned', { count: 1, name: me.display_name }), {
-      undo: () => engine.mutate('assign', { item_id: item.id, assignee_actor_id: before }),
-      redo: async () => {
-        await apply();
-        offer();
-      },
-    });
-  await apply();
-  offer();
-}
+const actions = useItemActions();
+const renaming = actions.rename.item;
+const renameOpen = actions.rename.open;
+const dueFor = actions.due.item;
+const dueOpen = actions.due.open;
 
 /**
  * Backspace archives the focused card's item and offers Undo. Focus moves to the next card in
@@ -541,17 +512,7 @@ async function archiveCard(item: Item, column: Element, title: HTMLElement) {
   const at = titles.indexOf(title as HTMLAnchorElement);
   const nextId = (titles[at + 1] ?? titles[at - 1])?.closest<HTMLElement>('li.card')?.dataset
     .itemId;
-  const apply = () => engine.mutate('archiveItem', { item_id: item.id }, baseOf(item));
-  const offer = () =>
-    offerUndo(t, t('items.bulk.archived', { count: 1 }), {
-      undo: () => engine.mutate('unarchiveItem', { item_id: item.id }),
-      redo: async () => {
-        await apply();
-        offer();
-      },
-    });
-  await apply();
-  offer();
+  await actions.archive(item);
   await nextTick();
   if (nextId) cardTitle(nextId)?.focus();
 }
@@ -887,6 +848,12 @@ const dropAtEnd = (groupId: string, statusId: string) =>
       v-model:open="renameOpen"
       :item="renaming"
       :reference="referenceOf(renaming)"
+    />
+    <DueDateDialog
+      v-if="dueFor"
+      v-model:open="dueOpen"
+      :item="dueFor"
+      :reference="referenceOf(dueFor)"
     />
   </template>
   <NotFoundView v-else />

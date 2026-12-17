@@ -145,7 +145,7 @@ test('keyboard only: J, K and the arrow keys move between cards and columns', as
   await expect(link('Pick the hero illustration')).toBeFocused();
 });
 
-test('keyboard only: Backspace archives a card, E renames one, and Undo works', async ({
+test('keyboard only: Backspace archives a card, E renames one, D dates one, and Undo works', async ({
   page,
 }) => {
   await openBoard(page);
@@ -166,6 +166,13 @@ test('keyboard only: Backspace archives a card, E renames one, and Undo works', 
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(link('Set up the contact page')).toBeVisible();
+
+  await link('Set up the contact page').focus();
+  await page.keyboard.press('d');
+  await expect(dialog.getByLabel('Due date')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(link('Set up the contact page')).toBeFocused();
 });
 
 test('pointer: move a card with two clicks, and the change survives a reload', async ({ page }) => {
