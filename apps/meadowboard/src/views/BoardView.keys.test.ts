@@ -95,4 +95,11 @@ describe('BoardView card keys', () => {
     });
     wrapper.unmount();
   });
+
+  it('D opens the due date dialog for the focused card', async () => {
+    const { wrapper, press } = await open();
+    await press('i2', 'd');
+    expect(wrapper.get('dialog[open] h2').text()).toContain('WEB-2');
+    wrapper.unmount();
+  });
 });

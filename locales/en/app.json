@@ -2415,6 +2415,7 @@
   "shortcuts.board.moveToEnd": "Move the card to the top or bottom of its column",
   "shortcuts.board.moveColumn": "Move the card to the previous or next column",
   "shortcuts.board.rename": "Rename the card's item",
+  "shortcuts.board.due": "Set the due date of the card's item",
   "shortcuts.board.archive": "Archive the card's item",
   "shortcuts.item.nextPrevious": "Next or previous item in the project",
   "shortcuts.item.title": "Edit the title",
