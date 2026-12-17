@@ -108,6 +108,9 @@ test('a sheet whose body scrolls without controls can be scrolled from the keybo
   const dialog = page.getByRole('dialog', { name: 'Release notes' });
   await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
   const body = dialog.getByRole('region', { name: 'Release notes' });
+  // The body becomes a tab stop once a resize observer has measured it, just after the dialog
+  // opens; wait for that before pressing Tab.
+  await expect(body).toHaveAttribute('tabindex', '0');
   await page.keyboard.press('Tab');
   await expect(body).toBeFocused();
   await page.keyboard.press('End');
