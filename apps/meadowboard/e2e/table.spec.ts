@@ -253,3 +253,23 @@ test('keyboard only: sort the table by a number field, but not by a select field
   await expect(titles(page).nth(2)).toHaveText('Pick the hero illustration');
   await expectNoAxeViolations(page);
 });
+
+test('keyboard only: Ctrl+C copies the reference of a row, Ctrl+Shift+C its link', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openTable(page);
+  const title = page
+    .getByRole('table')
+    .getByRole('link', { name: 'Write the landing page copy', exact: true });
+  await title.focus();
+  await page.keyboard.press('Control+C');
+  await expect(page.getByRole('status').filter({ hasText: 'Copied WEB-1.' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('WEB-1');
+  await page.keyboard.press('Control+Shift+C');
+  await expect(page.getByRole('status').filter({ hasText: 'Link copied.' })).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(new URL(link).pathname).toMatch(/^\/projects\/WEB\/items\/[^/]+$/);
+  await expect(title).toBeFocused();
+});

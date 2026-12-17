@@ -246,16 +246,17 @@ const rowTitles = () => [
 /**
  * Keys on a row's title: J and K (or the arrows) move to the next or previous row, Home and End
  * to the first or last. E renames the item, D sets its due date, I assigns it to the person
- * signed in, and Backspace archives it, moving focus to the next row. Letters follow the
- * single-key shortcuts setting.
+ * signed in, and Backspace archives it, moving focus to the next row. Ctrl+C copies its
+ * reference, with Shift its link. Letters follow the single-key shortcuts setting.
  */
 function onRowKey(event: KeyboardEvent) {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.shiftKey) return;
+  if (event.defaultPrevented) return;
   const target = event.target as HTMLElement;
   if (!target.matches('th.col-title a')) return;
   const item = rows.value.find((i) => i.id === target.closest<HTMLElement>('tr')?.dataset.itemId);
   if (!item) return;
+  if (project.value && actions.copyKey(event, item, project.value.key)) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   const titles = rowTitles();
   const at = titles.indexOf(target as HTMLAnchorElement);
   const letters = singleKeyShortcuts.value;
