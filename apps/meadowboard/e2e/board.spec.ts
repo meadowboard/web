@@ -145,6 +145,29 @@ test('keyboard only: J, K and the arrow keys move between cards and columns', as
   await expect(link('Pick the hero illustration')).toBeFocused();
 });
 
+test('keyboard only: Backspace archives a card, E renames one, and Undo works', async ({
+  page,
+}) => {
+  await openBoard(page);
+  const link = (name: string) => page.getByRole('link', { name });
+  await link('Pick the hero illustration').focus();
+  await page.keyboard.press('Backspace');
+  await expect(link('Pick the hero illustration')).toHaveCount(0);
+  await expect(link('Set up the contact form')).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: 'Archived 1 item.' })).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(link('Pick the hero illustration')).toBeVisible();
+
+  await link('Set up the contact form').focus();
+  await page.keyboard.press('e');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+  await page.keyboard.type('Set up the contact page');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(link('Set up the contact page')).toBeVisible();
+});
+
 test('pointer: move a card with two clicks, and the change survives a reload', async ({ page }) => {
   await openBoard(page);
   await page.getByRole('button', { name: 'Move Register the domain' }).click();
