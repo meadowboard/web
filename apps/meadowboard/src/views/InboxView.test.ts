@@ -549,6 +549,38 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('Unread only hides read notifications, keeps it in the address, and moves focus on', async () => {
+    const { wrapper, router } = await open();
+    const toggle = () => wrapper.findAll('main button').find((b) => b.text() === 'Unread only')!;
+    expect(toggle().attributes('aria-pressed')).toBe('false');
+    expect(wrapper.findAll('.notification')).toHaveLength(2);
+
+    await toggle().trigger('click');
+    await flush();
+    expect(toggle().attributes('aria-pressed')).toBe('true');
+    expect(router.currentRoute.value.query.show).toBe('unread');
+    await vi.waitFor(() => expect(liveText()).toBe('Showing 2 unread notifications.'));
+    // The row for Fix login stands for one unread and one read notification, so it stays.
+    expect(wrapper.findAll('.notification')).toHaveLength(2);
+
+    // Marking the first row read takes it out of the list; focus goes to the next row.
+    await wrapper.findAll('.notification')[0]!.get('button.mark').trigger('click');
+    await flush();
+    expect(wrapper.findAll('.notification')).toHaveLength(1);
+    expect(document.activeElement?.id).toMatch(/-notifications$/);
+
+    await wrapper.findAll('.notification')[0]!.get('button.mark').trigger('click');
+    await flush();
+    expect(wrapper.text()).toContain('No unread notifications.');
+
+    await toggle().trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query.show).toBeUndefined();
+    await vi.waitFor(() => expect(liveText()).toBe('Showing all notifications.'));
+    expect(wrapper.findAll('.notification')).toHaveLength(2);
+    wrapper.unmount();
+  });
+
   it('says the inbox needs a server, instead of claiming nothing is waiting', async () => {
     const { wrapper } = await mountApp({ path: '/inbox' });
     expect(wrapper.text()).toContain(

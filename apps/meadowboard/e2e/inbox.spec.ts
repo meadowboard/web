@@ -501,3 +501,26 @@ test('keyboard only: reject a proposal from the item page, then take it back wit
     .poll(() => sent.map((m) => (m as { mutation?: { name: string } }).mutation?.name))
     .toEqual(expect.arrayContaining(['rejectProposal', 'reopenProposal']));
 });
+
+test('keyboard only: show unread notifications only, and the choice survives a reload', async ({
+  page,
+}) => {
+  await signedIn(page);
+  const toggle = page.getByRole('button', { name: 'Unread only' });
+  const read = page.getByRole('link', { name: 'Triage bot commented on Dark mode' });
+  await expect(read).toBeVisible();
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('status')).toHaveText('Showing 2 unread notifications.');
+  await expect(read).toHaveCount(0);
+  await expect(page).toHaveURL(/show=unread/);
+  await expectNoAxeViolations(page);
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Unread only' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(read).toHaveCount(0);
+});
