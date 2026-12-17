@@ -351,6 +351,26 @@ test('keyboard only: X selects a row, Shift+arrows extend, Escape clears', async
   await expect(bulk).toHaveCount(0);
 });
 
+test('keyboard only: archive a selection from the command palette, then undo', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const first = page.getByRole('link', { name: 'Pick the hero illustration' });
+  const second = page.getByRole('link', { name: 'Set up the contact form' });
+  await first.focus();
+  await page.keyboard.press('x');
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('Archive');
+  await page.keyboard.press('Enter');
+  await expect(first).toHaveCount(0);
+  await expect(second).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Archived 2 items.' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+});
+
 test('keyboard only: P on a row sets its priority, and on a selection sets theirs', async ({
   page,
 }) => {

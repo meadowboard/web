@@ -24,7 +24,7 @@ import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useDockedEnd } from '../docked-end.ts';
-import { offerUndo } from '../undo.ts';
+import { isApple, offerUndo } from '../undo.ts';
 import {
   compareRank,
   useEngine,
@@ -707,6 +707,21 @@ async function archiveRows(row: HTMLElement) {
   );
 }
 
+/** Archives the selection from the bulk bar or the palette, as Backspace on its first row does. */
+async function archiveSelected() {
+  const first = selectedItems.value[0];
+  const row =
+    first &&
+    document.querySelector<HTMLElement>(`.item-list [data-item-id="${CSS.escape(first.id)}"]`);
+  if (row) await archiveRows(row);
+}
+
+/** Assigns the selection to the person signed in, from the palette, as I does. */
+async function assignSelectedToMe() {
+  const me = account?.account.actorId;
+  if (me && actorById.value.has(me)) await applyAssignee(me);
+}
+
 /**
  * Ctrl/⌘+A in the list selects every item shown; Escape in the list or the bar clears it. S, A,
  * P, L, Shift+C and Shift+M on a row change the selection, or that row alone; I assigns it to
@@ -1105,6 +1120,24 @@ selectionCommand(
   () => moveOptions.value,
   applyMove,
 );
+useCommand({
+  id: 'selection.assignToMe',
+  label: 'palette.command.assignToMe',
+  keys: { shown: 'I', aria: 'I', single: true },
+  onSelection: true,
+  available: () =>
+    Boolean(account?.account.actorId && actorById.value.has(account.account.actorId)),
+  run: () => void assignSelectedToMe(),
+});
+useCommand({
+  id: 'selection.archive',
+  label: 'palette.command.archive',
+  icon: 'archive',
+  keys: { shown: isApple ? '⌫' : 'Backspace', aria: 'Backspace', single: true },
+  onSelection: true,
+  available: () => !archived.value,
+  run: () => void archiveSelected(),
+});
 </script>
 
 <template>
@@ -1276,6 +1309,16 @@ selectionCommand(
         >
           <span aria-hidden="true">{{ t('items.bulk.move') }}</span>
         </MbPicker>
+        <MbButton
+          variant="quiet"
+          size="sm"
+          icon="archive"
+          data-bulk="archive"
+          aria-keyshortcuts="Backspace"
+          @click="archiveSelected"
+        >
+          {{ t('items.bulk.archive') }}
+        </MbButton>
       </div>
       <MbIconButton
         icon="close"
