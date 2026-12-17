@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { announce, MbButton, MbIcon, type MenuItem } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, useId, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, useId, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
@@ -44,6 +44,10 @@ import {
   type TableSortColumn,
 } from './table-sort.ts';
 import ViewBar from './ViewBar.vue';
+import DueDateDialog from './DueDateDialog.vue';
+import RenameItemDialog from './RenameItemDialog.vue';
+import { useItemActions } from './item-actions.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import FieldValue from '../fields/FieldValue.vue';
 import { workspaceValue } from '../fields/item-fields.ts';
 
@@ -231,6 +235,55 @@ watch([shownCount, filtering], ([count, active], [oldCount, wasActive]) => {
   }, 500);
 });
 onBeforeUnmount(() => clearTimeout(announceTimer));
+
+const actions = useItemActions();
+const referenceOf = (item: Item) =>
+  item.number != null && project.value ? `${project.value.key}-${item.number}` : item.title;
+const rowTitles = () => [
+  ...document.querySelectorAll<HTMLAnchorElement>('.scroller tbody th.col-title a'),
+];
+
+/**
+ * Keys on a row's title: J and K (or the arrows) move to the next or previous row, Home and End
+ * to the first or last. E renames the item, D sets its due date, I assigns it to the person
+ * signed in, and Backspace archives it, moving focus to the next row. Letters follow the
+ * single-key shortcuts setting.
+ */
+function onRowKey(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.shiftKey) return;
+  const target = event.target as HTMLElement;
+  if (!target.matches('th.col-title a')) return;
+  const item = rows.value.find((i) => i.id === target.closest<HTMLElement>('tr')?.dataset.itemId);
+  if (!item) return;
+  const titles = rowTitles();
+  const at = titles.indexOf(target as HTMLAnchorElement);
+  const letters = singleKeyShortcuts.value;
+  let next: HTMLElement | undefined;
+  if ((letters && event.key === 'j') || event.key === 'ArrowDown') next = titles[at + 1];
+  else if ((letters && event.key === 'k') || event.key === 'ArrowUp') next = titles[at - 1];
+  else if (event.key === 'Home') next = titles[0];
+  else if (event.key === 'End') next = titles.at(-1);
+  else if (letters && !project.value?.archived_at) {
+    if (event.key === 'e') actions.rename.item.value = item;
+    else if (event.key === 'd') actions.due.item.value = item;
+    else if (event.key === 'i' && actions.canAssignToMe.value) void actions.assignToMe(item);
+    else if (event.key === 'Backspace') {
+      const nextId = (titles[at + 1] ?? titles[at - 1])?.closest<HTMLElement>('tr')?.dataset.itemId;
+      void actions.archive(item).then(async () => {
+        await nextTick();
+        if (nextId)
+          document
+            .querySelector<HTMLElement>(`tr[data-item-id="${CSS.escape(nextId)}"] th.col-title a`)
+            ?.focus();
+      });
+    } else return;
+    event.preventDefault();
+    return;
+  } else return;
+  event.preventDefault();
+  next?.focus();
+}
 </script>
 
 <template>
@@ -322,7 +375,7 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody @keydown="onRowKey">
             <tr v-for="item in rows" :key="item.id" :data-item-id="item.id">
               <td v-if="shows('key')" class="col-id">
                 <span v-if="item.number != null" translate="no"
@@ -396,6 +449,18 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
         </table>
       </div>
     </template>
+    <RenameItemDialog
+      v-if="actions.rename.item.value"
+      v-model:open="actions.rename.open.value"
+      :item="actions.rename.item.value"
+      :reference="referenceOf(actions.rename.item.value)"
+    />
+    <DueDateDialog
+      v-if="actions.due.item.value"
+      v-model:open="actions.due.open.value"
+      :item="actions.due.item.value"
+      :reference="referenceOf(actions.due.item.value)"
+    />
   </template>
   <NotFoundView v-else />
 </template>

@@ -65,6 +65,31 @@ test('keyboard only: the wide table scrolls in its own focusable region', async 
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test('keyboard only: J moves between rows, E renames one, Backspace archives one', async ({
+  page,
+}) => {
+  await openTable(page);
+  const before = await titles(page).allTextContents();
+  const link = (name: string) => page.getByRole('table').getByRole('link', { name, exact: true });
+  await link(before[0]!).focus();
+  await page.keyboard.press('j');
+  await expect(link(before[1]!)).toBeFocused();
+
+  await page.keyboard.press('e');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+  await page.keyboard.type('Renamed from the table');
+  await page.keyboard.press('Enter');
+  await expect(link('Renamed from the table')).toBeVisible();
+
+  await link('Renamed from the table').focus();
+  await page.keyboard.press('Backspace');
+  await expect(link('Renamed from the table')).toHaveCount(0);
+  await expect(link(before[2]!)).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(link('Renamed from the table')).toBeVisible();
+});
+
 test('a row title opens the item', async ({ page }) => {
   await openTable(page);
   const first = titles(page).first();
