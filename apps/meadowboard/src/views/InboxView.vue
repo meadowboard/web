@@ -165,6 +165,53 @@ async function decide(
   (next ?? document.getElementById(`${id}-review`))?.focus();
 }
 
+/** Rejects one proposal, or each selected one, with the same reason. */
+async function rejectChosen(chosen: Proposal[], reason: string) {
+  if (chosen.length === 1) return decide(chosen[0]!, false, { reason });
+  await decideMany(chosen, false, reason);
+}
+
+/** The proposals picked for a batch decision (X or their checkboxes), by id. */
+const selected = ref<string[]>([]);
+const selectedProposals = computed(() =>
+  proposals.value.filter((p) => selected.value.includes(p.id)),
+);
+// A proposal decided elsewhere leaves the selection with the list.
+watch(proposals, (list) => {
+  const open = new Set(list.map((p) => p.id));
+  if (selected.value.some((s) => !open.has(s)))
+    selected.value = selected.value.filter((s) => open.has(s));
+});
+
+function toggleSelected(proposal: Proposal) {
+  const on = !selected.value.includes(proposal.id);
+  selected.value = on
+    ? [...selected.value, proposal.id]
+    : selected.value.filter((s) => s !== proposal.id);
+  announce(t('inbox.review.batch.selected', { count: selected.value.length }));
+}
+
+/** Approves or rejects every selected proposal, then focuses the first one left, or the heading. */
+async function decideMany(chosen: Proposal[], approve: boolean, reason = '') {
+  for (const proposal of chosen) {
+    await engine.mutate(approve ? 'approveProposal' : 'rejectProposal', {
+      proposal_id: proposal.id,
+      ...(!approve && reason ? { reason_md: reason } : {}),
+    });
+  }
+  selected.value = [];
+  announce(
+    t(approve ? 'inbox.review.batch.approved' : 'inbox.review.batch.rejected', {
+      count: chosen.length,
+    }),
+  );
+  await nextTick();
+  (
+    reviewList.value?.querySelector<HTMLElement>('[data-approve]') ??
+    document.getElementById(`${id}-review`)
+  )?.focus();
+}
+
 const router = useRouter();
 
 /** Proposals the reviewer can change before approving: a title, or the status to set. */
@@ -177,7 +224,7 @@ function editable(proposal: Proposal): boolean {
 }
 
 /** The proposal being rejected, while the dialog asking why is open. */
-const rejecting = ref<Proposal>();
+const rejecting = ref<Proposal[]>();
 const rejectOpen = computed({
   get: () => rejecting.value !== undefined,
   set: (isOpen) => {
@@ -209,7 +256,10 @@ function onProposalKey(event: KeyboardEvent, proposal: Proposal) {
     void decide(proposal, true);
   } else if (key === 'n') {
     event.preventDefault();
-    rejecting.value = proposal;
+    rejecting.value = [proposal];
+  } else if (key === 'x') {
+    event.preventDefault();
+    toggleSelected(proposal);
   } else if (key === 'e' && editable(proposal)) {
     event.preventDefault();
     editing.value = proposal;
@@ -354,13 +404,42 @@ async function markAllRead() {
     <section :aria-labelledby="`${id}-review`">
       <h2 :id="`${id}-review`" tabindex="-1">{{ t('inbox.review.heading') }}</h2>
       <p v-if="proposals.length === 0" class="muted">{{ t('inbox.review.empty') }}</p>
-      <ul v-else ref="reviewList" class="list">
+      <div
+        v-if="selectedProposals.length > 0"
+        class="batch"
+        role="group"
+        :aria-label="t('inbox.review.batch.label')"
+      >
+        <p>{{ t('inbox.review.batch.count', { count: selectedProposals.length }) }}</p>
+        <MbButton @click="decideMany(selectedProposals, true)">{{
+          t('inbox.review.batch.approve', { count: selectedProposals.length })
+        }}</MbButton>
+        <MbButton
+          variant="secondary"
+          aria-haspopup="dialog"
+          @click="rejecting = selectedProposals"
+          >{{ t('inbox.review.batch.reject', { count: selectedProposals.length }) }}</MbButton
+        >
+        <MbButton variant="quiet" @click="selected = []">{{ t('items.bulk.clear') }}</MbButton>
+      </div>
+      <ul v-if="proposals.length > 0" ref="reviewList" class="list">
         <li
           v-for="proposal in proposals"
           :key="proposal.id"
           class="proposal"
           @keydown="onProposalKey($event, proposal)"
         >
+          <label class="pick">
+            <input
+              v-model="selected"
+              type="checkbox"
+              :value="proposal.id"
+              :aria-keyshortcuts="singleKeyShortcuts ? 'X' : undefined"
+            />
+            <span class="mb-visually-hidden">{{
+              t('inbox.review.batch.select', { change: changeText(proposal) })
+            }}</span>
+          </label>
           <p class="change">
             <RouterLink v-if="itemLink(proposal.item_id)" :to="itemLink(proposal.item_id)!">{{
               changeText(proposal)
@@ -401,7 +480,7 @@ async function markAllRead() {
               variant="secondary"
               :aria-keyshortcuts="singleKeyShortcuts ? 'N' : undefined"
               aria-haspopup="dialog"
-              @click="rejecting = proposal"
+              @click="rejecting = [proposal]"
             >
               {{ t('inbox.review.reject') }}
               <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
@@ -504,8 +583,12 @@ async function markAllRead() {
     <RejectProposalDialog
       v-if="rejecting"
       v-model:open="rejectOpen"
-      :change="changeText(rejecting)"
-      @reject="(reason: string) => decide(rejecting!, false, { reason })"
+      :change="
+        rejecting.length === 1
+          ? changeText(rejecting[0]!)
+          : t('inbox.review.batch.change', { count: rejecting.length })
+      "
+      @reject="(reason: string) => rejectChosen(rejecting!, reason)"
     />
   </template>
 </template>
@@ -556,8 +639,51 @@ h2 {
   background-color: var(--mb-color-raised);
 }
 
+.proposal {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--mb-space-2);
+}
+
+.proposal > :not(.pick) {
+  grid-column: 2;
+}
+
 .proposal p {
   margin: 0;
+}
+
+/* The checkbox sits at the start of the first line, with a 24px target around it. */
+.pick {
+  display: grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin-block-start: -0.125rem;
+}
+
+.pick input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--mb-color-accent);
+}
+
+.batch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-3);
+  margin-block-end: var(--mb-space-3);
+  padding: var(--mb-space-2) var(--mb-space-3);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-accent-soft);
+}
+
+.batch p {
+  margin: 0;
+  margin-inline-end: auto;
+  font-weight: 600;
 }
 
 .change {
