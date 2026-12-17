@@ -95,6 +95,9 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
       { keys: [['Alt+↑'], ['Alt+↓']], label: 'shortcuts.board.move' },
       { keys: [['Alt+Shift+↑'], ['Alt+Shift+↓']], label: 'shortcuts.board.moveToEnd' },
       { keys: [['Alt+←'], ['Alt+→']], label: 'shortcuts.board.moveColumn' },
+      { keys: [['E']], label: 'shortcuts.board.rename' },
+      { keys: [['I']], label: 'shortcuts.item.assignToMe' },
+      { keys: [[isApple ? '⌫' : 'Backspace']], label: 'shortcuts.board.archive' },
     ],
   },
   {
