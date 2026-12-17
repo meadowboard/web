@@ -179,6 +179,52 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('X selects proposals, and the batch bar approves them all', async () => {
+    const { wrapper, engine } = await open();
+    const approve = () => wrapper.findAll('[data-approve]');
+    await approve()[0]!.trigger('keydown', { key: 'x' });
+    await flush();
+    await vi.waitFor(() => expect(liveText()).toBe('1 proposal selected.'));
+    const boxes = wrapper.findAll<HTMLInputElement>('.pick input');
+    expect(boxes[0]!.element.checked).toBe(true);
+    await boxes[1]!.setValue(true);
+    const bar = wrapper.get('[role="group"]');
+    expect(bar.text()).toContain('2 proposals selected');
+    await bar
+      .findAll('button')
+      .find((b) => b.text() === 'Approve all 2')!
+      .trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args.proposal_id])).toEqual([
+      ['approveProposal', 'pr1'],
+      ['approveProposal', 'pr2'],
+    ]);
+    await vi.waitFor(() => expect(liveText()).toBe('Approved 2 proposals.'));
+    expect(wrapper.find('[role="group"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('rejects the selected proposals with one reason', async () => {
+    const { wrapper, engine } = await open();
+    for (const box of wrapper.findAll<HTMLInputElement>('.pick input')) await box.setValue(true);
+    await wrapper
+      .get('[role="group"]')
+      .findAll('button')
+      .find((b) => b.text() === 'Reject all 2')!
+      .trigger('click');
+    await flush();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.get('.change').text()).toBe('2 proposals');
+    await dialog.get('textarea').setValue('Duplicates.');
+    await dialog.get('form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+      { proposal_id: 'pr1', reason_md: 'Duplicates.' },
+      { proposal_id: 'pr2', reason_md: 'Duplicates.' },
+    ]);
+    wrapper.unmount();
+  });
+
   it('Cancel in the reject dialog keeps the proposal', async () => {
     const { wrapper, engine } = await open();
     await wrapper.findAll('[data-approve]')[0]!.trigger('keydown', { key: 'n' });

@@ -228,6 +228,30 @@ test('keyboard only: N rejects a proposed change, saying why', async ({ page }) 
     .toEqual([{ proposal_id: 'pr1', reason_md: 'It is not done yet.' }]);
 });
 
+test('keyboard only: X selects two proposals, then approve them both at once', async ({ page }) => {
+  const sent = await signedIn(page);
+  await page
+    .getByRole('button', { name: 'Approve Change the status of Fix login', exact: true })
+    .focus();
+  await page.keyboard.press('x');
+  await page.keyboard.press('j');
+  await page.keyboard.press('x');
+  const bar = page.getByRole('group', { name: 'Decide on the selected proposals' });
+  await expect(bar).toContainText('2 proposals selected');
+  await bar.getByRole('button', { name: 'Approve all 2' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Approved 2 proposals.');
+  await expect(bar).toBeHidden();
+  await expect
+    .poll(() =>
+      sent
+        .map((m) => (m as { mutation?: { name: string; args: { proposal_id: string } } }).mutation)
+        .filter((m) => m?.name === 'approveProposal')
+        .map((m) => m!.args.proposal_id),
+    )
+    .toEqual(['pr1', 'pr2']);
+});
+
 test('keyboard only: open a decided change set from the inbox, which marks it read', async ({
   page,
 }) => {
@@ -351,6 +375,12 @@ for (const theme of THEMES) {
   test(`the inbox has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
     await signedIn(page);
+    await expectNoAxeViolations(page);
+    // Again with a proposal selected, so the batch bar is checked too.
+    await page.getByRole('checkbox', { name: 'Select Change the status of Fix login' }).check();
+    await expect(
+      page.getByRole('group', { name: 'Decide on the selected proposals' }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }
