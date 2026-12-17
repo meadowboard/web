@@ -459,6 +459,15 @@ function moveFocus(event: KeyboardEvent) {
       renaming.value = item;
       return;
     }
+    // S opens the card's Move menu on its first status, so a status is one Enter away.
+    if (event.key === 's') {
+      const status = statuses.value.find((s) => s.id !== item.status_id);
+      const menu = cardMenus.get(item.id);
+      if (!status || !menu) return;
+      event.preventDefault();
+      menu.show({ id: status.id });
+      return;
+    }
     if (event.key === 'd') {
       event.preventDefault();
       dueFor.value = item;
@@ -503,6 +512,13 @@ const referenceOf = (item: Item) =>
   item.number != null && project.value ? `${project.value.key}-${item.number}` : item.title;
 
 const actions = useItemActions();
+
+/** Each card's Move menu, so S can open it. */
+const cardMenus = new Map<string, InstanceType<typeof MbMenuButton>>();
+function setCardMenu(itemId: string, menu: unknown) {
+  if (menu) cardMenus.set(itemId, menu as InstanceType<typeof MbMenuButton>);
+  else cardMenus.delete(itemId);
+}
 const renaming = actions.rename.item;
 const renameOpen = actions.rename.open;
 const dueFor = actions.due.item;
@@ -727,8 +743,10 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                 </component>
                 <MbMenuButton
                   v-if="!archived"
+                  :ref="(menu) => setCardMenu(item.id, menu)"
                   class="card-menu"
                   variant="quiet"
+                  :shortcut="singleKeyShortcuts ? 'S' : undefined"
                   align="end"
                   :items="moveTargets(item)"
                   @select="move(item, $event)"

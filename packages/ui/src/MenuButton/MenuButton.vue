@@ -138,11 +138,19 @@ function follow() {
   if (!sheet.value) position();
 }
 
-function show(at: 'first' | 'last') {
+/**
+ * Opens the menu with focus on its first or last enabled item, or on the enabled item with the
+ * given id (the first one when there is none).
+ */
+function show(at: 'first' | 'last' | { id: string }) {
   open.value = true;
   place();
   const candidates = enabled();
-  const index = (at === 'first' ? candidates[0] : candidates.at(-1)) ?? 0;
+  const wanted =
+    typeof at === 'object'
+      ? candidates.find((index) => props.items[index]?.id === at.id)
+      : undefined;
+  const index = wanted ?? (at === 'last' ? candidates.at(-1) : candidates[0]) ?? 0;
   focusItem(index);
 }
 
@@ -226,7 +234,7 @@ function onItemPointermove(event: PointerEvent, index: number) {
 }
 
 defineExpose({
-  /** Opens the menu with focus on its first or last item, as for a keyboard shortcut. */
+  /** Opens the menu with focus on its first or last item, or one by id, as for a shortcut. */
   show,
 });
 
