@@ -5,6 +5,7 @@ import { useAccount } from '../connection/account.ts';
 import { negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
 import { useInstall } from '../install.ts';
 import { usePageTitle } from '../page-title.ts';
+import DeviceStorage from './DeviceStorage.vue';
 import NotificationSettings from './NotificationSettings.vue';
 import SecuritySettings from './SecuritySettings.vue';
 import SectionNav from './SectionNav.vue';
@@ -69,11 +70,7 @@ const sections = computed(() =>
     { key: 'appearance', label: 'preferences.appearance', shown: true },
     { key: 'language', label: 'preferences.language', shown: true },
     { key: 'keyboard', label: 'preferences.keyboard', shown: true },
-    {
-      key: 'device',
-      label: 'preferences.device',
-      shown: Boolean(installOffer.value || installed.value),
-    },
+    { key: 'device', label: 'preferences.device', shown: true },
     { key: 'account', label: 'preferences.account', shown: Boolean(account) },
     { key: 'notifications', label: 'push.heading', shown: Boolean(account) },
     { key: 'security', label: 'security.heading', shown: Boolean(account) },
@@ -231,15 +228,15 @@ watch(i18n.locale, (locale) => {
     </section>
 
     <section
-      v-if="installOffer || installed"
       :id="sectionId('device')"
       tabindex="-1"
       :aria-labelledby="`${id}-device`"
       class="device"
     >
       <h2 :id="`${id}-device`">{{ t('preferences.device') }}</h2>
+      <DeviceStorage />
       <p v-if="installed" class="hint">{{ t('preferences.device.installed') }}</p>
-      <template v-else>
+      <template v-else-if="installOffer">
         <p class="hint">{{ t('preferences.device.installHint') }}</p>
         <MbButton variant="secondary" @click="install">{{
           t('preferences.device.install')
