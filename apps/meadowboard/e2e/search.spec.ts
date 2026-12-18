@@ -51,6 +51,31 @@ test('keyboard only: search every project and open a result', async ({ page }) =
   await expect(page.getByRole('searchbox', { name: 'Search all items' })).toHaveValue('hero');
 });
 
+test('keyboard only: a search that led somewhere is offered again, and Clear forgets it', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/search?q=hero');
+  await page.getByRole('link', { name: /Pick the hero illustration/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
+  ).toBeFocused();
+  await page.goto('/search');
+  const searches = page.getByRole('region', { name: 'Recent searches' });
+  const viewed = page.getByRole('region', { name: 'Recently viewed' });
+  await expect(searches.getByRole('link')).toHaveText(['hero']);
+  await expect(viewed.getByRole('link').first()).toContainText('Pick the hero illustration');
+  await expectNoAxeViolations(page);
+  const clear = searches.getByRole('button', { name: 'Clear' });
+  await clear.focus();
+  await page.keyboard.press('Enter');
+  await expect(searches).toHaveCount(0);
+  await expect(page.getByRole('searchbox', { name: 'Search all items' })).toBeFocused();
+  await expect(viewed).toBeVisible();
+});
+
 for (const theme of THEMES) {
   test(`search results have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
