@@ -1,4 +1,4 @@
-import type { SyncChange, SyncEngine } from '@meadowboard/sync-core';
+import type { Mutation, SyncChange, SyncEngine } from '@meadowboard/sync-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createI18n, loadMessages } from './i18n/index.ts';
 
@@ -12,7 +12,9 @@ const shown = () => toast.mock.calls.map(([message, options]) => [options.kind, 
 
 function fakeEngine() {
   const listeners = new Set<(change: SyncChange) => void>();
+  const mutate = vi.fn(async () => ({}));
   const engine = {
+    mutate,
     subscribe(listener: (change: SyncChange) => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -21,6 +23,7 @@ function fakeEngine() {
   const emit = (
     status: 'rejected' | 'conflict' | 'proposed' | 'discarded',
     reason_key?: string,
+    mutation: Partial<Mutation> = {},
   ) => {
     for (const listener of listeners)
       listener({
@@ -34,11 +37,12 @@ function fakeEngine() {
             version: 1,
             args: {},
             issued_at: new Date().toISOString(),
+            ...mutation,
           },
         },
       });
   };
-  return { engine, emit, listeners };
+  return { engine, emit, listeners, mutate };
 }
 
 describe('watchOutcomes', () => {
@@ -86,6 +90,38 @@ describe('watchOutcomes', () => {
       ['error', "Someone changed these just before you, so 2 of your changes weren't applied."],
       ['info', 'Your change was sent for review instead of being applied.'],
     ]);
+  });
+
+  it('offers to apply conflicting item changes anyway, sending them again without a base', () => {
+    const { engine, emit, mutate } = fakeEngine();
+    watchOutcomes(engine, t);
+    emit('conflict', undefined, {
+      name: 'setStatus',
+      version: 2,
+      args: { item_id: 'i1', status_id: 's3' },
+      base: { item_version: 4 },
+    });
+    emit('conflict', undefined, { name: 'assign', args: { item_id: 'i2', assignee_id: 'a1' } });
+    vi.runAllTimers();
+    const [message, options] = toast.mock.calls[0] ?? [];
+    expect(message).toBe(
+      "Someone changed these just before you, so 2 of your changes weren't applied.",
+    );
+    expect(options.action.label).toBe('Apply mine anyway');
+    options.action.run();
+    expect(mutate.mock.calls).toEqual([
+      ['setStatus', { item_id: 'i1', status_id: 's3' }, { version: 2 }],
+      ['assign', { item_id: 'i2', assignee_id: 'a1' }, { version: 1 }],
+    ]);
+  });
+
+  it('offers nothing to apply anyway when a conflict is not about item fields', () => {
+    const { engine, emit } = fakeEngine();
+    watchOutcomes(engine, t);
+    emit('conflict', undefined, { name: 'applyChangeSet', base: { config_version: 7 } });
+    emit('rejected');
+    vi.runAllTimers();
+    for (const [, options] of toast.mock.calls) expect(options.action).toBeUndefined();
   });
 
   it('ignores other changes and stops listening when asked', () => {
