@@ -80,6 +80,11 @@ function fakeServer(options: { role?: string; problems?: unknown[] } = {}) {
   return calls;
 }
 
+function goOffline() {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  window.dispatchEvent(new Event('offline'));
+}
+
 async function open() {
   const mounted = await mountApp({
     path: '/export',
@@ -135,6 +140,24 @@ describe('DataView', () => {
     expect(result.get('a').attributes('href')).toBe(
       'https://acme.test/v1/exports/e1/download?token=abc',
     );
+    wrapper.unmount();
+  });
+
+  it('offers export and import only while online, and says why', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    goOffline();
+    await flush();
+    const [exportForm, importForm] = wrapper.findAll('main form');
+    for (const form of [exportForm!, importForm!]) {
+      const submit = form.get('button[type="submit"]');
+      expect(submit.attributes('aria-disabled')).toBe('true');
+      const reason = wrapper.get(`#${submit.attributes('aria-describedby')}`);
+      expect(reason.text()).toBe("Available when you're online.");
+    }
+    await exportForm!.trigger('submit');
+    await flush();
+    expect(calls.some((c) => c.path === '/v1/exports')).toBe(false);
     wrapper.unmount();
   });
 

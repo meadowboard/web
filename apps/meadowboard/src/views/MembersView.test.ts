@@ -77,6 +77,11 @@ function fakeServer(options: { admin?: boolean; reject?: string } = {}) {
   return calls;
 }
 
+function goOffline() {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  window.dispatchEvent(new Event('offline'));
+}
+
 async function open() {
   const mounted = await mountApp({
     path: '/members',
@@ -124,6 +129,23 @@ describe('MembersView', () => {
     expect(rows[1]!.find('select').exists()).toBe(false);
     expect(rows[2]!.find('select').exists()).toBe(false);
     expect(rows[2]!.text()).toContain('Owner');
+    wrapper.unmount();
+  });
+
+  it('offers to invite only while online, and says why', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    goOffline();
+    await flush();
+    const send = wrapper.get('main form.invite button[type="submit"]');
+    expect(send.attributes('aria-disabled')).toBe('true');
+    expect(wrapper.get(`#${send.attributes('aria-describedby')}`).text()).toBe(
+      "Available when you're online.",
+    );
+    await wrapper.get('main input[type="email"]').setValue('sam@example.org');
+    await wrapper.get('main form.invite').trigger('submit');
+    await flush();
+    expect(mutations(calls).map(([name]) => name)).not.toContain('inviteMember');
     wrapper.unmount();
   });
 
