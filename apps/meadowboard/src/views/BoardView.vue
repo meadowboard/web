@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRemoteChanges } from '../sync/remote-changes.ts';
 import {
   announce,
   MbButton,
@@ -77,6 +78,7 @@ const i18n = useI18n();
 const { t } = i18n;
 const viewBar = useTemplateRef('viewBar');
 const engine = useEngine();
+const remoteChanges = useRemoteChanges();
 
 const projects = useRecords<Project>('project');
 const allItems = useRecords<Item>('item');
@@ -1057,6 +1059,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                   selected: selected.has(item.id),
                 }"
                 :data-item-id="item.id"
+                :data-remote-change="remoteChanges.get(item.id)"
                 :aria-current="peek.peekId.value === item.id ? 'true' : undefined"
               >
                 <!-- The title comes first, so heading navigation lands on each card; line 1

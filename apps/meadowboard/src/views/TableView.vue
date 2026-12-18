@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRemoteChanges } from '../sync/remote-changes.ts';
 import { announce, MbButton, MbIcon, type MenuItem } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
@@ -65,6 +66,7 @@ const i18n = useI18n();
 const { t } = i18n;
 const viewBar = useTemplateRef('viewBar');
 const id = useId();
+const remoteChanges = useRemoteChanges();
 
 const projects = useRecords<Project>('project');
 const allItems = useRecords<Item>('item');
@@ -528,6 +530,7 @@ function onRowKey(event: KeyboardEvent) {
               v-for="item in rows"
               :key="item.id"
               :data-item-id="item.id"
+              :data-remote-change="remoteChanges.get(item.id)"
               :class="{ selected: selected.has(item.id) }"
             >
               <td v-if="!archived" class="col-select">

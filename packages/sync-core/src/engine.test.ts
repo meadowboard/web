@@ -248,10 +248,32 @@ describe('SyncEngine', () => {
     expect(changes[1]).toEqual({
       type: 'events',
       events: [
-        { type: 'item.updated', subject: { kind: 'item', id: 'i1', project_id: 'p1' } },
-        { type: 'item.updated', subject: { kind: 'item', id: 'i1', project_id: 'p1' } },
+        {
+          type: 'item.updated',
+          subject: { kind: 'item', id: 'i1', project_id: 'p1' },
+          actor: { id: 'a', kind: 'human' },
+          own: false,
+        },
+        {
+          type: 'item.updated',
+          subject: { kind: 'item', id: 'i1', project_id: 'p1' },
+          actor: { id: 'a', kind: 'human' },
+          own: false,
+        },
       ],
     });
+  });
+
+  it('says which applied events confirm a change made on this device', async () => {
+    await engine.mutate('setTitle', { item_id: 'i1', title: 'Mine' });
+    const [mine] = engine.pendingMutations;
+    changes.length = 0;
+    await engine.applyEvents([
+      updated(11, 'i1', 'Mine', mine!.client_mutation_id),
+      updated(12, 'i1', 'Theirs'),
+    ]);
+    const events = changes.find((c) => c.type === 'events');
+    expect(events?.type === 'events' && events.events.map((e) => e.own)).toEqual([true, false]);
   });
 
   it('reports no events when every event was applied already', async () => {
