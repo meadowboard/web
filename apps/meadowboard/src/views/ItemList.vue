@@ -10,7 +10,7 @@ import { isApple } from '../undo.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { stepMove, type ItemMove, type MoveStep } from './list-moves.ts';
 import { useRowDrag, type DropTarget } from './row-drag.ts';
-import { isSelectAll } from './click-select.ts';
+import { isMenuKey, isSelectAll } from './click-select.ts';
 import BlockedNote from './BlockedNote.vue';
 import LabelChips from './LabelChips.vue';
 import PriorityMark from './PriorityMark.vue';
@@ -441,6 +441,26 @@ function titleLinks(): HTMLAnchorElement[] {
   );
 }
 
+/** Each row's "More" menu, by item id, so a right-click or Shift+F10 can open it. */
+const rowMenus = new Map<string, InstanceType<typeof MbMenuButton>>();
+function setRowMenu(itemId: string, menu: unknown) {
+  if (menu) rowMenus.set(itemId, menu as InstanceType<typeof MbMenuButton>);
+  else rowMenus.delete(itemId);
+}
+
+/**
+ * A right-click on a row opens the row's own menu instead of the browser's; with Shift the
+ * browser's menu stays available. A long press that starts a drag keeps its own handling.
+ */
+function onContextmenu(event: MouseEvent) {
+  if (event.shiftKey || event.defaultPrevented) return;
+  const row = (event.target as Element).closest<HTMLElement>('li.row');
+  const menu = row && rowMenus.get(row.dataset.itemId ?? '');
+  if (!menu) return;
+  event.preventDefault();
+  menu.show('first');
+}
+
 /** Moves focus from one title to another: J/K or the arrow keys, and Home/End. */
 function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement;
@@ -454,6 +474,14 @@ function onKeydown(event: KeyboardEvent) {
     const up = event.key === 'ArrowUp';
     const groupKey = row.closest<HTMLElement>('[data-group-key]')?.dataset.groupKey;
     void moveBy(item, event.shiftKey ? (up ? 'top' : 'bottom') : up ? 'up' : 'down', groupKey);
+    return;
+  }
+  // Shift+F10 (or the context menu key) on a row opens its menu, as a right-click does.
+  if (isMenuKey(event)) {
+    const menu = rowMenus.get(row.dataset.itemId ?? '');
+    if (!menu) return;
+    event.preventDefault();
+    menu.show('first');
     return;
   }
   // Ctrl+A (⌘A) on a row selects every item shown.
@@ -538,6 +566,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
     :aria-label="label"
     :style="{ '--ref-width': referenceWidth }"
     @keydown="onKeydown"
+    @contextmenu="onContextmenu"
     @pointerdown="drag.onPointerdown"
     @dragstart.prevent
   >
@@ -723,6 +752,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             />
             <MbMenuButton
               v-if="move || peekable"
+              :ref="(menu) => setRowMenu(item.id, menu)"
               class="row-menu"
               :items="menuItems(item, group.key)"
               variant="quiet"

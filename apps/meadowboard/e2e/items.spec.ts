@@ -939,3 +939,37 @@ test('keyboard only: Ctrl+A on a row selects every item shown', async ({ page })
     '5 selected',
   );
 });
+
+test('a right-click or Shift+F10 on a row opens its menu, and Shift+right-click leaves the browser menu', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const title = page.getByRole('link', { name: 'Pick the hero illustration' });
+  await title.click({ button: 'right' });
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+
+  await title.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+
+  // With Shift, the row's menu stays closed: the browser's own menu is the one asked for.
+  const prevented = await title.evaluate((element) => {
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      shiftKey: true,
+    });
+    return !element.dispatchEvent(event);
+  });
+  expect(prevented).toBe(false);
+  await expect(menu).toBeHidden();
+});

@@ -43,7 +43,7 @@ import RenameItemDialog from './RenameItemDialog.vue';
 import DueDateDialog from './DueDateDialog.vue';
 import BulkBar from './BulkBar.vue';
 import { useBulkBarKeys, useBulkEdit, type BulkField } from './bulk-edit.ts';
-import { isSelectAll, useClickSelection } from './click-select.ts';
+import { isMenuKey, isSelectAll, useClickSelection } from './click-select.ts';
 import { useItemActions } from './item-actions.ts';
 import { peekWidthCss, usePeek } from './peek.ts';
 import PriorityMark from './PriorityMark.vue';
@@ -497,8 +497,30 @@ async function move(item: Item, statusId: string, focus = focusMoveButton) {
  * or bottom of its column), or to the column before or after it, in reading direction. The card
  * stays in its swimlane, and focus stays on the control that had it.
  */
+/**
+ * A right-click on a card opens the card's own menu instead of the browser's; with Shift the
+ * browser's menu stays available. A long press that starts a drag keeps its own handling.
+ */
+function onContextmenu(event: MouseEvent) {
+  if (event.shiftKey || event.defaultPrevented) return;
+  const card = (event.target as Element).closest<HTMLElement>('li.card');
+  const menu = card && cardMenus.get(card.dataset.itemId ?? '');
+  if (!menu) return;
+  event.preventDefault();
+  menu.show('first');
+}
+
 function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement;
+  // Shift+F10 (or the context menu key) on a card opens its menu, as a right-click does.
+  const menuCard = target.closest<HTMLElement>('li.card');
+  if (menuCard && isMenuKey(event)) {
+    const menu = cardMenus.get(menuCard.dataset.itemId ?? '');
+    if (!menu) return;
+    event.preventDefault();
+    menu.show('first');
+    return;
+  }
   // Ctrl+A (⌘A) on a card selects every card shown.
   if (!archived.value && target.closest('li.card') && isSelectAll(event)) {
     event.preventDefault();
@@ -919,6 +941,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
       :style="{ '--columns': columns.length }"
       @keydown="onKeydown"
       @focusin="onFocusin"
+      @contextmenu="onContextmenu"
       data-click-select
     >
       <component
