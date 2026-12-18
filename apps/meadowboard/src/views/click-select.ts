@@ -1,6 +1,14 @@
 import { onBeforeUnmount, onMounted, type Ref } from 'vue';
 import { isApple } from '../undo.ts';
 
+/**
+ * Shift+F10 or the context menu key, which open an item's own menu from the keyboard, as a
+ * right-click does with the pointer.
+ */
+export const isMenuKey = (event: KeyboardEvent) =>
+  (event.key === 'F10' && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) ||
+  event.key === 'ContextMenu';
+
 /** Ctrl+A (⌘A on Apple devices), which selects every item shown. */
 export const isSelectAll = (event: KeyboardEvent) =>
   (isApple ? event.metaKey : event.ctrlKey) &&

@@ -767,3 +767,18 @@ test('keyboard only: Ctrl+A on a card selects every card shown', async ({ page }
     '5 selected',
   );
 });
+
+test('a right-click or Shift+F10 on a card opens its menu', async ({ page }) => {
+  await openBoard(page);
+  const title = page.getByRole('link', { name: 'Pick the hero illustration' });
+  await title.click({ button: 'right' });
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await title.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+});
