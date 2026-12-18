@@ -365,6 +365,30 @@ function onRowKey(event: KeyboardEvent) {
     void clearSelection();
     return;
   }
+  // Shift+Up and Shift+Down extend the selection, as in the list: the row left and the row
+  // reached are both selected.
+  const extend =
+    event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    (event.key === 'ArrowUp' || event.key === 'ArrowDown');
+  if (extend && !archived.value) {
+    const titles = rowTitles();
+    const next =
+      titles[titles.indexOf(target as HTMLAnchorElement) + (event.key === 'ArrowUp' ? -1 : 1)];
+    event.preventDefault();
+    if (!next) return;
+    next.focus();
+    const nextId = next.closest<HTMLElement>('tr')?.dataset.itemId;
+    const added = new Set(selected.value).add(item.id);
+    if (nextId) {
+      added.add(nextId);
+      clicks.setAnchor(nextId);
+    }
+    selected.value = added;
+    return;
+  }
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   const titles = rowTitles();
   const at = titles.indexOf(target as HTMLAnchorElement);

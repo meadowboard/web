@@ -743,3 +743,18 @@ test('keyboard only: collapse a column to a narrow strip, and it stays collapsed
   await expect(inProgress.getByRole('heading', { level: 2 })).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('In progress expanded.');
 });
+
+test('keyboard only: Shift+Down selects the card and the one below it', async ({ page }) => {
+  await openBoard(page);
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(page.getByRole('link', { name: 'Set up the contact form' })).toBeFocused();
+  await expect(page.getByRole('toolbar', { name: 'Change several items' })).toContainText(
+    '2 selected',
+  );
+  await page.keyboard.press('Shift+ArrowUp');
+  await expect(page.getByRole('link', { name: 'Pick the hero illustration' })).toBeFocused();
+  await expect(page.getByRole('toolbar', { name: 'Change several items' })).toContainText(
+    '2 selected',
+  );
+});
