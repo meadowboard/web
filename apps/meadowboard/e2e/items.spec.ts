@@ -74,6 +74,9 @@ test('keyboard only: J, K and the arrow keys move between items across groups', 
   await expect(
     page.getByRole('checkbox', { name: 'Select Not yet numbered Draft the privacy notice' }),
   ).toHaveCSS('opacity', '1');
+  // Then the group header: its Add button, then the button that folds the group.
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Add an item to Backlog' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(itemList(page).getByRole('button', { name: /^Backlog/ })).toBeFocused();
 });
@@ -901,4 +904,27 @@ test('pointer: Shift+click selects a range of rows and Ctrl+click toggles one, w
   ).not.toBeChecked();
   await expect(page).toHaveURL(/\/projects\/WEB$/);
   expect(page.context().pages()).toHaveLength(1);
+});
+
+test('keyboard only: a status group starts a new item in its status', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  const add = page.getByRole('button', { name: 'Add an item to In progress' });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New item in Website' });
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await expect(
+    dialog.getByRole('combobox', { name: 'Status' }).locator('option:checked'),
+  ).toHaveText('In progress');
+  await page.keyboard.type('Review the hero copy');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(add).toBeFocused();
+  await expect(
+    page
+      .getByRole('region', { name: /^In progress/ })
+      .getByRole('link', { name: 'Review the hero copy' }),
+  ).toBeVisible();
 });

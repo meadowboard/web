@@ -1261,6 +1261,7 @@
   "items.sort.label": "Order by",
   "items.sort.manual": "Manual order",
   "items.group.count": "{count, number}",
+  "items.group.add": "Add an item to {status}",
   "items.group.noCycle": "No cycle",
   "items.group.noField": "No {field}",
   "items.group.unknownOption": "An option that was removed",

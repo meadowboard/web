@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbIcon, MbMenuButton } from '@meadowboard/ui';
+import { announce, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import type { Field } from '../connection/config.ts';
@@ -93,6 +93,8 @@ const emit = defineEmits<{
   toggle: [item: Item, checked: boolean];
   /** Selects or clears every item in one group, from the checkbox in its header. */
   selectGroup: [items: Item[], checked: boolean];
+  /** Starts a new item in a status group's status, from the plus in its header. */
+  add: [status: Status];
 }>();
 
 /** How much of a group is selected, for the checkbox in its header. */
@@ -600,6 +602,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             }}</span>
           </button>
         </h2>
+        <MbIconButton
+          v-if="selectable && group.status && group.lane === undefined && group.cycle === undefined"
+          class="group-add"
+          icon="plus"
+          size="sm"
+          :label="t('items.group.add', { status: groupName(group) })"
+          @click="emit('add', group.status)"
+        />
       </div>
       <p
         v-if="group.items.length === 0 && isOpen(group.key, group.status)"
@@ -874,6 +884,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
   font-weight: 400;
+}
+
+.group-add {
+  flex: none;
+  margin-inline-end: var(--mb-space-2);
+}
+
+/* With a mouse, the plus shows on hover and focus; touch screens always show it. */
+@media (hover: hover) and (pointer: fine) {
+  .group-header:not(:hover, :focus-within) .group-add {
+    opacity: 0;
+  }
 }
 
 .rows {
