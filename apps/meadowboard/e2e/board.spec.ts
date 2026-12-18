@@ -645,7 +645,7 @@ test('keyboard only: a card reached with Shift+Tab on a board scrolled sideways 
   const board = page.locator('.board');
   await expect.poll(() => board.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   const target = page.getByRole('checkbox', { name: /^Select Not yet numbered / });
-  for (let step = 0; step < 20; step++) {
+  for (let step = 0; step < 40; step++) {
     if (await target.evaluate((el) => el === document.activeElement)) break;
     await page.keyboard.press('Shift+Tab');
   }
@@ -683,4 +683,63 @@ test('pointer: Ctrl+click selects a card without opening it, and Shift+click sel
   ).not.toBeChecked();
   await expect(page).toHaveURL(/\/projects\/WEB\/board$/);
   expect(page.context().pages()).toHaveLength(1);
+});
+
+test('keyboard only: a column adds an item in its own status', async ({ page }) => {
+  await openBoard(page);
+  const add = page.getByRole('button', { name: 'Add an item to In review' });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New item in Website' });
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await expect(dialog.getByRole('combobox', { name: 'Status' })).toHaveValue(/.+/);
+  await expect(
+    dialog.getByRole('combobox', { name: 'Status' }).locator('option:checked'),
+  ).toHaveText('In review');
+  await page.keyboard.type('Proofread the copy');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(
+    column(page, 'In review').getByRole('link', { name: 'Proofread the copy' }),
+  ).toBeVisible();
+  await expect(add).toBeFocused();
+});
+
+test('keyboard only: a column menu selects all its cards', async ({ page }) => {
+  await openBoard(page);
+  await page.getByRole('button', { name: 'More for To do' }).focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Select all cards');
+  const bar = page.getByRole('toolbar', { name: 'Change several items' });
+  await expect(bar).toContainText('2 selected');
+});
+
+test('keyboard only: collapse a column to a narrow strip, and it stays collapsed after a reload', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'phone', 'Phones show one column at a time.');
+  await openBoard(page);
+  const inProgress = column(page, 'In progress');
+  const before = (await inProgress.boundingBox())!;
+  await page.getByRole('button', { name: 'More for In progress' }).focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Collapse column');
+  const expand = page.getByRole('button', { name: 'Expand In progress, 1 item' });
+  await expect(expand).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('In progress collapsed.');
+  await expect(page.getByRole('link', { name: 'Write the landing page copy' })).toHaveCount(0);
+  const after = (await inProgress.boundingBox())!;
+  expect(after.width).toBeLessThan(before.width / 3);
+  // The column keeps its name for assistive technology, as a heading.
+  await expect(inProgress.getByRole('heading', { level: 2, name: /^In progress/ })).toBeAttached();
+  await expectNoAxeViolations(page);
+
+  await page.reload();
+  await expect(expand).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Write the landing page copy' })).toHaveCount(0);
+  await expand.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('link', { name: 'Write the landing page copy' })).toBeVisible();
+  await expect(inProgress.getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('In progress expanded.');
 });

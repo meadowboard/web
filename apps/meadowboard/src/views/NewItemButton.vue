@@ -143,17 +143,21 @@ function start() {
   startWith('');
 }
 
-/** Opens the dialog with the title filled in, for example from the command palette. */
-function startWith(initialTitle: string) {
+/**
+ * Opens the dialog with the title filled in, for example from the command palette, and in
+ * `status` when given, as from a board column.
+ */
+function startWith(initialTitle: string, status?: string) {
   startProject();
   title.value = initialTitle.trim();
   error.value = undefined;
   priority.value = '0';
   // Start in the status and cycle the list or board is filtered by, if any.
-  const status = route.query.status;
+  const filteredStatus = route.query.status;
+  const startStatus = status ?? filteredStatus;
   statusId.value =
-    typeof status === 'string' && statuses.value.some((s) => s.id === status)
-      ? status
+    typeof startStatus === 'string' && statuses.value.some((s) => s.id === startStatus)
+      ? startStatus
       : defaultStatusId.value;
   // Start in the cycle the list or board is filtered by, if any.
   // A sub-item starts in its parent's cycle.

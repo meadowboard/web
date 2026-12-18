@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { announce, MbButton, MbIcon, MbMenuButton, type MenuItem } from '@meadowboard/ui';
+import {
+  announce,
+  MbButton,
+  MbIcon,
+  MbIconButton,
+  MbMenuButton,
+  MbTooltip,
+  type MenuItem,
+} from '@meadowboard/ui';
 import {
   computed,
   nextTick,
@@ -28,6 +36,7 @@ import LabelChips from './LabelChips.vue';
 import { useOpenBlockers } from './blockers.ts';
 import { useItemFilters } from './item-filters.ts';
 import { useItemLabels } from './labels.ts';
+import NewItemButton from './NewItemButton.vue';
 import NotFoundView from './NotFoundView.vue';
 import PeekPanel from './PeekPanel.vue';
 import RenameItemDialog from './RenameItemDialog.vue';
@@ -308,6 +317,86 @@ const isCurrent = (groupId: string, statusId: string, index: number) =>
 const glide = () =>
   !document.documentElement.dataset.motion &&
   (globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches ?? false);
+
+/**
+ * Collapsed columns, by status id, stay narrow and show only their glyph and count, so the
+ * columns that matter get the room. They are remembered on this device for each project.
+ * Phones show one column at a time, so nothing collapses there.
+ */
+const COLLAPSED_KEY = 'meadowboard.board.collapsed';
+const collapsed = ref(new Set<string>());
+watch(
+  () => project.value?.id,
+  (id) => {
+    collapsed.value = new Set(readCollapsed(id));
+  },
+  { immediate: true },
+);
+function readCollapsed(projectId: string | undefined): string[] {
+  if (!projectId) return [];
+  try {
+    const value: unknown = JSON.parse(
+      globalThis.localStorage?.getItem(`${COLLAPSED_KEY}.${projectId}`) ?? '[]',
+    );
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+const isCollapsed = (statusId: string) => !phone.value && collapsed.value.has(statusId);
+/** Each column's track: narrow when collapsed. */
+const columnTracks = computed(() =>
+  statuses.value
+    .map((status) => (isCollapsed(status.id) ? '2.5rem' : 'minmax(13rem, 1fr)'))
+    .join(' '),
+);
+function setCollapsed(groupId: string, status: Status, on: boolean) {
+  const next = new Set(collapsed.value);
+  if (on) next.add(status.id);
+  else next.delete(status.id);
+  collapsed.value = next;
+  const projectId = project.value?.id;
+  try {
+    if (projectId && next.size > 0) {
+      globalThis.localStorage?.setItem(`${COLLAPSED_KEY}.${projectId}`, JSON.stringify([...next]));
+    } else if (projectId) globalThis.localStorage?.removeItem(`${COLLAPSED_KEY}.${projectId}`);
+  } catch {
+    // Without storage the column still collapses, for this visit.
+  }
+  const name = statusName(i18n, status);
+  announce(t(on ? 'board.column.collapsed' : 'board.column.expanded', { status: name }));
+  // After the key that chose this has finished, so Enter from the menu doesn't press the
+  // expand button that takes the focus.
+  setTimeout(() => {
+    const id = columnId(groupId, status.id);
+    const target = on
+      ? document.querySelector<HTMLElement>(`[data-expands="${CSS.escape(id)}"]`)
+      : document.getElementById(id);
+    target?.focus();
+  }, 0);
+}
+
+/** What a column's "More" menu offers. */
+function columnActions(items: Item[]): MenuItem[] {
+  const actions: MenuItem[] = [];
+  if (!archived.value && items.length > 0) {
+    actions.push({ id: 'select', label: t('board.column.selectAll'), icon: 'check' });
+  }
+  if (!phone.value) {
+    actions.push({ id: 'collapse', label: t('board.column.collapse'), icon: 'chevron-down' });
+  }
+  return actions;
+}
+function onColumnAction(groupId: string, status: Status, items: Item[], action: string) {
+  if (action === 'collapse') setCollapsed(groupId, status, true);
+  else if (action === 'select') {
+    const next = new Set(selected.value);
+    for (const item of items) next.add(item.id);
+    selected.value = next;
+  }
+}
+
+const newItem = useTemplateRef('newItem');
 
 /** Brings a column into view and moves focus to its heading. */
 function showColumn(groupId: string, statusId: string) {
@@ -821,7 +910,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
             </li>
           </ul>
         </nav>
-        <div class="board">
+        <div class="board" :style="phone ? undefined : { gridTemplateColumns: columnTracks }">
           <section
             v-for="column in group.columns"
             :key="`${group.id}-${column.status.id}`"
@@ -832,22 +921,70 @@ const dropAtEnd = (groupId: string, statusId: string) =>
             :data-group-key="
               !archived && dropsInto(group.id) ? dropKey(group.id, column.status.id) : undefined
             "
-            :class="{ target: drag.target.value && dropAtEnd(group.id, column.status.id) }"
+            :class="{
+              target: drag.target.value && dropAtEnd(group.id, column.status.id),
+              collapsed: isCollapsed(column.status.id),
+            }"
             @pointerdown="drag.onPointerdown"
             @dragstart.prevent
           >
-            <component
-              :is="lanesBy ? 'h3' : 'h2'"
-              :id="columnId(group.id, column.status.id)"
-              class="column-heading"
-              tabindex="-1"
+            <div class="column-head">
+              <component
+                :is="lanesBy ? 'h3' : 'h2'"
+                :id="columnId(group.id, column.status.id)"
+                class="column-heading"
+                :class="{ 'mb-visually-hidden': isCollapsed(column.status.id) }"
+                tabindex="-1"
+              >
+                <StatusGlyph :category="column.status.category" />{{ column.name }}
+                <span class="count">{{
+                  t('board.column.count', { count: column.items.length })
+                }}</span>
+              </component>
+              <div v-if="!isCollapsed(column.status.id)" class="column-actions">
+                <MbIconButton
+                  v-if="!archived"
+                  icon="plus"
+                  size="sm"
+                  :label="t('board.column.add', { status: column.name })"
+                  @click="newItem?.startWith('', column.status.id)"
+                />
+                <MbMenuButton
+                  v-if="columnActions(column.items).length > 0"
+                  class="column-menu"
+                  variant="quiet"
+                  align="end"
+                  :items="columnActions(column.items)"
+                  @select="onColumnAction(group.id, column.status, column.items, $event)"
+                >
+                  <MbIcon name="more" />
+                  <span class="mb-visually-hidden">{{
+                    t('board.column.more', { status: column.name })
+                  }}</span>
+                </MbMenuButton>
+              </div>
+            </div>
+            <MbTooltip
+              v-if="isCollapsed(column.status.id)"
+              :text="t('board.column.expand', { status: column.name, count: column.items.length })"
+              mode="label"
             >
-              <StatusGlyph :category="column.status.category" />{{ column.name }}
-              <span class="count">{{
-                t('board.column.count', { count: column.items.length })
-              }}</span>
-            </component>
-            <ul v-if="column.items.length > 0" class="cards">
+              <button
+                type="button"
+                class="expand"
+                :data-expands="columnId(group.id, column.status.id)"
+                :aria-label="
+                  t('board.column.expand', { status: column.name, count: column.items.length })
+                "
+                @click="setCollapsed(group.id, column.status, false)"
+              >
+                <StatusGlyph :category="column.status.category" />
+                <span class="expand-count" aria-hidden="true">{{
+                  numberFormat.format(column.items.length)
+                }}</span>
+              </button>
+            </MbTooltip>
+            <ul v-if="column.items.length > 0 && !isCollapsed(column.status.id)" class="cards">
               <li
                 v-for="item in column.items"
                 :key="item.id"
@@ -1011,6 +1148,9 @@ const dropAtEnd = (groupId: string, statusId: string) =>
       @archive="archiveSelected"
       @clear="clearSelection"
     />
+    <NewItemButton v-if="!archived" ref="newItem" :project="project">
+      <template #trigger><span hidden /></template>
+    </NewItemButton>
     <PeekPanel
       v-if="peek.peekId.value"
       :project="project"
@@ -1118,6 +1258,83 @@ const dropAtEnd = (groupId: string, statusId: string) =>
   padding: var(--mb-space-3);
   border-radius: var(--mb-radius-lg);
   background-color: var(--mb-color-surface);
+}
+
+.column-head {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+}
+
+.column-head .column-heading {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.column-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+/* With a mouse, the column's buttons show on hover and focus, over the count, so they take
+   no room from the name; touch screens always show them. */
+@media (hover: hover) and (pointer: fine) {
+  .column-head {
+    position: relative;
+  }
+
+  .column-actions {
+    position: absolute;
+    inset-inline-end: 0;
+    border-radius: var(--mb-radius-md);
+    background-color: var(--mb-color-surface);
+  }
+
+  .column:not(:hover, :focus-within) .column-actions {
+    opacity: 0;
+  }
+
+  /* Hidden from sight only: the count stays in the heading's name. */
+  .column:is(:hover, :focus-within) .column-head .count {
+    opacity: 0;
+  }
+}
+
+/* A collapsed column is a narrow strip: its glyph and count, as a button that expands it. */
+.column.collapsed {
+  padding-inline: var(--mb-space-1);
+}
+
+.expand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mb-space-2);
+  inline-size: 100%;
+  min-block-size: 6rem;
+  padding-block: var(--mb-space-2);
+  border: 0;
+  border-radius: var(--mb-radius-md);
+  background: none;
+  color: var(--mb-color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.expand:hover {
+  background-color: var(--mb-color-hover);
+  color: var(--mb-color-text);
+}
+
+.expand:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: 2px;
+}
+
+.expand-count {
+  font-size: var(--mb-font-size-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .column-heading {
