@@ -634,3 +634,27 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
   });
 }
+
+test('keyboard only: a card reached with Shift+Tab on a board scrolled sideways is in view at once', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'phone', 'Phones show one column at a time.');
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await openBoard(page);
+  await page.getByRole('button', { name: 'Move Register the domain' }).focus();
+  const board = page.locator('.board');
+  await expect.poll(() => board.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  const target = page.getByRole('checkbox', { name: /^Select Not yet numbered / });
+  for (let step = 0; step < 20; step++) {
+    if (await target.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press('Shift+Tab');
+  }
+  await expect(target).toBeFocused();
+  // Read straight away, with no time for a smooth scroll to catch up.
+  const inView = await target.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const frame = el.closest('.board')!.getBoundingClientRect();
+    return box.left >= frame.left && box.right <= frame.right;
+  });
+  expect(inView).toBe(true);
+});

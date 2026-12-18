@@ -303,11 +303,22 @@ onBeforeUnmount(() => columnObserver?.disconnect());
 const isCurrent = (groupId: string, statusId: string, index: number) =>
   (currentColumn.get(groupId) ?? (index === 0 ? statusId : undefined)) === statusId;
 
+/** Motion is welcome: the system asks for none less, and no Motion preference overrides it. */
+const glide = () =>
+  !document.documentElement.dataset.motion &&
+  (globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches ?? false);
+
 /** Brings a column into view and moves focus to its heading. */
 function showColumn(groupId: string, statusId: string) {
   const heading = document.getElementById(columnId(groupId, statusId));
   if (!heading) return;
-  heading.closest('.column')?.scrollIntoView({ block: 'nearest', inline: 'start' });
+  // Only this scroll glides, when motion is welcome. Scrolls that follow the focus are
+  // instant, so a focused card is never left under the sidebar while the board catches up.
+  heading.closest('.column')?.scrollIntoView({
+    block: 'nearest',
+    inline: 'start',
+    behavior: glide() ? 'smooth' : 'auto',
+  });
   heading.focus({ preventScroll: true });
   currentColumn.set(groupId, statusId);
 }
@@ -1045,12 +1056,6 @@ const dropAtEnd = (groupId: string, statusId: string) =>
 
   .column {
     scroll-snap-align: start;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion]) .board {
-    scroll-behavior: smooth;
   }
 }
 
