@@ -528,6 +528,7 @@ function toggleAll(checked: boolean) {
 // The bulk bar floats at the end of the viewport while something is selected. It comes after
 // the list, so it is announced when it appears, and F6 moves focus to it (Shift+F6 back).
 const bulkBar = useTemplateRef('bulkBar');
+const newItem = useTemplateRef('newItem');
 const viewBar = useTemplateRef('viewBar');
 watch(
   () => showBulk.value,
@@ -861,8 +862,12 @@ useCommand({
       @cursor="(item: Item) => peek.follow(item.id)"
       @toggle="toggle"
       @select-group="selectGroup"
+      @add="(status: Status) => newItem?.startWith('', status.id)"
       data-click-select
     />
+    <NewItemButton v-if="!archived" ref="newItem" :project="project">
+      <template #trigger><span hidden /></template>
+    </NewItemButton>
     <BulkBar
       v-if="showBulk"
       ref="bulkBar"
