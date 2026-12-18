@@ -77,7 +77,7 @@ describe('TableView', () => {
   it('shows one row per item with its properties, in manual order', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/table', records });
     expect(wrapper.get('caption').text()).toBe('Items of Website, 2 rows');
-    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
+    expect(wrapper.findAll('thead th:not(.col-select)').map((th) => th.text())).toEqual([
       'ID',
       'Title',
       'Status',
@@ -94,7 +94,7 @@ describe('TableView', () => {
     expect(rowTitles(wrapper)).toEqual(['Ship it', 'Write copy']);
     const cells = wrapper
       .findAll('tbody tr')[1]!
-      .findAll('td')
+      .findAll('td:not(.col-select)')
       .map((td) => td.text());
     expect(cells).toEqual([
       'WEB-1',
@@ -114,7 +114,7 @@ describe('TableView', () => {
 
   it('sorts by a column heading: ascending, descending, then manual order', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB/table', records });
-    const header = () => wrapper.findAll('thead th')[1]!;
+    const header = () => wrapper.findAll('thead th:not(.col-select)')[1]!;
     await header().get('button').trigger('click');
     await flush();
     expect(router.currentRoute.value.query.sort).toBe('title');
@@ -138,7 +138,7 @@ describe('TableView', () => {
 
   it('hides and shows columns from the Display menu, keeping at least one', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB/table', records });
-    const headings = () => wrapper.findAll('thead th').map((th) => th.text());
+    const headings = () => wrapper.findAll('thead th:not(.col-select)').map((th) => th.text());
     const toggle = async (label: string) => {
       await wrapper.get('.display-menu button').trigger('click');
       await flush();
@@ -154,7 +154,9 @@ describe('TableView', () => {
     expect(headings()).not.toContain('Labels');
     expect(headings()).not.toContain('Updated');
     // Each row has the same cells as the header.
-    expect(wrapper.findAll('tbody tr')[1]!.findAll('td, th')).toHaveLength(headings().length);
+    expect(wrapper.findAll('tbody tr')[1]!.findAll('td:not(.col-select), th')).toHaveLength(
+      headings().length,
+    );
     await vi.waitFor(() =>
       expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
         'Hiding the Updated column.',
@@ -173,7 +175,10 @@ describe('TableView', () => {
       path: `/projects/WEB/table?hide=${hideAllBut}`,
       records,
     });
-    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual(['Title', 'Estimate']);
+    expect(wrapper.findAll('thead th:not(.col-select)').map((th) => th.text())).toEqual([
+      'Title',
+      'Estimate',
+    ]);
     await wrapper.get('.display-menu button').trigger('click');
     await flush();
     const estimate = wrapper
@@ -234,10 +239,10 @@ describe('custom field columns', () => {
       .trigger('click');
     await flush();
     expect(router.currentRoute.value.query.show).toBe('field:area');
-    const headings = wrapper.findAll('thead th').map((th) => th.text());
+    const headings = wrapper.findAll('thead th:not(.col-select)').map((th) => th.text());
     expect(headings.at(-1)).toBe('Area');
     const shipIt = wrapper.findAll('tbody tr').find((r) => r.get('th').text() === 'Ship it')!;
-    expect(shipIt.findAll('td, th')).toHaveLength(headings.length);
+    expect(shipIt.findAll('td:not(.col-select), th')).toHaveLength(headings.length);
     expect(shipIt.findAll('td').at(-1)!.text()).toBe('Web');
     await vi.waitFor(() =>
       expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(

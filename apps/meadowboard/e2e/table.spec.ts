@@ -117,7 +117,9 @@ test('keyboard only: hide table columns, and save them as a view', async ({ page
   await expect(page).toHaveURL(/hide=labels/);
   await expect(page.getByRole('status')).toHaveText('Hiding the Labels column.');
   await expect(headers.filter({ hasText: 'Labels' })).toHaveCount(0);
-  await expect(headers.first()).toHaveText('ID');
+  // The first column holds the row checkboxes.
+  await expect(headers.first()).toHaveText('Selected');
+  await expect(headers.nth(1)).toHaveText('ID');
   await expectNoAxeViolations(page);
 
   await page.getByRole('button', { name: 'View', exact: true }).click();
@@ -273,3 +275,51 @@ test('keyboard only: Ctrl+C copies the reference of a row, Ctrl+Shift+C its link
   expect(new URL(link).pathname).toMatch(/^\/projects\/WEB\/items\/[^/]+$/);
   await expect(title).toBeFocused();
 });
+
+test('keyboard only: select rows with X and set their status from the bulk bar', async ({
+  page,
+}) => {
+  await openTable(page);
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).focus();
+  await page.keyboard.press('x');
+  await expect(page.getByRole('status')).toHaveText('1 item selected. Press F6 for bulk actions.');
+  await page.getByRole('link', { name: 'Set up the contact form' }).focus();
+  await page.keyboard.press('x');
+  const bar = page.getByRole('toolbar', { name: 'Change several items' });
+  await expect(bar).toContainText('2 selected');
+  await expect(
+    page.getByRole('checkbox', { name: 'Select WEB-3 Set up the contact form' }),
+  ).toBeChecked();
+  await page.keyboard.press('s');
+  await expect(page.getByRole('combobox', { name: 'Status' })).toBeFocused();
+  await page.keyboard.type('In review');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Moved 2 items to In review.');
+  await expect(bar).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Set up the contact form' })).toBeFocused();
+});
+
+test('keyboard only: F6 moves from a selected row to the bulk bar and back', async ({ page }) => {
+  await openTable(page);
+  await page.getByRole('link', { name: 'Register the domain' }).focus();
+  await page.keyboard.press('x');
+  await page.keyboard.press('F6');
+  const bar = page.getByRole('toolbar', { name: 'Change several items' });
+  await expect(bar.getByRole('checkbox', { name: 'Select all' })).toBeFocused();
+  await page.keyboard.press('Shift+F6');
+  await expect(page.getByRole('link', { name: 'Register the domain' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(bar).toBeHidden();
+});
+
+for (const theme of THEMES) {
+  test(`a table with selected rows and the bulk bar has no axe violations (${theme.name})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia(theme.media);
+    await openTable(page);
+    await page.getByRole('checkbox', { name: 'Select WEB-4 Register the domain' }).check();
+    await expect(page.getByRole('toolbar', { name: 'Change several items' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}

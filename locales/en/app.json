@@ -264,6 +264,7 @@
   "table.pageTitle": "Table · {project}",
   "table.caption": "Items of {project}, {count, plural, one {# row} other {# rows}}",
   "table.column.updated": "Updated",
+  "table.column.select": "Selected",
   "table.columns.label": "Columns",
   "table.columns.shown": "Showing the {column} column.",
   "table.columns.hidden": "Hiding the {column} column.",

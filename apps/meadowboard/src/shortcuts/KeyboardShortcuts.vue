@@ -112,6 +112,9 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
     rows: [
       { keys: [['J'], ['K']], label: 'shortcuts.table.nextPrevious' },
       { keys: [['Home'], ['End']], label: 'shortcuts.table.firstLast' },
+      { keys: [['X']], label: 'shortcuts.list.select' },
+      { keys: [['S'], ['A'], ['P'], ['L']], label: 'shortcuts.list.properties' },
+      { keys: [['Shift+C'], ['Shift+M']], label: 'shortcuts.list.cycleMove' },
       { keys: [['E']], label: 'shortcuts.list.rename' },
       { keys: [['D']], label: 'shortcuts.list.due' },
       { keys: [['I']], label: 'shortcuts.item.assignToMe' },

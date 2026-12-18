@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { announce, MbButton, MbIcon, type MenuItem } from '@meadowboard/ui';
-import { computed, nextTick, onBeforeUnmount, useId, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
@@ -47,6 +47,9 @@ import ViewBar from './ViewBar.vue';
 import DueDateDialog from './DueDateDialog.vue';
 import RenameItemDialog from './RenameItemDialog.vue';
 import { useItemActions } from './item-actions.ts';
+import BulkBar from './BulkBar.vue';
+import { useBulkBarKeys, useBulkEdit, type BulkField } from './bulk-edit.ts';
+import { useAccount } from '../connection/account.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import FieldValue from '../fields/FieldValue.vue';
 import { workspaceValue } from '../fields/item-fields.ts';
@@ -74,9 +77,12 @@ const statuses = computed(() =>
 );
 const cycles = useProjectCycles(() => project.value?.id);
 const { ofItem } = useItemLabels();
-const { queryValue, setQuery, actorById, matches, filtering } = useItemFilters(project, {
-  withStatus: true,
-});
+const { queryValue, setQuery, actorById, assigneeGroups, matches, filtering } = useItemFilters(
+  project,
+  {
+    withStatus: true,
+  },
+);
 
 usePageTitle(() =>
   project.value ? t('table.pageTitle', { project: project.value.name }) : t('notFound.heading'),
@@ -239,6 +245,90 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
 const actions = useItemActions();
 const referenceOf = (item: Item) =>
   item.number != null && project.value ? `${project.value.key}-${item.number}` : item.title;
+const account = useAccount();
+const archived = computed(() => Boolean(project.value?.archived_at));
+const rowTitle = (itemId: string) =>
+  document.querySelector<HTMLElement>(`tr[data-item-id="${CSS.escape(itemId)}"] th.col-title a`);
+
+/**
+ * Rows can be selected (X, or a row's checkbox) and changed together from the bulk bar, as in
+ * the list. S, A, P, L, Shift+C and Shift+M open its pickers for the selection, or for the
+ * focused row alone; I and Backspace act on the selection too.
+ */
+const selected = ref(new Set<string>());
+const selectedItems = computed(() => rows.value.filter((item) => selected.value.has(item.id)));
+const showBulk = computed(() => !archived.value && selectedItems.value.length > 0);
+const allSelected = computed(
+  () => rows.value.length > 0 && selectedItems.value.length === rows.value.length,
+);
+const someSelected = computed(() => selectedItems.value.length > 0 && !allSelected.value);
+const bulkBar = useTemplateRef('bulkBar');
+/** The row to come back to when the selection clears: the one focused last. */
+let lastRowId: string | undefined;
+
+function toggle(item: Item, checked: boolean) {
+  const next = new Set(selected.value);
+  if (checked) next.add(item.id);
+  else next.delete(item.id);
+  selected.value = next;
+}
+function toggleAll(checked: boolean) {
+  selected.value = checked ? new Set(rows.value.map((item) => item.id)) : new Set();
+}
+async function clearSelection() {
+  const back = lastRowId ?? selectedItems.value[0]?.id;
+  selected.value = new Set();
+  await nextTick();
+  if (back) rowTitle(back)?.focus();
+}
+// The bar announces itself when it appears; later changes say the new count.
+watch(
+  () => selectedItems.value.length,
+  (count, before) => {
+    if (count > 0 && before === 0) announce(t('items.bulk.shown', { count }));
+    else if (count > 0 && count !== before) announce(t('items.bulk.selected', { count }));
+  },
+);
+const bulk = useBulkEdit({
+  project,
+  statuses,
+  selected: selectedItems,
+  assigneeGroups,
+  actorById,
+  done: clearSelection,
+});
+useBulkBarKeys({
+  shown: () => showBulk.value,
+  bar: () => bulkBar.value,
+  itemOf: (target) => target.closest<HTMLElement>('tbody tr')?.dataset.itemId,
+  back: (itemId) => {
+    const back = itemId ?? selectedItems.value[0]?.id;
+    if (back) rowTitle(back)?.focus();
+  },
+  clear: () => void clearSelection(),
+});
+
+function bulkFieldOf(event: KeyboardEvent): BulkField | undefined {
+  if (event.ctrlKey || event.metaKey || event.altKey) return undefined;
+  if (event.shiftKey) return ({ C: 'cycle', M: 'move' } as const)[event.key as 'C' | 'M'];
+  return ({ s: 'status', a: 'assignee', p: 'priority', l: 'labels' } as const)[
+    event.key as 's' | 'a' | 'p' | 'l'
+  ];
+}
+/** Opens a bulk picker for the selection, or selects the focused row first. */
+async function openBulkPicker(field: BulkField, item: Item) {
+  if (selectedItems.value.length === 0) {
+    selected.value = new Set([item.id]);
+    await nextTick();
+  }
+  bulkBar.value?.show(field);
+}
+/** Archives the selection from the bar or with Backspace, with Undo. */
+async function archiveSelected() {
+  lastRowId = undefined;
+  await bulk.archive();
+}
+
 const rowTitles = () => [
   ...document.querySelectorAll<HTMLAnchorElement>('.scroller tbody th.col-title a'),
 ];
@@ -256,17 +346,38 @@ function onRowKey(event: KeyboardEvent) {
   const item = rows.value.find((i) => i.id === target.closest<HTMLElement>('tr')?.dataset.itemId);
   if (!item) return;
   if (project.value && actions.copyKey(event, item, project.value.key)) return;
+  lastRowId = item.id;
+  const letters = singleKeyShortcuts.value;
+  if (letters && !archived.value) {
+    const field = bulkFieldOf(event);
+    if (field && bulk.shows(field)) {
+      event.preventDefault();
+      void openBulkPicker(field, item);
+      return;
+    }
+  }
+  if (event.key === 'Escape' && selected.value.size > 0) {
+    if (document.querySelector('[popover]:popover-open, [role="menu"]')) return;
+    event.preventDefault();
+    void clearSelection();
+    return;
+  }
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   const titles = rowTitles();
   const at = titles.indexOf(target as HTMLAnchorElement);
-  const letters = singleKeyShortcuts.value;
   let next: HTMLElement | undefined;
   if ((letters && event.key === 'j') || event.key === 'ArrowDown') next = titles[at + 1];
   else if ((letters && event.key === 'k') || event.key === 'ArrowUp') next = titles[at - 1];
   else if (event.key === 'Home') next = titles[0];
   else if (event.key === 'End') next = titles.at(-1);
-  else if (letters && !project.value?.archived_at) {
-    if (event.key === 'e') actions.rename.item.value = item;
+  else if (letters && !archived.value) {
+    // X selects the row or clears it, as its checkbox does.
+    if (event.key === 'x') toggle(item, !selected.value.has(item.id));
+    else if (selected.value.size > 0 && event.key === 'Backspace') void archiveSelected();
+    else if (selected.value.size > 0 && event.key === 'i') {
+      const me = actions.canAssignToMe.value ? account?.account.actorId : undefined;
+      if (me) void bulk.apply.assignee(me);
+    } else if (event.key === 'e') actions.rename.item.value = item;
     else if (event.key === 'd') actions.due.item.value = item;
     else if (event.key === 'i' && actions.canAssignToMe.value) void actions.assignToMe(item);
     else if (event.key === 'Backspace') {
@@ -329,6 +440,9 @@ function onRowKey(event: KeyboardEvent) {
           </caption>
           <thead>
             <tr>
+              <th v-if="!archived" scope="col" class="col-select">
+                <span class="mb-visually-hidden">{{ t('table.column.select') }}</span>
+              </th>
               <th
                 v-for="column in columns"
                 :key="column.key"
@@ -377,7 +491,29 @@ function onRowKey(event: KeyboardEvent) {
             </tr>
           </thead>
           <tbody @keydown="onRowKey">
-            <tr v-for="item in rows" :key="item.id" :data-item-id="item.id">
+            <tr
+              v-for="item in rows"
+              :key="item.id"
+              :data-item-id="item.id"
+              :class="{ selected: selected.has(item.id) }"
+            >
+              <td v-if="!archived" class="col-select">
+                <input
+                  type="checkbox"
+                  class="select"
+                  :checked="selected.has(item.id)"
+                  :aria-label="
+                    t('items.bulk.selectItem', {
+                      id:
+                        item.number != null
+                          ? `${project.key}-${item.number}`
+                          : t('items.numberPending'),
+                      title: item.title,
+                    })
+                  "
+                  @change="toggle(item, ($event.target as HTMLInputElement).checked)"
+                />
+              </td>
               <td v-if="shows('key')" class="col-id">
                 <span v-if="item.number != null" translate="no"
                   >{{ project.key }}-{{ item.number }}</span
@@ -450,6 +586,17 @@ function onRowKey(event: KeyboardEvent) {
         </table>
       </div>
     </template>
+    <BulkBar
+      v-if="showBulk"
+      ref="bulkBar"
+      :bulk="bulk"
+      :count="selectedItems.length"
+      :all-selected="allSelected"
+      :some-selected="someSelected"
+      @toggle-all="toggleAll"
+      @archive="archiveSelected"
+      @clear="clearSelection"
+    />
     <RenameItemDialog
       v-if="actions.rename.item.value"
       v-model:open="actions.rename.open.value"
@@ -570,6 +717,45 @@ tbody th {
 .col-title a:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
+}
+
+.col-select {
+  inline-size: 1rem;
+  padding-inline-end: 0;
+}
+
+.select {
+  display: block;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0;
+  accent-color: var(--mb-color-accent);
+}
+
+/* A 24px target around the 16px box (WCAG 2.5.8). */
+.col-select {
+  position: relative;
+}
+
+.select::before {
+  content: '';
+  position: absolute;
+  inset: -0.25rem;
+}
+
+.select:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+tr.selected > * {
+  background-color: var(--mb-color-selected);
+}
+
+@media (forced-colors: active) {
+  tr.selected > * {
+    border-block-end: 2px solid Highlight;
+  }
 }
 
 .col-id {
