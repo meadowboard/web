@@ -1,5 +1,5 @@
-import type { MutationOutcome, SyncEngine } from '@meadowboard/sync-core';
-import { toast } from '@meadowboard/ui';
+import type { Mutation, MutationOutcome, SyncEngine } from '@meadowboard/sync-core';
+import { announce, toast } from '@meadowboard/ui';
 
 /** The part of the app's i18n this needs. */
 export interface OutcomeI18n {
@@ -12,7 +12,8 @@ export interface OutcomeI18n {
  * someone else changed the same thing first, it became a proposal for review, or it was dropped
  * from this device. The view has already rolled back by then; without this the value would just
  * jump back. Outcomes that arrive together (a bulk change) share one toast per kind, and refused
- * changes one per reason, which the toast gives when the app knows it.
+ * changes one per reason, which the toast gives when the app knows it. A conflict toast offers
+ * to apply the person's change anyway, on top of the value that won.
  * Returns a function that stops listening.
  */
 export function watchOutcomes(engine: SyncEngine, i18n: OutcomeI18n): () => void {
@@ -27,20 +28,41 @@ export function watchOutcomes(engine: SyncEngine, i18n: OutcomeI18n): () => void
       : outcome.status;
   }
 
+  /**
+   * Sends the conflicting changes again without their base, so the server applies them over
+   * what is there now (last writer wins). Only item fields are offered this: a change set's
+   * conflict means the configuration it was built on is gone, and needs a fresh look instead.
+   */
+  function applyAnyway(mutations: Mutation[]): (() => void) | undefined {
+    const retriable = mutations.every((mutation) =>
+      Object.keys(mutation.base ?? {}).every((key) => key === 'item_version'),
+    );
+    if (!retriable) return undefined;
+    return () => {
+      for (const { name, args, version } of mutations) void engine.mutate(name, args, { version });
+      announce(i18n.t('outcome.conflict.applied', { count: mutations.length }));
+    };
+  }
+
   function flush() {
     timer = undefined;
-    const counts = new Map<string, number>();
+    const groups = new Map<string, Mutation[]>();
     for (const outcome of batch) {
       const group = groupOf(outcome);
-      counts.set(group, (counts.get(group) ?? 0) + 1);
+      groups.set(group, [...(groups.get(group) ?? []), outcome.mutation]);
     }
     batch = [];
-    for (const [group, count] of counts) {
+    for (const [group, mutations] of groups) {
+      const count = mutations.length;
       const [status, reason] = group.split(' ');
       const message = reason
         ? i18n.t('outcome.rejectedBecause', { count, reason: i18n.t(reason, {}) })
         : i18n.t(`outcome.${status}`, { count });
-      toast(message, { kind: status === 'proposed' ? 'info' : 'error' });
+      const run = status === 'conflict' ? applyAnyway(mutations) : undefined;
+      toast(message, {
+        kind: status === 'proposed' ? 'info' : 'error',
+        ...(run ? { action: { label: i18n.t('outcome.conflict.applyAnyway', {}), run } } : {}),
+      });
     }
   }
 
