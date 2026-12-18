@@ -65,6 +65,8 @@ describe('readPreferences and writePreferences', () => {
       motion: 'off',
       sidebar: 'end',
       language: 'cs',
+      week_start: 'sunday',
+      time_format: '24h',
     };
     writePreferences(storage, chosen);
     expect(readPreferences(storage)).toEqual(chosen);

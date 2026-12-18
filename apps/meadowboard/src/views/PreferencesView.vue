@@ -3,6 +3,8 @@ import { announce, MbButton, MbSwitch } from '@meadowboard/ui';
 import { computed, ref, useId, watch } from 'vue';
 import { useAccount } from '../connection/account.ts';
 import { negotiateLocale, SUPPORTED_LOCALES, useI18n } from '../i18n/index.ts';
+import { formattingLocale } from '../i18n/locales.ts';
+import { localeFirstDay } from '../i18n/region.ts';
 import { useInstall } from '../install.ts';
 import { usePageTitle } from '../page-title.ts';
 import NotificationSettings from './NotificationSettings.vue';
@@ -15,7 +17,9 @@ import {
   MOTION_CHOICES,
   SIDEBAR_CHOICES,
   THEME_CHOICES,
+  TIME_FORMAT_CHOICES,
   usePreferences,
+  WEEK_START_CHOICES,
 } from '../preferences.ts';
 
 const i18n = useI18n();
@@ -39,6 +43,39 @@ function sideName(side: (typeof SIDEBAR_CHOICES)[number]): string {
   const left = (side === 'start') !== rtl;
   return t(left ? 'preferences.sidebar.left' : 'preferences.sidebar.right');
 }
+
+/** A Monday, a Saturday and a Sunday, to name the days in the person's language. */
+const DAY_OF = { monday: 4, saturday: 2, sunday: 3 } as const;
+const formatLocale = computed(() => formattingLocale(i18n.locale.value));
+
+function dayName(day: keyof typeof DAY_OF): string {
+  return i18n.d(Date.UTC(2027, 0, DAY_OF[day]), { weekday: 'long', timeZone: 'UTC' });
+}
+
+function weekStartName(choice: (typeof WEEK_START_CHOICES)[number]): string {
+  if (choice !== 'system') return dayName(choice);
+  const first = localeFirstDay(formatLocale.value);
+  const day = first === 6 ? 'saturday' : first === 7 ? 'sunday' : 'monday';
+  return t('preferences.region.system', { value: dayName(day) });
+}
+
+function timeFormatName(choice: (typeof TIME_FORMAT_CHOICES)[number]): string {
+  if (choice !== 'system') return t(`preferences.timeFormat.${choice}`);
+  const { hourCycle } = new Intl.DateTimeFormat(formatLocale.value, {
+    hour: 'numeric',
+  }).resolvedOptions();
+  const twelve = hourCycle === 'h11' || hourCycle === 'h12';
+  return t('preferences.region.system', {
+    value: t(twelve ? 'preferences.timeFormat.12h' : 'preferences.timeFormat.24h'),
+  });
+}
+
+/** Today at 14:30 with the chosen clock, as a live sample. */
+const regionExample = computed(() => {
+  const sample = new Date();
+  sample.setHours(14, 30, 0, 0);
+  return i18n.d(sample, { dateStyle: 'full', timeStyle: 'short' });
+});
 
 const account = useAccount();
 const signingOut = ref(false);
@@ -210,6 +247,42 @@ watch(i18n.locale, (locale) => {
           </option>
         </select>
       </div>
+
+      <fieldset class="setting" :aria-describedby="`${id}-region-example`">
+        <legend>{{ t('preferences.weekStart') }}</legend>
+        <div class="segments">
+          <label v-for="choice in WEEK_START_CHOICES" :key="choice" class="segment">
+            <input
+              v-model="preferences.week_start"
+              type="radio"
+              :name="`${id}-week-start`"
+              :value="choice"
+            />
+            <!-- A day's name comes from the locale's own data, already in the person's language. -->
+            <span :translate="choice === 'system' ? undefined : 'no'">{{
+              weekStartName(choice)
+            }}</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="setting" :aria-describedby="`${id}-region-example`">
+        <legend>{{ t('preferences.timeFormat') }}</legend>
+        <div class="segments">
+          <label v-for="choice in TIME_FORMAT_CHOICES" :key="choice" class="segment">
+            <input
+              v-model="preferences.time_format"
+              type="radio"
+              :name="`${id}-time-format`"
+              :value="choice"
+            />
+            <span>{{ timeFormatName(choice) }}</span>
+          </label>
+        </div>
+      </fieldset>
+      <p :id="`${id}-region-example`" class="hint example">
+        {{ t('preferences.region.example', { example: regionExample }) }}
+      </p>
     </section>
 
     <section

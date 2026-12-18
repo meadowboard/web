@@ -3,6 +3,7 @@ import { inject, readonly, ref, type App, type InjectionKey, type Ref } from 'vu
 import type { Messages } from './catalog.ts';
 import { formattingLocale, type AppLocale } from './locales.ts';
 import { dependOn } from '../depend-on';
+import { withHourCycle } from './region.ts';
 
 export type MessageValues = Record<string, PrimitiveType>;
 
@@ -14,7 +15,7 @@ export interface I18n {
   has(key: string): boolean;
   /** Formats a number with `Intl.NumberFormat`. */
   n(value: number | bigint, options?: Intl.NumberFormatOptions): string;
-  /** Formats a date with `Intl.DateTimeFormat`. */
+  /** Formats a date with `Intl.DateTimeFormat`, on the person's chosen clock if they chose one. */
   d(value: Date | number, options?: Intl.DateTimeFormatOptions): string;
   /** Joins items with `Intl.ListFormat`. */
   list(items: Iterable<string>, options?: Intl.ListFormatOptions): string;
@@ -60,7 +61,10 @@ export function createI18n(options: { locale: AppLocale; messages: Messages }): 
       return new Intl.NumberFormat(formattingLocale(locale.value), numberOptions).format(value);
     },
     d(value, dateOptions) {
-      return new Intl.DateTimeFormat(formattingLocale(locale.value), dateOptions).format(value);
+      return new Intl.DateTimeFormat(
+        formattingLocale(locale.value),
+        withHourCycle(dateOptions),
+      ).format(value);
     },
     list(items, listOptions) {
       return new Intl.ListFormat(formattingLocale(locale.value), listOptions).format(items);

@@ -33,13 +33,16 @@ export function useInbox(): {
   return { notifications, unread, proposals };
 }
 
-/** When each snooze choice ends: in three hours, tomorrow at 9:00, or next Monday at 9:00. */
-export function snoozeUntil(choice: string, from = new Date()): Date {
+/**
+ * When each snooze choice ends: in three hours, tomorrow at 9:00, or at 9:00 on the first day of
+ * next week (`firstDay`, 1 Monday … 7 Sunday).
+ */
+export function snoozeUntil(choice: string, from = new Date(), firstDay = 1): Date {
   if (choice === 'later') return new Date(from.getTime() + 3 * 60 * 60_000);
   const day = new Date(from);
   day.setHours(9, 0, 0, 0);
   if (choice === 'tomorrow') day.setDate(day.getDate() + 1);
-  else day.setDate(day.getDate() + ((8 - day.getDay()) % 7 || 7));
+  else day.setDate(day.getDate() + ((firstDay - (day.getDay() || 7) + 7) % 7 || 7));
   return day;
 }
 
