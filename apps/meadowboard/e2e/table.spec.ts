@@ -350,3 +350,16 @@ test('pointer: Shift+click selects the rows between two checkboxes, and Ctrl+cli
   await expect(bar).toContainText('1 selected');
   await expect(boxes.nth(0)).toBeChecked();
 });
+
+test('keyboard only: Shift+Down selects the row and the one below it', async ({ page }) => {
+  await openTable(page);
+  const titles = page.locator('tbody th.col-title a');
+  await titles.nth(0).focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(titles.nth(1)).toBeFocused();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(titles.nth(2)).toBeFocused();
+  await expect(page.getByRole('toolbar', { name: 'Change several items' })).toContainText(
+    '3 selected',
+  );
+});

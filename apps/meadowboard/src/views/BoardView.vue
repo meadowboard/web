@@ -537,7 +537,40 @@ const titlesIn = (column: Element) => [
  * the column, Home and End to its first or last card, and Left and Right to the card at the
  * same place (or the nearest) in the next column with cards, in reading direction.
  */
+const isExtend = (event: KeyboardEvent) =>
+  event.shiftKey &&
+  !event.ctrlKey &&
+  !event.metaKey &&
+  !event.altKey &&
+  (event.key === 'ArrowUp' || event.key === 'ArrowDown');
+
+/**
+ * Shift+Up and Shift+Down extend the selection, as in the list: focus moves to the card above
+ * or below in the column, and the card left and the card reached are both selected.
+ */
+function extendSelection(event: KeyboardEvent) {
+  const target = event.target as HTMLElement;
+  const column = target.closest('section.column');
+  if (archived.value || !column || !target.matches('li.card .card-title a')) return;
+  const titles = titlesIn(column);
+  const next =
+    titles[titles.indexOf(target as HTMLAnchorElement) + (event.key === 'ArrowUp' ? -1 : 1)];
+  event.preventDefault();
+  if (!next) return;
+  next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  next.focus();
+  const ids = [target, next].map((title) => title.closest<HTMLElement>('li.card')?.dataset.itemId);
+  const added = new Set(selected.value);
+  for (const id of ids) if (id) added.add(id);
+  selected.value = added;
+  if (ids[1]) clicks.setAnchor(ids[1]);
+}
+
 function moveFocus(event: KeyboardEvent) {
+  if (isExtend(event)) {
+    extendSelection(event);
+    return;
+  }
   if (event.ctrlKey || event.metaKey || event.shiftKey) return;
   const target = event.target as HTMLElement;
   const onTitle = target.matches('li.card .card-title a');
