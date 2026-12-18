@@ -49,7 +49,7 @@ import RenameItemDialog from './RenameItemDialog.vue';
 import { useItemActions } from './item-actions.ts';
 import BulkBar from './BulkBar.vue';
 import { useBulkBarKeys, useBulkEdit, type BulkField } from './bulk-edit.ts';
-import { useClickSelection } from './click-select.ts';
+import { isSelectAll, useClickSelection } from './click-select.ts';
 import { useAccount } from '../connection/account.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import FieldValue from '../fields/FieldValue.vue';
@@ -345,6 +345,12 @@ const rowTitles = () => [
 function onRowKey(event: KeyboardEvent) {
   if (event.defaultPrevented) return;
   const target = event.target as HTMLElement;
+  // Ctrl+A (⌘A) in a row selects every row shown.
+  if (!archived.value && target.closest('tbody tr') && isSelectAll(event)) {
+    event.preventDefault();
+    toggleAll(true);
+    return;
+  }
   if (!target.matches('th.col-title a')) return;
   const item = rows.value.find((i) => i.id === target.closest<HTMLElement>('tr')?.dataset.itemId);
   if (!item) return;

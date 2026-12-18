@@ -758,3 +758,12 @@ test('keyboard only: Shift+Down selects the card and the one below it', async ({
     '2 selected',
   );
 });
+
+test('keyboard only: Ctrl+A on a card selects every card shown', async ({ page }) => {
+  await openBoard(page);
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(page.getByRole('toolbar', { name: 'Change several items' })).toContainText(
+    '5 selected',
+  );
+});
