@@ -20,6 +20,7 @@ import { useProjectCycles } from './cycles.ts';
 import ItemList from './ItemList.vue';
 import BulkBar from './BulkBar.vue';
 import { useBulkEdit, type BulkField } from './bulk-edit.ts';
+import { useClickSelection } from './click-select.ts';
 import type { ItemMove } from './list-moves.ts';
 import { useOpenBlockers } from './blockers.ts';
 import { useItemFilters } from './item-filters.ts';
@@ -344,7 +345,9 @@ watch(filtered, (shown) => {
   const kept = [...selected.value].filter((id) => visible.has(id));
   if (kept.length !== selected.value.size) selected.value = new Set(kept);
 });
+const clicks = useClickSelection({ selected, row: 'li.row', enabled: () => !archived.value });
 function toggle(item: Item, checked: boolean) {
+  clicks.setAnchor(item.id);
   selectGroup([item], checked);
 }
 function selectGroup(items: Item[], checked: boolean) {
@@ -858,6 +861,7 @@ useCommand({
       @cursor="(item: Item) => peek.follow(item.id)"
       @toggle="toggle"
       @select-group="selectGroup"
+      data-click-select
     />
     <BulkBar
       v-if="showBulk"

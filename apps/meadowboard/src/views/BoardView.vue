@@ -34,6 +34,7 @@ import RenameItemDialog from './RenameItemDialog.vue';
 import DueDateDialog from './DueDateDialog.vue';
 import BulkBar from './BulkBar.vue';
 import { useBulkBarKeys, useBulkEdit, type BulkField } from './bulk-edit.ts';
+import { useClickSelection } from './click-select.ts';
 import { useItemActions } from './item-actions.ts';
 import { peekWidthCss, usePeek } from './peek.ts';
 import PriorityMark from './PriorityMark.vue';
@@ -569,8 +570,10 @@ const someSelected = computed(() => selectedItems.value.length > 0 && !allSelect
 const bulkBar = useTemplateRef('bulkBar');
 /** The card to come back to when the selection clears: the one focused last. */
 let lastCardId: string | undefined;
+const clicks = useClickSelection({ selected, row: 'li.card', enabled: () => !archived.value });
 
 function toggle(item: Item, checked: boolean) {
+  clicks.setAnchor(item.id);
   const next = new Set(selected.value);
   if (checked) next.add(item.id);
   else next.delete(item.id);
@@ -788,6 +791,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
       :style="{ '--columns': columns.length }"
       @keydown="onKeydown"
       @focusin="onFocusin"
+      data-click-select
     >
       <component
         :is="lanesBy ? 'section' : 'div'"
