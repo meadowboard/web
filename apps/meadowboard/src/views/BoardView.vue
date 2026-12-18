@@ -43,7 +43,7 @@ import RenameItemDialog from './RenameItemDialog.vue';
 import DueDateDialog from './DueDateDialog.vue';
 import BulkBar from './BulkBar.vue';
 import { useBulkBarKeys, useBulkEdit, type BulkField } from './bulk-edit.ts';
-import { useClickSelection } from './click-select.ts';
+import { isSelectAll, useClickSelection } from './click-select.ts';
 import { useItemActions } from './item-actions.ts';
 import { peekWidthCss, usePeek } from './peek.ts';
 import PriorityMark from './PriorityMark.vue';
@@ -499,6 +499,12 @@ async function move(item: Item, statusId: string, focus = focusMoveButton) {
  */
 function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement;
+  // Ctrl+A (⌘A) on a card selects every card shown.
+  if (!archived.value && target.closest('li.card') && isSelectAll(event)) {
+    event.preventDefault();
+    toggleAll(true);
+    return;
+  }
   if (target.matches('li.card .card-title a') && project.value) {
     const id = target.closest<HTMLElement>('li.card')?.dataset.itemId;
     const item = shown.value.find((i) => i.id === id);

@@ -10,6 +10,7 @@ import { isApple } from '../undo.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { stepMove, type ItemMove, type MoveStep } from './list-moves.ts';
 import { useRowDrag, type DropTarget } from './row-drag.ts';
+import { isSelectAll } from './click-select.ts';
 import BlockedNote from './BlockedNote.vue';
 import LabelChips from './LabelChips.vue';
 import PriorityMark from './PriorityMark.vue';
@@ -453,6 +454,12 @@ function onKeydown(event: KeyboardEvent) {
     const up = event.key === 'ArrowUp';
     const groupKey = row.closest<HTMLElement>('[data-group-key]')?.dataset.groupKey;
     void moveBy(item, event.shiftKey ? (up ? 'top' : 'bottom') : up ? 'up' : 'down', groupKey);
+    return;
+  }
+  // Ctrl+A (⌘A) on a row selects every item shown.
+  if (props.selectable && isSelectAll(event)) {
+    event.preventDefault();
+    emit('selectGroup', props.items, true);
     return;
   }
   const onTitle = target.matches('a.title');

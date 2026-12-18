@@ -363,3 +363,12 @@ test('keyboard only: Shift+Down selects the row and the one below it', async ({ 
     '3 selected',
   );
 });
+
+test('keyboard only: Ctrl+A on a row selects every row shown', async ({ page }) => {
+  await openTable(page);
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(page.getByRole('toolbar', { name: 'Change several items' })).toContainText(
+    `${await page.locator('tbody tr').count()} selected`,
+  );
+});

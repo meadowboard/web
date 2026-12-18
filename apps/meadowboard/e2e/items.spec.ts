@@ -928,3 +928,14 @@ test('keyboard only: a status group starts a new item in its status', async ({ p
       .getByRole('link', { name: 'Review the hero copy' }),
   ).toBeVisible();
 });
+
+test('keyboard only: Ctrl+A on a row selects every item shown', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  await page.getByRole('link', { name: 'Pick the hero illustration' }).focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(page.getByRole('toolbar', { name: 'Change several items' })).toContainText(
+    '5 selected',
+  );
+});

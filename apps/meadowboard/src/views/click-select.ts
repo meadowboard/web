@@ -1,4 +1,12 @@
 import { onBeforeUnmount, onMounted, type Ref } from 'vue';
+import { isApple } from '../undo.ts';
+
+/** Ctrl+A (⌘A on Apple devices), which selects every item shown. */
+export const isSelectAll = (event: KeyboardEvent) =>
+  (isApple ? event.metaKey : event.ctrlKey) &&
+  !event.altKey &&
+  !event.shiftKey &&
+  event.key.toLowerCase() === 'a';
 
 export interface ClickSelectionOptions {
   /** The selected item ids. */
