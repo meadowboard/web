@@ -2434,7 +2434,6 @@
   "shortcuts.list.select": "Select the item, or clear it",
   "shortcuts.list.extend": "Select the next or previous item too",
   "shortcuts.list.selectAll": "Select every item shown",
-  "shortcuts.list.selectAll": "Select every item shown",
   "shortcuts.list.properties": "Change the status, assignee, priority or labels of the selected items, or of the focused one",
   "shortcuts.list.cycleMove": "Set the cycle of the selected items, or move them to another project",
   "shortcuts.list.archive": "Archive the selected items, or the focused one",
