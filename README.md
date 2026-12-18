@@ -69,7 +69,7 @@ pnpm exec vp run build
 ```
 
 - **Browser tests.** Accessibility (axe-core), keyboard and pseudo-locale tests run in Playwright with Chromium: `cd apps/meadowboard && pnpm exec playwright install chromium && pnpm exec playwright test`. To use an existing Chromium, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to its path.
-- **Releases.** Each `vX.Y.Z` tag publishes the built client as a GitHub release, and the server embeds a pinned one. See [docs/releases.md](docs/releases.md).
+- **Releases.** The manual `Release` workflow publishes the built client as a GitHub release, with the version worked out from the Conventional Commits since the last one, and the server embeds a pinned release. See [docs/releases.md](docs/releases.md).
 
 ## Contributing
 
