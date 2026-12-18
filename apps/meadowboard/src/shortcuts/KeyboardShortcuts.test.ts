@@ -43,6 +43,11 @@ describe('keyboard shortcuts', () => {
     expect(rows).toContainEqual(['Change the labels', 'L']);
     expect(rows).toContainEqual(['Show or hide who set each value', 'Shift+P']);
     expect(rows).toContainEqual(['Edit the description', 'Ctrl+Shift+E']);
+    // Each section lists a shortcut once.
+    for (const section of dialog.findAll('section')) {
+      const labels = section.findAll('.row dt').map((dt) => dt.text());
+      expect(labels).toEqual([...new Set(labels)]);
+    }
     wrapper.unmount();
   });
 
