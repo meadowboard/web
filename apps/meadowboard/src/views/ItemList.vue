@@ -14,6 +14,7 @@ import { useRowDrag, type DropTarget } from './row-drag.ts';
 import { isMenuKey, isSelectAll } from './click-select.ts';
 import BlockedNote from './BlockedNote.vue';
 import LabelChips from './LabelChips.vue';
+import PendingMark from './PendingMark.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
@@ -72,6 +73,8 @@ const props = defineProps<{
   remoteChanges?: ReadonlyMap<string, ActorKind>;
   /** Items whose last change the server refused, which get the refused-change bar. */
   rejected?: ReadonlyMap<string, number>;
+  /** The items with a change waiting to sync, which get the pending mark. */
+  pending?: ReadonlySet<string>;
   /**
    * Groups by assignee or priority instead of status: one section per value shown, then the
    * section for items without one. Moving a row into another section, by keyboard past a
@@ -717,6 +720,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             draggable="false"
             :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
             :aria-current="peekId === item.id ? 'true' : undefined"
+            :aria-describedby="pending?.has(item.id) ? `${id}-pending-${item.id}` : undefined"
             @focus="emit('cursor', item)"
             >{{ item.title }}</RouterLink
           >
@@ -743,6 +747,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
                 formatDay(i18n, item.due_on)
               }}</time>
             </span>
+            <PendingMark v-if="pending?.has(item.id)" :id="`${id}-pending-${item.id}`" />
             <span v-if="shows('estimate') && item.estimate != null" class="estimate">
               <span aria-hidden="true">{{ numberFormat.format(item.estimate) }}</span>
               <span class="mb-visually-hidden">{{

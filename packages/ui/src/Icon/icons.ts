@@ -115,6 +115,8 @@ export const ICONS = {
     DOT(8, 11.5),
     { d: 'm2.5 2.5 11 11' },
   ],
+  // An open ring: a change on this device that the server has not confirmed yet.
+  pending: [{ d: 'M8 2.5a5.5 5.5 0 1 1-4.76 2.75' }],
   sync: [
     { d: 'M13 6.5A5 5 0 0 0 3.5 5M3 9.5A5 5 0 0 0 12.5 11' },
     { d: 'M13 2.5v4H9M3 13.5v-4h4' },

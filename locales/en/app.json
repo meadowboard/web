@@ -30,6 +30,7 @@
   "app.sync.syncNow": "Sync now",
   "app.sync.changes": "Changes waiting to sync",
   "app.sync.changesMore": "{count, plural, one {and # more change} other {and # more changes}}",
+  "sync.pendingMark": "Waiting to sync",
   "sync.change.createItem": "New item: {title}",
   "sync.change.setStatus": "Set the status of {item} to {status}",
   "sync.change.assign": "Assign {item} to {assignee}",

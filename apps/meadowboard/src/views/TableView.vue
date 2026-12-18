@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useRejectedItems } from '../sync/rejected-items.ts';
 import { useRemoteChanges } from '../sync/remote-changes.ts';
+import { usePendingItems } from '../sync/pending-items.ts';
+import PendingMark from './PendingMark.vue';
 import { announce, MbButton, MbIcon, type MenuItem } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
@@ -69,6 +71,7 @@ const viewBar = useTemplateRef('viewBar');
 const id = useId();
 const remoteChanges = useRemoteChanges();
 const rejected = useRejectedItems();
+const pendingItems = usePendingItems();
 
 const projects = useRecords<Project>('project');
 const allItems = useRecords<Item>('item');
@@ -562,8 +565,12 @@ function onRowKey(event: KeyboardEvent) {
               <th scope="row" class="col-title">
                 <RouterLink
                   :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
+                  :aria-describedby="
+                    pendingItems.has(item.id) ? `${id}-pending-${item.id}` : undefined
+                  "
                   >{{ item.title }}</RouterLink
                 >
+                <PendingMark v-if="pendingItems.has(item.id)" :id="`${id}-pending-${item.id}`" />
               </th>
               <td v-if="shows('status')" class="col-status">
                 <span v-if="statusById.get(item.status_id)" class="with-glyph">

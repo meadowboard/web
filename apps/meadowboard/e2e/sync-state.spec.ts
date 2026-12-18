@@ -114,6 +114,32 @@ test('keyboard only: offline, the sync state says when it last synced', async ({
   await expect(syncState(page)).toHaveCount(0);
 });
 
+test('a change that waits marks its row, with a tooltip and a description', async ({
+  page,
+  isMobile,
+}) => {
+  await brokenStream(page);
+  await page.goto('/projects/WEB');
+  await expect(syncState(page)).toContainText("Couldn't sync", { timeout: 10_000 });
+  await page.getByRole('button', { name: 'New item' }).first().click();
+  await page.getByRole('textbox', { name: 'Title' }).fill('Write the launch post');
+  await page.keyboard.press('Enter');
+  const row = page.locator('.item-list li', { hasText: 'Write the launch post' });
+  const link = row.getByRole('link', { name: 'Write the launch post' });
+  await expect(link).toBeVisible();
+  await expect(row.locator('.pending-mark')).toBeVisible();
+  await expect(link).toHaveAccessibleDescription('Waiting to sync');
+  const box = await row.locator('.pending-mark svg').boundingBox();
+  expect(box?.width).toBeCloseTo(12, 0);
+  // The tooltip is for pointer users and repeats the description, so it is hidden from the
+  // accessibility tree; touch input shows none.
+  if (!isMobile) {
+    await row.locator('.pending-mark').hover();
+    await expect(page.locator('[role="tooltip"]:visible')).toHaveText('Waiting to sync');
+  }
+  await expectNoAxeViolations(page);
+});
+
 for (const theme of THEMES) {
   test(`the failing sync state has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);

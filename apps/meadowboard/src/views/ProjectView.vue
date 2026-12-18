@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRejectedItems } from '../sync/rejected-items.ts';
 import { useRemoteChanges } from '../sync/remote-changes.ts';
+import { usePendingItems } from '../sync/pending-items.ts';
 import { useCommand } from '../commands.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { useAccount } from '../connection/account.ts';
@@ -108,6 +109,7 @@ const projectStatuses = computed(() =>
 const engine = useEngine();
 const remoteChanges = useRemoteChanges();
 const rejected = useRejectedItems();
+const pendingItems = usePendingItems();
 
 // Filters live in the URL, so a filtered list can be bookmarked and shared.
 const { queryValue, setQuery, assigneeGroups, actorById, matches, filtering } = useItemFilters(
@@ -864,6 +866,7 @@ useCommand({
       :peek-id="peek.peekId.value"
       :remote-changes="remoteChanges"
       :rejected="rejected"
+      :pending="pendingItems"
       @peek="onPeek"
       @cursor="(item: Item) => peek.follow(item.id)"
       @toggle="toggle"

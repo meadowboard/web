@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useRejectedItems } from '../sync/rejected-items.ts';
 import { useRemoteChanges } from '../sync/remote-changes.ts';
+import { usePendingItems } from '../sync/pending-items.ts';
+import PendingMark from './PendingMark.vue';
 import {
   announce,
   MbButton,
@@ -81,6 +83,7 @@ const viewBar = useTemplateRef('viewBar');
 const engine = useEngine();
 const remoteChanges = useRemoteChanges();
 const rejected = useRejectedItems();
+const pendingItems = usePendingItems();
 
 const projects = useRecords<Project>('project');
 const allItems = useRecords<Item>('item');
@@ -1070,6 +1073,9 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                 <component :is="lanesBy ? 'h4' : 'h3'" class="card-title">
                   <RouterLink
                     :to="{ name: 'item', params: { projectKey: project.key, itemId: item.id } }"
+                    :aria-describedby="
+                      pendingItems.has(item.id) ? `board-pending-${item.id}` : undefined
+                    "
                     >{{ item.title }}</RouterLink
                   >
                 </component>
@@ -1137,7 +1143,9 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                 <LabelChips v-if="shows('labels')" :labels="ofItem(item)" />
                 <p
                   v-if="
-                    (shows('due_on') && item.due_on) || (shows('estimate') && item.estimate != null)
+                    (shows('due_on') && item.due_on) ||
+                    (shows('estimate') && item.estimate != null) ||
+                    pendingItems.has(item.id)
                   "
                   class="card-extra"
                 >
@@ -1162,6 +1170,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                       t('items.row.estimate', { estimate: item.estimate })
                     }}</span>
                   </span>
+                  <PendingMark v-if="pendingItems.has(item.id)" :id="`board-pending-${item.id}`" />
                 </p>
                 <p v-if="shownFields.length > 0" class="card-fields">
                   <FieldValue
