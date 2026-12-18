@@ -3,18 +3,21 @@ import { announce, MbButton, MbTabs } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
-import { useEngine, type Item } from '../workspace/index.ts';
+import { useEngine, useServerEvents, type Item } from '../workspace/index.ts';
+import { useActorGroups } from './actors.ts';
 import { useShortcutScope } from './shortcut-scope.ts';
 
 /**
  * The item's description, read as rendered Markdown. "Edit description" (or "Add a description"
  * when there is none, or Ctrl/⌘+Shift+E) opens the editor in its place: Write and Preview tabs,
- * Save (also Ctrl/⌘+Enter) and Cancel (also Escape).
+ * Save (also Ctrl/⌘+Enter) and Cancel (also Escape). When someone else changes the description
+ * while it is being edited, a line above the editor says who, with "Show their version".
  */
 const props = defineProps<{ item: Item; readOnly?: boolean }>();
 const { t } = useI18n();
 const engine = useEngine();
 const id = useId();
+const { byId: actorById } = useActorGroups();
 
 const saved = computed(() => (typeof props.item.body_md === 'string' ? props.item.body_md : ''));
 const editing = ref(false);
@@ -28,11 +31,32 @@ const field = ref<HTMLTextAreaElement>();
 const opener = ref<HTMLElement>();
 const focusOpener = () => opener.value?.querySelector('button')?.focus();
 
+/** Who changed the description while it was being edited, by the latest change. */
+const editedMeanwhile = ref<{ name: string }>();
+const showTheirs = ref(false);
+let lastActorId: string | undefined;
+// The view updates before the events are reported, and the watch below runs after both.
+useServerEvents(
+  (event) => event.subject.kind === 'item' && event.subject.id === props.item.id && !event.own,
+  (events) => {
+    lastActorId = events.at(-1)?.actor.id;
+  },
+);
+watch(saved, (now, before) => {
+  if (!editing.value || now === before) return;
+  const name =
+    (lastActorId && actorById.value.get(lastActorId)?.display_name) || t('activity.someone');
+  editedMeanwhile.value = { name };
+  announce(t('item.description.editedMeanwhile', { name }));
+});
+
 async function edit() {
   if (props.readOnly) return;
   if (!editing.value) {
     draft.value = saved.value;
     tab.value = 'write';
+    editedMeanwhile.value = undefined;
+    showTheirs.value = false;
     editing.value = true;
   }
   await nextTick();
@@ -105,6 +129,21 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
   <section class="item-description" :aria-labelledby="`${id}-heading`">
     <h2 :id="`${id}-heading`" class="mb-visually-hidden">{{ t('item.field.description') }}</h2>
     <form v-if="editing" class="editor" novalidate @submit.prevent="save">
+      <div v-if="editedMeanwhile" class="meanwhile">
+        <p>{{ t('item.description.editedMeanwhile', { name: editedMeanwhile.name }) }}</p>
+        <MbButton
+          variant="quiet"
+          size="sm"
+          :aria-expanded="showTheirs ? 'true' : 'false'"
+          :aria-controls="`${id}-theirs`"
+          @click="showTheirs = !showTheirs"
+          >{{ t('item.description.showTheirs') }}</MbButton
+        >
+      </div>
+      <div v-if="editedMeanwhile" v-show="showTheirs" :id="`${id}-theirs`" class="theirs">
+        <MarkdownView v-if="saved.trim()" class="prose" :source="saved" />
+        <p v-else class="help">{{ t('item.description.theirsEmpty') }}</p>
+      </div>
       <MbTabs v-model="tab" :tabs="tabs" :label="t('item.field.description')">
         <template #write>
           <label :for="`${id}-body`" class="mb-visually-hidden">{{
@@ -153,6 +192,29 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 </template>
 
 <style scoped>
+.meanwhile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-1) var(--mb-space-2);
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-2);
+  border-radius: var(--mb-radius-sm);
+  background-color: var(--mb-color-hover);
+  font-size: var(--mb-font-size-sm);
+}
+
+.meanwhile p {
+  margin: 0;
+}
+
+.theirs {
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-hairline);
+  border-radius: var(--mb-radius-sm);
+}
+
 .item-description {
   display: flex;
   flex-direction: column;

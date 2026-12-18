@@ -55,7 +55,7 @@ async function server(page: Page) {
     ws.send(JSON.stringify({ type: 'ready', head_seq: 1, heartbeat_seconds: 30 }));
   });
   return {
-    async push(title: string) {
+    async push(title: string, extra: Record<string, unknown> = {}) {
       await expect.poll(() => socket !== undefined).toBe(true);
       socket!.send(
         JSON.stringify({
@@ -69,7 +69,7 @@ async function server(page: Page) {
             occurred_at: '2026-12-19T10:00:00Z',
             actor: { id: AGENT.id, kind: AGENT.kind },
             subject: { kind: 'item', id: 'i2', project_id: 'p1' },
-            payload: { changes: { title: { from: 'Broken hinge', to: title } } },
+            payload: { changes: { title: { from: 'Broken hinge', to: title }, ...extra } },
           },
         }),
       );
@@ -108,4 +108,32 @@ test('with reduced motion the row gets a bar on its start edge instead of a fade
   await expect(row).toHaveAttribute('data-remote-change', 'agent');
   await expect(row).toHaveCSS('animation-name', 'none');
   await expect(row).toHaveCSS('background-image', /linear-gradient/);
+});
+
+test('keyboard only: someone else edits the description while it is being edited', async ({
+  page,
+}) => {
+  const fake = await server(page);
+  await page.goto('/projects/WEB/items/i2');
+  await expect(page.getByRole('heading', { level: 1, name: 'Broken hinge' })).toBeAttached();
+  await page.keyboard.press('Control+Shift+E');
+  const field = page.getByRole('textbox', { name: 'Description' });
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Needs a new screw');
+  await fake.push('Broken hinge', { body_md: { from: null, to: 'Ordered a hinge' } });
+  await expect(
+    page.getByText('Triage edited this description while you were typing.'),
+  ).toBeVisible();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('Needs a new screw');
+  // Back past the tab panel and the Write tab to the button on the line above them.
+  const show = page.getByRole('button', { name: 'Show their version' });
+  for (let i = 0; i < 4 && !(await show.evaluate((b) => b === document.activeElement)); i++) {
+    await page.keyboard.press('Shift+Tab');
+  }
+  await expect(show).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(show).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.theirs')).toHaveText('Ordered a hinge');
+  await expectNoAxeViolations(page);
 });
