@@ -67,4 +67,44 @@ describe('Search', () => {
     expect(results(wrapper)).toHaveLength(1);
     wrapper.unmount();
   });
+
+  it('remembers a search that led to an item, and offers it before the next search', async () => {
+    const { wrapper, router } = await mountApp({ path: '/search?q=Landing', records });
+    expect(wrapper.find('main section h2').exists()).toBe(false);
+    await wrapper.get('.results a').trigger('click');
+    await vi.waitUntil(() => router.currentRoute.value.name === 'item');
+    await router.push('/search');
+    await flush();
+    const searches = wrapper.get('.searches');
+    expect(searches.findAll('a').map((a) => a.text())).toEqual(['Landing']);
+    expect(searches.get('a').attributes('href')).toBe('/search?q=Landing');
+    // The item just opened is the first recently viewed one.
+    expect(wrapper.findAll('main section h2').map((h) => h.text())).toEqual([
+      'Recent searches',
+      'Recently viewed',
+    ]);
+    expect(results(wrapper)).toEqual(['API-2 Document the landing endpoint API · To do']);
+    wrapper.unmount();
+  });
+
+  it('keeps each search once, newest first, and forgets them all on Clear', async () => {
+    const { recordSearch } = await import('../recent-searches.ts');
+    const { wrapper } = await mountApp({ path: '/search', records });
+    for (const search of ['hero', 'landing', 'HERO', 'copy', 'api', 'web', 'endpoint'])
+      recordSearch(search);
+    await flush();
+    expect(wrapper.findAll('.searches a').map((a) => a.text())).toEqual([
+      'endpoint',
+      'web',
+      'api',
+      'copy',
+      'HERO',
+    ]);
+    await wrapper.get('section button').trigger('click');
+    await flush();
+    expect(wrapper.find('.searches').exists()).toBe(false);
+    expect(document.activeElement).toBe(wrapper.get('.search input').element);
+    expect(JSON.parse(localStorage.getItem('meadowboard.recentSearches') ?? 'null')).toEqual([]);
+    wrapper.unmount();
+  });
 });
