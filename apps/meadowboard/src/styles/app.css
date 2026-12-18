@@ -55,3 +55,61 @@ html:has(.top-bar):has(.group-header) {
     var(--mb-top-bar-height) + var(--mb-control-lg) + var(--mb-space-2)
   );
 }
+
+/*
+ * A change someone else made while the person watches: the row's fill goes to the actor's soft
+ * colour and fades to nothing over 1200ms, with no movement (see remote-changes.ts). With
+ * reduced motion, or motion off, it is a static bar on the row's inline-start edge for 3 s
+ * instead. A table row draws the bar on its first cell.
+ */
+[data-remote-change='human'] {
+  --mb-remote-fill: var(--mb-color-person-soft);
+  --mb-remote-line: var(--mb-color-person);
+}
+
+[data-remote-change='agent'] {
+  --mb-remote-fill: var(--mb-color-agent-soft);
+  --mb-remote-line: var(--mb-color-agent-line);
+}
+
+[data-remote-change='app'] {
+  --mb-remote-fill: var(--mb-color-app-soft);
+  --mb-remote-line: var(--mb-color-app);
+}
+
+[data-remote-change] {
+  --mb-remote-bar: linear-gradient(to right, var(--mb-remote-line) 0.1875rem, transparent 0);
+
+  animation: mb-remote-change 1200ms var(--mb-ease-out);
+}
+
+[dir='rtl'] [data-remote-change],
+[dir='rtl'][data-remote-change] {
+  --mb-remote-bar: linear-gradient(to left, var(--mb-remote-line) 0.1875rem, transparent 0);
+}
+
+@keyframes mb-remote-change {
+  from {
+    background-color: var(--mb-remote-fill);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-remote-change] {
+    animation: none;
+  }
+
+  [data-remote-change]:not(tr),
+  tr[data-remote-change] > :first-child {
+    background-image: var(--mb-remote-bar);
+  }
+}
+
+:root:is([data-motion='reduced'], [data-motion='off']) [data-remote-change] {
+  animation: none;
+}
+
+:root:is([data-motion='reduced'], [data-motion='off'])
+  :is([data-remote-change]:not(tr), tr[data-remote-change] > :first-child) {
+  background-image: var(--mb-remote-bar);
+}

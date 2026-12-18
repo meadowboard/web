@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ActorKind } from '@meadowboard/sync-core';
 import { announce, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
@@ -67,6 +68,8 @@ const props = defineProps<{
    * the neighbouring section.
    */
   cycles?: Cycle[];
+  /** Items someone else just changed, with the kind of actor, which get the remote-change fade. */
+  remoteChanges?: ReadonlyMap<string, ActorKind>;
   /**
    * Groups by assignee or priority instead of status: one section per value shown, then the
    * section for items without one. Moving a row into another section, by keyboard past a
@@ -673,6 +676,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             'drop-after': dropAtEnd(group, item),
           }"
           :data-item-id="item.id"
+          :data-remote-change="remoteChanges?.get(item.id)"
         >
           <span class="slot select-slot">
             <input

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRemoteChanges } from '../sync/remote-changes.ts';
 import { useCommand } from '../commands.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { useAccount } from '../connection/account.ts';
@@ -104,6 +105,7 @@ const projectStatuses = computed(() =>
 );
 
 const engine = useEngine();
+const remoteChanges = useRemoteChanges();
 
 // Filters live in the URL, so a filtered list can be bookmarked and shared.
 const { queryValue, setQuery, assigneeGroups, actorById, matches, filtering } = useItemFilters(
@@ -858,6 +860,7 @@ useCommand({
       :properties="listProperties"
       :peekable="peek.room.value"
       :peek-id="peek.peekId.value"
+      :remote-changes="remoteChanges"
       @peek="onPeek"
       @cursor="(item: Item) => peek.follow(item.id)"
       @toggle="toggle"

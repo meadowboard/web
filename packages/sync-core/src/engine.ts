@@ -67,6 +67,10 @@ export type SyncChange =
 export interface AppliedEvent {
   type: string;
   subject: SyncEvent['subject'];
+  /** Who made the change. */
+  actor: SyncEvent['actor'];
+  /** Whether the change came from a mutation made on this device. */
+  own: boolean;
 }
 
 /** Turns a `Snapshot` into stored records, one per row. */
@@ -234,6 +238,7 @@ export class SyncEngine {
       }
       const id = event.mutation?.client_mutation_id;
       if (this.open !== null && id !== this.open) deletePending.push(...this.closeOpen());
+      const own = id !== undefined && this.pending.some((m) => m.client_mutation_id === id);
       const mutation = event.type.startsWith('proposal.')
         ? undefined
         : this.pending.find((m) => m.client_mutation_id === id);
@@ -250,7 +255,7 @@ export class SyncEngine {
         deletePending.push(...this.leaveQueue(refersToGone));
       }
       this.cursor = event.seq;
-      applied.push({ type: event.type, subject: event.subject });
+      applied.push({ type: event.type, subject: event.subject, actor: event.actor, own });
     }
     if (options.caughtUp) deletePending.push(...this.closeOpen());
     deletePending.push(...this.confirmReached());
