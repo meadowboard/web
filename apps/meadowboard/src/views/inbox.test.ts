@@ -41,4 +41,14 @@ describe('snoozeUntil', () => {
       new Date(2026, 11, 28, 9, 0),
     );
   });
+
+  it('goes to the first day of next week where weeks start on another day', () => {
+    // Weeks starting on Sunday (7): from Wednesday, Sunday 20; from a Sunday, the next one.
+    expect(snoozeUntil('nextWeek', from, 7)).toEqual(new Date(2026, 11, 20, 9, 0));
+    expect(snoozeUntil('nextWeek', new Date(2026, 11, 20, 8, 0), 7)).toEqual(
+      new Date(2026, 11, 27, 9, 0),
+    );
+    // Weeks starting on Saturday (6).
+    expect(snoozeUntil('nextWeek', from, 6)).toEqual(new Date(2026, 11, 19, 9, 0));
+  });
 });

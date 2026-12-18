@@ -205,6 +205,30 @@ async function offerInstall(page: Page, outcome: 'accepted' | 'dismissed') {
   }, outcome);
 }
 
+test('keyboard only: choose the first day of the week and a 24-hour clock', async ({ page }) => {
+  await openPreferences(page);
+  const clock = page.getByRole('group', { name: 'Clock' });
+  const example = page.getByText('Dates and times look like this:');
+  await expect(example).toContainText(/2:30\sPM/);
+  await clock.getByRole('radio', { name: /Language default/ }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(clock.getByRole('radio', { name: '24-hour' })).toBeChecked();
+  await expect(example).toContainText('14:30');
+  await expect(clock).toHaveAccessibleDescription(/Dates and times look like this/);
+  const week = page.getByRole('group', { name: 'First day of the week' });
+  await week.getByRole('radio', { name: /Language default/ }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(week.getByRole('radio', { name: 'Monday' })).toBeChecked();
+  await expectNoAxeViolations(page);
+  // Kept across a reload.
+  await page.reload();
+  await expect(
+    page.getByRole('group', { name: 'Clock' }).getByRole('radio', { name: '24-hour' }),
+  ).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Monday' })).toBeChecked();
+});
+
 test('keyboard only: install the app from This device', async ({ page }) => {
   await openPreferences(page);
   const device = page.getByRole('region', { name: 'This device' });

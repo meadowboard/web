@@ -32,6 +32,8 @@ describe('PreferencesView', () => {
       'Density',
       'Motion',
       'Sidebar',
+      'First day of the week',
+      'Clock',
     ]);
     expect(wrapper.get('header nav a[href="/preferences"]').attributes('aria-current')).toBe(
       'page',
@@ -44,6 +46,8 @@ describe('PreferencesView', () => {
       'system',
       'system',
       'start',
+      'system',
+      'system',
     ]);
     wrapper.unmount();
   });
@@ -81,7 +85,37 @@ describe('PreferencesView', () => {
       motion: 'system',
       sidebar: 'start',
       language: 'system',
+      week_start: 'system',
+      time_format: 'system',
     });
+    wrapper.unmount();
+  });
+
+  it('sets the first day of the week and the clock, naming each default', async () => {
+    const { wrapper } = await mountApp({ path: '/preferences' });
+    const labels = (name: string) =>
+      wrapper
+        .findAll(`main input[name$="-${name}"]`)
+        .map((input) => input.element.parentElement!.textContent!.trim());
+    // English as written here (en, not en-GB) starts weeks on Sunday and uses a 12-hour clock.
+    expect(labels('week-start')).toEqual([
+      'Language default (Sunday)',
+      'Monday',
+      'Saturday',
+      'Sunday',
+    ]);
+    expect(labels('time-format')).toEqual(['Language default (12-hour)', '12-hour', '24-hour']);
+    const example = () => wrapper.get('main .example').text();
+    expect(example()).toMatch(/2:30\sPM$/);
+    await wrapper.get('main input[name$="-time-format"][value="24h"]').setValue(true);
+    await wrapper.get('main input[name$="-week-start"][value="monday"]').setValue(true);
+    await flush();
+    expect(example()).toMatch(/14:30$/);
+    expect(example()).toMatch(/^Dates and times look like this: \w+day, /);
+    const saved = JSON.parse(localStorage.getItem('meadowboard.preferences') ?? '{}');
+    expect([saved.week_start, saved.time_format]).toEqual(['monday', '24h']);
+    const { chosenFirstDay, chosenHourCycle } = await import('../i18n/region.ts');
+    expect([chosenFirstDay().value, chosenHourCycle().value]).toEqual([1, 'h23']);
     wrapper.unmount();
   });
 

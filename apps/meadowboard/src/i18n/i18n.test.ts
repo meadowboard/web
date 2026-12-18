@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { createI18n } from './i18n.ts';
+import { firstDayOfWeek, setRegion } from './region.ts';
 
 const messages = {
   greeting: 'Hello {name}',
@@ -32,5 +33,32 @@ describe('createI18n', () => {
   it('uses English formatting rules for the pseudo-locale', () => {
     const pseudo = createI18n({ locale: 'en-XA', messages });
     expect(pseudo.n(1234.5)).toBe('1,234.5');
+  });
+
+  it('shows times on the chosen clock, and leaves dates without a time alone', () => {
+    const en = createI18n({ locale: 'en', messages });
+    const date = new Date(Date.UTC(2026, 11, 2, 14, 30));
+    const time = { timeStyle: 'short', timeZone: 'UTC' } as const;
+    try {
+      expect(en.d(date, time)).toMatch(/^2:30\sPM$/);
+      setRegion({ hourCycle: 'h23' });
+      expect(en.d(date, time)).toBe('14:30');
+      expect(en.d(date, { dateStyle: 'medium', timeZone: 'UTC' })).toBe('Dec 2, 2026');
+      setRegion({ hourCycle: 'h12' });
+      const de = createI18n({ locale: 'de', messages });
+      expect(de.d(date, time)).toMatch(/^0?2:30\sPM$/);
+    } finally {
+      setRegion({});
+    }
+  });
+
+  it("starts the week on the chosen day, or else on the locale's", () => {
+    try {
+      expect(firstDayOfWeek('de')).toBe(1);
+      setRegion({ firstDay: 7 });
+      expect(firstDayOfWeek('de')).toBe(7);
+    } finally {
+      setRegion({});
+    }
   });
 });

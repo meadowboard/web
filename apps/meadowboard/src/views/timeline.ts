@@ -29,18 +29,8 @@ export function startOfWeek(day: string, firstDay = 1): string {
   return addDays(day, -((weekday(day) - firstDay + 7) % 7));
 }
 
-/** The locale's first day of the week (1 Monday … 7 Sunday), Monday when the browser can't say. */
-export function firstDayOfWeek(locale: string): number {
-  try {
-    const info = new Intl.Locale(locale) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay: number };
-      weekInfo?: { firstDay: number };
-    };
-    return info.getWeekInfo?.().firstDay ?? info.weekInfo?.firstDay ?? 1;
-  } catch {
-    return 1;
-  }
-}
+/** The first day of the week to show, chosen or the locale's. */
+export { firstDayOfWeek } from '../i18n/region.ts';
 
 /** Where an item sits on the timeline, in day columns counted from the window's first day. */
 export interface Placement {

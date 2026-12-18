@@ -6,6 +6,7 @@ import { useAccount } from '../connection/account.ts';
 import { getChangeSet } from '../connection/change-sets.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
+import { firstDayOfWeek } from '../i18n/region.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useRowSwipe } from '../row-swipe.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
@@ -26,6 +27,7 @@ import RejectProposalDialog from './RejectProposalDialog.vue';
 import { decision, markRead, markUnread, snoozeUntil, useInbox } from './inbox.ts';
 
 const i18n = useI18n();
+const weekStart = computed(() => firstDayOfWeek(formattingLocale(i18n.locale.value)));
 const { t } = i18n;
 const engine = useEngine();
 const id = useId();
@@ -461,15 +463,11 @@ function setSnoozeMenu(key: string, menu: unknown) {
  */
 async function snoozeRow(row: NotificationRow, choice: string) {
   const ids = [...row.ids];
-  const until = snoozeUntil(choice);
+  const until = snoozeUntil(choice, new Date(), weekStart.value);
   const keys = rows.value.map((r) => r.key);
   const at = keys.indexOf(row.key);
   const nextKey = keys[at + 1] ?? keys[at - 1];
-  const when = new Intl.DateTimeFormat(formattingLocale(i18n.locale.value), {
-    weekday: 'long',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(until);
+  const when = i18n.d(until, { weekday: 'long', hour: 'numeric', minute: '2-digit' });
   const snooze = () =>
     engine.mutate('snoozeNotifications', { notification_ids: ids, until: until.toISOString() });
   const offer = () =>

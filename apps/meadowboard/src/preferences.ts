@@ -1,9 +1,11 @@
 import { PREFERENCES, type SyncEngine } from '@meadowboard/sync-core';
 import { reactive, watch } from 'vue';
 import { negotiateLocale, SUPPORTED_LOCALES, type AppLocale } from './i18n/index.ts';
+import { setRegion } from './i18n/region.ts';
 
 /**
- * Display preferences: theme, contrast, density, motion, sidebar side and language. The server
+ * Display preferences: theme, contrast, density, motion, sidebar side, language, the first day
+ * of the week and the clock. The server
  * stores them per person and syncs them to every client (`specs/preferences.md`). This device
  * keeps a copy in local storage so they apply before the first paint, before the local
  * workspace has opened. `system` follows the operating system or browser.
@@ -16,6 +18,9 @@ export const MOTION_CHOICES = ['system', 'reduced', 'off'] as const;
 /** A logical side, so it follows the writing direction: start is left in English. */
 export const SIDEBAR_CHOICES = ['start', 'end'] as const;
 export const LANGUAGE_CHOICES = ['system', ...SUPPORTED_LOCALES] as const;
+/** `system` follows the conventions of the language. */
+export const WEEK_START_CHOICES = ['system', 'monday', 'saturday', 'sunday'] as const;
+export const TIME_FORMAT_CHOICES = ['system', '12h', '24h'] as const;
 
 export interface Preferences {
   theme: (typeof THEME_CHOICES)[number];
@@ -24,6 +29,8 @@ export interface Preferences {
   motion: (typeof MOTION_CHOICES)[number];
   sidebar: (typeof SIDEBAR_CHOICES)[number];
   language: (typeof LANGUAGE_CHOICES)[number];
+  week_start: (typeof WEEK_START_CHOICES)[number];
+  time_format: (typeof TIME_FORMAT_CHOICES)[number];
 }
 
 export const DEFAULT_PREFERENCES: Readonly<Preferences> = {
@@ -33,6 +40,8 @@ export const DEFAULT_PREFERENCES: Readonly<Preferences> = {
   motion: 'system',
   sidebar: 'start',
   language: 'system',
+  week_start: 'system',
+  time_format: 'system',
 };
 
 const STORAGE_KEY = 'meadowboard.preferences';
@@ -66,6 +75,8 @@ export function toPreferences(saved: Record<string, unknown>): Preferences {
     motion: pick(MOTION_CHOICES, saved.motion, 'system'),
     sidebar: pick(SIDEBAR_CHOICES, saved.sidebar, 'start'),
     language: pick(LANGUAGE_CHOICES, saved.language, 'system'),
+    week_start: pick(WEEK_START_CHOICES, saved.week_start, 'system'),
+    time_format: pick(TIME_FORMAT_CHOICES, saved.time_format, 'system'),
   };
 }
 
@@ -153,6 +164,22 @@ export function applyAppearance(preferences: Preferences, root = document.docume
   else root.dataset.sidebar = preferences.sidebar;
 }
 
+const WEEKDAY_NUMBER = { monday: 1, saturday: 6, sunday: 7 } as const;
+
+/** Hands the chosen first day of the week and clock to the formatting code. */
+export function applyRegion(preferences: Pick<Preferences, 'week_start' | 'time_format'>): void {
+  setRegion({
+    firstDay:
+      preferences.week_start === 'system' ? undefined : WEEKDAY_NUMBER[preferences.week_start],
+    hourCycle:
+      preferences.time_format === '12h'
+        ? 'h12'
+        : preferences.time_format === '24h'
+          ? 'h23'
+          : undefined,
+  });
+}
+
 let shared: Preferences | undefined;
 
 /**
@@ -167,6 +194,7 @@ export function usePreferences(): Preferences {
     (value) => {
       writePreferences(storage(), value);
       applyAppearance(value);
+      applyRegion(value);
     },
     { deep: true, immediate: true },
   );
@@ -332,4 +360,5 @@ export function syncPreferences(
 /** Forgets the shared preferences, for tests. */
 export function resetPreferencesForTests(): void {
   shared = undefined;
+  setRegion({});
 }
