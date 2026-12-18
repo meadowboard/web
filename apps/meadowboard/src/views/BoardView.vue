@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRejectedItems } from '../sync/rejected-items.ts';
 import { useRemoteChanges } from '../sync/remote-changes.ts';
 import {
   announce,
@@ -79,6 +80,7 @@ const { t } = i18n;
 const viewBar = useTemplateRef('viewBar');
 const engine = useEngine();
 const remoteChanges = useRemoteChanges();
+const rejected = useRejectedItems();
 
 const projects = useRecords<Project>('project');
 const allItems = useRecords<Item>('item');
@@ -1060,6 +1062,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                 }"
                 :data-item-id="item.id"
                 :data-remote-change="remoteChanges.get(item.id)"
+                :data-rejected="rejected.has(item.id) ? '' : undefined"
                 :aria-current="peek.peekId.value === item.id ? 'true' : undefined"
               >
                 <!-- The title comes first, so heading navigation lands on each card; line 1

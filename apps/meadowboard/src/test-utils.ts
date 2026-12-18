@@ -1,5 +1,6 @@
 import { clearRecent } from './recent.ts';
 import { clearRecentSearches } from './recent-searches.ts';
+import { resetRejectedItemsForTests } from './sync/rejected-items.ts';
 import {
   cycleEffects,
   itemEffects,
@@ -38,6 +39,7 @@ export async function mountApp(
 ) {
   clearRecent();
   clearRecentSearches();
+  resetRejectedItemsForTests();
   const engine = new SyncEngine({
     storage: new MemoryStorage(),
     effects: {

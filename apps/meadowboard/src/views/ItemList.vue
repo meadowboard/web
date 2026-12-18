@@ -70,6 +70,8 @@ const props = defineProps<{
   cycles?: Cycle[];
   /** Items someone else just changed, with the kind of actor, which get the remote-change fade. */
   remoteChanges?: ReadonlyMap<string, ActorKind>;
+  /** Items whose last change the server refused, which get the refused-change bar. */
+  rejected?: ReadonlyMap<string, number>;
   /**
    * Groups by assignee or priority instead of status: one section per value shown, then the
    * section for items without one. Moving a row into another section, by keyboard past a
@@ -677,6 +679,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           }"
           :data-item-id="item.id"
           :data-remote-change="remoteChanges?.get(item.id)"
+          :data-rejected="rejected?.has(item.id) ? '' : undefined"
         >
           <span class="slot select-slot">
             <input

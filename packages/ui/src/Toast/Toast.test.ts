@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick } from 'vue';
 import { ANNOUNCE_DELAY_MS, MbLiveRegion } from '../Announcer/index.ts';
 import {
+  dismissToast,
+  isToastShown,
   MAX_TOASTS,
   MbToastRegion,
   resetToastsForTests,
@@ -33,6 +35,13 @@ describe('MbToastRegion', () => {
   afterEach(() => {
     vi.useRealTimers();
     document.body.innerHTML = '';
+  });
+
+  it('says whether a toast is still shown', () => {
+    const id = toast('Saved');
+    expect(isToastShown(id)).toBe(true);
+    dismissToast(id);
+    expect(isToastShown(id)).toBe(false);
   });
 
   it('is a labelled region that is always there, and reads each message once', async () => {

@@ -1,5 +1,6 @@
 import type { Mutation, MutationOutcome, SyncEngine } from '@meadowboard/sync-core';
 import { announce, toast } from '@meadowboard/ui';
+import { markRejected } from './sync/rejected-items.ts';
 
 /** The part of the app's i18n this needs. */
 export interface OutcomeI18n {
@@ -13,7 +14,8 @@ export interface OutcomeI18n {
  * from this device. The view has already rolled back by then; without this the value would just
  * jump back. Outcomes that arrive together (a bulk change) share one toast per kind, and refused
  * changes one per reason, which the toast gives when the app knows it. A conflict toast offers
- * to apply the person's change anyway, on top of the value that won.
+ * to apply the person's change anyway, on top of the value that won. The rows of items whose
+ * change was refused are marked until the toast closes (see rejected-items.ts).
  * Returns a function that stops listening.
  */
 export function watchOutcomes(engine: SyncEngine, i18n: OutcomeI18n): () => void {
@@ -59,10 +61,11 @@ export function watchOutcomes(engine: SyncEngine, i18n: OutcomeI18n): () => void
         ? i18n.t('outcome.rejectedBecause', { count, reason: i18n.t(reason, {}) })
         : i18n.t(`outcome.${status}`, { count });
       const run = status === 'conflict' ? applyAnyway(mutations) : undefined;
-      toast(message, {
+      const id = toast(message, {
         kind: status === 'proposed' ? 'info' : 'error',
         ...(run ? { action: { label: i18n.t('outcome.conflict.applyAnyway', {}), run } } : {}),
       });
+      if (status === 'rejected') markRejected(mutations, id);
     }
   }
 

@@ -24,6 +24,7 @@ export { MbTabs, type TabItem } from './Tabs/index.ts';
 export { MbTextField } from './TextField/index.ts';
 export {
   dismissToast,
+  isToastShown,
   MbToastRegion,
   resetToastsForTests,
   toast,

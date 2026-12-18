@@ -32,6 +32,7 @@ import NewItemButton from './views/NewItemButton.vue';
 import SyncState from './SyncState.vue';
 import ErrorBoundary from './ErrorBoundary.vue';
 import { watchOutcomes } from './outcomes.ts';
+import { watchRejectedItems } from './sync/rejected-items.ts';
 import UpdatePrompt from './UpdatePrompt.vue';
 import { useWorkspaceName } from './workspace-name.ts';
 import {
@@ -51,6 +52,7 @@ const preferences = usePreferences();
 onUnmounted(syncPreferences(preferences, useEngine()));
 // A change the server refused, or that became a proposal, says so instead of quietly reverting.
 onUnmounted(watchOutcomes(useEngine(), i18n));
+onUnmounted(watchRejectedItems(useEngine()));
 // Ctrl+Z (⌘Z) undoes the newest change made on this device, anywhere outside a field, and
 // Ctrl+Shift+Z (⌘⇧Z) makes it again.
 const undoKey = (event: KeyboardEvent) => {
