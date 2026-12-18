@@ -208,9 +208,10 @@ async function offerInstall(page: Page, outcome: 'accepted' | 'dismissed') {
 test('keyboard only: install the app from This device', async ({ page }) => {
   await openPreferences(page);
   const device = page.getByRole('region', { name: 'This device' });
-  await expect(device).toHaveCount(0);
-  await offerInstall(page, 'accepted');
   const install = device.getByRole('button', { name: 'Install app' });
+  // Without the browser's offer there is nothing to install.
+  await expect(install).toHaveCount(0);
+  await offerInstall(page, 'accepted');
   await expect(install).toBeVisible();
   await expectNoAxeViolations(page);
   await install.focus();
@@ -220,6 +221,46 @@ test('keyboard only: install the app from This device', async ({ page }) => {
     .toBe(1);
   await expect(device.getByText('Meadowboard is installed on this device.')).toBeVisible();
   await expect(install).toHaveCount(0);
+});
+
+/** Stands in for the browser's storage manager, which headless browsers answer at random. */
+async function stubStorage(page: Page, grant: boolean) {
+  await page.addInitScript((granted) => {
+    let kept = false;
+    Object.defineProperty(navigator, 'storage', {
+      configurable: true,
+      value: {
+        getDirectory: navigator.storage.getDirectory?.bind(navigator.storage),
+        estimate: async () => ({ usage: 4_200_000, quota: 1_000_000_000 }),
+        persisted: async () => kept,
+        persist: async () => (kept = granted),
+      },
+    });
+  }, grant);
+}
+
+test('keyboard only: keep the offline copy on this device', async ({ page }) => {
+  await stubStorage(page, true);
+  await openPreferences(page);
+  const device = page.getByRole('region', { name: 'This device' });
+  await expect(device).toContainText('uses 4.2 MB on this device');
+  await expect(device).toContainText('The browser may clear this copy');
+  await expectNoAxeViolations(page);
+  const keep = device.getByRole('button', { name: 'Keep data on this device' });
+  await keep.focus();
+  await page.keyboard.press('Enter');
+  await expect(device.getByText('The browser keeps this copy')).toBeFocused();
+  await expect(keep).toHaveCount(0);
+});
+
+test('says when the browser refuses to keep the offline copy', async ({ page }) => {
+  await stubStorage(page, false);
+  await openPreferences(page);
+  const device = page.getByRole('region', { name: 'This device' });
+  await device.getByRole('button', { name: 'Keep data on this device' }).click();
+  await expect(device).toContainText("The browser didn't allow it.");
+  // The button stays, for when the browser changes its mind.
+  await expect(device.getByRole('button', { name: 'Keep data on this device' })).toBeVisible();
 });
 
 test('declining the install keeps the offer for later', async ({ page }) => {
@@ -236,7 +277,12 @@ test('declining the install keeps the offer for later', async ({ page }) => {
 test('keyboard only: jump to a section from the section navigation', async ({ page }) => {
   await openPreferences(page);
   const nav = page.getByRole('navigation', { name: 'Preferences sections' });
-  await expect(nav.getByRole('link')).toHaveText(['Appearance', 'Language', 'Keyboard']);
+  await expect(nav.getByRole('link')).toHaveText([
+    'Appearance',
+    'Language',
+    'Keyboard',
+    'This device',
+  ]);
   await expect(nav.getByRole('link', { name: 'Appearance' })).toHaveAttribute(
     'aria-current',
     'location',
