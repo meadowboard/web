@@ -46,6 +46,62 @@ describe('Sync state', () => {
     wrapper.unmount();
   });
 
+  it('lists the changes waiting to sync in words, behind a disclosure button', async () => {
+    const { wrapper, engine } = await mountApp({
+      records: [
+        ...records,
+        {
+          kind: 'status',
+          record: {
+            id: 's-done',
+            project_id: 'p1',
+            name_key: 'status.done',
+            name: null,
+            category: 'done',
+            position: 0,
+          },
+        },
+        {
+          kind: 'item',
+          record: { id: 'i1', project_id: 'p1', number: 12, title: 'Hero', rank: 'a', version: 1 },
+        },
+        { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Ada' } },
+      ],
+    });
+    await engine.mutate('setStatus', { item_id: 'i1', status_id: 's-done' });
+    await engine.mutate('assign', { item_id: 'i1', assignee_actor_id: 'a1' });
+    await engine.mutate('archiveItem', { item_id: 'i1' });
+    await engine.mutate('updateProject', { project_id: 'p1', fields: { name: 'Site' } });
+    await flush();
+    const button = wrapper.get('header .sync-state button');
+    expect(button.text()).toBe('4 changes waiting to sync');
+    expect(button.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('header .sync-state li').exists()).toBe(false);
+    await button.trigger('click');
+    expect(button.attributes('aria-expanded')).toBe('true');
+    const list = wrapper.get(`#${button.attributes('aria-controls')}`);
+    expect(list.findAll('li').map((li) => li.text())).toEqual([
+      'Set the status of WEB-12 to Done',
+      'Assign WEB-12 to Ada',
+      'Archive WEB-12',
+      'Another change',
+    ]);
+    await button.trigger('click');
+    expect(wrapper.find(`#${button.attributes('aria-controls')}`).exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('names at most eight changes, and counts the rest', async () => {
+    const { wrapper, engine } = await mountApp({ records });
+    for (let i = 0; i < 10; i++)
+      await engine.mutate('updateProject', { project_id: 'p1', fields: { name: `Site ${i}` } });
+    await flush();
+    await wrapper.get('header .sync-state button').trigger('click');
+    expect(wrapper.findAll('header .sync-state li')).toHaveLength(8);
+    expect(wrapper.get('header .sync-state .more').text()).toBe('and 2 more changes');
+    wrapper.unmount();
+  });
+
   it('says when the device is offline, and that changes are kept', async () => {
     const { wrapper, engine } = await mountApp({ records });
     setOnline(false);
@@ -117,11 +173,11 @@ describe('Sync state', () => {
     const state = wrapper.get('header .sync-state');
     expect(state.classes()).toContain('failing');
     expect(state.get('span:not(.dot)').text()).toBe("Couldn't sync · 1 change kept on this device");
-    await state.get('button').trigger('click');
+    await state.get('button.retry').trigger('click');
     expect(retry).toHaveBeenCalledOnce();
     reportSyncStatus('connecting');
     await flush();
-    expect(wrapper.get('header .sync-state button').attributes('aria-disabled')).toBe('true');
+    expect(wrapper.get('header .sync-state button.retry').attributes('aria-disabled')).toBe('true');
     reportSyncStatus('online');
     await flush();
     expect(wrapper.get('header .sync-state').text()).toBe('1 change waiting to sync');

@@ -1,4 +1,4 @@
-import type { AppliedEvent, LocalRecord, SyncEngine } from '@meadowboard/sync-core';
+import type { AppliedEvent, LocalRecord, Mutation, SyncEngine } from '@meadowboard/sync-core';
 import {
   computed,
   getCurrentScope,
@@ -67,6 +67,15 @@ export function useFirstSync(): ComputedRef<boolean> {
   return computed(() => {
     dependOn(revision.value);
     return engine.lastSeq === null;
+  });
+}
+
+/** The changes made on this device that the server has not confirmed yet, oldest first. */
+export function usePendingMutations(): ComputedRef<readonly Mutation[]> {
+  const { engine, revision } = useState();
+  return computed(() => {
+    dependOn(revision.value);
+    return engine.pendingMutations;
   });
 }
 

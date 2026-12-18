@@ -22,6 +22,7 @@ export {
   useEngine,
   useFirstSync,
   usePendingCount,
+  usePendingMutations,
   useRecords,
   useServerEvents,
   type Workspace,

@@ -71,6 +71,28 @@ test('says when syncing keeps failing, and Retry reconnects from the keyboard', 
   await expect(syncState(page)).toHaveCount(0);
 });
 
+test('keyboard only: list the changes waiting to sync', async ({ page }) => {
+  await brokenStream(page);
+  await page.goto('/projects/WEB');
+  await expect(syncState(page)).toContainText("Couldn't sync", { timeout: 10_000 });
+  await page.getByRole('button', { name: 'New item' }).first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.type('Write the launch post');
+  await page.keyboard.press('Enter');
+  const changes = syncState(page).getByRole('button', { name: /1 change kept on this device/ });
+  await expect(changes).toHaveAttribute('aria-expanded', 'false');
+  await changes.focus();
+  await page.keyboard.press('Enter');
+  await expect(changes).toHaveAttribute('aria-expanded', 'true');
+  await expect(syncState(page).getByRole('listitem')).toHaveText([
+    'New item: Write the launch post',
+  ]);
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Enter');
+  await expect(syncState(page).getByRole('listitem')).toHaveCount(0);
+});
+
 for (const theme of THEMES) {
   test(`the failing sync state has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
