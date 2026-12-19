@@ -175,7 +175,11 @@ test('an archived project offers no changes on the board or item page', async ({
   await expect(propertyButton(page, 'Status')).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Save description' })).toHaveCount(0);
   await page.getByRole('button', { name: 'More item actions' }).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Copy link']);
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Copy reference',
+    'Copy branch name',
+    'Copy link',
+  ]);
   await page.keyboard.press('Escape');
   await expectNoAxeViolations(page);
 });

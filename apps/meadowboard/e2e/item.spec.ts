@@ -154,6 +154,26 @@ test('fields tell on-screen keyboards how to capitalise and what Enter does', as
   );
 });
 
+test('keyboard only: copy the branch name of an item', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openItem(page);
+  const more = page.getByRole('button', { name: 'More item actions' });
+  await more.focus();
+  await page.keyboard.press('Enter');
+  const entry = page.getByRole('menuitem', { name: 'Copy branch name' });
+  await expect(entry).toBeVisible();
+  await expectNoAxeViolations(page);
+  while (!(await entry.evaluate((el) => el === document.activeElement)))
+    await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText(
+    /^Copied web-\d+-pick-the-hero-illustration\.$/,
+  );
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /^web-\d+-pick-the-hero-illustration$/,
+  );
+});
+
 test('keyboard only: read and add comments', async ({ page }) => {
   await openItem(page);
   const comments = page.getByRole('region', { name: 'Comments' });
