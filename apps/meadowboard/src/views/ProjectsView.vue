@@ -10,12 +10,15 @@ import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import {
   useFirstSync,
   useRecords,
+  type Actor,
+  type Cycle,
   type Item,
   type Project,
   type Team,
 } from '../workspace/index.ts';
 import { useAccount } from '../connection/account.ts';
 import FirstRun from '../setup/FirstRun.vue';
+import ActorAvatar from './ActorAvatar.vue';
 import { useFavorites } from './favorites.ts';
 import NewProjectButton from './NewProjectButton.vue';
 import { useProgress } from './progress.ts';
@@ -56,19 +59,73 @@ const groups = computed(() => {
 });
 const grouped = computed(() => groups.value.some((group) => group.id !== ''));
 
-/** Open (not done or cancelled) and done items per project. */
+/** Open (not done or cancelled) and done items per project, and per cycle. */
 const progress = useProgress((item) => item.project_id);
+const cycleProgress = useProgress((item) => item.cycle_id);
+
+/** Today's local calendar date, as YYYY-MM-DD, the form cycles' dates take. */
+function today(): string {
+  const date = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * The cycle each project is in today: the one whose dates include today (the one ending first,
+ * should two overlap). A project without one shows its progress as a whole instead.
+ */
+const cycles = useRecords<Cycle>('cycle');
+const currentCycle = computed(() => {
+  const now = today();
+  const current = new Map<string, Cycle>();
+  for (const cycle of cycles.value) {
+    if (cycle.starts_on > now || cycle.ends_on < now) continue;
+    const before = current.get(cycle.project_id);
+    if (!before || cycle.ends_on < before.ends_on) current.set(cycle.project_id, cycle);
+  }
+  return current;
+});
+
 function progressText(project: Project): string {
+  const cycle = currentCycle.value.get(project.id);
+  if (cycle) {
+    const counts = cycleProgress.value.get(cycle.id) ?? { open: 0, done: 0 };
+    return t('projects.cycleProgress', {
+      cycle: cycle.name,
+      done: counts.done,
+      total: counts.open + counts.done,
+    });
+  }
   const counts = progress.value.get(project.id);
   return counts && counts.open + counts.done > 0
     ? t('projects.progress', { ...counts })
     : t('projects.progressEmpty');
 }
-/** The share of a project's items that are done, for the bar beside the words. */
+/** The share of the current cycle's items, or else the project's, that are done, for the bar. */
 function doneShare(project: Project): number {
-  const counts = progress.value.get(project.id);
+  const cycle = currentCycle.value.get(project.id);
+  const counts = cycle ? cycleProgress.value.get(cycle.id) : progress.value.get(project.id);
   const total = counts ? counts.open + counts.done : 0;
   return total > 0 ? counts!.done / total : 0;
+}
+
+/** Each project's lead, when it has one this device knows. */
+const actors = useRecords<Actor>('actor');
+const actorById = computed(() => new Map(actors.value.map((actor) => [actor.id, actor])));
+function leadOf(project: Project): Actor | undefined {
+  const leadId = (project as Project & { lead_actor_id?: string | null }).lead_actor_id;
+  return leadId ? actorById.value.get(leadId) : undefined;
+}
+
+/** What describes a project's link: its progress, its lead and when it last changed. */
+function describedBy(project: Project): string {
+  return [
+    `${id}-${project.id}`,
+    leadOf(project) ? `${id}-${project.id}-lead` : '',
+    lastActivity.value.has(project.id) ? `${id}-${project.id}-activity` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** When anything in each project last changed: the latest change to any of its items. */
@@ -170,11 +227,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           <RouterLink
             class="project-link"
             :to="{ name: 'project', params: { projectKey: project.key } }"
-            :aria-describedby="
-              lastActivity.has(project.id)
-                ? `${id}-${project.id} ${id}-${project.id}-activity`
-                : `${id}-${project.id}`
-            "
+            :aria-describedby="describedBy(project)"
           >
             <span class="project-key" translate="no">{{ project.key }}</span>{{ ' ' }}
             <span class="project-name">{{ project.name }}</span>
@@ -186,6 +239,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             <span :id="`${id}-${project.id}`" class="project-progress">{{
               progressText(project)
             }}</span>
+          </span>
+          <span class="project-lead">
+            <template v-if="leadOf(project)">
+              <ActorAvatar :actor="leadOf(project)!" size="xs" />
+              <span :id="`${id}-${project.id}-lead`" class="mb-visually-hidden">{{
+                t('projects.lead', { name: leadOf(project)!.display_name })
+              }}</span>
+            </template>
           </span>
           <span
             v-if="lastActivity.has(project.id)"
@@ -289,7 +350,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .project-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 16rem) minmax(0, 10rem);
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 16rem) 1.5rem minmax(0, 10rem);
   align-items: center;
   gap: var(--mb-space-2) var(--mb-space-3);
   min-block-size: var(--mb-row-height, 2.75rem);
@@ -353,6 +414,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   white-space: nowrap;
 }
 
+.project-lead {
+  display: flex;
+  justify-content: center;
+}
+
 .project-progress-cell {
   display: flex;
   align-items: center;
@@ -393,6 +459,16 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   .project-progress-cell,
   .project-activity {
     grid-column: 2;
+  }
+
+  /* The lead's avatar sits at the end of the name's line. */
+  .project-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .project-lead {
+    grid-column: 3;
+    grid-row: 1;
   }
 }
 
