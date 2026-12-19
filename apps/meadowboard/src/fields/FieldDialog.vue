@@ -217,6 +217,8 @@ const title = computed(() =>
         :maxlength="NAME_MAX"
         required
         autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
       <div v-if="!field" class="key">
         <label :for="`${id}-key`">{{ t('fields.dialog.key') }}</label>

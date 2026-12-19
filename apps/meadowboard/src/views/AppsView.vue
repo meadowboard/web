@@ -406,6 +406,8 @@ async function uninstall() {
             :error="urlError"
             autocomplete="off"
             required
+            autocapitalize="off"
+            enterkeyhint="done"
           />
           <MbButton type="submit" variant="secondary" :busy="checking">{{
             t('apps.install.check')

@@ -154,6 +154,8 @@ async function remove(attachment: Attachment) {
         autocomplete="off"
         spellcheck="false"
         data-field="url"
+        autocapitalize="off"
+        enterkeyhint="done"
       />
       <MbTextField
         v-model="name"
@@ -162,6 +164,8 @@ async function remove(attachment: Attachment) {
         :error="nameError"
         autocomplete="off"
         data-field="name"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
       <div class="actions">
         <MbButton type="submit" variant="secondary">{{ t('attachments.add') }}</MbButton>

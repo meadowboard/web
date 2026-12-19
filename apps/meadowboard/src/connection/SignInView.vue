@@ -156,6 +156,7 @@ async function resend() {
         autocapitalize="characters"
         spellcheck="false"
         required
+        enterkeyhint="go"
       />
       <MbButton type="submit" variant="primary" size="lg" :busy="busy" class="wide">
         {{ step === 'email' ? t('signIn.sendCode') : t('signIn.signIn') }}

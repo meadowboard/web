@@ -83,6 +83,8 @@ async function submit() {
         :error="error"
         required
         autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
     </form>
     <template #actions>

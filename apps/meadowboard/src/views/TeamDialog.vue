@@ -103,6 +103,8 @@ async function submit() {
         :error="nameError"
         required
         autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
       <MbTextField
         v-if="!team"
@@ -113,6 +115,8 @@ async function submit() {
         required
         autocomplete="off"
         @update:model-value="onKeyInput"
+        autocapitalize="characters"
+        enterkeyhint="done"
       />
       <fieldset class="colors">
         <legend>{{ t('teamDialog.field.color') }}</legend>

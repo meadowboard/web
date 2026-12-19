@@ -95,6 +95,8 @@ async function submit() {
         :error="nameError"
         required
         autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
       <div class="field">
         <label :for="categoryId">{{ t('statusDialog.field.category') }}</label>

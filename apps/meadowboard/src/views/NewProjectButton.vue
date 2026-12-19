@@ -66,6 +66,7 @@ async function submit() {
         required
         autocomplete="off"
         autocapitalize="words"
+        enterkeyhint="done"
       />
       <MbTextField
         v-model="key"
@@ -77,6 +78,7 @@ async function submit() {
         autocapitalize="characters"
         spellcheck="false"
         translate="no"
+        enterkeyhint="done"
       />
     </form>
     <template #actions>

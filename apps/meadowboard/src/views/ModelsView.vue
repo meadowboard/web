@@ -294,6 +294,8 @@ async function remove() {
             :error="errors.baseUrl"
             autocomplete="off"
             required
+            autocapitalize="off"
+            enterkeyhint="done"
           />
           <MbTextField
             v-model="draft.model"
@@ -301,6 +303,8 @@ async function remove() {
             :error="errors.model"
             autocomplete="off"
             required
+            autocapitalize="off"
+            enterkeyhint="done"
           />
           <MbTextField
             v-if="draft.role === 'embeddings'"
@@ -310,6 +314,8 @@ async function remove() {
             :description="t('models.form.dimensionsHint')"
             :error="errors.dimensions"
             autocomplete="off"
+            autocapitalize="off"
+            enterkeyhint="done"
           />
           <label class="choice">
             <input v-model="draft.noKey" type="checkbox" />
@@ -322,6 +328,8 @@ async function remove() {
             :label="t('models.form.apiKey')"
             :description="t(draft.hasKey ? 'models.form.apiKeyKeep' : 'models.form.apiKeyHint')"
             autocomplete="off"
+            autocapitalize="off"
+            enterkeyhint="done"
           />
         </form>
         <template #actions>

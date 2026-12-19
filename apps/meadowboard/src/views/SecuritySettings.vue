@@ -213,6 +213,8 @@ async function signOutEverywhere() {
         :error="passkeyNameError"
         maxlength="100"
         autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
       <MbButton type="submit" variant="secondary" :busy="adding">{{
         t('security.passkeys.add')
