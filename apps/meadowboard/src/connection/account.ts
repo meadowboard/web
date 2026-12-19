@@ -1,5 +1,6 @@
 import { inject, type App, type InjectionKey } from 'vue';
 import { clearAppIcon } from '../app-badge.ts';
+import { forgetPersonalStorage } from '../personal-storage.ts';
 import { accountDatabase, API_BASE, forgetAccount, type Account } from './server.ts';
 
 /** Databases to delete on the next start, once nothing has them open. */
@@ -43,7 +44,8 @@ export type SignOutResult = 'signed-out' | 'unreachable';
 
 /**
  * Ends the session on the server, then forgets the account on this device and deletes its local
- * data on the next start, so the next person on a shared device sees none of it. `everywhere`
+ * data on the next start, so the next person on a shared device sees none of it. What it
+ * opened and searched for is forgotten at once. `everywhere`
  * also ends every other session of the person on the workspace and disconnects every client
  * they connected (`DELETE /v1/me/sessions`).
  */
@@ -63,6 +65,7 @@ export async function signOut(
     return 'unreachable';
   }
   forgetAccount();
+  forgetPersonalStorage();
   clearAppIcon();
   schedulePurge(accountDatabase(account));
   return 'signed-out';
