@@ -32,8 +32,8 @@ describe('Search', () => {
     await vi.waitUntil(() => router.currentRoute.value.name === 'search');
     await flush();
     expect(wrapper.get('h1').text()).toBe('Search');
-    expect(wrapper.get('form[role="search"]').attributes('aria-label')).toBe('Search items');
-    expect(wrapper.get('main').text()).toContain('Search the titles and IDs');
+    expect(wrapper.get('form[role="search"]').attributes('aria-label')).toBe('Search');
+    expect(wrapper.get('main').text()).toContain('Search items, projects, comments');
     expect(document.title).toBe('Search · Meadowboard');
     wrapper.unmount();
   });
@@ -55,7 +55,7 @@ describe('Search', () => {
     await router.replace({ query: { q: 'nothing like this' } });
     await flush();
     expect(results(wrapper)).toEqual([]);
-    expect(wrapper.get('.count').text()).toBe('No items found');
+    expect(wrapper.get('.count').text()).toBe('Nothing matches “nothing like this”');
     wrapper.unmount();
   });
 
@@ -119,10 +119,11 @@ describe('Search', () => {
 
   it('lists matching projects above the items', async () => {
     const { wrapper, router } = await mountApp({ path: '/search?q=web', records });
-    expect(wrapper.findAll('main h2').map((h2) => h2.text())).toEqual(['Projects']);
+    // One kind of result needs no heading.
+    expect(wrapper.findAll('main h2').map((h2) => h2.text())).toEqual([]);
     expect(results(wrapper)[0]).toBe('WEB Website');
     expect(wrapper.get('.results a').attributes('href')).toBe('/projects/WEB');
-    expect(wrapper.get('.count').text()).toBe('No items and 1 project found');
+    expect(wrapper.get('.count').text()).toBe('1 result');
     await router.replace({ query: { q: 'pi' } });
     await flush();
     expect(wrapper.findAll('main h2').map((h2) => h2.text())).toEqual(['Projects', 'Items']);
@@ -130,7 +131,7 @@ describe('Search', () => {
       'API API',
       'WEB-2 Pick the hero illustration Website · To do',
     ]);
-    expect(wrapper.get('.count').text()).toBe('1 item and 1 project found');
+    expect(wrapper.get('.count').text()).toBe('2 results');
     wrapper.unmount();
   });
 
@@ -180,5 +181,69 @@ describe('Search', () => {
     expect(wrapper.find('aside').exists()).toBe(false);
     wrapper.unmount();
     vi.unstubAllGlobals();
+  });
+
+  it('finds comments with a passage around the match, and people and agents by name', async () => {
+    const long = `${'Some words before the point. '.repeat(4)}The copy needs a friendlier tone.`;
+    const { wrapper } = await mountApp({
+      path: '/search?q=friendl',
+      records: [
+        ...records,
+        { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Jana Friendly' } },
+        { kind: 'actor', record: { id: 'a2', kind: 'agent', display_name: 'Copybot' } },
+        {
+          kind: 'comment',
+          record: {
+            id: 'c1',
+            item_id: 'i1',
+            author_actor_id: 'a2',
+            body_md: long,
+            created_at: '2026-12-01T10:00:00Z',
+          },
+        },
+      ],
+    });
+    expect(wrapper.findAll('main h2').map((h2) => h2.text())).toEqual([
+      'Comments',
+      'People and agents',
+    ]);
+    expect(wrapper.get('.count').text()).toBe('2 results');
+    const comment = wrapper.get('.results li.comment');
+    expect(comment.get('a').text()).toBe('WEB-1 Write the landing page copy');
+    expect(comment.get('a').attributes('href')).toBe('/projects/WEB/items/i1');
+    expect(comment.get('.context').text()).toBe('Comment by Copybot');
+    const passage = comment.get('.passage').text();
+    expect(passage.startsWith('…')).toBe(true);
+    expect(passage.endsWith('The copy needs a friendlier tone.')).toBe(true);
+    expect(comment.get('mark').text()).toBe('friendl');
+    const person = wrapper.findAll('.results li').at(-1)!;
+    expect(person.text().replace(/\s+/g, ' ')).toBe('Jana Friendly Person');
+    expect(person.get('a').attributes('href')).toBe('/team/a1');
+    wrapper.unmount();
+  });
+
+  it('narrows the search to one kind of result with the scope buttons', async () => {
+    const { wrapper, router } = await mountApp({ path: '/search?q=web', records });
+    const scopes = wrapper.get('[role="group"][aria-label="Search in"]');
+    const button = (name: string) => scopes.findAll('button').find((b) => b.text() === name)!;
+    expect(scopes.findAll('button').map((b) => b.text())).toEqual([
+      'Items',
+      'Projects',
+      'Comments',
+      'People and agents',
+    ]);
+    expect(results(wrapper)).toEqual(['WEB Website']);
+    await button('Items').trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ q: 'web', in: 'items' });
+    expect(button('Items').attributes('aria-pressed')).toBe('true');
+    expect(results(wrapper)).toEqual([]);
+    expect(wrapper.get('.count').text()).toBe('Nothing matches “web”');
+    await button('Items').trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ q: 'web' });
+    expect(button('Items').attributes('aria-pressed')).toBe('false');
+    expect(results(wrapper)).toEqual(['WEB Website']);
+    wrapper.unmount();
   });
 });

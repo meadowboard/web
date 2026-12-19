@@ -325,7 +325,7 @@ test.describe('with a touch screen', () => {
     await openOnPhone(page);
     const bar = nav(page);
     await bar.getByRole('link', { name: 'Search' }).click();
-    const field = page.getByRole('searchbox', { name: 'Search all items' });
+    const field = page.getByRole('searchbox', { name: 'Search everything' });
     await field.focus();
     await expect(bar).toBeHidden();
     await page.getByRole('heading', { level: 1 }).focus();
@@ -340,7 +340,7 @@ test.describe('without a touch screen', () => {
     await openOnPhone(page);
     const bar = nav(page);
     await bar.getByRole('link', { name: 'Search' }).click();
-    await page.getByRole('searchbox', { name: 'Search all items' }).focus();
+    await page.getByRole('searchbox', { name: 'Search everything' }).focus();
     await expect(bar).toBeVisible();
   });
 });
