@@ -16,6 +16,7 @@ import {
   useRecords,
   type Actor,
   type Item,
+  type Label,
   type Project,
   type Status,
 } from './workspace/index.ts';
@@ -54,6 +55,7 @@ const projects = useRecords<Project>('project');
 const items = useRecords<Item>('item');
 const statuses = useRecords<Status>('status');
 const actors = useRecords<Actor>('actor');
+const labels = useRecords<Label>('label');
 
 /** Shown first while nothing is typed. */
 const recent = useRecent(5);
@@ -88,10 +90,10 @@ const selectionDropped = ref(false);
 const selectionCount = computed(() => (selectionDropped.value ? 0 : selectionSize()));
 
 /**
- * A query may start with a prefix that narrows it to one kind: `>` commands, `@` people and
- * agents, `:` projects. Prefixes are punctuation, the same in every language.
+ * A query may start with a prefix that narrows it to one kind: `>` commands, `#` labels, `@`
+ * people and agents, `:` projects. Prefixes are punctuation, the same in every language.
  */
-const PREFIXES = { '>': 'commands', '@': 'actors', ':': 'projects' } as const;
+const PREFIXES = { '>': 'commands', '#': 'labels', '@': 'actors', ':': 'projects' } as const;
 type Scope = (typeof PREFIXES)[keyof typeof PREFIXES] | 'all';
 
 const scope = computed<Scope | 'values'>(() =>
@@ -191,6 +193,33 @@ const actorTargets = computed<Target[]>(() => {
     }));
 });
 
+/** Labels, each leading to its project's list filtered to it. */
+const labelTargets = computed<Target[]>(() => {
+  const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
+  const projectById = new Map(
+    projects.value
+      .filter((project) => !project.archived_at)
+      .map((project) => [project.id, project]),
+  );
+  return labels.value
+    .flatMap((label) => {
+      const project = projectById.get(label.project_id);
+      return project && matches(label.name) ? [{ label, project }] : [];
+    })
+    .toSorted(
+      (a, b) =>
+        collator.compare(a.label.name, b.label.name) ||
+        collator.compare(a.project.name, b.project.name),
+    )
+    .map(({ label, project }) => ({
+      id: `label:${label.id}`,
+      label: label.name,
+      description: t('palette.kind.label', { project: project.name }),
+      to: { name: 'project', params: { projectKey: project.key }, query: { label: label.id } },
+      glyph: { kind: 'icon', name: 'label' },
+    }));
+});
+
 const pageTargets = computed<Target[]>(() => {
   const pages: Target[] = [
     { id: 'page:home', label: t('home.heading'), to: { name: 'home' } },
@@ -286,6 +315,8 @@ const found = computed<Target[]>(() => {
       return commandTargets.value;
     case 'actors':
       return actorTargets.value;
+    case 'labels':
+      return labelTargets.value;
     case 'projects':
       return projectTargets.value;
     default:
@@ -490,6 +521,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     </MbCombobox>
     <ul v-if="!query.trim() && !step" class="prefixes" :aria-label="t('palette.prefixes')">
       <li><kbd translate="no">&gt;</kbd> {{ t('palette.prefix.commands') }}</li>
+      <li><kbd translate="no">#</kbd> {{ t('palette.prefix.labels') }}</li>
       <li><kbd translate="no">@</kbd> {{ t('palette.prefix.actors') }}</li>
       <li><kbd translate="no">:</kbd> {{ t('palette.prefix.projects') }}</li>
     </ul>

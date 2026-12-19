@@ -159,6 +159,32 @@ describe('CommandPalette', () => {
     wrapper.unmount();
   });
 
+  it('finds labels with #, and opens the project filtered to one', async () => {
+    const { wrapper, router } = await mountApp({
+      records: [
+        ...records,
+        { kind: 'label', record: { id: 'l1', project_id: 'p1', name: 'Bug', color: 'red' } },
+        { kind: 'label', record: { id: 'l2', project_id: 'p1', name: 'Docs', color: 'blue' } },
+        { kind: 'label', record: { id: 'l3', project_id: 'p2', name: 'Bugfix', color: 'red' } },
+      ],
+      path: '/projects',
+    });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    await flush();
+    const field = wrapper.get('[role="combobox"]');
+    await field.setValue('#');
+    await flush();
+    // Labels of archived projects are left out.
+    expect(options(wrapper)).toEqual(['Bug Label · Website', 'Docs Label · Website']);
+    await field.setValue('#bu');
+    await flush();
+    expect(options(wrapper)).toEqual(['Bug Label · Website']);
+    await field.trigger('keydown', { key: 'Enter' });
+    await vi.waitUntil(() => router.currentRoute.value.name === 'project');
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB?label=l1');
+    wrapper.unmount();
+  });
+
   it('shows the keys of each command, and runs it', async () => {
     const { wrapper } = await openPalette();
     const option = wrapper.findAll('[role="option"]')[2]!;
