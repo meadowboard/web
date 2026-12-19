@@ -148,7 +148,7 @@ test('fields tell on-screen keyboards how to capitalise and what Enter does', as
   await page.keyboard.press('Escape');
 
   await page.goto('/search');
-  await expect(page.getByRole('searchbox', { name: 'Search all items' })).toHaveAttribute(
+  await expect(page.getByRole('searchbox', { name: 'Search everything' })).toHaveAttribute(
     'enterkeyhint',
     'search',
   );

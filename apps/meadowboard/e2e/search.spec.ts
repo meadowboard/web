@@ -35,12 +35,12 @@ test('keyboard only: search every project and open a result', async ({ page }) =
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeFocused();
   await page.keyboard.press('Tab');
-  const field = page.getByRole('searchbox', { name: 'Search all items' });
+  const field = page.getByRole('searchbox', { name: 'Search everything' });
   await expect(field).toBeFocused();
   await page.keyboard.type('hero');
   await expect(page.getByRole('status')).toHaveText('1 item found');
   await expect(page).toHaveURL(/\?q=hero$/);
-  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowDown');
   const result = page.getByRole('link', { name: /Pick the hero illustration/ });
   await expect(result).toBeFocused();
   await page.keyboard.press('Enter');
@@ -48,7 +48,7 @@ test('keyboard only: search every project and open a result', async ({ page }) =
     page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
   ).toBeFocused();
   await page.goBack();
-  await expect(page.getByRole('searchbox', { name: 'Search all items' })).toHaveValue('hero');
+  await expect(page.getByRole('searchbox', { name: 'Search everything' })).toHaveValue('hero');
 });
 
 test('keyboard only: a search that led somewhere is offered again, and Clear forgets it', async ({
@@ -72,7 +72,7 @@ test('keyboard only: a search that led somewhere is offered again, and Clear for
   await clear.focus();
   await page.keyboard.press('Enter');
   await expect(searches).toHaveCount(0);
-  await expect(page.getByRole('searchbox', { name: 'Search all items' })).toBeFocused();
+  await expect(page.getByRole('searchbox', { name: 'Search everything' })).toBeFocused();
   await expect(viewed).toBeVisible();
 });
 
@@ -82,7 +82,7 @@ test('keyboard only: arrows move from the field through the results and / goes b
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/search?q=the');
-  const field = page.getByRole('searchbox', { name: 'Search all items' });
+  const field = page.getByRole('searchbox', { name: 'Search everything' });
   const links = page.getByRole('main').getByRole('listitem').getByRole('link');
   await expect(links.first()).toBeVisible();
   await expect(links.first().locator('mark').first()).toHaveText(/the/i);
@@ -98,6 +98,30 @@ test('keyboard only: arrows move from the field through the results and / goes b
   await page.keyboard.press('/');
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('the');
+});
+
+test('keyboard only: narrow the search to people and agents', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/search?q=a');
+  const field = page.getByRole('searchbox', { name: 'Search everything' });
+  await field.focus();
+  await page.keyboard.press('Tab');
+  const items = page
+    .getByRole('group', { name: 'Search in' })
+    .getByRole('button', { name: 'Items' });
+  await expect(items).toBeFocused();
+  const people = page
+    .getByRole('group', { name: 'Search in' })
+    .getByRole('button', { name: 'People and agents' });
+  await people.focus();
+  await page.keyboard.press('Enter');
+  await expect(people).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/[?&]in=people/u);
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Enter');
+  await expect(people).toHaveAttribute('aria-pressed', 'false');
 });
 
 for (const theme of THEMES) {

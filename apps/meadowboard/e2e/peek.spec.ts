@@ -54,7 +54,7 @@ test.describe('wide screens', () => {
     await page.goto('/search?q=the');
     const results = page.getByRole('main').getByRole('listitem').getByRole('link');
     await expect(results.first()).toBeVisible();
-    await page.getByRole('searchbox', { name: 'Search all items' }).focus();
+    await page.getByRole('searchbox', { name: 'Search everything' }).focus();
     await page.keyboard.press('ArrowDown');
     await expect(results.first()).toBeFocused();
     await page.keyboard.press('Space');

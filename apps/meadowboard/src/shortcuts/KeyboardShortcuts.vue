@@ -88,6 +88,16 @@ const sections = computed<{ title: string; rows: Row[] }[]>(() => [
     ],
   },
   {
+    title: 'shortcuts.section.search',
+    rows: [
+      { keys: [['↓']], label: 'shortcuts.search.enter' },
+      { keys: [['J'], ['K']], label: 'shortcuts.search.nextPrevious' },
+      { keys: [['Home'], ['End']], label: 'shortcuts.search.firstLast' },
+      { keys: [['Space']], label: 'shortcuts.search.peek' },
+      { keys: [['/']], label: 'shortcuts.search.field' },
+    ],
+  },
+  {
     title: 'shortcuts.section.board',
     rows: [
       { keys: [['J'], ['K']], label: 'shortcuts.board.nextPrevious' },

@@ -25,6 +25,7 @@ describe('keyboard shortcuts', () => {
     expect(dialog.findAll('h3').map((h) => h.text())).toEqual([
       'Anywhere',
       'Lists',
+      'Search',
       'Boards',
       'Tables',
       'Item page',
@@ -36,6 +37,7 @@ describe('keyboard shortcuts', () => {
     expect(rows).toContainEqual(['Inbox', 'GthenI']);
     expect(rows).toContainEqual(['Show as Board', 'VthenB']);
     expect(rows).toContainEqual(['Next or previous item', 'J/K']);
+    expect(rows).toContainEqual(['Back to the search field', '/']);
     expect(rows).toContainEqual(['Next or previous item in the project', 'J/K']);
     expect(rows).toContainEqual(['Edit the title', 'E']);
     expect(rows).toContainEqual(['Write a comment', 'M']);

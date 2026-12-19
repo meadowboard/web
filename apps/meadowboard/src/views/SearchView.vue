@@ -10,12 +10,14 @@ import { clearRecentSearches, recordSearch, useRecentSearches } from '../recent-
 import {
   compareRank,
   useRecords,
+  type Actor,
+  type Comment,
   type Item,
   type Project,
   type Status,
 } from '../workspace/index.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
-import { highlight } from './highlight.ts';
+import MarkedText from './MarkedText.vue';
 import PeekPanel from './PeekPanel.vue';
 import { peekWidthCss, usePeek } from './peek.ts';
 import { statusName } from './status-name.ts';
@@ -63,9 +65,21 @@ const results = computed(() => {
     );
 });
 
+/** What the search looks in: everything, or one kind of result (`in` in the URL). */
+const SCOPES = ['items', 'projects', 'comments', 'people'] as const;
+type Scope = (typeof SCOPES)[number];
+const scope = computed<Scope | undefined>(() =>
+  SCOPES.find((candidate) => candidate === route.query.in),
+);
+function toggleScope(next: Scope) {
+  void router.replace({ query: { ...route.query, in: scope.value === next ? undefined : next } });
+}
+const scopeLabel = (value: Scope) => t(`search.scope.${value}`);
+const shows = (value: Scope) => scope.value === undefined || scope.value === value;
+
 /** Projects whose name or key matches, by name; archived ones too, since they can be opened. */
 const projectResults = computed(() => {
-  if (!needle.value) return [];
+  if (!needle.value || !shows('projects')) return [];
   const locale = i18n.locale.value;
   const collator = new Intl.Collator(formattingLocale(locale));
   return projects.value
@@ -76,19 +90,84 @@ const projectResults = computed(() => {
     )
     .toSorted((a, b) => collator.compare(a.name, b.name));
 });
-const parts = (text: string) => highlight(text, needle.value, i18n.locale.value);
-const countText = computed(() =>
-  projectResults.value.length > 0
-    ? t('search.found', { items: results.value.length, projects: projectResults.value.length })
-    : t('search.count', { count: results.value.length }),
+const itemResults = computed(() => (shows('items') ? results.value : []));
+
+/** How much of a comment shows before the match, so the match sits near the start. */
+const LEAD = 40;
+/** Comments that match, newest first, with a short passage around the first match. */
+const comments = useRecords<Comment>('comment');
+const actors = useRecords<Actor>('actor');
+const actorById = computed(() => new Map(actors.value.map((actor) => [actor.id, actor])));
+const commentResults = computed(() => {
+  if (!needle.value || !shows('comments')) return [];
+  const locale = i18n.locale.value;
+  const itemById = new Map(items.value.map((item) => [item.id, item]));
+  const projectById = new Map(projects.value.map((p) => [p.id, p]));
+  return comments.value
+    .flatMap((comment) => {
+      const text = comment.body_md.replace(/\s+/gu, ' ').trim();
+      const at = text.toLocaleLowerCase(locale).indexOf(needle.value);
+      const item = itemById.get(comment.item_id);
+      const project = item && projectById.get(item.project_id);
+      if (at < 0 || !item || !project) return [];
+      // Start the passage at a word boundary before the match.
+      const from = at <= LEAD ? 0 : text.lastIndexOf(' ', at - LEAD) + 1 || at - LEAD;
+      return [
+        {
+          comment,
+          item,
+          project,
+          id: item.number != null ? `${project.key}-${item.number}` : '',
+          passage: text.slice(from),
+          cut: from > 0,
+          author: comment.author_actor_id
+            ? actorById.value.get(comment.author_actor_id)
+            : undefined,
+        },
+      ];
+    })
+    .toSorted((a, b) => (b.comment.created_at ?? '').localeCompare(a.comment.created_at ?? ''));
+});
+
+/** People, agents and apps whose name matches, by name. */
+const peopleResults = computed(() => {
+  if (!needle.value || !shows('people')) return [];
+  const locale = i18n.locale.value;
+  const collator = new Intl.Collator(formattingLocale(locale));
+  return actors.value
+    .filter((actor) => actor.display_name.toLocaleLowerCase(locale).includes(needle.value))
+    .toSorted((a, b) => collator.compare(a.display_name, b.display_name));
+});
+
+/** The groups that have results, in the order they show; headings name them when several do. */
+const groups = computed(() =>
+  (
+    [
+      ['projects', projectResults.value.length],
+      ['items', itemResults.value.length],
+      ['comments', commentResults.value.length],
+      ['people', peopleResults.value.length],
+    ] as const
+  ).filter(([, count]) => count > 0),
 );
+const total = computed(() => groups.value.reduce((sum, [, count]) => sum + count, 0));
+const headed = computed(() => groups.value.length > 1);
+const countText = computed(() => {
+  if (total.value === 0) return t('search.nothing', { query: query.value.trim() });
+  const [only] = groups.value;
+  if (groups.value.length === 1 && only?.[0] === 'items')
+    return t('search.count', { count: total.value });
+  return t('search.results', { count: total.value });
+});
 
 // Space on an item result shows it in the panel beside the results, as in a project's list.
 const itemLink = (id: string) =>
   document.querySelector<HTMLElement>(`main .results li[data-item-id="${CSS.escape(id)}"] a`);
-const peek = usePeek(() => results.value.map((result) => result.item), itemLink);
-const peeked = computed(() => results.value.find((result) => result.item.id === peek.peekId.value));
-const peekOrder = computed(() => results.value.map((result) => result.item.id));
+const peek = usePeek(() => itemResults.value.map((result) => result.item), itemLink);
+const peeked = computed(() =>
+  itemResults.value.find((result) => result.item.id === peek.peekId.value),
+);
+const peekOrder = computed(() => itemResults.value.map((result) => result.item.id));
 async function onPeekGo(id: string) {
   peek.show(id);
   await nextTick();
@@ -189,6 +268,17 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
       @keydown="onFieldKeydown"
     />
   </form>
+  <div class="scopes" role="group" :aria-label="t('search.scope.label')">
+    <MbButton
+      v-for="value in SCOPES"
+      :key="value"
+      variant="secondary"
+      size="sm"
+      :pressed="scope === value"
+      @click="toggleScope(value)"
+      >{{ scopeLabel(value) }}</MbButton
+    >
+  </div>
   <template v-if="!needle">
     <p class="hint">{{ t('search.hint') }}</p>
     <section v-if="searches.length > 0" :aria-labelledby="`${id}-searches`">
@@ -231,8 +321,11 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
   <template v-else>
     <p class="count">{{ countText }}</p>
     <div class="groups" @keydown="onResultsKeydown">
-      <section v-if="projectResults.length > 0" :aria-labelledby="`${id}-projects`">
-        <h2 :id="`${id}-projects`">{{ t('search.projects') }}</h2>
+      <section
+        v-if="projectResults.length > 0"
+        :aria-labelledby="headed ? `${id}-projects` : undefined"
+      >
+        <h2 v-if="headed" :id="`${id}-projects`">{{ t('search.scope.projects') }}</h2>
         <ul class="results">
           <li v-for="project in projectResults" :key="project.id">
             <RouterLink
@@ -240,23 +333,15 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
               :to="{ name: 'project', params: { projectKey: project.key } }"
             >
               <span class="id" translate="no">{{ project.key }}</span>{{ ' '
-              }}<span class="title"
-                ><template v-for="(part, index) in parts(project.name)" :key="index"
-                  ><mark v-if="part.match">{{ part.text }}</mark
-                  ><template v-else>{{ part.text }}</template></template
-                ></span
-              >
+              }}<span class="title"><MarkedText :text="project.name" :needle="needle" /></span>
             </RouterLink>
           </li>
         </ul>
       </section>
-      <section
-        v-if="results.length > 0"
-        :aria-labelledby="projectResults.length > 0 ? `${id}-items` : undefined"
-      >
-        <h2 v-if="projectResults.length > 0" :id="`${id}-items`">{{ t('search.items') }}</h2>
+      <section v-if="itemResults.length > 0" :aria-labelledby="headed ? `${id}-items` : undefined">
+        <h2 v-if="headed" :id="`${id}-items`">{{ t('search.scope.items') }}</h2>
         <ul class="results">
-          <li v-for="result in results" :key="result.item.id" :data-item-id="result.item.id">
+          <li v-for="result in itemResults" :key="result.item.id" :data-item-id="result.item.id">
             <RouterLink
               :aria-current="peek.peekId.value === result.item.id ? 'true' : undefined"
               @click="recordSearch(query)"
@@ -266,12 +351,7 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
               }"
             >
               <span v-if="result.id" class="id" translate="no">{{ result.id }}</span>{{ ' '
-              }}<span class="title"
-                ><template v-for="(part, index) in parts(result.item.title)" :key="index"
-                  ><mark v-if="part.match">{{ part.text }}</mark
-                  ><template v-else>{{ part.text }}</template></template
-                ></span
-              >
+              }}<span class="title"><MarkedText :text="result.item.title" :needle="needle" /></span>
             </RouterLink>
             {{ ' ' }}
             <span class="context">{{
@@ -280,6 +360,54 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
                 status: statusName(i18n, result.status),
               })
             }}</span>
+          </li>
+        </ul>
+      </section>
+      <section
+        v-if="commentResults.length > 0"
+        :aria-labelledby="headed ? `${id}-comments` : undefined"
+      >
+        <h2 v-if="headed" :id="`${id}-comments`">{{ t('search.scope.comments') }}</h2>
+        <ul class="results">
+          <li v-for="result in commentResults" :key="result.comment.id" class="comment">
+            <RouterLink
+              @click="recordSearch(query)"
+              :to="{
+                name: 'item',
+                params: { projectKey: result.project.key, itemId: result.item.id },
+              }"
+            >
+              <span v-if="result.id" class="id" translate="no">{{ result.id }}</span>{{ ' '
+              }}<span class="title">{{ result.item.title }}</span>
+            </RouterLink>
+            {{ ' ' }}
+            <span class="context">{{
+              result.author
+                ? t('search.commentBy', { name: result.author.display_name })
+                : t('search.comment')
+            }}</span>
+            <p class="passage">
+              <template v-if="result.cut">{{ t('search.passageCut') }}</template
+              ><MarkedText :text="result.passage" :needle="needle" />
+            </p>
+          </li>
+        </ul>
+      </section>
+      <section
+        v-if="peopleResults.length > 0"
+        :aria-labelledby="headed ? `${id}-people` : undefined"
+      >
+        <h2 v-if="headed" :id="`${id}-people`">{{ t('search.scope.people') }}</h2>
+        <ul class="results">
+          <li v-for="actor in peopleResults" :key="actor.id">
+            <RouterLink
+              @click="recordSearch(query)"
+              :to="{ name: 'actor', params: { actorId: actor.id } }"
+            >
+              <span class="title"><MarkedText :text="actor.display_name" :needle="needle" /></span>
+            </RouterLink>
+            {{ ' ' }}
+            <span class="context">{{ t(`team.kind.${actor.kind}`) }}</span>
           </li>
         </ul>
       </section>
@@ -297,16 +425,25 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
 </template>
 
 <style scoped>
-mark {
-  background: none;
-  color: inherit;
-  font-weight: 650;
-  text-decoration: underline 1px;
-  text-underline-offset: 0.15em;
-}
-
 h1 {
   margin-block: 0 var(--mb-space-4);
+}
+
+.scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  margin-block-start: var(--mb-space-3);
+}
+
+.passage {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: var(--mb-space-1) 0 0;
+  color: var(--mb-color-text-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .search {
