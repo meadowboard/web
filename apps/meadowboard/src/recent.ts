@@ -1,5 +1,6 @@
 import { computed, ref, watch, type ComputedRef } from 'vue';
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
+import { RECENT_KEY } from './personal-storage.ts';
 import { useRecords, type Item, type Project } from './workspace/index.ts';
 
 /**
@@ -26,7 +27,7 @@ export type RecentTarget =
   | { key: string; at: number; kind: 'item'; item: Item; project: Project }
   | { key: string; at: number; kind: ProjectViewKind; project: Project };
 
-const STORAGE_KEY = 'meadowboard.recent';
+const STORAGE_KEY = RECENT_KEY;
 /** How many visits are kept. Older ones drop off. */
 export const RECENT_KEPT = 20;
 

@@ -47,6 +47,20 @@ describe('signOut', () => {
     expect(deleted).toHaveLength(1);
   });
 
+  it('forgets what was opened and searched for on this device', async () => {
+    localStorage.setItem('meadowboard.recent', '[{"key":"item:i1","at":1}]');
+    localStorage.setItem('meadowboard.recentSearches', '["salary review"]');
+    localStorage.setItem('meadowboard.sidebar', 'hidden');
+    const fetchFn = vi.fn(
+      async () => new Response(null, { status: 204 }),
+    ) as unknown as typeof fetch;
+    expect(await signOut(ACCOUNT, fetchFn)).toBe('signed-out');
+    expect(localStorage.getItem('meadowboard.recent')).toBeNull();
+    expect(localStorage.getItem('meadowboard.recentSearches')).toBeNull();
+    // Settings of the device itself stay.
+    expect(localStorage.getItem('meadowboard.sidebar')).toBe('hidden');
+  });
+
   it('signs out everywhere with DELETE /v1/me/sessions', async () => {
     rememberAccount(ACCOUNT);
     const fetchFn = vi.fn(
@@ -66,11 +80,13 @@ describe('signOut', () => {
   });
 
   it('keeps everything when the server cannot be reached', async () => {
+    localStorage.setItem('meadowboard.recentSearches', '["kept"]');
     rememberAccount(ACCOUNT);
     const fetchFn = (async () => {
       throw new TypeError('Failed to fetch');
     }) as typeof fetch;
     expect(await signOut(ACCOUNT, fetchFn)).toBe('unreachable');
     expect(rememberedAccount('acme.test')).toEqual(ACCOUNT);
+    expect(localStorage.getItem('meadowboard.recentSearches')).toBe('["kept"]');
   });
 });

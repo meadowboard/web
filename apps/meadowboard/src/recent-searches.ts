@@ -1,6 +1,7 @@
 import { readonly, ref, type Ref } from 'vue';
+import { RECENT_SEARCHES_KEY } from './personal-storage.ts';
 
-const STORAGE_KEY = 'meadowboard.recentSearches';
+const STORAGE_KEY = RECENT_SEARCHES_KEY;
 /** How many searches are kept. Older ones drop off. */
 export const SEARCHES_KEPT = 5;
 
