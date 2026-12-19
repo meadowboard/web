@@ -17,7 +17,15 @@ import { statusName } from './status-name.ts';
  * and the proposed value. Screen readers get each line as one sentence ("Status: In progress to
  * Done"). Mutations it doesn't know show nothing; the proposal's summary still names them.
  */
-const props = defineProps<{ proposal: Proposal }>();
+const props = defineProps<{
+  proposal: Proposal;
+  /**
+   * Lets the reviewer leave out some of the fields a field update would change: each line gets
+   * a checkbox, and `excluded` holds the fields unchecked.
+   */
+  selectable?: boolean;
+}>();
+const excluded = defineModel<string[]>('excluded', { default: () => [] });
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -27,6 +35,8 @@ const actors = useRecords<Actor>('actor');
 const labels = useRecords<Label>('label');
 
 interface ChangeLine {
+  /** The field's key in the args, for lines of a field update. */
+  key?: string;
   field: string;
   /** The value now, or undefined when the field is empty or the change only adds. */
   from?: string;
@@ -99,15 +109,22 @@ const lines = computed<ChangeLine[]>(() => {
       const fields = (args.fields ?? {}) as Record<string, unknown>;
       const out: ChangeLine[] = [];
       if ('title' in fields)
-        out.push({ field: t('item.field.title'), from: item?.title, to: str(fields.title) });
+        out.push({
+          key: 'title',
+          field: t('item.field.title'),
+          from: item?.title,
+          to: str(fields.title),
+        });
       if ('priority' in fields)
         out.push({
+          key: 'priority',
           field: t('item.field.priority'),
           from: priority(item?.priority),
           to: priority(fields.priority),
         });
       if ('due_on' in fields)
         out.push({
+          key: 'due_on',
           field: t('item.field.due'),
           from: dayName(item?.due_on),
           to: dayName(fields.due_on),
@@ -118,30 +135,61 @@ const lines = computed<ChangeLine[]>(() => {
       return [];
   }
 });
+
+/** Whether each line gets a checkbox: only for a field update that changes more than one field. */
+const choosing = computed(
+  () => props.selectable === true && lines.value.length > 1 && lines.value.every((l) => l.key),
+);
+
+function sentence(line: ChangeLine): string {
+  return t('inbox.review.changeLine', {
+    field: line.field,
+    from: line.from ?? '',
+    to: line.to ?? '',
+    kind:
+      line.from !== undefined && line.to !== undefined
+        ? 'change'
+        : line.to !== undefined
+          ? 'set'
+          : 'clear',
+  });
+}
+
+function toggle(key: string, checked: boolean) {
+  excluded.value = checked
+    ? excluded.value.filter((k) => k !== key)
+    : [...excluded.value.filter((k) => k !== key), key];
+}
 </script>
 
 <template>
-  <ul v-if="lines.length > 0" class="changes">
+  <ul v-if="lines.length > 0" class="changes" :class="{ choosing }">
     <li v-for="line in lines" :key="line.field">
-      <span class="mb-visually-hidden">{{
-        t('inbox.review.changeLine', {
-          field: line.field,
-          from: line.from ?? '',
-          to: line.to ?? '',
-          kind:
-            line.from !== undefined && line.to !== undefined
-              ? 'change'
-              : line.to !== undefined
-                ? 'set'
-                : 'clear',
-        })
-      }}</span>
-      <span class="line" aria-hidden="true">
-        <span class="field">{{ line.field }}</span>
-        <del v-if="line.from !== undefined">{{ line.from }}</del>
-        <span v-if="line.from !== undefined && line.to !== undefined" class="arrow">→</span>
-        <ins v-if="line.to !== undefined">{{ line.to }}</ins>
-      </span>
+      <label v-if="choosing" class="include">
+        <input
+          type="checkbox"
+          :checked="!excluded.includes(line.key!)"
+          @change="toggle(line.key!, ($event.target as HTMLInputElement).checked)"
+        />
+        <span class="mb-visually-hidden">{{
+          t('inbox.review.include', { change: sentence(line) })
+        }}</span>
+        <span class="line" aria-hidden="true">
+          <span class="field">{{ line.field }}</span>
+          <del v-if="line.from !== undefined">{{ line.from }}</del>
+          <span v-if="line.from !== undefined && line.to !== undefined" class="arrow">→</span>
+          <ins v-if="line.to !== undefined">{{ line.to }}</ins>
+        </span>
+      </label>
+      <template v-else>
+        <span class="mb-visually-hidden">{{ sentence(line) }}</span>
+        <span class="line" aria-hidden="true">
+          <span class="field">{{ line.field }}</span>
+          <del v-if="line.from !== undefined">{{ line.from }}</del>
+          <span v-if="line.from !== undefined && line.to !== undefined" class="arrow">→</span>
+          <ins v-if="line.to !== undefined">{{ line.to }}</ins>
+        </span>
+      </template>
     </li>
   </ul>
 </template>
@@ -154,6 +202,23 @@ const lines = computed<ChangeLine[]>(() => {
   padding: 0;
   list-style: none;
   font-size: var(--mb-font-size-sm);
+}
+
+/* The whole line toggles its checkbox; the line is at least 24px tall. */
+.include {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: 1.5rem;
+  cursor: pointer;
+}
+
+.include input {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--mb-color-accent);
 }
 
 .line {

@@ -360,6 +360,38 @@ const similar = computed(() => {
   return byId;
 });
 
+/** Fields the reviewer left out of a field update, by proposal id. */
+const excludedFields = ref<Record<string, string[]>>({});
+
+/** The fields a field update changes, and how many of them the reviewer kept. */
+function fieldCounts(proposal: Proposal): { kept: number; total: number } | undefined {
+  if (proposal.mutation.name !== 'updateItemFields') return undefined;
+  const keys = Object.keys((proposal.mutation.args.fields as Record<string, unknown>) ?? {});
+  const excluded = excludedFields.value[proposal.id] ?? [];
+  return { kept: keys.filter((key) => !excluded.includes(key)).length, total: keys.length };
+}
+
+/** The args to approve with: the proposed ones, without the fields the reviewer left out. */
+function keptArgs(proposal: Proposal): Record<string, unknown> | undefined {
+  const excluded = excludedFields.value[proposal.id] ?? [];
+  if (proposal.mutation.name !== 'updateItemFields' || excluded.length === 0) return undefined;
+  const { args } = proposal.mutation;
+  const fields = Object.fromEntries(
+    Object.entries((args.fields as Record<string, unknown>) ?? {}).filter(
+      ([key]) => !excluded.includes(key),
+    ),
+  );
+  return { ...args, fields };
+}
+
+/** Approves a proposal as the reviewer left it: with the changes they kept, if not all. */
+function approve(proposal: Proposal) {
+  const counts = fieldCounts(proposal);
+  if (counts?.kept === 0) return;
+  const args = keptArgs(proposal);
+  void decide(proposal, true, args ? { args } : {});
+}
+
 const router = useRouter();
 
 /** Proposals the reviewer can change before approving: a title, or the status to set. */
@@ -401,7 +433,7 @@ function onProposalKey(event: KeyboardEvent, proposal: Proposal) {
   const link = itemLink(proposal.item_id);
   if (key === 'y') {
     event.preventDefault();
-    void decide(proposal, true);
+    approve(proposal);
   } else if (key === 'n') {
     event.preventDefault();
     rejecting.value = [proposal];
@@ -815,7 +847,12 @@ function selectAllShown() {
             }}
             · <time :datetime="proposal.created_at">{{ ago(proposal.created_at) }}</time>
           </p>
-          <ProposalChanges :proposal="proposal" />
+          <ProposalChanges
+            :proposal="proposal"
+            selectable
+            :excluded="excludedFields[proposal.id] ?? []"
+            @update:excluded="(fields: string[]) => (excludedFields[proposal.id] = fields)"
+          />
           <ProposalRationale v-if="proposal.rationale_md" :source="proposal.rationale_md" />
           <details
             v-if="proposalItem(proposal)"
@@ -848,13 +885,31 @@ function selectAllShown() {
               }}</MbButton
             >
           </div>
+          <p
+            v-if="fieldCounts(proposal)?.kept === 0"
+            :id="`${id}-none-${proposal.id}`"
+            class="none"
+          >
+            {{ t('inbox.review.keepNone') }}
+          </p>
           <div class="actions">
             <MbButton
               data-approve
               :aria-keyshortcuts="singleKeyShortcuts ? 'Y' : undefined"
-              @click="decide(proposal, true)"
+              :unavailable="fieldCounts(proposal)?.kept === 0"
+              :aria-describedby="
+                fieldCounts(proposal)?.kept === 0 ? `${id}-none-${proposal.id}` : undefined
+              "
+              @click="approve(proposal)"
             >
-              {{ t('inbox.review.approve') }}
+              {{
+                fieldCounts(proposal) && fieldCounts(proposal)!.kept < fieldCounts(proposal)!.total
+                  ? t('inbox.review.approveSome', {
+                      kept: fieldCounts(proposal)!.kept,
+                      total: fieldCounts(proposal)!.total,
+                    })
+                  : t('inbox.review.approve')
+              }}
               <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
             </MbButton>
             <MbButton
@@ -1093,6 +1148,12 @@ h2 {
   block-size: 1.125rem;
   margin: 0;
   accent-color: var(--mb-color-accent);
+}
+
+.none {
+  margin-block: var(--mb-space-2) 0;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
 }
 
 .batch {

@@ -647,3 +647,51 @@ test('keyboard only: show unread notifications only, and the choice survives a r
   );
   await expect(read).toHaveCount(0);
 });
+
+test('keyboard only: leave one change out of a field update, then approve the rest', async ({
+  page,
+}) => {
+  const sent = await signedIn(page);
+  const update = {
+    id: 'pr9',
+    item_id: 'i1',
+    proposer_actor_id: 'bot',
+    mutation: {
+      name: 'updateItemFields',
+      version: 1,
+      args: { item_id: 'i1', fields: { title: 'Fix the login page', priority: 1 } },
+    },
+    rationale_md: 'Clearer, and it blocks the release.',
+    status: 'open',
+    created_at: ago(1),
+  };
+  await page.route('**/v1/proposals**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ proposals: [update], next_cursor: null }),
+    }),
+  );
+  await page.reload();
+  const card = page.locator('[data-proposal="pr9"]');
+  const priority = card.getByRole('checkbox', { name: /^Include: Priority/ });
+  await expect(priority).toBeChecked();
+  await expectNoAxeViolations(page);
+  await priority.focus();
+  await page.keyboard.press('Space');
+  await expect(priority).not.toBeChecked();
+  const approve = card.getByRole('button', { name: /^Approve 1 of 2/ });
+  await approve.focus();
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(
+      () =>
+        sent
+          .map(
+            (m) =>
+              (m as { mutation?: { name: string; args: { args?: { fields: object } } } }).mutation,
+          )
+          .find((m) => m?.name === 'approveProposal')?.args.args?.fields,
+    )
+    .toEqual({ title: 'Fix the login page' });
+});
