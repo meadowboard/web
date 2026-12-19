@@ -14,7 +14,12 @@ test('says the work is not kept when the browser refuses to store data', async (
   await refuseStorage(page);
   await page.goto('/');
   await expect(page.locator('header .sync-state')).toHaveText('Not kept after reload');
-  await expect(page.getByText(/gone when you reload or close the tab/)).toBeVisible();
+  // The toast is also announced, so its text appears in the live region too; check the toast.
+  await expect(
+    page
+      .getByRole('region', { name: 'Notifications' })
+      .getByText(/gone when you reload or close the tab/),
+  ).toBeVisible();
 });
 
 for (const theme of THEMES) {
