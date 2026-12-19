@@ -737,7 +737,13 @@ describe('ItemView move to project', () => {
       path: '/projects/WEB/items/i1',
       records: records.filter((r) => !(r.kind === 'project' && r.record.id === 'p2')),
     });
-    expect(await menuLabels(wrapper)).toEqual(['Copy link', 'Archive item', 'Delete item']);
+    expect(await menuLabels(wrapper)).toEqual([
+      'Copy reference',
+      'Copy branch name',
+      'Copy link',
+      'Archive item',
+      'Delete item',
+    ]);
     wrapper.unmount();
   });
 });
@@ -813,7 +819,7 @@ describe('ItemView in an archived project', () => {
       .filter((b) => !b.element.closest('dialog'))
       .map((b) => b.text());
     expect(buttons).not.toContain('Save description');
-    expect(await menuLabels(wrapper)).toEqual(['Copy link']);
+    expect(await menuLabels(wrapper)).toEqual(['Copy reference', 'Copy branch name', 'Copy link']);
     expect(buttons).not.toContain('Comment');
     expect(main.find('form.new').exists()).toBe(false);
     expect(main.text()).toContain('Earlier');

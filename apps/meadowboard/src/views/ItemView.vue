@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { branchName } from './branch-name.ts';
 import { announce, MbButton, MbDialog, MbIcon, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useRouter } from 'vue-router';
@@ -197,6 +198,12 @@ const since = (iso: string) => ago(iso, formattingLocale(i18n.locale.value));
 
 /** The page's More menu: what you do with the item as a whole. */
 const moreItems = computed(() => [
+  ...(item.value?.number != null
+    ? [
+        { id: 'copy-reference', label: t('items.row.copyReference'), icon: 'copy' as const },
+        { id: 'copy-branch', label: t('item.copyBranch'), icon: 'copy' as const },
+      ]
+    : []),
   { id: 'copy-link', label: t('item.copyLink'), icon: 'link' as const },
   // Who set each value comes from the timeline, which needs a signed-in account.
   ...(account
@@ -239,6 +246,9 @@ async function onMore(choice: string) {
   else if (choice === 'archive') await archiveItem();
   else if (choice === 'restore') await restoreItem();
   else if (choice === 'delete') confirmingDelete.value = true;
+  else if (choice === 'copy-reference') await copy(displayId.value);
+  else if (choice === 'copy-branch' && item.value)
+    await copy(branchName(displayId.value, item.value.title));
   else {
     try {
       await navigator.clipboard.writeText(location.href);
@@ -246,6 +256,15 @@ async function onMore(choice: string) {
     } catch {
       announce(t('item.linkNotCopied'));
     }
+  }
+}
+
+async function copy(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    announce(t('items.row.referenceCopied', { reference: text }));
+  } catch {
+    announce(t('items.row.notCopied'));
   }
 }
 

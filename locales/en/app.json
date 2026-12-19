@@ -375,6 +375,7 @@
   "item.lens.on": "Showing who set each value",
   "item.lens.off": "Hiding who set each value",
   "item.copyLink": "Copy link",
+  "item.copyBranch": "Copy branch name",
   "item.linkCopied": "Link copied.",
   "item.linkNotCopied": "The link could not be copied.",
   "item.byline.createdBy": "Created by {name} {time}",
