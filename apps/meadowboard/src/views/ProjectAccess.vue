@@ -214,9 +214,10 @@ async function remove(member: ProjectMember) {
 
 .choice input {
   flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  margin: 0.125rem 0 0;
+  /* At least 24 by 24 px (WCAG 2.5.8): the label sits beside it, not around it. */
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin: 0;
   accent-color: var(--mb-color-accent);
 }
 

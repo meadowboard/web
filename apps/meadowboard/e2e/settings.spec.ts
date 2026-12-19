@@ -328,6 +328,17 @@ test('keyboard only: make the project private, and it survives a reload', async 
   ).toBeChecked();
 });
 
+test('each visibility option is at least 24 by 24 pixels', async ({ page }) => {
+  await openSettings(page);
+  const radios = page.getByRole('group', { name: 'Who can see this project' }).getByRole('radio');
+  await expect(radios).toHaveCount(3);
+  for (const radio of await radios.all()) {
+    const box = (await radio.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(24);
+    expect(box.height).toBeGreaterThanOrEqual(24);
+  }
+});
+
 test('keyboard only: jump to a section from the settings navigation', async ({ page }) => {
   await openSettings(page);
   const nav = page.getByRole('navigation', { name: 'Settings sections' });
