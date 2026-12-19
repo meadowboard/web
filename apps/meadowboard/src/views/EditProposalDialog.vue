@@ -102,6 +102,8 @@ function submit() {
         :error="error"
         required
         autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
       <fieldset v-if="statusChoices.length > 0">
         <legend>{{ t('inbox.review.edit.status') }}</legend>

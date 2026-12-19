@@ -196,6 +196,8 @@ async function deleteLabel() {
               :readonly="archived"
               required
               autocomplete="off"
+              autocapitalize="sentences"
+              enterkeyhint="done"
             />
             <MbButton v-if="!archived" type="submit">{{ t('settings.details.save') }}</MbButton>
           </form>

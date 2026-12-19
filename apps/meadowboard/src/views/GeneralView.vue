@@ -143,6 +143,8 @@ async function save() {
           :maxlength="NAME_MAX_LENGTH"
           :aria-describedby="`${id}-name-hint`"
           autocomplete="organization"
+          autocapitalize="words"
+          enterkeyhint="done"
           translate="no"
           @input="draft.name = ($event.target as HTMLInputElement).value"
         />

@@ -196,6 +196,8 @@ async function submit(approve: boolean) {
             maxlength="100"
             autocomplete="off"
             required
+            autocapitalize="sentences"
+            enterkeyhint="done"
           />
         </fieldset>
 

@@ -104,6 +104,8 @@ async function submit() {
           :error="nameError"
           required
           autocomplete="off"
+          autocapitalize="sentences"
+          enterkeyhint="done"
         />
       </div>
       <div class="check">

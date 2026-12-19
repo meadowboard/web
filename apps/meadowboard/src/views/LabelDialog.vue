@@ -96,6 +96,8 @@ async function submit() {
         :error="nameError"
         required
         autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
       <fieldset class="colors">
         <legend>{{ t('labelDialog.field.color') }}</legend>

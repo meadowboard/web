@@ -301,6 +301,8 @@ async function remove() {
             :error="errors.name"
             autocomplete="off"
             required
+            autocapitalize="sentences"
+            enterkeyhint="done"
           />
           <MbTextField
             v-model="draft.issuer"
@@ -310,6 +312,8 @@ async function remove() {
             :error="errors.issuer"
             autocomplete="off"
             required
+            autocapitalize="off"
+            enterkeyhint="done"
           />
           <MbTextField
             v-model="draft.clientId"
@@ -317,6 +321,8 @@ async function remove() {
             :error="errors.clientId"
             autocomplete="off"
             required
+            autocapitalize="off"
+            enterkeyhint="done"
           />
           <label class="choice">
             <input v-model="draft.publicClient" type="checkbox" />
@@ -337,6 +343,8 @@ async function remove() {
               )
             "
             autocomplete="off"
+            autocapitalize="off"
+            enterkeyhint="done"
           />
         </form>
         <template #actions>

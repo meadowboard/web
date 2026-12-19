@@ -194,6 +194,8 @@ const membersHeading = ref<HTMLElement>();
             :error="emailError"
             autocomplete="off"
             required
+            autocapitalize="off"
+            enterkeyhint="done"
           />
           <div class="field">
             <label :for="`${id}-role`">{{ t('members.invite.role') }}</label>

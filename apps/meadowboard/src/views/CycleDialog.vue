@@ -98,6 +98,8 @@ async function submit() {
         :error="nameError"
         required
         autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
       <div class="dates">
         <MbTextField

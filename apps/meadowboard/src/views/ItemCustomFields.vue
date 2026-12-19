@@ -170,6 +170,8 @@ const shown = (value: Value) =>
           :id="`${id}-${group.app}-${field.key}`"
           :type="inputType(field)"
           :inputmode="field.type === 'number' ? 'decimal' : undefined"
+          :autocapitalize="field.type === 'string' ? 'sentences' : 'off'"
+          enterkeyhint="done"
           :step="field.type === 'number' ? 'any' : undefined"
           :value="valueOf(group.app, field.key) ?? ''"
           :disabled="readOnly"

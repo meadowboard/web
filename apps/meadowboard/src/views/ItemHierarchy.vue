@@ -188,6 +188,7 @@ async function stopChoosing() {
           autocapitalize="characters"
           spellcheck="false"
           translate="no"
+          enterkeyhint="done"
         />
       </div>
       <div>

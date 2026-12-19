@@ -66,6 +66,8 @@ function setScope(scope: Scope, on: boolean) {
       autocomplete="off"
       required
       @update:model-value="draft = { ...draft, name: $event }"
+      autocapitalize="sentences"
+      enterkeyhint="done"
     />
     <MbTextField
       :model-value="draft.description"
@@ -73,6 +75,8 @@ function setScope(scope: Scope, on: boolean) {
       :description="t('agents.register.descriptionHint')"
       autocomplete="off"
       @update:model-value="draft = { ...draft, description: $event }"
+      autocapitalize="sentences"
+      enterkeyhint="done"
     />
     <fieldset>
       <legend>{{ t('agents.autonomy') }}</legend>

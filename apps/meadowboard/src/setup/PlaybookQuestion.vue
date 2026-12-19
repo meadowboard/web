@@ -63,6 +63,8 @@ defineExpose({ focus });
       :required="question.required"
       :maxlength="TEXT_MAX"
       autocomplete="off"
+      autocapitalize="sentences"
+      enterkeyhint="done"
     />
     <TextListField
       v-else-if="question.type === 'text_list'"

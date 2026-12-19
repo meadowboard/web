@@ -365,6 +365,8 @@ const scopeName = computed(() =>
         :maxlength="NAME_MAX"
         required
         autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
       />
 
       <div class="part">
