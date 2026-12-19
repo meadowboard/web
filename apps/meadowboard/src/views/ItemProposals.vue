@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/index.ts';
 import { offerUndo } from '../undo.ts';
 import { useEngine, useRecords, type Actor, type Item, type Proposal } from '../workspace/index.ts';
 import ProposalChanges from './ProposalChanges.vue';
+import ProposalRationale from './ProposalRationale.vue';
 import RejectProposalDialog from './RejectProposalDialog.vue';
 
 /**
@@ -124,7 +125,7 @@ async function reject(proposal: Proposal, reason: string) {
         <p class="change">{{ changeText(proposal) }}</p>
         <p class="meta">{{ byline(proposal) }}</p>
         <ProposalChanges :proposal="proposal" />
-        <p v-if="proposal.rationale_md" class="rationale">{{ proposal.rationale_md }}</p>
+        <ProposalRationale v-if="proposal.rationale_md" :source="proposal.rationale_md" />
         <div v-if="!readOnly" class="actions">
           <MbButton size="sm" data-approve @click="approve(proposal)">
             {{ t('inbox.review.approve') }}
@@ -197,12 +198,6 @@ h2 {
   margin-block: var(--mb-space-1) 0;
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
-}
-
-.rationale {
-  margin-block: var(--mb-space-2) 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .actions {

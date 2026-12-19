@@ -23,6 +23,7 @@ import {
 import ActorAvatar from './ActorAvatar.vue';
 import EditProposalDialog from './EditProposalDialog.vue';
 import ProposalChanges from './ProposalChanges.vue';
+import ProposalRationale from './ProposalRationale.vue';
 import RejectProposalDialog from './RejectProposalDialog.vue';
 import { decision, markRead, markUnread, snoozeUntil, useInbox } from './inbox.ts';
 
@@ -634,7 +635,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey));
             · <time :datetime="proposal.created_at">{{ ago(proposal.created_at) }}</time>
           </p>
           <ProposalChanges :proposal="proposal" />
-          <p v-if="proposal.rationale_md" class="rationale">{{ proposal.rationale_md }}</p>
+          <ProposalRationale v-if="proposal.rationale_md" :source="proposal.rationale_md" />
           <div class="actions">
             <MbButton
               data-approve
@@ -919,12 +920,6 @@ h2 {
 
 .meta {
   margin-block-start: var(--mb-space-1);
-}
-
-.rationale {
-  margin-block-start: var(--mb-space-2);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .actions {
