@@ -48,6 +48,27 @@ test.describe('wide screens', () => {
     await expect(page).not.toHaveURL(/[?&]peek=/u);
   });
 
+  test('keyboard only: Space peeks at a search result, and Escape closes it', async ({ page }) => {
+    await openApp(page);
+    await seedLocalData(page, SAMPLE_WORKSPACE);
+    await page.goto('/search?q=the');
+    const results = page.getByRole('main').getByRole('listitem').getByRole('link');
+    await expect(results.first()).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Search all items' }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(results.first()).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(panel(page)).toBeVisible();
+    await expect(results.first()).toHaveAttribute('aria-current', 'true');
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('ArrowDown');
+    await expect(results.nth(1)).toBeFocused();
+    await expect(results.nth(1)).toHaveAttribute('aria-current', 'true');
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toHaveCount(0);
+    await expect(results.nth(1)).toBeFocused();
+  });
+
   test('keyboard only: page through the list in the panel, then close it back to the row', async ({
     page,
   }) => {

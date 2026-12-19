@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { announce, MbButton, MbTextField } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, useId, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
@@ -16,6 +16,8 @@ import {
 } from '../workspace/index.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { highlight } from './highlight.ts';
+import PeekPanel from './PeekPanel.vue';
+import { peekWidthCss, usePeek } from './peek.ts';
 import { statusName } from './status-name.ts';
 
 const i18n = useI18n();
@@ -81,6 +83,20 @@ const countText = computed(() =>
     : t('search.count', { count: results.value.length }),
 );
 
+// Space on an item result shows it in the panel beside the results, as in a project's list.
+const itemLink = (id: string) =>
+  document.querySelector<HTMLElement>(`main .results li[data-item-id="${CSS.escape(id)}"] a`);
+const peek = usePeek(() => results.value.map((result) => result.item), itemLink);
+const peeked = computed(() => results.value.find((result) => result.item.id === peek.peekId.value));
+const peekOrder = computed(() => results.value.map((result) => result.item.id));
+async function onPeekGo(id: string) {
+  peek.show(id);
+  await nextTick();
+  itemLink(id)?.scrollIntoView({ block: 'nearest' });
+}
+const itemIdOf = (link: HTMLElement | undefined) =>
+  link?.closest<HTMLElement>('li[data-item-id]')?.dataset.itemId;
+
 /**
  * Down from the field enters the results; in them, the arrows (and J and K with single-key
  * shortcuts on) move between results, Home and End go to the first and last, and / goes back
@@ -106,14 +122,27 @@ function onResultsKeydown(event: KeyboardEvent) {
   else if (event.key === 'ArrowUp' || (letters && event.key === 'k')) next = current - 1;
   else if (event.key === 'Home') next = 0;
   else if (event.key === 'End') next = links.length - 1;
-  else if (event.key === '/') {
+  else if (event.key === ' ' && peek.room.value) {
+    const itemId = itemIdOf(links[current]);
+    if (!itemId) return;
+    event.preventDefault();
+    peek.show(itemId);
+    return;
+  } else if (event.key === 'Escape' && peek.peekId.value) {
+    event.preventDefault();
+    void peek.close();
+    return;
+  } else if (event.key === '/') {
     event.preventDefault();
     field()?.focus();
     return;
   }
   if (next === undefined) return;
   event.preventDefault();
-  links[Math.max(0, Math.min(links.length - 1, next))]?.focus();
+  const target = links[Math.max(0, Math.min(links.length - 1, next))];
+  target?.focus();
+  const itemId = itemIdOf(target);
+  if (itemId) peek.follow(itemId);
 }
 
 /** Shown before typing: searches that led somewhere, and items opened lately. */
@@ -227,8 +256,9 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
       >
         <h2 v-if="projectResults.length > 0" :id="`${id}-items`">{{ t('search.items') }}</h2>
         <ul class="results">
-          <li v-for="result in results" :key="result.item.id">
+          <li v-for="result in results" :key="result.item.id" :data-item-id="result.item.id">
             <RouterLink
+              :aria-current="peek.peekId.value === result.item.id ? 'true' : undefined"
               @click="recordSearch(query)"
               :to="{
                 name: 'item',
@@ -254,6 +284,15 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
         </ul>
       </section>
     </div>
+    <PeekPanel
+      v-if="peeked"
+      :project="peeked.project"
+      :item-id="peeked.item.id"
+      :order="peekOrder"
+      :style="{ '--mb-peek-width': peekWidthCss() }"
+      @go="onPeekGo"
+      @close="(refocus: boolean) => peek.close(refocus)"
+    />
   </template>
 </template>
 

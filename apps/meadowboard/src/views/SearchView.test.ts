@@ -151,4 +151,34 @@ describe('Search', () => {
     expect(document.activeElement).toBe(field.element);
     wrapper.unmount();
   });
+
+  it('Space on an item result shows it beside the results, and Escape closes it', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('64rem'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const { wrapper, router } = await mountApp({ path: '/search?q=landing', records });
+    const link = () => wrapper.findAll('.results a');
+    (link()[0]!.element as HTMLElement).focus();
+    await link()[0]!.trigger('keydown', { key: ' ' });
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ q: 'landing', peek: 'i3' });
+    const panel = wrapper.get('aside');
+    expect(panel.attributes('aria-label')).toBe('Item API-2');
+    expect(panel.text()).toContain('1 of 2');
+    expect(link()[0]!.attributes('aria-current')).toBe('true');
+    // Moving between results takes the panel along.
+    await link()[0]!.trigger('keydown', { key: 'ArrowDown' });
+    await flush();
+    expect(router.currentRoute.value.query.peek).toBe('i1');
+    expect(wrapper.get('aside').attributes('aria-label')).toBe('Item WEB-1');
+    await link()[1]!.trigger('keydown', { key: 'Escape' });
+    await flush();
+    expect(router.currentRoute.value.query.peek).toBeUndefined();
+    expect(wrapper.find('aside').exists()).toBe(false);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
 });
