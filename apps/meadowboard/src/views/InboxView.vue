@@ -259,6 +259,35 @@ async function decideMany(chosen: Proposal[], approve: boolean, reason = '') {
   )?.focus();
 }
 
+/**
+ * What kind of change a proposal makes: its mutation, and for field updates which fields. Two
+ * proposals of one kind from one proposer can be decided together.
+ */
+function kindOf(proposal: Proposal): string {
+  const { name, args } = proposal.mutation;
+  if (name !== 'updateItemFields') return name;
+  const fields = args.fields as Record<string, unknown> | undefined;
+  return `${name}:${Object.keys(fields ?? {})
+    .sort()
+    .join(',')}`;
+}
+
+/** Open proposals of the same kind from the same proposer, keyed by proposal id (itself first). */
+const similar = computed(() => {
+  const groups = new Map<string, Proposal[]>();
+  for (const proposal of proposals.value) {
+    const key = `${proposal.proposer_actor_id}\u0000${kindOf(proposal)}`;
+    groups.set(key, [...(groups.get(key) ?? []), proposal]);
+  }
+  const byId = new Map<string, Proposal[]>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    for (const proposal of group)
+      byId.set(proposal.id, [proposal, ...group.filter((p) => p !== proposal)]);
+  }
+  return byId;
+});
+
 const router = useRouter();
 
 /** Proposals the reviewer can change before approving: a title, or the status to set. */
@@ -636,6 +665,25 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey));
           </p>
           <ProposalChanges :proposal="proposal" />
           <ProposalRationale v-if="proposal.rationale_md" :source="proposal.rationale_md" />
+          <div v-if="similar.get(proposal.id)" class="similar">
+            <p :id="`${id}-similar-${proposal.id}`">
+              {{
+                t('inbox.review.similar', {
+                  count: similar.get(proposal.id)!.length - 1,
+                  proposer: actorName(proposal.proposer_actor_id),
+                })
+              }}
+            </p>
+            <MbButton
+              variant="quiet"
+              size="sm"
+              :aria-describedby="`${id}-similar-${proposal.id}`"
+              @click="decideMany(similar.get(proposal.id)!, true)"
+              >{{
+                t('inbox.review.batch.approve', { count: similar.get(proposal.id)!.length })
+              }}</MbButton
+            >
+          </div>
           <div class="actions">
             <MbButton
               data-approve
@@ -920,6 +968,16 @@ h2 {
 
 .meta {
   margin-block-start: var(--mb-space-1);
+}
+
+.similar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-1) var(--mb-space-3);
+  margin-block-start: var(--mb-space-2);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
 }
 
 .actions {
