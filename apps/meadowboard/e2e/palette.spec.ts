@@ -79,6 +79,23 @@ test('keyboard only: pick a project; Escape clears, then closes', async ({ page 
   await expect(page).toHaveURL(/\/projects\/API$/);
 });
 
+test('keyboard only: find a label with #, and open its project filtered to it', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/search');
+  await page.getByRole('button', { name: 'Go to…' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Go to' });
+  await expect(dialog.getByRole('list', { name: 'Narrow the search' })).toContainText('Labels');
+  await page.keyboard.type('#launch');
+  await expect(dialog.getByRole('option')).toHaveText([/^Launch blocker/]);
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\?label=l3$/);
+});
+
 test('search all items from the palette', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
