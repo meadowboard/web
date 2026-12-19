@@ -44,6 +44,11 @@ const SNAPSHOT = {
   attachments: [],
   actors: [ME.actor, { id: 'bot', kind: 'agent', display_name: 'Triage bot' }],
 };
+/** A reason longer than six lines, with a link at its end. */
+const LONG_REASON = [
+  ...Array.from({ length: 8 }, (_, i) => `Step ${i + 1} of the plan needs tests.`),
+  'See [the test plan](https://example.test/plan).',
+].join('\n\n');
 const PROPOSALS = [
   {
     id: 'pr1',
@@ -60,6 +65,7 @@ const PROPOSALS = [
     item_id: null,
     proposer_actor_id: 'bot',
     mutation: { name: 'createItem', version: 1, args: { project_id: 'p1', title: 'Add tests' } },
+    rationale_md: LONG_REASON,
     status: 'open',
     created_at: ago(9),
   },
@@ -285,6 +291,29 @@ test('keyboard only: X selects two proposals, then approve them both at once', a
         .map((m) => m!.args.proposal_id),
     )
     .toEqual(['pr1', 'pr2']);
+});
+
+test('keyboard only: a long reason shows six lines, then all of it', async ({ page }) => {
+  await signedIn(page);
+  const proposal = page.locator('[data-proposal="pr2"]');
+  const more = proposal.getByRole('button', { name: 'Show more' });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(proposal.getByText('Step 8 of the plan needs tests.')).not.toBeInViewport();
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(proposal.getByRole('button', { name: 'Show less' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(proposal.getByRole('link', { name: 'the test plan' })).toBeVisible();
+});
+
+test('focus on a link in a clamped reason shows the whole reason', async ({ page }) => {
+  await signedIn(page);
+  const proposal = page.locator('[data-proposal="pr2"]');
+  await proposal.getByRole('link', { name: 'the test plan' }).focus();
+  await expect(proposal.getByRole('button', { name: 'Show less' })).toBeVisible();
+  await expect(proposal.getByRole('link', { name: 'the test plan' })).toBeInViewport();
 });
 
 test('keyboard only: open a decided change set from the inbox, which marks it read', async ({
