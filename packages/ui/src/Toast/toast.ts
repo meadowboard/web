@@ -49,6 +49,11 @@ export function toast(
   return entry.id;
 }
 
+/** Whether the toast with this id is still shown. Reactive, so it can be watched. */
+export function isToastShown(id: number): boolean {
+  return toasts.some((t) => t.id === id);
+}
+
 export function dismissToast(id: number): void {
   const index = toasts.findIndex((t) => t.id === id);
   if (index >= 0) toasts.splice(index, 1);

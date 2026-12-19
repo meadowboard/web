@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRejectedItems } from '../sync/rejected-items.ts';
 import { useRemoteChanges } from '../sync/remote-changes.ts';
 import { announce, MbButton, MbIcon, type MenuItem } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue';
@@ -67,6 +68,7 @@ const { t } = i18n;
 const viewBar = useTemplateRef('viewBar');
 const id = useId();
 const remoteChanges = useRemoteChanges();
+const rejected = useRejectedItems();
 
 const projects = useRecords<Project>('project');
 const allItems = useRecords<Item>('item');
@@ -531,6 +533,7 @@ function onRowKey(event: KeyboardEvent) {
               :key="item.id"
               :data-item-id="item.id"
               :data-remote-change="remoteChanges.get(item.id)"
+              :data-rejected="rejected.has(item.id) ? '' : undefined"
               :class="{ selected: selected.has(item.id) }"
             >
               <td v-if="!archived" class="col-select">
