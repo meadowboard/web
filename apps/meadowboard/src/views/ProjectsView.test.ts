@@ -64,6 +64,69 @@ describe('ProjectsView', () => {
     wrapper.unmount();
   });
 
+  it('shows the current cycle and how much of it is done, instead of the whole project', async () => {
+    const day = (offset: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    };
+    const cycle = (id: string, name: string, from: number, to: number) => ({
+      kind: 'cycle',
+      record: { id, project_id: 'p1', name, starts_on: day(from), ends_on: day(to) },
+    });
+    const inCycle = (id: string, statusId: string, cycleId: string) => ({
+      kind: 'item',
+      record: { ...item(id, 'p1', statusId).record, cycle_id: cycleId },
+    });
+    const { wrapper } = await mountApp({
+      records: [
+        { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+        { kind: 'project', record: { id: 'p2', key: 'API', name: 'API', archived_at: null } },
+        status('s1', 'p1', 'todo'),
+        status('s3', 'p1', 'done'),
+        cycle('c0', 'Sprint 1', -20, -7),
+        cycle('c1', 'Sprint 2', -6, 7),
+        cycle('c2', 'Sprint 3', 8, 21),
+        inCycle('i1', 's1', 'c1'),
+        inCycle('i2', 's3', 'c1'),
+        inCycle('i3', 's3', 'c1'),
+        inCycle('i4', 's3', 'c0'),
+        item('i5', 'p1', 's1'),
+      ],
+    });
+    expect(wrapper.findAll('main .project-progress').map((p) => p.text())).toEqual([
+      'No items yet',
+      'Sprint 2: 2 of 3 done',
+    ]);
+    const fill = wrapper.findAll<HTMLElement>('main .fill')[1]!.element;
+    expect(fill.style.inlineSize).toBe(`${(2 / 3) * 100}%`);
+    wrapper.unmount();
+  });
+
+  it('shows the lead of each project, named for screen readers', async () => {
+    const { wrapper } = await mountApp({
+      records: [
+        {
+          kind: 'project',
+          record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null, lead_actor_id: 'a1' },
+        },
+        { kind: 'project', record: { id: 'p2', key: 'API', name: 'API', archived_at: null } },
+        { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Mara Novak' } },
+      ],
+    });
+    const [api, web] = wrapper.findAll('main .project-row');
+    expect(api!.find('.project-lead .avatar').exists()).toBe(false);
+    const lead = web!.get('.project-lead');
+    expect(lead.find('.avatar').exists()).toBe(true);
+    expect(lead.text()).toBe('Led by Mara Novak');
+    const link = web!.get('.project-link');
+    expect(link.attributes('aria-describedby')?.split(' ')).toContain(
+      lead.get('.mb-visually-hidden').attributes('id'),
+    );
+    wrapper.unmount();
+  });
+
   it('says when each project last changed, by its latest item', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-19T12:00:00Z'));

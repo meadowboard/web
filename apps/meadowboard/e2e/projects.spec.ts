@@ -136,3 +136,49 @@ test('each project row says when the project last changed', async ({ page }) => 
   await expect(main.locator('.project-activity time')).toHaveAttribute('datetime', updated);
   await expectNoAxeViolations(page);
 });
+
+test('a project row shows its current cycle and its lead', async ({ page }) => {
+  await openApp(page);
+  const day = (offset: number) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  };
+  const website = SAMPLE_PROJECTS.map((entry) =>
+    entry.kind === 'project' && (entry.record as { id: string }).id === 'p1'
+      ? { ...entry, record: { ...entry.record, lead_actor_id: 'mara' } }
+      : entry,
+  );
+  await seedLocalData(page, [
+    ...website,
+    { kind: 'actor', record: { id: 'mara', kind: 'human', display_name: 'Mara Novak' } },
+    {
+      kind: 'cycle',
+      record: {
+        id: 'c1',
+        project_id: 'p1',
+        name: 'Sprint 2',
+        starts_on: day(-3),
+        ends_on: day(10),
+      },
+    },
+    {
+      kind: 'item',
+      record: {
+        id: 'i1',
+        project_id: 'p1',
+        number: 1,
+        title: 'Launch',
+        status_id: 's1',
+        rank: 'a',
+        version: 1,
+        cycle_id: 'c1',
+      },
+    },
+  ]);
+  const main = page.getByRole('main');
+  const link = main.getByRole('link', { name: 'WEB Website' });
+  await expect(link).toHaveAccessibleDescription('Sprint 2: 0 of 1 done Led by Mara Novak');
+  await expectNoAxeViolations(page);
+});
