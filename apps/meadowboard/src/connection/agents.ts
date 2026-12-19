@@ -152,3 +152,19 @@ export async function getAgentStats(
     return undefined;
   }
 }
+
+/** One agent (GET /v1/agents/{id}), or undefined when it can't be read. */
+export async function getAgent(
+  agentId: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<Agent | undefined> {
+  try {
+    const response = await fetchFn(`${API_BASE}/agents/${encodeURIComponent(agentId)}`, {
+      credentials: 'same-origin',
+      headers: { accept: 'application/json' },
+    });
+    return response.ok ? ((await response.json()) as Agent) : undefined;
+  } catch {
+    return undefined;
+  }
+}
