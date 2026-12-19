@@ -280,6 +280,46 @@ describe('ItemView', () => {
     expect(engine.pendingMutations).toEqual([]);
   });
 
+  it('says who changed the description while it was being edited, and shows their version', async () => {
+    const { wrapper, engine } = await open();
+    const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)!;
+    await button('Edit description').trigger('click');
+    await flush();
+    const field = wrapper.get('.item-description textarea');
+    await field.setValue('My draft');
+    expect(wrapper.find('.meanwhile').exists()).toBe(false);
+    await engine.applyEvents([
+      {
+        seq: 50,
+        id: 'e50',
+        type: 'item.updated',
+        schema_version: 1,
+        workspace_id: 'w',
+        occurred_at: '2026-12-19T10:00:00Z',
+        actor: { id: 'a2', kind: 'agent' },
+        subject: { kind: 'item', id: 'i1', project_id: 'p1' },
+        payload: { changes: { body_md: { from: 'First draft', to: 'Their draft' } } },
+      },
+    ]);
+    await flush();
+    expect(wrapper.get('.meanwhile p').text()).toBe(
+      'Bot edited this description while you were typing.',
+    );
+    // What was typed stays.
+    expect((field.element as HTMLTextAreaElement).value).toBe('My draft');
+    const show = button('Show their version');
+    expect(show.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.get('.theirs').isVisible()).toBe(false);
+    await show.trigger('click');
+    expect(show.attributes('aria-expanded')).toBe('true');
+    expect(wrapper.get(`#${show.attributes('aria-controls')}`).text()).toBe('Their draft');
+    await button('Cancel').trigger('click');
+    await flush();
+    await button('Edit description').trigger('click');
+    await flush();
+    expect(wrapper.find('.meanwhile').exists()).toBe(false);
+  });
+
   it('offers to add a description when there is none', async () => {
     const { wrapper } = await mountApp({
       path: '/projects/WEB/items/i1',
