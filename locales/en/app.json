@@ -878,6 +878,7 @@
   "hierarchy.parentSet": "Parent set to {title}.",
   "hierarchy.parentRemoved": "Removed parent {title}.",
   "projects.progress": "{open, plural, =0 {Nothing open} one {# open item} other {# open items}}, {done, plural, =0 {none done} one {# done} other {# done}}",
+  "projects.updated": "Updated {when}",
   "projects.progressEmpty": "No items yet",
   "projects.favorite": "Add {name} to favourites",
   "projects.noTeam": "No team",
