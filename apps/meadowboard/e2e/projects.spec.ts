@@ -109,3 +109,30 @@ test('keyboard only: the intro panel goes for good once dismissed', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
   await expect(intro).toHaveCount(0);
 });
+
+test('each project row says when the project last changed', async ({ page }) => {
+  await openApp(page);
+  const updated = new Date(Date.now() - 3 * 3_600_000).toISOString();
+  await seedLocalData(page, [
+    ...SAMPLE_PROJECTS,
+    {
+      kind: 'item',
+      record: {
+        id: 'i1',
+        project_id: 'p1',
+        number: 1,
+        title: 'Launch',
+        status_id: 's1',
+        rank: 'a',
+        version: 1,
+        created_at: updated,
+        updated_at: updated,
+      },
+    },
+  ]);
+  const main = page.getByRole('main');
+  const website = main.getByRole('link', { name: 'WEB Website' });
+  await expect(website).toHaveAccessibleDescription('1 open item, none done Updated 3 hours ago');
+  await expect(main.locator('.project-activity time')).toHaveAttribute('datetime', updated);
+  await expectNoAxeViolations(page);
+});

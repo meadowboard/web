@@ -2,11 +2,18 @@
 import { MbIconButton } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
+import { ago } from '../changes/when.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
-import { useFirstSync, useRecords, type Project, type Team } from '../workspace/index.ts';
+import {
+  useFirstSync,
+  useRecords,
+  type Item,
+  type Project,
+  type Team,
+} from '../workspace/index.ts';
 import { useAccount } from '../connection/account.ts';
 import FirstRun from '../setup/FirstRun.vue';
 import { useFavorites } from './favorites.ts';
@@ -63,6 +70,19 @@ function doneShare(project: Project): number {
   const total = counts ? counts.open + counts.done : 0;
   return total > 0 ? counts!.done / total : 0;
 }
+
+/** When anything in each project last changed: the latest change to any of its items. */
+const items = useRecords<Item>('item');
+const lastActivity = computed(() => {
+  const latest = new Map<string, string>();
+  for (const item of items.value) {
+    const when = item.updated_at ?? item.created_at;
+    if (!when) continue;
+    const before = latest.get(item.project_id);
+    if (!before || Date.parse(when) > Date.parse(before)) latest.set(item.project_id, when);
+  }
+  return latest;
+});
 
 // Favourites are personal and synced; the star is the first control in each row.
 const { isFavorite, setFavorite } = useFavorites();
@@ -150,7 +170,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           <RouterLink
             class="project-link"
             :to="{ name: 'project', params: { projectKey: project.key } }"
-            :aria-describedby="`${id}-${project.id}`"
+            :aria-describedby="
+              lastActivity.has(project.id)
+                ? `${id}-${project.id} ${id}-${project.id}-activity`
+                : `${id}-${project.id}`
+            "
           >
             <span class="project-key" translate="no">{{ project.key }}</span>{{ ' ' }}
             <span class="project-name">{{ project.name }}</span>
@@ -162,6 +186,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             <span :id="`${id}-${project.id}`" class="project-progress">{{
               progressText(project)
             }}</span>
+          </span>
+          <span
+            v-if="lastActivity.has(project.id)"
+            :id="`${id}-${project.id}-activity`"
+            class="project-activity"
+          >
+            <time :datetime="lastActivity.get(project.id)">{{
+              t('projects.updated', {
+                when: ago(lastActivity.get(project.id)!, formattingLocale(locale)),
+              })
+            }}</time>
           </span>
         </li>
       </ul>
@@ -254,7 +289,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .project-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 16rem);
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 16rem) minmax(0, 10rem);
   align-items: center;
   gap: var(--mb-space-2) var(--mb-space-3);
   min-block-size: var(--mb-row-height, 2.75rem);
@@ -308,6 +343,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   font-size: var(--mb-font-size-xs);
 }
 
+.project-activity {
+  overflow: hidden;
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .project-progress-cell {
   display: flex;
   align-items: center;
@@ -345,7 +388,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
     padding-block: var(--mb-space-2);
   }
 
-  .project-progress-cell {
+  .project-progress-cell,
+  .project-activity {
     grid-column: 2;
   }
 }

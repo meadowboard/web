@@ -64,6 +64,36 @@ describe('ProjectsView', () => {
     wrapper.unmount();
   });
 
+  it('says when each project last changed, by its latest item', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-19T12:00:00Z'));
+    const changed = (id: string, project_id: string, updated_at: string) => ({
+      kind: 'item',
+      record: { ...item(id, project_id, 's1').record, created_at: updated_at, updated_at },
+    });
+    const { wrapper } = await mountApp({
+      records: [
+        { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+        { kind: 'project', record: { id: 'p2', key: 'API', name: 'API', archived_at: null } },
+        status('s1', 'p1', 'todo'),
+        changed('i1', 'p1', '2026-12-19T09:00:00Z'),
+        changed('i2', 'p1', '2026-12-19T11:30:00Z'),
+      ],
+    });
+    vi.useRealTimers();
+    const rows = wrapper.findAll('main .project-row');
+    const api = rows.find((row) => row.text().includes('API'))!;
+    const web = rows.find((row) => row.text().includes('Website'))!;
+    expect(api.find('.project-activity').exists()).toBe(false);
+    const activity = web.get('.project-activity');
+    expect(activity.text()).toBe('Updated 30 minutes ago');
+    expect(activity.get('time').attributes('datetime')).toBe('2026-12-19T11:30:00Z');
+    expect(web.get('.project-link').attributes('aria-describedby')).toContain(
+      activity.attributes('id'),
+    );
+    wrapper.unmount();
+  });
+
   it('lists projects in rows by team, with no headings when no project has a team', async () => {
     const project = (id: string, key: string, name: string, team_id: string | null = null) => ({
       kind: 'project',
