@@ -44,7 +44,7 @@ const RECORDS = [
       mutation: { name: 'setStatus', version: 1, args: { item_id: 'i1', status_id: 's1' } },
       rationale_md: 'The fix is merged.',
       status: 'open',
-      created_at: minutesAgo(5),
+      created_at: minutesAgo(10),
     },
   },
   {
@@ -55,7 +55,7 @@ const RECORDS = [
       proposer_actor_id: 'bot',
       mutation: { name: 'createItem', version: 1, args: { title: 'Add tests' } },
       status: 'open',
-      created_at: minutesAgo(10),
+      created_at: minutesAgo(5),
     },
   },
   {
@@ -124,10 +124,11 @@ const open = () =>
 const liveText = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
 
 describe('InboxView', () => {
-  it('lists open proposals newest first, with who proposed them and why', async () => {
+  it('lists open proposals oldest first, with who proposed them and why', async () => {
     const { wrapper } = await open();
     expect(wrapper.get('main h1').text()).toBe('Inbox');
     expect(document.title).toBe('Inbox · Meadowboard');
+    expect(wrapper.get('.waiting').text()).toBe('2 proposals waiting, oldest first');
     const proposals = wrapper.findAll('.proposal');
     expect(proposals.map((p) => p.get('.change').text())).toEqual([
       'Change the status of Fix login',
@@ -247,10 +248,50 @@ describe('InboxView', () => {
     await flush();
     expect(engine.pendingMutations.map((m) => [m.name, m.args.proposal_id])).toEqual([
       ['approveProposal', 'pr1'],
-      ['approveProposal', 'pr4'],
       ['approveProposal', 'pr5'],
+      ['approveProposal', 'pr4'],
     ]);
     await vi.waitFor(() => expect(liveText()).toBe('Approved 3 proposals.'));
+    wrapper.unmount();
+  });
+
+  it('filters the queue by agent and project, kept in the address', async () => {
+    const zoes = {
+      kind: 'proposal',
+      record: {
+        id: 'pr7',
+        item_id: 'i1',
+        proposer_actor_id: 'zoe',
+        mutation: { name: 'assign', version: 1, args: { item_id: 'i1' } },
+        status: 'open',
+        created_at: minutesAgo(3),
+      },
+    };
+    const { wrapper, router } = await mountApp({
+      path: '/inbox?agent=zoe',
+      records: [...RECORDS, zoes] as never[],
+      account: ACCOUNT,
+      actorId: 'me',
+    });
+    expect(wrapper.findAll('.proposal').map((p) => p.attributes('data-proposal'))).toEqual(['pr7']);
+    expect(wrapper.get('.waiting').text()).toBe('1 of 3 proposals shown');
+    const filters = wrapper.get('[role="group"][aria-label="Filter proposals"]');
+    expect(filters.text()).toContain('Agent: Zoe');
+    // Clear filters shows the whole queue again and leaves the address.
+    await filters
+      .findAll('button')
+      .find((b) => b.text() === 'Clear filters')!
+      .trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query.agent).toBeUndefined();
+    expect(wrapper.findAll('.proposal')).toHaveLength(3);
+    expect(wrapper.get('.waiting').text()).toBe('3 proposals waiting, oldest first');
+
+    // A project with nothing waiting shows none, and says so.
+    await router.replace({ path: '/inbox', query: { project: 'p9' } });
+    await flush();
+    expect(wrapper.findAll('.proposal')).toHaveLength(0);
+    expect(wrapper.text()).toContain('No proposals match these filters.');
     wrapper.unmount();
   });
 

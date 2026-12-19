@@ -58,7 +58,7 @@ const PROPOSALS = [
     mutation: { name: 'setStatus', version: 1, args: { item_id: 'i1', status_id: 's2' } },
     rationale_md: 'The fix is merged.',
     status: 'open',
-    created_at: ago(5),
+    created_at: ago(12),
   },
   {
     id: 'pr2',
@@ -75,7 +75,7 @@ const PROPOSALS = [
     proposer_actor_id: 'bot',
     mutation: { name: 'setStatus', version: 1, args: { item_id: 'i2', status_id: 's2' } },
     status: 'open',
-    created_at: ago(12),
+    created_at: ago(5),
   },
 ];
 const NOTIFICATIONS = [
@@ -340,6 +340,23 @@ test('keyboard only: approve two status changes from one agent together', async 
         .map((m) => m!.args.proposal_id),
     )
     .toEqual(['pr1', 'pr3']);
+});
+
+test('keyboard only: a link opens the queue filtered to one agent, and Clear filters', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.goto('/inbox?agent=bot');
+  const filters = page.getByRole('group', { name: 'Filter proposals' });
+  await expect(filters.getByRole('button', { name: 'Agent' })).toContainText('Agent: Triage bot');
+  await expect(page.getByText('3 of 3 proposals shown')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await filters.getByRole('button', { name: 'Clear filters' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(page.getByText('3 proposals waiting, oldest first')).toBeVisible();
+  // With one agent and one project there is nothing to filter by.
+  await expect(filters).toBeHidden();
 });
 
 test('keyboard only: open a decided change set from the inbox, which marks it read', async ({

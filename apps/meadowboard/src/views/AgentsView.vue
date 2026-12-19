@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, ref, useId } from 'vue';
+import { RouterLink } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import {
   getAgentStats,
@@ -20,6 +21,7 @@ import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import EmptyState from './EmptyState.vue';
+import { useInbox } from './inbox.ts';
 import SettingsLayout from './SettingsLayout.vue';
 import AgentFields, { type AgentDraft } from './AgentFields.vue';
 
@@ -27,6 +29,15 @@ const { t, list, locale } = useI18n();
 const id = useId();
 const account = useAccount();
 usePageTitle(() => t('agents.heading'));
+
+/** How many proposals from each agent wait for review, linking to the queue filtered to it. */
+const { proposals } = useInbox();
+const waitingByAgent = computed(() => {
+  const counts = new Map<string, number>();
+  for (const proposal of proposals.value)
+    counts.set(proposal.proposer_actor_id, (counts.get(proposal.proposer_actor_id) ?? 0) + 1);
+  return counts;
+});
 
 const agents = ref<Agent[] | undefined>();
 const members = ref<Member[]>([]);
@@ -367,6 +378,17 @@ async function setEnabled(agent: Agent, enabled: boolean) {
                 }}<span v-if="agent.status === 'disabled'" class="badge">{{
                   t('agents.status.disabled')
                 }}</span>
+                <RouterLink
+                  v-if="waitingByAgent.get(agent.actor.id)"
+                  class="waiting"
+                  :to="{ name: 'inbox', query: { agent: agent.actor.id } }"
+                  >{{
+                    t('agents.waiting', {
+                      count: waitingByAgent.get(agent.actor.id),
+                      name: agent.actor.display_name,
+                    })
+                  }}</RouterLink
+                >
               </p>
               <p v-if="agent.details.description" class="hint" translate="no">
                 {{ agent.details.description }}
@@ -565,6 +587,34 @@ async function setEnabled(agent: Agent, enabled: boolean) {
 </template>
 
 <style scoped>
+/* Proposals waiting for review: a highlight pill, the one thing in the row asking for action. */
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+  margin-inline-start: var(--mb-space-2);
+  padding-inline: var(--mb-space-2);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-highlight);
+  box-shadow: inset 0 0 0 1px var(--mb-color-highlight-edge);
+  color: var(--mb-color-on-highlight);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .waiting:hover {
+    background-color: var(--mb-color-highlight-hover);
+  }
+}
+
+@media (forced-colors: active) {
+  .waiting {
+    border: 1px solid LinkText;
+  }
+}
+
 .intro {
   max-inline-size: 44rem;
   margin-block: 0 var(--mb-space-6);
