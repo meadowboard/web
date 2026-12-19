@@ -1558,6 +1558,7 @@
   "inbox.review.filter.clear": "Clear filters",
   "inbox.review.filter.shown": "{shown, number} of {total, plural, one {# proposal} other {# proposals}} shown",
   "inbox.review.filter.none": "No proposals match these filters.",
+  "inbox.review.context": "Recent activity on this item",
   "inbox.review.similar": "{count, plural, one {# more like this from {proposer}} other {# more like this from {proposer}}}",
   "proposal.why": "Why",
   "proposal.showMore": "Show more",

@@ -27,7 +27,14 @@ import { statusName } from './status-name.ts';
  * What happened to an item, newest first, from its timeline on the server: changes, comments,
  * attachments, links and proposals, each with who made it and when.
  */
-const props = defineProps<{ item: Item }>();
+const props = defineProps<{
+  item: Item;
+  /**
+   * Shows only the newest entries, without the heading or "Show older activity": a short
+   * excerpt of the trace, as the review queue's context. The caller names the excerpt.
+   */
+  limit?: number;
+}>();
 const i18n = useI18n();
 const { t, locale } = i18n;
 const id = useId();
@@ -143,7 +150,10 @@ const lines = computed(() =>
 );
 
 /** Runs of field changes by one actor within ten minutes fold into one line. */
-const entries = computed(() => foldRuns(lines.value));
+const entries = computed(() => {
+  const folded = foldRuns(lines.value);
+  return props.limit === undefined ? folded : folded.slice(0, props.limit);
+});
 
 // Relative times ("5 minutes ago") move on while the page is open.
 const now = ref(new Date());
@@ -154,8 +164,12 @@ const full = (at: string) => fullTime(i18n, at);
 </script>
 
 <template>
-  <section class="activity" :aria-labelledby="`${id}-heading`">
-    <h2 :id="`${id}-heading`">{{ t('activity.heading') }}</h2>
+  <component
+    :is="limit === undefined ? 'section' : 'div'"
+    class="activity"
+    :aria-labelledby="limit === undefined ? `${id}-heading` : undefined"
+  >
+    <h2 v-if="limit === undefined" :id="`${id}-heading`">{{ t('activity.heading') }}</h2>
     <p v-if="state === 'failed'" class="note">{{ t('activity.unavailable') }}</p>
     <p v-else-if="state === 'ready' && entries.length === 0" class="note">
       {{ t('activity.empty') }}
@@ -200,7 +214,7 @@ const full = (at: string) => fullTime(i18n, at);
       </li>
     </ol>
     <MbButton
-      v-if="state === 'ready' && cursor"
+      v-if="state === 'ready' && cursor && limit === undefined"
       variant="secondary"
       :busy="loadingMore"
       class="more"
@@ -208,7 +222,7 @@ const full = (at: string) => fullTime(i18n, at);
     >
       {{ t('activity.older') }}
     </MbButton>
-  </section>
+  </component>
 </template>
 
 <style scoped>

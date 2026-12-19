@@ -30,6 +30,7 @@ import {
 } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import EditProposalDialog from './EditProposalDialog.vue';
+import ItemActivity from './ItemActivity.vue';
 import ProposalChanges from './ProposalChanges.vue';
 import ProposalRationale from './ProposalRationale.vue';
 import RejectProposalDialog from './RejectProposalDialog.vue';
@@ -265,6 +266,19 @@ async function decideMany(chosen: Proposal[], approve: boolean, reason = '') {
     reviewList.value?.querySelector<HTMLElement>('[data-approve]') ??
     document.getElementById(`${id}-review`)
   )?.focus();
+}
+
+/** The item a proposal changes, when it is on this device. */
+const proposalItem = (proposal: Proposal) =>
+  proposal.item_id ? itemById.value.get(proposal.item_id) : undefined;
+
+/** Proposals whose context is open; their item's recent activity loads only once opened. */
+const contextOpen = ref(new Set<string>());
+function onContextToggle(proposalId: string, event: Event) {
+  const next = new Set(contextOpen.value);
+  if ((event.target as HTMLDetailsElement).open) next.add(proposalId);
+  else next.delete(proposalId);
+  contextOpen.value = next;
 }
 
 /** The project a proposal is about: its item's, or the one a new item would go into. */
@@ -788,6 +802,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey));
           </p>
           <ProposalChanges :proposal="proposal" />
           <ProposalRationale v-if="proposal.rationale_md" :source="proposal.rationale_md" />
+          <details
+            v-if="proposalItem(proposal)"
+            class="context"
+            @toggle="onContextToggle(proposal.id, $event)"
+          >
+            <summary>{{ t('inbox.review.context') }}</summary>
+            <ItemActivity
+              v-if="contextOpen.has(proposal.id)"
+              :item="proposalItem(proposal)!"
+              :limit="5"
+            />
+          </details>
           <div v-if="similar.get(proposal.id)" class="similar">
             <p :id="`${id}-similar-${proposal.id}`">
               {{
@@ -1091,6 +1117,23 @@ h2 {
 
 .meta {
   margin-block-start: var(--mb-space-1);
+}
+
+.context {
+  margin-block-start: var(--mb-space-2);
+}
+
+.context summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-control-md);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+  cursor: pointer;
+}
+
+.context[open] summary {
+  margin-block-end: var(--mb-space-2);
 }
 
 .filters {

@@ -295,6 +295,23 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('shows the recent activity of the item a proposal changes, on demand, without a heading', async () => {
+    const { wrapper } = await open();
+    const [pr1, pr2] = wrapper.findAll('.proposal');
+    // A new item has no history yet.
+    expect(pr2!.find('details.context').exists()).toBe(false);
+    const context = pr1!.get<HTMLDetailsElement>('details.context');
+    expect(context.get('summary').text()).toBe('Recent activity on this item');
+    expect(context.find('.activity').exists()).toBe(false);
+    context.element.open = true;
+    await context.trigger('toggle');
+    await flush();
+    const activity = context.get('.activity');
+    expect(activity.element.tagName).toBe('DIV');
+    expect(activity.find('h2').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('rejects the selected proposals with one reason', async () => {
     const { wrapper, engine } = await open();
     for (const box of wrapper.findAll<HTMLInputElement>('.pick input')) await box.setValue(true);
