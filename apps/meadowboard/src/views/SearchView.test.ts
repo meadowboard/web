@@ -107,4 +107,48 @@ describe('Search', () => {
     expect(JSON.parse(localStorage.getItem('meadowboard.recentSearches') ?? 'null')).toEqual([]);
     wrapper.unmount();
   });
+
+  it('marks the matched part of each title', async () => {
+    const { wrapper } = await mountApp({ path: '/search?q=Landing', records });
+    expect(wrapper.findAll('.results mark').map((mark) => mark.text())).toEqual([
+      'landing',
+      'landing',
+    ]);
+    wrapper.unmount();
+  });
+
+  it('lists matching projects above the items', async () => {
+    const { wrapper, router } = await mountApp({ path: '/search?q=web', records });
+    expect(wrapper.findAll('main h2').map((h2) => h2.text())).toEqual(['Projects']);
+    expect(results(wrapper)[0]).toBe('WEB Website');
+    expect(wrapper.get('.results a').attributes('href')).toBe('/projects/WEB');
+    expect(wrapper.get('.count').text()).toBe('No items and 1 project found');
+    await router.replace({ query: { q: 'pi' } });
+    await flush();
+    expect(wrapper.findAll('main h2').map((h2) => h2.text())).toEqual(['Projects', 'Items']);
+    expect(results(wrapper)).toEqual([
+      'API API',
+      'WEB-2 Pick the hero illustration Website · To do',
+    ]);
+    expect(wrapper.get('.count').text()).toBe('1 item and 1 project found');
+    wrapper.unmount();
+  });
+
+  it('moves between the field and the results with the keyboard', async () => {
+    const { wrapper } = await mountApp({ path: '/search?q=landing', records });
+    const field = wrapper.get('input[type="search"]');
+    const links = () => wrapper.findAll('.results a').map((a) => a.element);
+    (field.element as HTMLElement).focus();
+    await field.trigger('keydown', { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(links()[0]);
+    await wrapper.get('.results a').trigger('keydown', { key: 'End' });
+    expect(document.activeElement).toBe(links()[1]);
+    await wrapper.findAll('.results a')[1]!.trigger('keydown', { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(links()[1]);
+    await wrapper.findAll('.results a')[1]!.trigger('keydown', { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(links()[0]);
+    await wrapper.get('.results a').trigger('keydown', { key: '/' });
+    expect(document.activeElement).toBe(field.element);
+    wrapper.unmount();
+  });
 });
