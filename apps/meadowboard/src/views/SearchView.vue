@@ -14,6 +14,8 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
+import { highlight } from './highlight.ts';
 import { statusName } from './status-name.ts';
 
 const i18n = useI18n();
@@ -59,6 +61,61 @@ const results = computed(() => {
     );
 });
 
+/** Projects whose name or key matches, by name; archived ones too, since they can be opened. */
+const projectResults = computed(() => {
+  if (!needle.value) return [];
+  const locale = i18n.locale.value;
+  const collator = new Intl.Collator(formattingLocale(locale));
+  return projects.value
+    .filter(
+      (project) =>
+        project.name.toLocaleLowerCase(locale).includes(needle.value) ||
+        project.key.toLocaleLowerCase(locale) === needle.value,
+    )
+    .toSorted((a, b) => collator.compare(a.name, b.name));
+});
+const parts = (text: string) => highlight(text, needle.value, i18n.locale.value);
+const countText = computed(() =>
+  projectResults.value.length > 0
+    ? t('search.found', { items: results.value.length, projects: projectResults.value.length })
+    : t('search.count', { count: results.value.length }),
+);
+
+/**
+ * Down from the field enters the results; in them, the arrows (and J and K with single-key
+ * shortcuts on) move between results, Home and End go to the first and last, and / goes back
+ * to the field.
+ */
+const resultLinks = () => [...document.querySelectorAll<HTMLElement>('main .results a')];
+const field = () => document.querySelector<HTMLInputElement>('.search input');
+function onFieldKeydown(event: KeyboardEvent) {
+  if (event.key !== 'ArrowDown' || event.altKey || event.ctrlKey || event.metaKey) return;
+  const first = resultLinks()[0];
+  if (!first) return;
+  event.preventDefault();
+  first.focus();
+}
+function onResultsKeydown(event: KeyboardEvent) {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const links = resultLinks();
+  const current = links.indexOf(event.target as HTMLElement);
+  if (current < 0) return;
+  const letters = singleKeyShortcuts.value;
+  let next: number | undefined;
+  if (event.key === 'ArrowDown' || (letters && event.key === 'j')) next = current + 1;
+  else if (event.key === 'ArrowUp' || (letters && event.key === 'k')) next = current - 1;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = links.length - 1;
+  else if (event.key === '/') {
+    event.preventDefault();
+    field()?.focus();
+    return;
+  }
+  if (next === undefined) return;
+  event.preventDefault();
+  links[Math.max(0, Math.min(links.length - 1, next))]?.focus();
+}
+
 /** Shown before typing: searches that led somewhere, and items opened lately. */
 const searches = useRecentSearches();
 const recent = useRecent(20);
@@ -83,10 +140,10 @@ function clearSearches() {
 
 // Tell screen reader users how many items match, once typing pauses.
 let announceTimer: ReturnType<typeof setTimeout> | undefined;
-watch([() => results.value.length, needle], ([count, active], [oldCount, wasActive]) => {
+watch([countText, needle], ([count, active], [oldCount, wasActive]) => {
   if (!active || (count === oldCount && active === wasActive)) return;
   clearTimeout(announceTimer);
-  announceTimer = setTimeout(() => announce(t('search.count', { count })), 500);
+  announceTimer = setTimeout(() => announce(countText.value), 500);
 });
 onBeforeUnmount(() => clearTimeout(announceTimer));
 </script>
@@ -100,6 +157,7 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
       :label="t('search.field')"
       autocomplete="off"
       enterkeyhint="search"
+      @keydown="onFieldKeydown"
     />
   </form>
   <template v-if="!needle">
@@ -142,32 +200,72 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
     </section>
   </template>
   <template v-else>
-    <p class="count">{{ t('search.count', { count: results.length }) }}</p>
-    <ul v-if="results.length > 0" class="results">
-      <li v-for="result in results" :key="result.item.id">
-        <RouterLink
-          @click="recordSearch(query)"
-          :to="{
-            name: 'item',
-            params: { projectKey: result.project.key, itemId: result.item.id },
-          }"
-        >
-          <span v-if="result.id" class="id" translate="no">{{ result.id }}</span>{{ ' '
-          }}<span class="title">{{ result.item.title }}</span>
-        </RouterLink>
-        {{ ' ' }}
-        <span class="context">{{
-          t('search.context', {
-            project: result.project.name,
-            status: statusName(i18n, result.status),
-          })
-        }}</span>
-      </li>
-    </ul>
+    <p class="count">{{ countText }}</p>
+    <div class="groups" @keydown="onResultsKeydown">
+      <section v-if="projectResults.length > 0" :aria-labelledby="`${id}-projects`">
+        <h2 :id="`${id}-projects`">{{ t('search.projects') }}</h2>
+        <ul class="results">
+          <li v-for="project in projectResults" :key="project.id">
+            <RouterLink
+              @click="recordSearch(query)"
+              :to="{ name: 'project', params: { projectKey: project.key } }"
+            >
+              <span class="id" translate="no">{{ project.key }}</span>{{ ' '
+              }}<span class="title"
+                ><template v-for="(part, index) in parts(project.name)" :key="index"
+                  ><mark v-if="part.match">{{ part.text }}</mark
+                  ><template v-else>{{ part.text }}</template></template
+                ></span
+              >
+            </RouterLink>
+          </li>
+        </ul>
+      </section>
+      <section
+        v-if="results.length > 0"
+        :aria-labelledby="projectResults.length > 0 ? `${id}-items` : undefined"
+      >
+        <h2 v-if="projectResults.length > 0" :id="`${id}-items`">{{ t('search.items') }}</h2>
+        <ul class="results">
+          <li v-for="result in results" :key="result.item.id">
+            <RouterLink
+              @click="recordSearch(query)"
+              :to="{
+                name: 'item',
+                params: { projectKey: result.project.key, itemId: result.item.id },
+              }"
+            >
+              <span v-if="result.id" class="id" translate="no">{{ result.id }}</span>{{ ' '
+              }}<span class="title"
+                ><template v-for="(part, index) in parts(result.item.title)" :key="index"
+                  ><mark v-if="part.match">{{ part.text }}</mark
+                  ><template v-else>{{ part.text }}</template></template
+                ></span
+              >
+            </RouterLink>
+            {{ ' ' }}
+            <span class="context">{{
+              t('search.context', {
+                project: result.project.name,
+                status: statusName(i18n, result.status),
+              })
+            }}</span>
+          </li>
+        </ul>
+      </section>
+    </div>
   </template>
 </template>
 
 <style scoped>
+mark {
+  background: none;
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.15em;
+}
+
 h1 {
   margin-block: 0 var(--mb-space-4);
 }

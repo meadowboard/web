@@ -76,6 +76,30 @@ test('keyboard only: a search that led somewhere is offered again, and Clear for
   await expect(viewed).toBeVisible();
 });
 
+test('keyboard only: arrows move from the field through the results and / goes back', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/search?q=the');
+  const field = page.getByRole('searchbox', { name: 'Search all items' });
+  const links = page.getByRole('main').getByRole('listitem').getByRole('link');
+  await expect(links.first()).toBeVisible();
+  await expect(links.first().locator('mark').first()).toHaveText(/the/i);
+  await field.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(links.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(links.nth(1)).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(links.last()).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(links.first()).toBeFocused();
+  await page.keyboard.press('/');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('the');
+});
+
 for (const theme of THEMES) {
   test(`search results have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
