@@ -1,5 +1,6 @@
 import { clearRecent } from './recent.ts';
 import { clearRecentSearches } from './recent-searches.ts';
+import { COMMENT_DRAFTS_KEY } from './personal-storage.ts';
 import { resetRejectedItemsForTests } from './sync/rejected-items.ts';
 import {
   cycleEffects,
@@ -40,6 +41,7 @@ export async function mountApp(
   clearRecent();
   clearRecentSearches();
   resetRejectedItemsForTests();
+  localStorage.removeItem(COMMENT_DRAFTS_KEY);
   const engine = new SyncEngine({
     storage: new MemoryStorage(),
     effects: {

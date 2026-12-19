@@ -160,4 +160,41 @@ describe('Comment editing', () => {
     expect(element.style.blockSize).toMatch(/^\d+px$/);
     wrapper.unmount();
   });
+
+  it('keeps an unsent comment per item on this device, and forgets it once sent', async () => {
+    const twoItems = [
+      ...records,
+      {
+        kind: 'item',
+        record: {
+          id: 'i2',
+          project_id: 'p1',
+          number: 8,
+          title: 'Pick font',
+          rank: 'b',
+          version: 1,
+        },
+      },
+    ];
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: twoItems,
+    });
+    const field = () => wrapper.get('.new textarea');
+    await field().setValue('Half a thought');
+    await router.push('/projects/WEB/items/i2');
+    await flush();
+    expect((field().element as HTMLTextAreaElement).value).toBe('');
+    await router.push('/projects/WEB/items/i1');
+    await flush();
+    expect((field().element as HTMLTextAreaElement).value).toBe('Half a thought');
+    // Kept on the device, so a new page load finds it too.
+    expect(JSON.parse(localStorage.getItem('meadowboard.commentDrafts')!)).toEqual({
+      i1: 'Half a thought',
+    });
+    await wrapper.get('.new').trigger('submit');
+    await flush();
+    expect(localStorage.getItem('meadowboard.commentDrafts')).toBeNull();
+    wrapper.unmount();
+  });
 });
