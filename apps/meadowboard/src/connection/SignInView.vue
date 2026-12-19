@@ -242,8 +242,10 @@ form {
   text-decoration: none;
 }
 
-.provider:hover {
-  background-color: var(--mb-color-hover, var(--mb-color-raised));
+@media (hover: hover) {
+  .provider:hover {
+    background-color: var(--mb-color-hover, var(--mb-color-raised));
+  }
 }
 
 .provider:focus-visible {

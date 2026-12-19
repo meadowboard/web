@@ -117,9 +117,11 @@ a {
   text-decoration: none;
 }
 
-a:hover {
-  background: var(--mb-color-hover);
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  a:hover {
+    background: var(--mb-color-hover);
+    color: var(--mb-color-text);
+  }
 }
 
 a[aria-current='page'] {

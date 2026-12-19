@@ -46,9 +46,11 @@ const { t } = useI18n();
   overflow-wrap: anywhere;
 }
 
-.title:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+@media (hover: hover) {
+  .title:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 .ref {

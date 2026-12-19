@@ -319,8 +319,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   text-decoration: none;
 }
 
-.project-link:hover .project-name {
-  text-decoration: underline;
+@media (hover: hover) {
+  .project-link:hover .project-name {
+    text-decoration: underline;
+  }
 }
 
 .project-link:focus-visible {

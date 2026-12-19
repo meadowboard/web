@@ -144,9 +144,11 @@ onBeforeUnmount(() => observer?.disconnect());
   white-space: nowrap;
 }
 
-.section-nav a:hover {
-  background-color: var(--mb-color-hover);
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  .section-nav a:hover {
+    background-color: var(--mb-color-hover);
+    color: var(--mb-color-text);
+  }
 }
 
 .section-nav a:focus-visible {

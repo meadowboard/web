@@ -326,10 +326,12 @@ watch(
   cursor: pointer;
 }
 
-.sign-in:hover,
-.sign-in-inline:hover,
-.retry:hover {
-  background-color: var(--mb-color-hover);
+@media (hover: hover) {
+  .sign-in:hover,
+  .sign-in-inline:hover,
+  .retry:hover {
+    background-color: var(--mb-color-hover);
+  }
 }
 
 .masthead-body {
@@ -457,8 +459,10 @@ watch(
   user-select: none;
 }
 
-.view-link:hover {
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  .view-link:hover {
+    color: var(--mb-color-text);
+  }
 }
 
 .view-link.is-current {

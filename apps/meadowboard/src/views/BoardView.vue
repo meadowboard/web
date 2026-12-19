@@ -1399,9 +1399,11 @@ const dropAtEnd = (groupId: string, statusId: string) =>
   cursor: pointer;
 }
 
-.expand:hover {
-  background-color: var(--mb-color-hover);
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  .expand:hover {
+    background-color: var(--mb-color-hover);
+    color: var(--mb-color-text);
+  }
 }
 
 .expand:focus-visible {
@@ -1455,9 +1457,14 @@ const dropAtEnd = (groupId: string, statusId: string) =>
   transition: border-color var(--mb-duration-fast);
 }
 
-.card:hover,
 .card:focus-within {
   border-color: var(--mb-color-border);
+}
+
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--mb-color-border);
+  }
 }
 
 /* Line 1 is drawn first, though the title comes first in the document. */
@@ -1484,8 +1491,10 @@ const dropAtEnd = (groupId: string, statusId: string) =>
   text-decoration: none;
 }
 
-.card-title a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .card-title a:hover {
+    text-decoration: underline;
+  }
 }
 
 /*
@@ -1553,14 +1562,24 @@ const dropAtEnd = (groupId: string, statusId: string) =>
   opacity: 0;
 }
 
-.card:hover .card-menu,
 .card:focus-within .card-menu {
   opacity: 1;
 }
 
-.card:hover .card-meta,
+@media (hover: hover) {
+  .card:hover .card-menu {
+    opacity: 1;
+  }
+}
+
 .card:focus-within .card-meta {
   padding-inline-end: calc(var(--mb-control-md) + var(--mb-space-1));
+}
+
+@media (hover: hover) {
+  .card:hover .card-meta {
+    padding-inline-end: calc(var(--mb-control-md) + var(--mb-space-1));
+  }
 }
 
 @media (hover: none) {

@@ -261,9 +261,11 @@ watch(
   text-decoration: none;
 }
 
-.back:hover {
-  background-color: var(--mb-color-hover);
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  .back:hover {
+    background-color: var(--mb-color-hover);
+    color: var(--mb-color-text);
+  }
 }
 
 /* "Back" points to the start of the line: the end chevron, turned around. */

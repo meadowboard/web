@@ -553,9 +553,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
   cursor: pointer;
 }
 
-.palette-button:hover {
-  border-color: var(--mb-color-border);
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  .palette-button:hover {
+    border-color: var(--mb-color-border);
+    color: var(--mb-color-text);
+  }
 }
 
 .palette-button kbd {
@@ -606,8 +608,10 @@ kbd {
   cursor: pointer;
 }
 
-.chip-remove:hover {
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  .chip-remove:hover {
+    color: var(--mb-color-text);
+  }
 }
 
 .prefixes,

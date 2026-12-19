@@ -90,10 +90,15 @@ const valueText = computed(() => t('peek.width', { width: peekWidth.value }));
   content: '';
 }
 
-.peek-splitter:hover::after,
 .peek-splitter.dragging::after,
 .peek-splitter:focus-visible::after {
   background-color: var(--mb-color-accent);
+}
+
+@media (hover: hover) {
+  .peek-splitter:hover::after {
+    background-color: var(--mb-color-accent);
+  }
 }
 
 .peek-splitter:focus-visible {
@@ -102,10 +107,15 @@ const valueText = computed(() => t('peek.width', { width: peekWidth.value }));
 }
 
 @media (forced-colors: active) {
-  .peek-splitter:hover::after,
   .peek-splitter.dragging::after,
   .peek-splitter:focus-visible::after {
     background-color: Highlight;
+  }
+
+  @media (hover: hover) {
+    .peek-splitter:hover::after {
+      background-color: Highlight;
+    }
   }
 }
 </style>

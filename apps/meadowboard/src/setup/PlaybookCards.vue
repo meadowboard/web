@@ -46,8 +46,10 @@ const { t } = useI18n();
   text-decoration: none;
 }
 
-.card:hover {
-  border-color: var(--mb-color-text-muted);
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--mb-color-text-muted);
+  }
 }
 
 .name {

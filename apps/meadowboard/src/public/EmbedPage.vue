@@ -213,8 +213,10 @@ watch(
   white-space: nowrap;
 }
 
-.embed-open:hover {
-  background-color: var(--mb-color-hover);
+@media (hover: hover) {
+  .embed-open:hover {
+    background-color: var(--mb-color-hover);
+  }
 }
 
 .brand-mark svg {

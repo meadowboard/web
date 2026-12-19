@@ -406,10 +406,12 @@ details[open] > summary > .disclosure {
   transform: rotate(-90deg);
 }
 
-.more > summary:hover,
-.shipped-details > summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+@media (hover: hover) {
+  .more > summary:hover,
+  .shipped-details > summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 .lines {
