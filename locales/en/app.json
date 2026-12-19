@@ -1535,6 +1535,7 @@
   "proposal.why": "Why",
   "proposal.showMore": "Show more",
   "proposal.showLess": "Show less",
+  "inbox.review.similar": "{count, plural, one {# more like this from {proposer}} other {# more like this from {proposer}}}",
   "inbox.review.batch.label": "Decide on the selected proposals",
   "inbox.review.batch.select": "Select {change}",
   "inbox.review.batch.count": "{count, plural, one {# proposal selected} other {# proposals selected}}",

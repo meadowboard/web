@@ -69,6 +69,14 @@ const PROPOSALS = [
     status: 'open',
     created_at: ago(9),
   },
+  {
+    id: 'pr3',
+    item_id: 'i2',
+    proposer_actor_id: 'bot',
+    mutation: { name: 'setStatus', version: 1, args: { item_id: 'i2', status_id: 's2' } },
+    status: 'open',
+    created_at: ago(12),
+  },
 ];
 const NOTIFICATIONS = [
   {
@@ -314,6 +322,24 @@ test('focus on a link in a clamped reason shows the whole reason', async ({ page
   await proposal.getByRole('link', { name: 'the test plan' }).focus();
   await expect(proposal.getByRole('button', { name: 'Show less' })).toBeVisible();
   await expect(proposal.getByRole('link', { name: 'the test plan' })).toBeInViewport();
+});
+
+test('keyboard only: approve two status changes from one agent together', async ({ page }) => {
+  const sent = await signedIn(page);
+  const proposal = page.locator('[data-proposal="pr1"]');
+  await expect(proposal).toContainText('1 more like this from Triage bot');
+  await expect(page.locator('[data-proposal="pr2"]')).not.toContainText('more like this');
+  await proposal.getByRole('button', { name: 'Approve all 2' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Approved 2 proposals.');
+  await expect
+    .poll(() =>
+      sent
+        .map((m) => (m as { mutation?: { name: string; args: { proposal_id: string } } }).mutation)
+        .filter((m) => m?.name === 'approveProposal')
+        .map((m) => m!.args.proposal_id),
+    )
+    .toEqual(['pr1', 'pr3']);
 });
 
 test('keyboard only: open a decided change set from the inbox, which marks it read', async ({

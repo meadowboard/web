@@ -204,6 +204,56 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('offers to approve proposals of the same kind from the same agent together', async () => {
+    const similar = (id: string, minutes: number, item: string) => ({
+      kind: 'proposal',
+      record: {
+        id,
+        item_id: item,
+        proposer_actor_id: 'bot',
+        mutation: { name: 'setStatus', version: 1, args: { item_id: item, status_id: 's1' } },
+        status: 'open',
+        created_at: minutesAgo(minutes),
+      },
+    });
+    const other = {
+      kind: 'proposal',
+      record: {
+        id: 'pr6',
+        item_id: 'i1',
+        proposer_actor_id: 'zoe',
+        mutation: { name: 'setStatus', version: 1, args: { item_id: 'i1', status_id: 's1' } },
+        status: 'open',
+        created_at: minutesAgo(30),
+      },
+    };
+    const { wrapper, engine } = await mountApp({
+      path: '/inbox',
+      records: [...RECORDS, similar('pr4', 20, 'i1'), similar('pr5', 25, 'i1'), other] as never[],
+      account: ACCOUNT,
+      actorId: 'me',
+    });
+    const rows = wrapper.findAll('.proposal');
+    const similarOf = (id: string) => rows.find((r) => r.attributes('data-proposal') === id)!;
+    // The item creation has nothing like it, and Zoe's status change is not the bot's.
+    expect(similarOf('pr2').find('.similar').exists()).toBe(false);
+    expect(similarOf('pr6').find('.similar').exists()).toBe(false);
+    const line = similarOf('pr1').get('.similar');
+    expect(line.text()).toContain('2 more like this from Triage bot');
+    const button = line.get('button');
+    expect(button.text()).toBe('Approve all 3');
+    expect(button.attributes('aria-describedby')).toBe(line.get('p').attributes('id'));
+    await button.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args.proposal_id])).toEqual([
+      ['approveProposal', 'pr1'],
+      ['approveProposal', 'pr4'],
+      ['approveProposal', 'pr5'],
+    ]);
+    await vi.waitFor(() => expect(liveText()).toBe('Approved 3 proposals.'));
+    wrapper.unmount();
+  });
+
   it('rejects the selected proposals with one reason', async () => {
     const { wrapper, engine } = await open();
     for (const box of wrapper.findAll<HTMLInputElement>('.pick input')) await box.setValue(true);
