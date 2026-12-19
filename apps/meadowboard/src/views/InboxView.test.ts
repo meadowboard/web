@@ -295,6 +295,41 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('selects every shown proposal at once, and a filter leaves the hidden ones out', async () => {
+    const zoes = {
+      kind: 'proposal',
+      record: {
+        id: 'pr7',
+        item_id: 'i1',
+        proposer_actor_id: 'zoe',
+        mutation: { name: 'assign', version: 1, args: { item_id: 'i1' } },
+        status: 'open',
+        created_at: minutesAgo(3),
+      },
+    };
+    const { wrapper, router } = await mountApp({
+      path: '/inbox',
+      records: [...RECORDS, zoes] as never[],
+      account: ACCOUNT,
+      actorId: 'me',
+    });
+    await wrapper.get('[data-select-all]').trigger('click');
+    await flush();
+    await vi.waitFor(() => expect(liveText()).toBe('3 proposals selected.'));
+    expect(wrapper.findAll<HTMLInputElement>('.pick input').every((b) => b.element.checked)).toBe(
+      true,
+    );
+    // Everything is selected, so the button steps aside.
+    expect(wrapper.find('[data-select-all]').exists()).toBe(false);
+
+    // A filter that hides proposals drops them from the selection, so a batch acts only on what is shown.
+    await router.replace({ path: '/inbox', query: { agent: 'zoe' } });
+    await flush();
+    const bar = wrapper.get('[role="group"][aria-label="Decide on the selected proposals"]');
+    expect(bar.text()).toContain('1 proposal selected');
+    wrapper.unmount();
+  });
+
   it('shows the recent activity of the item a proposal changes, on demand, without a heading', async () => {
     const { wrapper } = await open();
     const [pr1, pr2] = wrapper.findAll('.proposal');

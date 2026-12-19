@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MbButton } from '@meadowboard/ui';
-import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 
@@ -34,8 +34,13 @@ onMounted(() => {
 });
 onBeforeUnmount(() => resizes?.disconnect());
 
-function onFocusIn() {
-  if (overflows.value) expanded.value = true;
+async function onFocusIn(event: FocusEvent) {
+  if (!overflows.value || expanded.value) return;
+  expanded.value = true;
+  // The browser scrolled to the focused element while it was clipped; once the reason is shown
+  // in full, bring it into view again so focus is never hidden.
+  await nextTick();
+  (event.target as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest' });
 }
 </script>
 
