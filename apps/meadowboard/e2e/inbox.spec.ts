@@ -301,6 +301,23 @@ test('keyboard only: X selects two proposals, then approve them both at once', a
     .toEqual(['pr1', 'pr2']);
 });
 
+test('keyboard only: select every proposal shown, then reject them all at once', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.goto('/inbox');
+  await page.getByRole('button', { name: 'Select all 3 proposals' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('3 proposals selected.');
+  const bar = page.getByRole('group', { name: 'Decide on the selected proposals' });
+  await expect(bar).toContainText('3 proposals selected');
+  await expect(page.getByRole('button', { name: 'Select all 3 proposals' })).toBeHidden();
+  await expectNoAxeViolations(page);
+  await bar.getByRole('button', { name: 'Reject all 3' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 test('keyboard only: a long reason shows six lines, then all of it', async ({ page }) => {
   await signedIn(page);
   const proposal = page.locator('[data-proposal="pr2"]');

@@ -234,12 +234,6 @@ const selected = ref<string[]>([]);
 const selectedProposals = computed(() =>
   proposals.value.filter((p) => selected.value.includes(p.id)),
 );
-// A proposal decided elsewhere leaves the selection with the list.
-watch(proposals, (list) => {
-  const open = new Set(list.map((p) => p.id));
-  if (selected.value.some((s) => !open.has(s)))
-    selected.value = selected.value.filter((s) => open.has(s));
-});
 
 function toggleSelected(proposal: Proposal) {
   const on = !selected.value.includes(proposal.id);
@@ -676,6 +670,19 @@ function onPageKey(event: KeyboardEvent) {
 }
 onMounted(() => document.addEventListener('keydown', onPageKey));
 onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey));
+// A proposal decided elsewhere, or hidden by a filter, leaves the selection, so a batch acts
+// only on proposals the reviewer can see.
+watch(shownProposals, (list) => {
+  const shown = new Set(list.map((p) => p.id));
+  if (selected.value.some((s) => !shown.has(s)))
+    selected.value = selected.value.filter((s) => shown.has(s));
+});
+
+/** Selects every proposal the filters show. */
+function selectAllShown() {
+  selected.value = shownProposals.value.map((p) => p.id);
+  announce(t('inbox.review.batch.selected', { count: selected.value.length }));
+}
 </script>
 
 <template>
@@ -698,6 +705,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey));
               : t('inbox.review.waiting', { count: proposals.length })
           }}
         </p>
+        <MbButton
+          v-if="shownProposals.length > 1 && selected.length < shownProposals.length"
+          variant="quiet"
+          size="sm"
+          data-select-all
+          @click="selectAllShown"
+          >{{ t('inbox.review.batch.selectAll', { count: shownProposals.length }) }}</MbButton
+        >
         <div
           v-if="agentOptions.length > 1 || projectOptions.length > 1 || filtering"
           class="filters"
