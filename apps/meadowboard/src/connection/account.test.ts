@@ -50,6 +50,7 @@ describe('signOut', () => {
   it('forgets what was opened and searched for on this device', async () => {
     localStorage.setItem('meadowboard.recent', '[{"key":"item:i1","at":1}]');
     localStorage.setItem('meadowboard.recentSearches', '["salary review"]');
+    localStorage.setItem('meadowboard.commentDrafts', '{"i1":"Unsent"}');
     localStorage.setItem('meadowboard.sidebar', 'hidden');
     const fetchFn = vi.fn(
       async () => new Response(null, { status: 204 }),
@@ -57,6 +58,7 @@ describe('signOut', () => {
     expect(await signOut(ACCOUNT, fetchFn)).toBe('signed-out');
     expect(localStorage.getItem('meadowboard.recent')).toBeNull();
     expect(localStorage.getItem('meadowboard.recentSearches')).toBeNull();
+    expect(localStorage.getItem('meadowboard.commentDrafts')).toBeNull();
     // Settings of the device itself stay.
     expect(localStorage.getItem('meadowboard.sidebar')).toBe('hidden');
   });

@@ -8,6 +8,7 @@ import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { isApple } from '../undo.ts';
 import { useEngine, useRecords } from '../workspace/index.ts';
 import type { Actor, Comment } from '../workspace/index.ts';
+import { commentDraft, keepCommentDraft } from './comment-drafts.ts';
 import { useShortcutScope } from './shortcut-scope.ts';
 
 const props = defineProps<{ itemId: string; readOnly?: boolean }>();
@@ -43,7 +44,16 @@ function author(comment: Comment): { name: string; kind?: string } {
   return { name: actor.display_name, kind: actor.kind === 'human' ? undefined : actor.kind };
 }
 
-const body = ref('');
+// What was typed and not sent is kept on this device per item, so leaving the page keeps it.
+const body = ref(commentDraft(props.itemId));
+watch(
+  () => props.itemId,
+  (itemId, previous) => {
+    if (previous) keepCommentDraft(previous, body.value);
+    body.value = commentDraft(itemId);
+  },
+);
+watch(body, (text) => keepCommentDraft(props.itemId, text));
 const error = ref<string>();
 const textarea = ref<HTMLTextAreaElement>();
 

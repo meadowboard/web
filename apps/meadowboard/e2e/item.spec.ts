@@ -178,6 +178,20 @@ test('keyboard only: read and add comments', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Comments' }).getByRole('article')).toHaveCount(3);
 });
 
+test('an unsent comment is still there after a reload, and gone once sent', async ({ page }) => {
+  await openItem(page);
+  const field = () =>
+    page.getByRole('region', { name: 'Comments' }).getByRole('textbox', { name: 'Add a comment' });
+  await field().fill('Half a thought');
+  await page.reload();
+  await expect(field()).toHaveValue('Half a thought');
+  await field().focus();
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByRole('status')).toHaveText('Comment added.');
+  await page.reload();
+  await expect(field()).toHaveValue('');
+});
+
 test('keyboard only: edit and delete your own comment', async ({ page }) => {
   await openItem(page);
   const comments = page.getByRole('region', { name: 'Comments' });
