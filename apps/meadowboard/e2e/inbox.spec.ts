@@ -359,6 +359,40 @@ test('keyboard only: a link opens the queue filtered to one agent, and Clear fil
   await expect(filters).toBeHidden();
 });
 
+test('keyboard only: open the recent activity of the item a proposal changes', async ({ page }) => {
+  await signedIn(page);
+  await page.route('**/v1/items/i1/events?*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        events: [
+          {
+            seq: 1,
+            id: 'e1',
+            type: 'item.created',
+            schema_version: 1,
+            workspace_id: 'w1',
+            occurred_at: ago(60),
+            actor: { id: 'me', kind: 'human' },
+            subject: { kind: 'item', id: 'i1' },
+            payload: { item: SNAPSHOT.items[0] },
+          },
+        ],
+        next_cursor: 'older',
+      }),
+    }),
+  );
+  const context = page.locator('[data-proposal="pr1"] details.context');
+  await context.getByText('Recent activity on this item').focus();
+  await page.keyboard.press('Enter');
+  await expect(context.getByText('created the item')).toBeVisible();
+  // An excerpt: no heading of its own and no way to page back.
+  await expect(context.getByRole('heading')).toHaveCount(0);
+  await expect(context.getByRole('button', { name: /older/i })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+});
+
 test('keyboard only: open a decided change set from the inbox, which marks it read', async ({
   page,
 }) => {
