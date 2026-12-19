@@ -184,6 +184,62 @@ describe('Sync state', () => {
     wrapper.unmount();
   });
 
+  it('says when it last synced while offline, behind the disclosure button', async () => {
+    const { wrapper } = await mountApp({ records });
+    const fiveMinutesAgo = Date.now() - 5 * 60_000;
+    reportSyncStatus('online', fiveMinutesAgo);
+    reportSyncStatus('offline', fiveMinutesAgo);
+    setOnline(false);
+    await flush();
+    const button = wrapper.get('header .sync-state button.summary');
+    expect(button.text()).toBe('Offline');
+    expect(button.attributes('aria-expanded')).toBe('false');
+    await button.trigger('click');
+    const details = wrapper.get(`#${button.attributes('aria-controls')}`);
+    expect(details.get('.last-synced').text()).toBe('Last synced 5 minutes ago');
+    expect(details.get('time').attributes('datetime')).toBe(new Date(fiveMinutesAgo).toISOString());
+    // Without a connection there is nothing to sync now.
+    expect(details.find('.sync-now').exists()).toBe(false);
+    expect(details.find('h2').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('takes the moment the connection went as the last sync, while the stream was live', async () => {
+    const { wrapper } = await mountApp({ records });
+    reportSyncStatus('online');
+    setOnline(false);
+    await flush();
+    await wrapper.get('header .sync-state button.summary').trigger('click');
+    expect(wrapper.get('header .sync-state .last-synced').text()).toBe('Last synced this minute');
+    setOnline(true);
+    await flush();
+    expect(wrapper.find('header .sync-state').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('offers Sync now while changes wait for a dropped connection', async () => {
+    const retry = vi.fn();
+    setSyncRetry(retry);
+    const { wrapper, engine } = await mountApp({ records });
+    reportSyncStatus('online');
+    reportSyncStatus('offline');
+    await engine.mutate('updateProject', { project_id: 'p1', fields: { name: 'Site' } });
+    await flush();
+    await wrapper.get('header .sync-state button.summary').trigger('click');
+    const details = wrapper.get('header .sync-state .changes');
+    expect(details.get('h2').text()).toBe('Changes waiting to sync');
+    expect(details.get('.last-synced').text()).toBe('Last synced this minute');
+    await details.get('button.sync-now').trigger('click');
+    expect(retry).toHaveBeenCalledOnce();
+    reportSyncStatus('connecting');
+    await flush();
+    expect(wrapper.find('header .sync-state .sync-now').exists()).toBe(false);
+    reportSyncStatus('online');
+    await flush();
+    expect(wrapper.find('header .sync-state .last-synced').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('says only Offline when the device has no connection, even if syncing failed', async () => {
     const { wrapper } = await mountApp({ records });
     reportSyncStatus('failed');

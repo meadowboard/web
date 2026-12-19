@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { announce, dismissToast, MbButton, MbIcon, toast } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { ago } from './changes/when.ts';
 import { useAccount } from './connection/account.ts';
 import { useI18n } from './i18n/index.ts';
+import { formattingLocale } from './i18n/locales.ts';
 import { useOnline } from './online.ts';
 import { useSyncStatus } from './sync-status.ts';
 import { describeChange } from './sync/describe-change.ts';
@@ -28,8 +30,32 @@ const sync = useSyncStatus();
 // Without a connection the browser knows why nothing syncs; only an online failure is news.
 const failing = computed(() => online.value && sync.failing.value);
 
-// The changes behind the count, in words, behind a disclosure button (APG disclosure pattern).
+// The details behind the summary (the changes in words, when it last synced and Sync now),
+// behind a disclosure button (APG disclosure pattern).
 const open = ref(false);
+/**
+ * When the device lost its connection while the stream was live: a socket can stay open for a
+ * while after that, so the stream's own status says nothing yet.
+ */
+const offlineSince = ref<number>();
+watch(online, (now) => {
+  offlineSince.value = !now && sync.live.value ? Date.now() : undefined;
+});
+const lastSyncedAt = computed(() => offlineSince.value ?? sync.lastSynced.value);
+const hasDetails = computed(() => pending.value > 0 || lastSyncedAt.value !== undefined);
+/** The time "Last synced" is measured from, taken when the details open. */
+const openedAt = ref(Date.now());
+function toggle() {
+  openedAt.value = Date.now();
+  open.value = !open.value;
+}
+const lastSynced = computed(() => {
+  const at = lastSyncedAt.value;
+  if (at === undefined) return undefined;
+  const iso = new Date(at).toISOString();
+  return { iso, when: ago(iso, formattingLocale(i18n.locale.value), openedAt.value) };
+});
+const canSyncNow = computed(() => online.value && !failing.value && sync.canRetry.value);
 const mutations = usePendingMutations();
 const items = useRecords<Item>('item');
 const projects = useRecords<Project>('project');
@@ -51,8 +77,8 @@ const changes = computed(() => {
   }));
 });
 const more = computed(() => Math.max(0, mutations.value.length - LISTED));
-watch(pending, (count) => {
-  if (count === 0) open.value = false;
+watch(hasDetails, (now) => {
+  if (!now) open.value = false;
 });
 
 const text = computed(() => {
@@ -103,12 +129,12 @@ onBeforeUnmount(clearPersistent);
 <template>
   <div v-if="text" class="sync-state" :class="{ offline: !online || memoryOnly, failing }">
     <button
-      v-if="pending > 0"
+      v-if="hasDetails"
       type="button"
       class="summary"
       :aria-expanded="open ? 'true' : 'false'"
-      :aria-controls="`${id}-changes`"
-      @click="open = !open"
+      :aria-controls="`${id}-details`"
+      @click="toggle"
     >
       <span class="dot" aria-hidden="true"></span>
       <span>{{ text }}</span>
@@ -127,12 +153,27 @@ onBeforeUnmount(clearPersistent);
       @click="sync.retry()"
       >{{ t('app.sync.retry') }}</MbButton
     >
-    <div v-if="open" :id="`${id}-changes`" class="changes">
-      <h2 class="changes-heading">{{ t('app.sync.changes') }}</h2>
-      <ul>
-        <li v-for="change in changes" :key="change.key">{{ change.text }}</li>
-      </ul>
-      <p v-if="more > 0" class="more">{{ t('app.sync.changesMore', { count: more }) }}</p>
+    <div v-if="open" :id="`${id}-details`" class="changes">
+      <template v-if="changes.length > 0">
+        <h2 class="changes-heading">{{ t('app.sync.changes') }}</h2>
+        <ul>
+          <li v-for="change in changes" :key="change.key">{{ change.text }}</li>
+        </ul>
+        <p v-if="more > 0" class="more">{{ t('app.sync.changesMore', { count: more }) }}</p>
+      </template>
+      <p v-if="lastSynced" class="last-synced">
+        <time :datetime="lastSynced.iso">{{
+          t('app.sync.lastSynced', { when: lastSynced.when })
+        }}</time>
+      </p>
+      <MbButton
+        v-if="canSyncNow"
+        variant="quiet"
+        size="sm"
+        class="sync-now"
+        @click="sync.retry()"
+        >{{ t('app.sync.syncNow') }}</MbButton
+      >
     </div>
   </div>
 </template>
@@ -190,6 +231,11 @@ button.summary:focus-visible {
   flex-basis: 100%;
   max-inline-size: 22rem;
   color: var(--mb-color-text);
+}
+
+.last-synced {
+  margin: var(--mb-space-1) 0 0;
+  color: var(--mb-color-text-muted);
 }
 
 .changes-heading {

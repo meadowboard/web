@@ -93,6 +93,27 @@ test('keyboard only: list the changes waiting to sync', async ({ page }) => {
   await expect(syncState(page).getByRole('listitem')).toHaveCount(0);
 });
 
+test('keyboard only: offline, the sync state says when it last synced', async ({
+  page,
+  context,
+}) => {
+  const server = await brokenStream(page);
+  server.recover();
+  await page.goto('/projects');
+  await expect(page.getByRole('main').getByRole('link', { name: /Website/ })).toBeVisible();
+  await context.setOffline(true);
+  const offline = syncState(page).getByRole('button', { name: 'Offline' });
+  await expect(offline).toHaveAttribute('aria-expanded', 'false');
+  await offline.focus();
+  await page.keyboard.press('Enter');
+  await expect(offline).toHaveAttribute('aria-expanded', 'true');
+  await expect(syncState(page).locator('time')).toHaveText(/^Last synced /);
+  await expect(syncState(page).getByRole('button', { name: 'Sync now' })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await context.setOffline(false);
+  await expect(syncState(page)).toHaveCount(0);
+});
+
 for (const theme of THEMES) {
   test(`the failing sync state has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
