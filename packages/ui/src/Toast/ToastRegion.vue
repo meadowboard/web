@@ -214,8 +214,10 @@ function onKeydown(event: KeyboardEvent, toast: Toast) {
   background-color: transparent;
 }
 
-.mb-toast .mb-button:hover {
-  background-color: color-mix(in srgb, currentcolor 14%, transparent);
+@media (hover: hover) {
+  .mb-toast .mb-button:hover {
+    background-color: color-mix(in srgb, currentcolor 14%, transparent);
+  }
 }
 
 .mb-toast .mb-button:focus-visible {

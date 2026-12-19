@@ -228,8 +228,10 @@ button.summary {
   cursor: pointer;
 }
 
-button.summary:hover {
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  button.summary:hover {
+    color: var(--mb-color-text);
+  }
 }
 
 button.summary:focus-visible {

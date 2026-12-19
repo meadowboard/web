@@ -303,8 +303,10 @@ async function onMore(id: string) {
   text-decoration: none;
 }
 
-.views a:hover {
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  .views a:hover {
+    color: var(--mb-color-text);
+  }
 }
 
 /* The current view is marked by a raised, outlined surface and weight, not colour alone. */

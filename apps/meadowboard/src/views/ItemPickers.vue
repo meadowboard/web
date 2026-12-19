@@ -463,11 +463,16 @@ const common = computed(() => ({
   opacity: 0;
 }
 
-.row:hover > .signature,
 .row:focus-within > .signature,
 .lens .row > .signature,
 .row > .signature.unconfirmed {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .row:hover > .signature {
+    opacity: 1;
+  }
 }
 
 .value :deep(.mb-picker__trigger) {

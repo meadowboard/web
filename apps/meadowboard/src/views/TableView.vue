@@ -722,8 +722,10 @@ thead th > span {
   user-select: none;
 }
 
-.sort:hover {
-  color: var(--mb-color-text);
+@media (hover: hover) {
+  .sort:hover {
+    color: var(--mb-color-text);
+  }
 }
 
 .sort:focus-visible {
@@ -749,8 +751,10 @@ tbody th {
   text-decoration: none;
 }
 
-.col-title a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .col-title a:hover {
+    text-decoration: underline;
+  }
 }
 
 .col-title a:focus-visible {
@@ -807,8 +811,10 @@ tr.selected > * {
   font-variant-numeric: tabular-nums;
 }
 
-tbody tr:hover > * {
-  background-color: var(--mb-color-hover, var(--mb-color-surface));
+@media (hover: hover) {
+  tbody tr:hover > * {
+    background-color: var(--mb-color-hover, var(--mb-color-surface));
+  }
 }
 
 .col-labels :deep(.labels) {

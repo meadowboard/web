@@ -159,8 +159,10 @@ const labelsOf = (item: PublicItem) =>
   box-shadow: var(--mb-shadow-1);
 }
 
-.card:hover {
-  border-color: var(--mb-color-border);
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--mb-color-border);
+  }
 }
 
 .card-title {

@@ -861,8 +861,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   user-select: none;
 }
 
-.group-toggle:hover {
-  background-color: var(--mb-color-hover);
+@media (hover: hover) {
+  .group-toggle:hover {
+    background-color: var(--mb-color-hover);
+  }
 }
 
 .group-toggle:focus-visible {
@@ -959,8 +961,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   font-size: var(--mb-font-size-sm);
 }
 
-.row:hover {
-  background-color: var(--mb-color-hover);
+@media (hover: hover) {
+  .row:hover {
+    background-color: var(--mb-color-hover);
+  }
 }
 
 /* Rows are drag handles: no text selection or touch callout while pressing them. */
@@ -1155,8 +1159,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   outline: none;
 }
 
-.title:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .title:hover {
+    text-decoration: underline;
+  }
 }
 
 /* Comfortable rows may wrap a long title onto a second line. */

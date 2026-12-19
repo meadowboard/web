@@ -205,8 +205,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
   text-decoration: none;
 }
 
-.set:hover {
-  background: var(--mb-color-hover);
+@media (hover: hover) {
+  .set:hover {
+    background: var(--mb-color-hover);
+  }
 }
 
 .title {

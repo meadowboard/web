@@ -135,8 +135,10 @@ section + section {
   text-decoration: none;
 }
 
-.name:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .name:hover {
+    text-decoration: underline;
+  }
 }
 
 .meta {

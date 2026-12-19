@@ -589,8 +589,10 @@ const hasItems = computed(() =>
   white-space: nowrap;
 }
 
-.row-title a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .row-title a:hover {
+    text-decoration: underline;
+  }
 }
 
 .row-title a:focus-visible {

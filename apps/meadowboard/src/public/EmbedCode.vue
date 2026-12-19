@@ -103,10 +103,16 @@ async function copy() {
   display: none;
 }
 
-.embed-code > summary:hover,
 .embed-code[open] > summary {
   background-color: var(--mb-color-hover);
   color: var(--mb-color-text);
+}
+
+@media (hover: hover) {
+  .embed-code > summary:hover {
+    background-color: var(--mb-color-hover);
+    color: var(--mb-color-text);
+  }
 }
 
 .panel {
@@ -210,8 +216,10 @@ async function copy() {
   user-select: none;
 }
 
-.action:hover {
-  background-color: var(--mb-color-hover);
+@media (hover: hover) {
+  .action:hover {
+    background-color: var(--mb-color-hover);
+  }
 }
 
 .action--primary {
@@ -220,8 +228,10 @@ async function copy() {
   color: var(--mb-color-on-accent);
 }
 
-.action--primary:hover {
-  background-color: var(--mb-color-accent-hover);
+@media (hover: hover) {
+  .action--primary:hover {
+    background-color: var(--mb-color-accent-hover);
+  }
 }
 
 @media (forced-colors: active) {
