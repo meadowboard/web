@@ -138,6 +138,28 @@ describe('Sync state', () => {
     vi.unstubAllGlobals();
   });
 
+  it('says Up to date on a signed-in device while the stream is live', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 404 })),
+    );
+    const { wrapper } = await mountApp({
+      records,
+      account: { account: { host: 'acme.test', actorId: 'me' }, signOut: async () => 'signed-out' },
+    });
+    reportSyncStatus('online');
+    await flush();
+    const state = wrapper.get('header .sync-state');
+    expect(state.text()).toBe('Up to date');
+    expect(state.classes()).toContain('up-to-date');
+    reportSyncStatus('offline');
+    reportSyncStatus('connecting');
+    await flush();
+    expect(wrapper.find('header .sync-state').exists()).toBe(false);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
   it('warns that local-only work without storage is gone after a reload', async () => {
     setMemoryOnly(true);
     const { wrapper } = await mountApp({ records });

@@ -68,7 +68,7 @@ test('says when syncing keeps failing, and Retry reconnects from the keyboard', 
   const retry = syncState(page).getByRole('button', { name: 'Retry' });
   await retry.focus();
   await page.keyboard.press('Enter');
-  await expect(syncState(page)).toHaveCount(0);
+  await expect(syncState(page)).toHaveText('Up to date');
 });
 
 test('keyboard only: list the changes waiting to sync', async ({ page }) => {
@@ -111,7 +111,7 @@ test('keyboard only: offline, the sync state says when it last synced', async ({
   await expect(syncState(page).getByRole('button', { name: 'Sync now' })).toHaveCount(0);
   await expectNoAxeViolations(page);
   await context.setOffline(false);
-  await expect(syncState(page)).toHaveCount(0);
+  await expect(syncState(page)).toHaveText('Up to date');
   await expect(page.getByRole('status')).toHaveText('Back online. All changes saved.');
 });
 

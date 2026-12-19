@@ -89,5 +89,5 @@ test('a refused change marks its row until the toast is closed', async ({ page }
   await toasts.locator('.mb-toast--error').getByRole('button', { name: 'Close' }).focus();
   await page.keyboard.press('Enter');
   await expect(row).not.toHaveAttribute('data-rejected');
-  await expect(page.locator('header .sync-state')).toHaveCount(0);
+  await expect(page.locator('header .sync-state')).toHaveText('Up to date');
 });
