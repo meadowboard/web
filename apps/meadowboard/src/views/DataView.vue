@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useOnline } from '../online.ts';
 import { announce, MbButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useAccount } from '../connection/account.ts';
@@ -19,6 +20,7 @@ import { useRecords, type Project } from '../workspace/index.ts';
 
 const { t, d, list, locale } = useI18n();
 const id = useId();
+const online = useOnline();
 const account = useAccount();
 usePageTitle(() => t('transfer.heading'));
 
@@ -106,7 +108,7 @@ const exporting = computed(() => exportJob.value?.status === 'running');
 const exportResult = ref<HTMLElement>();
 
 async function runExport() {
-  if (exporting.value) return;
+  if (exporting.value || !online.value) return;
   exportProblem.value = undefined;
   if (scope.value === 'some' && chosen.value.length === 0) {
     exportProblem.value = t('transfer.export.chooseProject');
@@ -232,7 +234,16 @@ async function runImport(dryRun: boolean) {
             </span>
           </label>
           <div>
-            <MbButton type="submit" :busy="exporting">{{ t('transfer.export.start') }}</MbButton>
+            <MbButton
+              type="submit"
+              :busy="exporting"
+              :unavailable="!online"
+              :aria-describedby="online ? undefined : `${id}-export-offline`"
+              >{{ t('transfer.export.start') }}</MbButton
+            >
+            <p v-if="!online" :id="`${id}-export-offline`" class="hint">
+              {{ t('app.onlineOnlyAction') }}
+            </p>
           </div>
         </form>
         <p v-if="exportProblem" class="problem" role="alert">{{ exportProblem }}</p>
@@ -283,12 +294,26 @@ async function runImport(dryRun: boolean) {
             </span>
           </label>
           <div class="buttons">
-            <MbButton v-if="!checked" type="submit" variant="secondary" :busy="importing">{{
-              t('transfer.import.check')
-            }}</MbButton>
-            <MbButton v-else type="submit" :busy="importing">{{
-              t('transfer.import.start')
-            }}</MbButton>
+            <MbButton
+              v-if="!checked"
+              type="submit"
+              variant="secondary"
+              :busy="importing"
+              :unavailable="!online"
+              :aria-describedby="online ? undefined : `${id}-import-offline`"
+              >{{ t('transfer.import.check') }}</MbButton
+            >
+            <MbButton
+              v-else
+              type="submit"
+              :busy="importing"
+              :unavailable="!online"
+              :aria-describedby="online ? undefined : `${id}-import-offline`"
+              >{{ t('transfer.import.start') }}</MbButton
+            >
+            <p v-if="!online" :id="`${id}-import-offline`" class="hint">
+              {{ t('app.onlineOnlyAction') }}
+            </p>
           </div>
         </form>
         <p v-if="importProblem" class="problem" role="alert">{{ importProblem }}</p>
@@ -404,6 +429,11 @@ legend {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-2);
+}
+
+.buttons .hint {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .result {

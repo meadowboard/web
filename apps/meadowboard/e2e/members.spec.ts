@@ -144,6 +144,26 @@ test('keyboard only: invite someone and revoke an invitation', async ({ page }) 
   });
 });
 
+test('offline, the invitation button stays reachable and says why it does nothing', async ({
+  page,
+  context,
+}) => {
+  const mutations = await fakeServer(page);
+  await openMembers(page);
+  const before = mutations.length;
+  await context.setOffline(true);
+  const send = page.getByRole('button', { name: 'Send invitation' });
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  await expect(send).toHaveAccessibleDescription("Available when you're online.");
+  await page.getByLabel('Email').fill('sam@example.org');
+  await send.focus();
+  await page.keyboard.press('Enter');
+  await expectNoAxeViolations(page);
+  expect(mutations.length).toBe(before);
+  await context.setOffline(false);
+  await expect(send).not.toHaveAttribute('aria-disabled');
+});
+
 test('keyboard only: change a role and remove a member after confirming', async ({ page }) => {
   const mutations = await fakeServer(page);
   await openMembers(page);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useOnline } from '../online.ts';
 import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, onMounted, ref, useId } from 'vue';
 import { useAccount } from '../connection/account.ts';
@@ -18,6 +19,7 @@ import SettingsLayout from './SettingsLayout.vue';
 
 const { t, d, locale } = useI18n();
 const id = useId();
+const online = useOnline();
 const account = useAccount();
 usePageTitle(() => t('members.heading'));
 
@@ -77,7 +79,7 @@ const emailError = ref<string>();
 const inviting = ref(false);
 
 async function invite() {
-  if (inviting.value) return;
+  if (inviting.value || !online.value) return;
   problem.value = undefined;
   const address = email.value.trim();
   emailError.value = /^[^\s@]+@[^\s@]+$/.test(address)
@@ -201,7 +203,18 @@ const membersHeading = ref<HTMLElement>();
               </option>
             </select>
           </div>
-          <MbButton type="submit" :busy="inviting">{{ t('members.invite.send') }}</MbButton>
+          <div class="send">
+            <MbButton
+              type="submit"
+              :busy="inviting"
+              :unavailable="!online"
+              :aria-describedby="online ? undefined : `${id}-invite-offline`"
+              >{{ t('members.invite.send') }}</MbButton
+            >
+            <p v-if="!online" :id="`${id}-invite-offline`" class="hint">
+              {{ t('app.onlineOnlyAction') }}
+            </p>
+          </div>
         </form>
       </section>
 
@@ -346,6 +359,16 @@ h2 {
 
 .invite > :first-child {
   flex: 1 1 16rem;
+}
+
+.send {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-1);
+}
+
+.send .hint {
+  margin: 0;
 }
 
 .field {

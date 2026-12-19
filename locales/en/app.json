@@ -19,6 +19,7 @@
   "outcome.proposed": "{count, plural, one {Your change was sent for review instead of being applied.} other {# of your changes were sent for review instead of being applied.}}",
   "outcome.discarded": "{count, plural, one {A change kept on this device couldn't be sent and was dropped.} other {# changes kept on this device couldn't be sent and were dropped.}}",
   "app.sync.onlineOnly": "Online only",
+  "app.onlineOnlyAction": "Available when you're online.",
   "app.sync.onlineOnlyExplained": "This browser mode doesn't let Meadowboard store data, so you can't work offline here. Changes still sync while you're online.",
   "app.sync.notKept": "Not kept after reload",
   "app.sync.notKeptExplained": "This browser mode doesn't let Meadowboard store data, so anything you make here is gone when you reload or close the tab.",
