@@ -109,3 +109,45 @@ describe('A refused change', () => {
     app.wrapper.unmount();
   });
 });
+
+describe('The sync state', () => {
+  it('lists a refused change while its toast shows', async () => {
+    const app = await mountApp({ path: '/projects/WEB', records });
+    await refuse(app);
+    const state = () => app.wrapper.find('header .sync-state');
+    expect(state().get('button.summary').text()).toBe('1 change not applied');
+    await state().get('button.summary').trigger('click');
+    expect(state().get('h2').text()).toBe('Not applied');
+    expect(
+      state()
+        .findAll('.refused li')
+        .map((li) => li.text()),
+    ).toEqual(['Edit WEB-1']);
+    dismissToast(useRejectedItems().value.get('i1')!);
+    await flush();
+    expect(state().exists()).toBe(false);
+  });
+
+  it('drops a refused change once the next change to the item goes through', async () => {
+    const app = await mountApp({ path: '/projects/WEB', records });
+    await refuse(app);
+    await app.engine.mutate('updateItemFields', { item_id: 'i1', fields: { title: 'Fine' } });
+    const [mutation] = app.engine.pendingMutations;
+    await app.engine.applyEvents([
+      {
+        seq: 20,
+        id: 'e20',
+        type: 'item.updated',
+        schema_version: 1,
+        workspace_id: 'w',
+        occurred_at: '2026-12-19T10:00:00Z',
+        actor: { id: 'me', kind: 'human' },
+        subject: { kind: 'item', id: 'i1', project_id: 'p1' },
+        mutation: { name: 'updateItemFields', client_mutation_id: mutation!.client_mutation_id },
+        payload: { changes: { title: { from: 'Item 1', to: 'Fine' } } },
+      },
+    ]);
+    await flush();
+    expect(app.wrapper.find('header .sync-state .refused').exists()).toBe(false);
+  });
+});

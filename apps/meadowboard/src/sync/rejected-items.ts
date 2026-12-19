@@ -1,6 +1,6 @@
 import type { Mutation, SyncEngine } from '@meadowboard/sync-core';
 import { isToastShown } from '@meadowboard/ui';
-import { readonly, shallowRef, watch, type Ref } from 'vue';
+import { computed, readonly, shallowRef, watch, type ComputedRef, type Ref } from 'vue';
 
 /** The items whose last change the server refused, each with the id of the toast that says so. */
 const rejected = shallowRef<ReadonlyMap<string, number>>(new Map());
@@ -10,8 +10,36 @@ export function useRejectedItems(): Readonly<Ref<ReadonlyMap<string, number>>> {
   return readonly(rejected) as Readonly<Ref<ReadonlyMap<string, number>>>;
 }
 
+/** A refused change, for the sync state's details, with the toast that says so. */
+export interface Refusal {
+  mutation: Mutation;
+  toastId: number;
+}
+/** The refused changes, newest first. */
+const refusals = shallowRef<readonly Refusal[]>([]);
+/** How many refused changes are remembered. */
+const KEPT = 20;
+
+/**
+ * The refused changes the sync state lists: each while its toast shows and, for a change to an
+ * item, until the next change to that item goes through.
+ */
+export function useRefusals(): ComputedRef<readonly Refusal[]> {
+  return computed(() =>
+    refusals.value.filter(({ mutation, toastId }) => {
+      if (!isToastShown(toastId)) return false;
+      const itemId = mutation.args.item_id;
+      return typeof itemId !== 'string' || rejected.value.get(itemId) === toastId;
+    }),
+  );
+}
+
 /** Marks the items the refused mutations change, until their toast closes. */
 export function markRejected(mutations: readonly Mutation[], toastId: number): void {
+  refusals.value = [
+    ...mutations.map((mutation) => ({ mutation, toastId })).reverse(),
+    ...refusals.value,
+  ].slice(0, KEPT);
   const next = new Map(rejected.value);
   for (const { args } of mutations) {
     if (typeof args.item_id === 'string') next.set(args.item_id, toastId);
@@ -52,4 +80,5 @@ export function watchRejectedItems(engine: SyncEngine): () => void {
 
 export function resetRejectedItemsForTests(): void {
   rejected.value = new Map();
+  refusals.value = [];
 }

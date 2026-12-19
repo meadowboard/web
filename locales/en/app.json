@@ -26,6 +26,8 @@
   "app.sync.failing": "{count, plural, =0 {Couldn't sync} one {Couldn't sync · # change kept on this device} other {Couldn't sync · # changes kept on this device}}",
   "app.sync.failingAnnounce": "Couldn't reach the server. Changes are kept on this device and sync once it's back.",
   "app.sync.retry": "Retry",
+  "app.sync.refused": "{count, plural, one {# change not applied} other {# changes not applied}}",
+  "app.sync.refusedHeading": "Not applied",
   "app.sync.lastSynced": "Last synced {when}",
   "app.sync.syncNow": "Sync now",
   "app.sync.changes": "Changes waiting to sync",

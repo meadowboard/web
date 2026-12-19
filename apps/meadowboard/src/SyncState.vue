@@ -8,6 +8,7 @@ import { formattingLocale } from './i18n/locales.ts';
 import { useOnline } from './online.ts';
 import { useSyncStatus } from './sync-status.ts';
 import { describeChange } from './sync/describe-change.ts';
+import { useRefusals } from './sync/rejected-items.ts';
 import {
   usePendingCount,
   usePendingMutations,
@@ -42,7 +43,10 @@ watch(online, (now) => {
   offlineSince.value = !now && sync.live.value ? Date.now() : undefined;
 });
 const lastSyncedAt = computed(() => offlineSince.value ?? sync.lastSynced.value);
-const hasDetails = computed(() => pending.value > 0 || lastSyncedAt.value !== undefined);
+const refusals = useRefusals();
+const hasDetails = computed(
+  () => pending.value > 0 || refusals.value.length > 0 || lastSyncedAt.value !== undefined,
+);
 /** The time "Last synced" is measured from, taken when the details open. */
 const openedAt = ref(Date.now());
 function toggle() {
@@ -63,17 +67,25 @@ const statuses = useRecords<Status>('status');
 const actors = useRecords<Actor>('actor');
 /** How many changes the list names; the rest are counted. */
 const LISTED = 8;
+const lookups = computed(() => ({
+  items: new Map(items.value.map((item) => [item.id, item])),
+  projects: new Map(projects.value.map((project) => [project.id, project])),
+  statuses: new Map(statuses.value.map((status) => [status.id, status])),
+  actors: new Map(actors.value.map((actor) => [actor.id, actor])),
+}));
 const changes = computed(() => {
   if (!open.value) return [];
-  const lookups = {
-    items: new Map(items.value.map((item) => [item.id, item])),
-    projects: new Map(projects.value.map((project) => [project.id, project])),
-    statuses: new Map(statuses.value.map((status) => [status.id, status])),
-    actors: new Map(actors.value.map((actor) => [actor.id, actor])),
-  };
   return mutations.value.slice(0, LISTED).map((mutation) => ({
     key: mutation.client_mutation_id,
-    text: describeChange(mutation, i18n, lookups),
+    text: describeChange(mutation, i18n, lookups.value),
+  }));
+});
+/** Changes the server refused, while their toast shows (see rejected-items.ts). */
+const refused = computed(() => {
+  if (!open.value) return [];
+  return refusals.value.slice(0, LISTED).map(({ mutation }) => ({
+    key: mutation.client_mutation_id,
+    text: describeChange(mutation, i18n, lookups.value),
   }));
 });
 const more = computed(() => Math.max(0, mutations.value.length - LISTED));
@@ -85,6 +97,7 @@ const text = computed(() => {
   if (!online.value) return t('app.sync.offline', { count: pending.value });
   if (failing.value) return t('app.sync.failing', { count: pending.value });
   if (pending.value > 0) return t('app.sync.pending', { count: pending.value });
+  if (refusals.value.length > 0) return t('app.sync.refused', { count: refusals.value.length });
   if (memoryOnly.value) return t(signedIn ? 'app.sync.onlineOnly' : 'app.sync.notKept');
   return '';
 });
@@ -161,6 +174,12 @@ onBeforeUnmount(clearPersistent);
         </ul>
         <p v-if="more > 0" class="more">{{ t('app.sync.changesMore', { count: more }) }}</p>
       </template>
+      <template v-if="refused.length > 0">
+        <h2 class="changes-heading">{{ t('app.sync.refusedHeading') }}</h2>
+        <ul class="refused">
+          <li v-for="change in refused" :key="change.key">{{ change.text }}</li>
+        </ul>
+      </template>
       <p v-if="lastSynced" class="last-synced">
         <time :datetime="lastSynced.iso">{{
           t('app.sync.lastSynced', { when: lastSynced.when })
@@ -231,6 +250,11 @@ button.summary:focus-visible {
   flex-basis: 100%;
   max-inline-size: 22rem;
   color: var(--mb-color-text);
+}
+
+.refused li {
+  padding-inline-start: var(--mb-space-2);
+  border-inline-start: 0.1875rem solid var(--mb-color-danger);
 }
 
 .last-synced {

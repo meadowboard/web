@@ -76,9 +76,18 @@ test('a refused change marks its row until the toast is closed', async ({ page }
   await expect(row).toHaveAttribute('data-rejected', '');
   await expect(row).toHaveCSS('background-image', /linear-gradient/);
   await expect(page.getByText('You may not make this change.')).toBeVisible();
+  // The sync state lists it too, while the toast shows.
+  const refused = page.locator('header .sync-state').getByRole('button', {
+    name: '1 change not applied',
+  });
+  await refused.focus();
+  await page.keyboard.press('Enter');
+  await expect(refused).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('header .sync-state .refused li')).toHaveCount(1);
   await expectNoAxeViolations(page);
   const toasts = page.getByRole('region', { name: 'Notifications' });
   await toasts.locator('.mb-toast--error').getByRole('button', { name: 'Close' }).focus();
   await page.keyboard.press('Enter');
   await expect(row).not.toHaveAttribute('data-rejected');
+  await expect(page.locator('header .sync-state')).toHaveCount(0);
 });
