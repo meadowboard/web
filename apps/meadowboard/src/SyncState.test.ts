@@ -1,4 +1,4 @@
-import { dismissToast, toast } from '@meadowboard/ui';
+import { announce, dismissToast, toast } from '@meadowboard/ui';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { nextTick } from 'vue';
 import { reportSyncStatus, setSyncRetry } from './sync-status.ts';
@@ -9,6 +9,7 @@ vi.mock('@meadowboard/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@meadowboard/ui')>()),
   toast: vi.fn(() => 7),
   dismissToast: vi.fn(),
+  announce: vi.fn(),
 }));
 
 const records = [
@@ -237,6 +238,27 @@ describe('Sync state', () => {
     reportSyncStatus('online');
     await flush();
     expect(wrapper.find('header .sync-state .last-synced').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('says when it is back online whether every change is saved, and says so once they are', async () => {
+    const announced = vi.mocked(announce);
+    const { wrapper, engine } = await mountApp({ records });
+    setOnline(false);
+    await flush();
+    setOnline(true);
+    await flush();
+    expect(announced).toHaveBeenLastCalledWith('Back online. All changes saved.');
+    setOnline(false);
+    await engine.mutate('updateProject', { project_id: 'p1', fields: { name: 'Site' } });
+    await flush();
+    setOnline(true);
+    await flush();
+    expect(announced).toHaveBeenLastCalledWith('Back online.');
+    const [mutation] = engine.pendingMutations;
+    await engine.settle(mutation!.client_mutation_id, { status: 'applied' } as never);
+    await flush();
+    expect(announced).toHaveBeenLastCalledWith('All changes saved.');
     wrapper.unmount();
   });
 
