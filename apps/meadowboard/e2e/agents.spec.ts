@@ -40,6 +40,19 @@ const TRIAGE = {
   client_id: '01938a00-0000-7000-8000-0000000000c1',
 };
 
+const PROPOSALS = [
+  {
+    id: '01938a00-0000-7000-8000-0000000000f1',
+    item_id: null,
+    proposer_actor_id: TRIAGE.actor.id,
+    on_behalf_of_actor_id: ME.actor.id,
+    mutation: { name: 'createItem', version: 1, args: { project_id: 'p1', title: 'Add tests' } },
+    rationale_md: 'Nobody covers this yet.',
+    status: 'open',
+    created_at: '2026-12-01T08:00:00Z',
+  },
+];
+
 type Mutation = { name: string; args: Record<string, unknown> };
 
 /** A fake server where Jana, a member, owns one agent. */
@@ -72,6 +85,10 @@ async function fakeServer(page: Page) {
         return route.fulfill(json(200, { members: MEMBERS, next_cursor: null }));
       case '/v1/agents':
         return route.fulfill(json(200, { agents, next_cursor: null }));
+      case `/v1/agents/${TRIAGE.actor.id}`:
+        return route.fulfill(json(200, TRIAGE));
+      case '/v1/proposals':
+        return route.fulfill(json(200, { proposals: PROPOSALS, next_cursor: null }));
       case `/v1/agents/${TRIAGE.actor.id}/stats`:
         return route.fulfill(
           json(200, {
@@ -255,4 +272,29 @@ test('agents are fully translated in the pseudo-locale', async ({ page }) => {
     return found;
   });
   expect(untranslated).toEqual([]);
+});
+
+test('keyboard only: the page of an agent says who it acts for and what waits for review', async ({
+  page,
+}) => {
+  await fakeServer(page);
+  await page.route('**/v1/sync/snapshot**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...SNAPSHOT, actors: [ME.actor, TRIAGE.actor] }),
+    }),
+  );
+  await page.goto(`/team/${TRIAGE.actor.id}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Triage bot' })).toBeVisible();
+  const about = page.getByRole('region', { name: 'About this agent' });
+  await expect(about).toContainText('Sorts new bug reports');
+  await expect(about.getByRole('definition').nth(0)).toHaveText('Jana');
+  await expect(about).toContainText('Apply low-risk changes');
+  await expect(about.getByRole('definition').nth(2)).toHaveText(/See items/);
+  await expectNoAxeViolations(page);
+  const waiting = about.getByRole('link', { name: '1 proposal waiting' });
+  await waiting.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/inbox\\?agent=${TRIAGE.actor.id}$`));
 });

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import PageCrumbs from './PageCrumbs.vue';
-import { computed, useId } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
+import { getAgent, type Agent } from '../connection/agents.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -13,12 +14,13 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import { useActorGroups } from './actors.ts';
+import { useInbox } from './inbox.ts';
 import NotFoundView from './NotFoundView.vue';
 import { statusName } from './status-name.ts';
 
 const props = defineProps<{ actorId: string }>();
 const i18n = useI18n();
-const { t } = i18n;
+const { t, list } = i18n;
 const id = useId();
 
 const { byId } = useActorGroups();
@@ -66,6 +68,33 @@ const work = computed(() => {
     });
 });
 
+/** For an agent: who it acts for, how much it may do alone, and what waits for review. */
+const agent = ref<Agent>();
+watch(
+  () => [props.actorId, actor.value?.kind] as const,
+  async ([actorId, kind]) => {
+    agent.value = undefined;
+    if (kind !== 'agent') return;
+    const found = await getAgent(actorId);
+    if (props.actorId === actorId) agent.value = found;
+  },
+  { immediate: true },
+);
+const ownerName = computed(() => {
+  const ownerId = agent.value?.details.owner_actor_id;
+  return (ownerId && byId.value.get(ownerId)?.display_name) || t('agents.ownerUnknown');
+});
+const scopesText = computed(() => {
+  const scopes = agent.value?.details.granted_scopes ?? [];
+  return scopes.length === 0
+    ? t('agents.scopes.none')
+    : list(scopes.map((scope) => t(`authorize.scope.${scope.replace(':', '.')}`)));
+});
+const { proposals } = useInbox();
+const waiting = computed(
+  () => proposals.value.filter((proposal) => proposal.proposer_actor_id === props.actorId).length,
+);
+
 const openCount = computed(() => work.value.reduce((sum, group) => sum + group.open.length, 0));
 const finishedCount = computed(() =>
   work.value.reduce((sum, group) => sum + group.finished.length, 0),
@@ -86,6 +115,38 @@ const finishedCount = computed(() =>
       {{ ' ' }}
       <span>{{ t('team.work', { open: openCount, done: finishedCount }) }}</span>
     </p>
+    <section v-if="agent" class="agent" :aria-labelledby="`${id}-agent`">
+      <h2 :id="`${id}-agent`">{{ t('actor.agent.heading') }}</h2>
+      <p v-if="agent.details.description" translate="no">{{ agent.details.description }}</p>
+      <dl>
+        <div>
+          <dt>{{ t('actor.agent.actsFor') }}</dt>
+          <dd>{{ ownerName }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('agents.autonomy') }}</dt>
+          <dd>
+            {{ t(`agents.autonomy.${agent.details.autonomy_level}`) }}
+            <span class="hint">{{
+              t(`agents.autonomy.${agent.details.autonomy_level}.hint`)
+            }}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>{{ t('agents.scopes') }}</dt>
+          <dd>{{ scopesText }}</dd>
+        </div>
+      </dl>
+      <p class="links">
+        <RouterLink
+          v-if="waiting > 0"
+          class="waiting"
+          :to="{ name: 'inbox', query: { agent: props.actorId } }"
+          >{{ t('agents.waiting', { count: waiting }) }}</RouterLink
+        >
+        <RouterLink :to="{ name: 'agents' }">{{ t('actor.agent.manage') }}</RouterLink>
+      </p>
+    </section>
     <p v-if="openCount === 0" class="empty">{{ t('team.nothingOpen') }}</p>
     <template v-for="group in work" :key="group.project.id">
       <section v-if="group.open.length > 0" :aria-labelledby="`${id}-${group.project.id}`">
@@ -160,6 +221,90 @@ const finishedCount = computed(() =>
 
 .empty {
   color: var(--mb-color-text-muted);
+}
+
+.agent {
+  max-inline-size: 44rem;
+  margin-block-end: var(--mb-space-6);
+}
+
+.agent p {
+  margin-block: 0 var(--mb-space-2);
+}
+
+.agent dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--mb-space-1) var(--mb-space-4);
+  margin-block: 0 var(--mb-space-3);
+}
+
+.agent dl div {
+  display: contents;
+}
+
+.agent dt {
+  color: var(--mb-color-text-muted);
+}
+
+.agent dd {
+  margin: 0;
+}
+
+.agent .hint {
+  display: block;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-3);
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-control-md);
+  color: var(--mb-color-link);
+}
+
+/* Proposals waiting for review: the highlight pill, as on the Agents page. */
+.links .waiting {
+  min-block-size: 1.5rem;
+  padding-inline: var(--mb-space-2);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-highlight);
+  box-shadow: inset 0 0 0 1px var(--mb-color-highlight-edge);
+  color: var(--mb-color-on-highlight);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .links .waiting:hover {
+    background-color: var(--mb-color-highlight-hover);
+  }
+}
+
+@media (forced-colors: active) {
+  .links .waiting {
+    border: 1px solid LinkText;
+  }
+}
+
+@media (width < 40rem) {
+  .agent dl {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .agent dd {
+    margin-block-end: var(--mb-space-2);
+  }
 }
 
 section + section {
