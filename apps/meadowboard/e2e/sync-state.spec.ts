@@ -112,6 +112,7 @@ test('keyboard only: offline, the sync state says when it last synced', async ({
   await expectNoAxeViolations(page);
   await context.setOffline(false);
   await expect(syncState(page)).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText('Back online. All changes saved.');
 });
 
 test('a change that waits marks its row, with a tooltip and a description', async ({

@@ -110,7 +110,22 @@ onMounted(() => {
     });
 });
 // Announce only the change of connection; the count is visible but not read out on every edit.
-watch(online, (now) => announce(t(now ? 'app.sync.backOnline' : 'app.sync.wentOffline')));
+// Back online, it says whether everything is saved; if changes are still to send, it says so
+// again once they are.
+let awaitingSaved = false;
+function announceBack() {
+  awaitingSaved = pending.value > 0;
+  announce(t(awaitingSaved ? 'app.sync.backOnline' : 'app.sync.backOnlineSaved'));
+}
+watch(online, (now) => {
+  if (now) announceBack();
+  else announce(t('app.sync.wentOffline'));
+});
+watch(pending, (count) => {
+  if (count > 0 || !awaitingSaved || !online.value || failing.value) return;
+  awaitingSaved = false;
+  announce(t('app.sync.allSaved'));
+});
 /** After this long failing while online, a toast that stays says so too. */
 const PERSISTENT_AFTER_MS = 60_000;
 let persistentTimer: ReturnType<typeof setTimeout> | undefined;
@@ -134,7 +149,7 @@ watch(failing, (now, before) => {
         action: { label: t('app.sync.retry'), run: () => sync.retry() },
       });
     }, PERSISTENT_AFTER_MS);
-  } else if (before && online.value) announce(t('app.sync.backOnline'));
+  } else if (before && online.value) announceBack();
 });
 onBeforeUnmount(clearPersistent);
 </script>
