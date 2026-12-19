@@ -3,8 +3,12 @@ import { useEngine, useRecords, type Notification, type Proposal } from '../work
 
 const newestFirst = <T extends { created_at: string }>(a: T, b: T) =>
   b.created_at < a.created_at ? -1 : b.created_at > a.created_at ? 1 : 0;
+const oldestFirst = <T extends { created_at: string }>(a: T, b: T) => newestFirst(b, a);
 
-/** The inbox, newest first, and how many entries are unread (the badge number). */
+/**
+ * The inbox, newest first, how many entries are unread (the badge number), and the proposals
+ * waiting for review, oldest first: a queue is worked from the front.
+ */
 export function useInbox(): {
   notifications: ComputedRef<Notification[]>;
   unread: ComputedRef<number>;
@@ -26,9 +30,9 @@ export function useInbox(): {
   );
   const notifications = computed(() => [...shown.value].sort(newestFirst));
   const unread = computed(() => shown.value.filter((n) => !n.read_at).length);
-  /** Proposals waiting for a decision, newest first. */
+  /** Proposals waiting for a decision, oldest first. */
   const proposals = computed(() =>
-    proposalRecords.value.filter((p) => p.status === 'open').sort(newestFirst),
+    proposalRecords.value.filter((p) => p.status === 'open').sort(oldestFirst),
   );
   return { notifications, unread, proposals };
 }

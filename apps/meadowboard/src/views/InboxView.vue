@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { announce, MbButton, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
+import {
+  announce,
+  MbButton,
+  MbIcon,
+  MbIconButton,
+  MbMenuButton,
+  MbPicker,
+  type PickerOption,
+} from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
@@ -259,6 +267,62 @@ async function decideMany(chosen: Proposal[], approve: boolean, reason = '') {
   )?.focus();
 }
 
+/** The project a proposal is about: its item's, or the one a new item would go into. */
+function projectOf(proposal: Proposal): string | undefined {
+  const item = proposal.item_id ? itemById.value.get(proposal.item_id) : undefined;
+  if (item) return item.project_id;
+  const target = proposal.mutation.args.project_id;
+  return typeof target === 'string' ? target : undefined;
+}
+
+/** A filter kept in the address (`?agent=`, `?project=`), so a link can open the queue filtered. */
+function queryFilter(key: 'agent' | 'project') {
+  return computed<string | null>({
+    get: () => {
+      const value = route.query[key];
+      return typeof value === 'string' ? value : null;
+    },
+    set: (value) => {
+      void router.replace({ query: { ...route.query, [key]: value ?? undefined } });
+    },
+  });
+}
+const agentFilter = queryFilter('agent');
+const projectFilter = queryFilter('project');
+const filtering = computed(() => agentFilter.value !== null || projectFilter.value !== null);
+function clearFilters() {
+  const { agent: _agent, project: _project, ...query } = route.query;
+  void router.replace({ query });
+}
+
+/** The proposals the filters let through, in queue order. */
+const shownProposals = computed(() =>
+  proposals.value.filter(
+    (proposal) =>
+      (agentFilter.value === null || proposal.proposer_actor_id === agentFilter.value) &&
+      (projectFilter.value === null || projectOf(proposal) === projectFilter.value),
+  ),
+);
+
+/** Who has proposals waiting, and which projects they are about, for the filters. */
+const collator = computed(() => new Intl.Collator(formattingLocale(i18n.locale.value)));
+const byLabel = (a: PickerOption, b: PickerOption) => collator.value.compare(a.label, b.label);
+const agentOptions = computed<PickerOption[]>(() =>
+  [...new Set(proposals.value.map((p) => p.proposer_actor_id))]
+    .map((actorId) => ({ id: actorId, label: actorName(actorId) }))
+    .sort(byLabel),
+);
+const projectOptions = computed<PickerOption[]>(() =>
+  [...new Set(proposals.value.map(projectOf).filter((p): p is string => p !== undefined))]
+    .map((projectId) => ({
+      id: projectId,
+      label: projectById.value.get(projectId)?.name ?? t('inbox.review.filter.unknownProject'),
+    }))
+    .sort(byLabel),
+);
+const optionLabel = (options: PickerOption[], value: string | null) =>
+  options.find((option) => option.id === value)?.label;
+
 /**
  * What kind of change a proposal makes: its mutation, and for field updates which fields. Two
  * proposals of one kind from one proposer can be decided together.
@@ -275,7 +339,7 @@ function kindOf(proposal: Proposal): string {
 /** Open proposals of the same kind from the same proposer, keyed by proposal id (itself first). */
 const similar = computed(() => {
   const groups = new Map<string, Proposal[]>();
-  for (const proposal of proposals.value) {
+  for (const proposal of shownProposals.value) {
     const key = `${proposal.proposer_actor_id}\u0000${kindOf(proposal)}`;
     groups.set(key, [...(groups.get(key) ?? []), proposal]);
   }
@@ -609,6 +673,65 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey));
     <section :aria-labelledby="`${id}-review`" @keydown="onReviewKey">
       <h2 :id="`${id}-review`" tabindex="-1">{{ t('inbox.review.heading') }}</h2>
       <p v-if="proposals.length === 0" class="muted">{{ t('inbox.review.empty') }}</p>
+      <template v-else>
+        <p class="muted waiting">
+          {{
+            filtering
+              ? t('inbox.review.filter.shown', {
+                  shown: shownProposals.length,
+                  total: proposals.length,
+                })
+              : t('inbox.review.waiting', { count: proposals.length })
+          }}
+        </p>
+        <div
+          v-if="agentOptions.length > 1 || projectOptions.length > 1 || filtering"
+          class="filters"
+          role="group"
+          :aria-label="t('inbox.review.filter.label')"
+        >
+          <MbPicker
+            v-model="agentFilter"
+            :label="t('inbox.review.filter.agent')"
+            :options="agentOptions"
+            :filter-placeholder="t('item.picker.find')"
+            :empty-text="t('items.filter.noMatches')"
+            :clear-label="t('inbox.review.filter.anyAgent')"
+          >
+            {{
+              agentFilter
+                ? t('inbox.review.filter.agentIs', {
+                    name: optionLabel(agentOptions, agentFilter) ?? actorName(agentFilter),
+                  })
+                : t('inbox.review.filter.agent')
+            }}
+          </MbPicker>
+          <MbPicker
+            v-model="projectFilter"
+            :label="t('inbox.review.filter.project')"
+            :options="projectOptions"
+            :filter-placeholder="t('item.picker.find')"
+            :empty-text="t('items.filter.noMatches')"
+            :clear-label="t('inbox.review.filter.anyProject')"
+          >
+            {{
+              projectFilter
+                ? t('inbox.review.filter.projectIs', {
+                    name:
+                      optionLabel(projectOptions, projectFilter) ??
+                      t('inbox.review.filter.unknownProject'),
+                  })
+                : t('inbox.review.filter.project')
+            }}
+          </MbPicker>
+          <MbButton v-if="filtering" variant="quiet" size="sm" @click="clearFilters">{{
+            t('inbox.review.filter.clear')
+          }}</MbButton>
+        </div>
+        <p v-if="shownProposals.length === 0" class="muted">
+          {{ t('inbox.review.filter.none') }}
+        </p>
+      </template>
       <div
         v-if="selectedProposals.length > 0"
         class="batch"
@@ -627,9 +750,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey));
         >
         <MbButton variant="quiet" @click="selected = []">{{ t('items.bulk.clear') }}</MbButton>
       </div>
-      <ul v-if="proposals.length > 0" ref="reviewList" class="list">
+      <ul v-if="shownProposals.length > 0" ref="reviewList" class="list">
         <li
-          v-for="proposal in proposals"
+          v-for="proposal in shownProposals"
           :key="proposal.id"
           class="proposal"
           :data-proposal="proposal.id"
@@ -968,6 +1091,14 @@ h2 {
 
 .meta {
   margin-block-start: var(--mb-space-1);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+  margin-block: var(--mb-space-2) var(--mb-space-3);
 }
 
 .similar {

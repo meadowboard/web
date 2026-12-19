@@ -114,7 +114,7 @@ describe('For you', () => {
     wrapper.unmount();
   });
 
-  it('lists proposals waiting for review first, linking to the inbox, and counts unread', async () => {
+  it('lists proposals waiting for review first, oldest first, linking to the inbox, and counts unread', async () => {
     const proposal = (id: string, minutes: number) => ({
       kind: 'proposal',
       record: {
@@ -165,7 +165,8 @@ describe('For you', () => {
     expect(rows[0]!.get('a').text()).toBe('Change the status of Fix the form');
     expect(rows[0]!.get('a').attributes('href')).toBe('/inbox');
     expect(text(rows[0]!.get('.where'))).toBe('Proposed by Triage bot for Alex Novak');
-    expect(rows[0]!.get('time').text()).toBe('1 minute ago');
+    // A queue is worked from the front: the proposal waiting longest comes first.
+    expect(rows[0]!.get('time').text()).toBe('6 minutes ago');
     expect(text(review.get('.more a'))).toBe('1 more in the inbox');
 
     const inbox = wrapper.findAll('header nav a').find((a) => a.attributes('href') === '/inbox')!;

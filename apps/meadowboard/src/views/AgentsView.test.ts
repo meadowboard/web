@@ -88,9 +88,10 @@ function fakeServer(
   return calls;
 }
 
-async function open() {
+async function open(records: unknown[] = []) {
   const mounted = await mountApp({
     path: '/agents',
+    records: records as never[],
     account: { account: { host: 'acme.test', actorId: ME }, signOut: async () => 'signed-out' },
   });
   await flush();
@@ -129,6 +130,28 @@ describe('AgentsView', () => {
       'New credentials',
       'Disable',
     ]);
+    wrapper.unmount();
+  });
+
+  it('links an agent with proposals waiting to the review queue filtered to it', async () => {
+    fakeServer();
+    const proposal = (id: string, status = 'open') => ({
+      kind: 'proposal',
+      record: {
+        id,
+        item_id: null,
+        proposer_actor_id: 'g1',
+        mutation: { name: 'createItem', version: 1, args: { title: id } },
+        status,
+        created_at: '2026-12-01T08:00:00Z',
+      },
+    });
+    const { wrapper } = await open([proposal('pr1'), proposal('pr2'), proposal('pr3', 'approved')]);
+    const [releaseNotes, triage] = listRows(wrapper);
+    expect(releaseNotes!.find('a.waiting').exists()).toBe(false);
+    const link = triage!.get('a.waiting');
+    expect(link.text()).toBe('2 proposals waiting');
+    expect(link.attributes('href')).toBe('/inbox?agent=g1');
     wrapper.unmount();
   });
 
