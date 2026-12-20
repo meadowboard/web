@@ -4,6 +4,7 @@ import { uuidv7 } from '@meadowboard/sync-core';
 import { ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, type LabelColor, type Team } from '../workspace/index.ts';
+import { isOneEmoji } from './emoji.ts';
 import { suggestKey, TEAM_COLORS, TEAM_KEY } from './teams.ts';
 
 /** Creates a team, or edits `team` when given. Its key is set once and never changes. */
@@ -22,7 +23,10 @@ const key = ref('');
 /** Until the key is typed, it follows the name. */
 const keyEdited = ref(false);
 const color = ref<LabelColor>('gray');
+/** One emoji shown next to the team's name, or empty for none. */
+const icon = ref('');
 const nameError = ref<string>();
+const iconError = ref<string>();
 const keyError = ref<string>();
 const form = ref<HTMLFormElement>();
 const formId = useId();
@@ -34,7 +38,8 @@ watch(open, (isOpen) => {
   key.value = props.team?.key ?? '';
   keyEdited.value = false;
   color.value = props.team?.color_token ?? 'gray';
-  nameError.value = keyError.value = undefined;
+  icon.value = props.team?.icon ?? '';
+  nameError.value = keyError.value = iconError.value = undefined;
 });
 
 watch(name, (value) => {
@@ -62,15 +67,23 @@ async function submit() {
       : props.teams.some((other) => other.key === newKey)
         ? t('teamDialog.error.keyTaken', { key: newKey })
         : undefined;
-  if (nameError.value || keyError.value) {
+  const newIcon = icon.value.trim();
+  iconError.value = newIcon && !isOneEmoji(newIcon) ? t('teamDialog.error.iconInvalid') : undefined;
+  if (nameError.value || keyError.value || iconError.value) {
     const inputs = form.value?.querySelectorAll<HTMLInputElement>('input:not([type="radio"])');
-    (nameError.value ? inputs?.[0] : inputs?.[1])?.focus();
+    (nameError.value
+      ? inputs?.[0]
+      : keyError.value
+        ? inputs?.[1]
+        : inputs?.[inputs.length - 1]
+    )?.focus();
     return;
   }
   if (props.team) {
     const fields: Record<string, unknown> = {};
     if (newName !== props.team.name) fields.name = newName;
     if (color.value !== (props.team.color_token ?? 'gray')) fields.color_token = color.value;
+    if (newIcon !== (props.team.icon ?? '')) fields.icon = newIcon || null;
     if (Object.keys(fields).length > 0) {
       await engine.mutate('updateTeam', { team_id: props.team.id, fields });
     }
@@ -81,6 +94,7 @@ async function submit() {
       key: newKey,
       name: newName,
       color_token: color.value,
+      ...(newIcon ? { icon: newIcon } : {}),
     });
     announce(t('teamDialog.created', { name: newName }));
     emit('created', newKey);
@@ -130,6 +144,18 @@ async function submit() {
           {{ t(`labels.color.${option}`) }}
         </label>
       </fieldset>
+      <MbTextField
+        v-model="icon"
+        class="icon"
+        :label="t('teamDialog.field.icon')"
+        :description="t('teamDialog.field.iconHelp')"
+        :error="iconError"
+        autocomplete="off"
+        spellcheck="false"
+        autocapitalize="off"
+        enterkeyhint="done"
+        data-team-icon
+      />
     </form>
     <template #actions>
       <MbButton variant="secondary" @click="open = false">{{ t('teamDialog.cancel') }}</MbButton>

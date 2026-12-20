@@ -97,6 +97,29 @@ describe('TeamsView', () => {
     wrapper.unmount();
   });
 
+  it('creates a team with an emoji icon, refusing anything but one emoji', async () => {
+    const { wrapper, engine } = await mountApp({ path: '/teams', records: RECORDS as never[] });
+    await clickButton(wrapper, 'New team');
+    const [name, , icon] = wrapper.findAll('dialog[open] .mb-text-field__input');
+    await name!.setValue('Mobile apps');
+    await icon!.setValue('phone');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(wrapper.get('dialog[open]').text()).toContain(
+      'Enter a single emoji, or leave it empty.',
+    );
+    expect(document.activeElement).toBe(icon!.element);
+    expect(engine.pendingMutations).toEqual([]);
+    await icon!.setValue('📱');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'createTeam',
+      args: { key: 'MA', name: 'Mobile apps', icon: '📱' },
+    });
+    wrapper.unmount();
+  });
+
   it('rejects an empty name, a malformed key and a key in use', async () => {
     const { wrapper, engine } = await mountApp({ path: '/teams', records: RECORDS as never[] });
     await clickButton(wrapper, 'New team');
@@ -288,6 +311,25 @@ describe('TeamPageView', () => {
       args: { team_id: 't1', fields: { name: 'Web platform' } },
     });
     expect(wrapper.get('h1').text()).toBe('Web platform');
+    wrapper.unmount();
+  });
+
+  it("sets and clears the team's icon", async () => {
+    const { wrapper, engine } = await open();
+    await menu(wrapper, 'Edit team');
+    const icon = () => wrapper.findAll('dialog[open] .mb-text-field__input').at(-1)!;
+    await icon().setValue('🌐');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    await menu(wrapper, 'Edit team');
+    expect((icon().element as HTMLInputElement).value).toBe('🌐');
+    await icon().setValue('');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+      { team_id: 't1', fields: { icon: '🌐' } },
+      { team_id: 't1', fields: { icon: null } },
+    ]);
     wrapper.unmount();
   });
 });
