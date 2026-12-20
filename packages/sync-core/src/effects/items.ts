@@ -185,10 +185,16 @@ export const itemEffects: Record<string, OptimisticEffect> = {
       return change;
     }),
 
+  // A label of a group replaces the item's other labels of that group.
   addLabel: (view, args) =>
     updateItem(view, args, (item) => {
       const labels = labelIds(item);
-      return { label_ids: labels.includes(args.label_id) ? labels : [...labels, args.label_id] };
+      if (labels.includes(args.label_id)) return { label_ids: labels };
+      const group = getRecord(view, 'label', String(args.label_id))?.parent_label_id;
+      const kept = group
+        ? labels.filter((id) => getRecord(view, 'label', String(id))?.parent_label_id !== group)
+        : labels;
+      return { label_ids: [...kept, args.label_id] };
     }),
 
   removeLabel: (view, args) =>
