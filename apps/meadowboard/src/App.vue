@@ -487,6 +487,9 @@ router.afterEach(async (to, from, failure) => {
                   class="project-link"
                   :class="{ 'is-current': currentProject === favorite.project.key }"
                 >
+                  <span v-if="favorite.project.icon" class="entity-icon" aria-hidden="true">{{
+                    favorite.project.icon
+                  }}</span>
                   <span class="project-key" translate="no">{{ favorite.project.key }}</span>
                   {{ ' ' }}
                   <span class="project-name">{{ favorite.project.name }}</span>
@@ -495,7 +498,10 @@ router.afterEach(async (to, from, failure) => {
                   v-else-if="favorite.kind === 'team'"
                   :to="{ name: 'team-page', params: { teamKey: favorite.team.key } }"
                 >
-                  <MbIcon name="team" />
+                  <span v-if="favorite.team.icon" class="entity-icon" aria-hidden="true">{{
+                    favorite.team.icon
+                  }}</span>
+                  <MbIcon v-else name="team" />
                   <span class="project-name" translate="no">{{ favorite.team.name }}</span>
                 </RouterLink>
                 <RouterLink
@@ -538,6 +544,9 @@ router.afterEach(async (to, from, failure) => {
                   @click="toggleTeam(team.id)"
                 >
                   <MbIcon name="chevron-end" class="team-chevron" />
+                  <span v-if="team.icon" class="entity-icon" aria-hidden="true">{{
+                    team.icon
+                  }}</span>
                   <span class="project-name">{{ team.name }}</span>
                 </button>
                 <ul
@@ -551,6 +560,9 @@ router.afterEach(async (to, from, failure) => {
                       class="project-link"
                       :class="{ 'is-current': currentProject === project.key }"
                     >
+                      <span v-if="project.icon" class="entity-icon" aria-hidden="true">{{
+                        project.icon
+                      }}</span>
                       <span class="project-key" translate="no">{{ project.key }}</span>
                       {{ ' ' }}
                       <span class="project-name">{{ project.name }}</span>
@@ -576,6 +588,9 @@ router.afterEach(async (to, from, failure) => {
                   class="project-link"
                   :class="{ 'is-current': currentProject === project.key }"
                 >
+                  <span v-if="project.icon" class="entity-icon" aria-hidden="true">{{
+                    project.icon
+                  }}</span>
                   <span class="project-key" translate="no">{{ project.key }}</span>
                   {{ ' ' }}
                   <span class="project-name">{{ project.name }}</span>
@@ -1056,6 +1071,12 @@ router.afterEach(async (to, from, failure) => {
   font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
   font-weight: 500;
+}
+
+/* A project's or team's own emoji. Decorative: the name next to it says what it is. */
+.entity-icon {
+  flex: none;
+  line-height: 1;
 }
 
 .project-name {

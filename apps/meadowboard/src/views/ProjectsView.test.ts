@@ -195,6 +195,40 @@ describe('ProjectsView', () => {
     wrapper.unmount();
   });
 
+  it("shows a project's and a team's emoji beside the name, hidden from screen readers", async () => {
+    const { wrapper } = await mountApp({
+      records: [
+        { kind: 'team', record: { id: 't1', key: 'PLT', name: 'Platform', icon: '🛠️' } },
+        {
+          kind: 'project',
+          record: {
+            id: 'p1',
+            key: 'WEB',
+            name: 'Website',
+            archived_at: null,
+            team_id: 't1',
+            icon: '🌱',
+          },
+        },
+        { kind: 'project', record: { id: 'p2', key: 'API', name: 'API', archived_at: null } },
+      ],
+    });
+    const icons = (root: string) =>
+      wrapper
+        .findAll(`${root} .entity-icon`)
+        .map((icon) => [icon.text(), icon.attributes('aria-hidden')]);
+    expect(icons('main')).toEqual([
+      ['🛠️', 'true'],
+      ['🌱', 'true'],
+    ]);
+    // The sidebar shows them too: the team beside its name, the project before its key.
+    expect(icons('header nav')).toEqual([
+      ['🛠️', 'true'],
+      ['🌱', 'true'],
+    ]);
+    wrapper.unmount();
+  });
+
   it('stars a project from its row, first in the row', async () => {
     const { wrapper } = await mountApp({
       records: [

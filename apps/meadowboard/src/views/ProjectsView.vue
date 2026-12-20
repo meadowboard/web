@@ -45,12 +45,20 @@ const archived = computed(() => sorted.value.filter((project) => project.archive
  */
 const groups = computed(() => {
   const byTeam = new Map(teams.value.map((team) => [team.id, team]));
-  const result = new Map<string, { id: string; name: string; projects: Project[] }>();
+  const result = new Map<
+    string,
+    { id: string; name: string; icon?: string | null; projects: Project[] }
+  >();
   for (const project of projects.value) {
     const team = project.team_id ? byTeam.get(project.team_id) : undefined;
     const key = team?.id ?? '';
     if (!result.has(key))
-      result.set(key, { id: key, name: team?.name ?? t('projects.noTeam'), projects: [] });
+      result.set(key, {
+        id: key,
+        name: team?.name ?? t('projects.noTeam'),
+        icon: team?.icon,
+        projects: [],
+      });
     result.get(key)!.projects.push(project);
   }
   return [...result.values()].toSorted((a, b) =>
@@ -211,6 +219,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
       :aria-labelledby="grouped ? `${id}-group-${group.id}` : undefined"
     >
       <h2 v-if="grouped" :id="`${id}-group-${group.id}`" class="group-head">
+        <span v-if="group.icon" class="entity-icon" aria-hidden="true">{{ group.icon }}</span>
         {{ group.name }} <span class="count">{{ n(group.projects.length) }}</span>
       </h2>
       <ul class="project-list">
@@ -229,6 +238,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             :to="{ name: 'project', params: { projectKey: project.key } }"
             :aria-describedby="describedBy(project)"
           >
+            <span v-if="project.icon" class="entity-icon" aria-hidden="true">{{
+              project.icon
+            }}</span>
             <span class="project-key" translate="no">{{ project.key }}</span>{{ ' ' }}
             <span class="project-name">{{ project.name }}</span>
           </RouterLink>
@@ -389,6 +401,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 .project-link:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: calc(-1 * var(--mb-focus-ring-width));
+}
+
+/* A project's or team's own emoji. Decorative: the name next to it says what it is. */
+.entity-icon {
+  margin-inline-end: var(--mb-space-1);
+  line-height: 1;
 }
 
 .project-name {
