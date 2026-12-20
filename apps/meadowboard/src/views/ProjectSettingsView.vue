@@ -9,6 +9,7 @@ import { useEngine, useRecords, type Label, type Project, type Team } from '../w
 import LabelDialog from './LabelDialog.vue';
 import ProjectAccess from './ProjectAccess.vue';
 import ProjectCycles from './ProjectCycles.vue';
+import ProjectIcon from './ProjectIcon.vue';
 import ProjectPlan from './ProjectPlan.vue';
 import ProjectStatuses from './ProjectStatuses.vue';
 import { useItemLabels } from './labels.ts';
@@ -202,6 +203,7 @@ async function deleteLabel() {
             />
             <MbButton v-if="!archived" type="submit">{{ t('settings.details.save') }}</MbButton>
           </form>
+          <ProjectIcon :project="project" :read-only="archived" />
           <div class="team-field">
             <label :for="teamFieldId">{{ t('settings.team.label') }}</label>
             <select
