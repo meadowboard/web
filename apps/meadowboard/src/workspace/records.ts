@@ -12,7 +12,15 @@ export interface Project extends LocalRecord {
   team_id?: string | null;
   /** How the project's items are estimated; absent means `points`. */
   estimate_scale?: EstimateScale;
+  /** Where the project stands; separate from archiving. Absent means `active`. */
+  state?: ProjectState;
+  /** The planned first and last days (YYYY-MM-DD), or null for none. */
+  starts_on?: string | null;
+  target_on?: string | null;
 }
+
+/** Where a project stands (see `projects.state` in the data model). */
+export type ProjectState = 'planned' | 'active' | 'paused' | 'completed' | 'cancelled';
 
 /** The scales an item estimate can be on (see `estimate_scale` in the data model). */
 export type EstimateScale = 'points' | 'fibonacci' | 'tshirt' | 'hours';

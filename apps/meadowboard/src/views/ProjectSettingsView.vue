@@ -9,6 +9,7 @@ import { useEngine, useRecords, type Label, type Project, type Team } from '../w
 import LabelDialog from './LabelDialog.vue';
 import ProjectAccess from './ProjectAccess.vue';
 import ProjectCycles from './ProjectCycles.vue';
+import ProjectPlan from './ProjectPlan.vue';
 import ProjectStatuses from './ProjectStatuses.vue';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
@@ -218,6 +219,7 @@ async function deleteLabel() {
             </select>
             <p :id="`${teamFieldId}-help`" class="team-help">{{ t('settings.team.help') }}</p>
           </div>
+          <ProjectPlan :project="project" :read-only="archived" />
         </section>
       </div>
       <div :id="anchorId('access')" tabindex="-1">
