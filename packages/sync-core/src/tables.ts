@@ -1,4 +1,5 @@
 import type { FieldChange, LocalRecord, SetChange, SyncEvent } from './protocol.ts';
+import { withoutReaction, withReaction } from './reactions.ts';
 
 /** Records by kind (`project`, `item`, `item_link`, `comment`…) and id. */
 export type Tables = Map<string, Map<string, LocalRecord>>;
@@ -386,6 +387,28 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
           : {}),
         reviewed_at: event.occurred_at,
       }));
+      break;
+    case 'comment.reaction_added':
+      update(kind, id, (r) => ({
+        ...r,
+        reactions: withReaction(r.reactions, String(payload.emoji), String(payload.actor_id)),
+      }));
+      break;
+    case 'comment.reaction_removed':
+      update(kind, id, (r) => ({
+        ...r,
+        reactions: withoutReaction(r.reactions, String(payload.emoji), String(payload.actor_id)),
+      }));
+      break;
+    case 'comment.resolved':
+      update(kind, id, (r) => ({
+        ...r,
+        resolved_at: payload.resolved_at,
+        resolved_by_actor_id: payload.resolved_by_actor_id,
+      }));
+      break;
+    case 'comment.unresolved':
+      update(kind, id, (r) => ({ ...r, resolved_at: null, resolved_by_actor_id: null }));
       break;
     case 'comment.edited':
       update(kind, id, (r) => ({

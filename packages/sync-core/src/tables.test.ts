@@ -56,6 +56,37 @@ describe('applyEvent', () => {
     expect(getRecord(tables, 'item', 'i1')).toMatchObject({ title: 'Uno', project_id: 'p1' });
   });
 
+  it('keeps reactions and the resolved state of comments in step with events', () => {
+    const tables = seeded();
+    const on = (seq: number, type: string, payload: Record<string, unknown>) =>
+      applyEvent(tables, event({ seq, type, subject: { kind: 'comment', id: 'c1' }, payload }));
+    on(1, 'comment.reaction_added', { item_id: 'i1', emoji: '👍', actor_id: 'a' });
+    on(2, 'comment.reaction_added', { item_id: 'i1', emoji: '🎉', actor_id: 'b' });
+    on(3, 'comment.reaction_added', { item_id: 'i1', emoji: '👍', actor_id: 'b' });
+    expect(getRecord(tables, 'comment', 'c1')?.reactions).toEqual([
+      { emoji: '👍', actor_ids: ['a', 'b'] },
+      { emoji: '🎉', actor_ids: ['b'] },
+    ]);
+    on(4, 'comment.reaction_removed', { item_id: 'i1', emoji: '🎉', actor_id: 'b' });
+    expect(getRecord(tables, 'comment', 'c1')?.reactions).toEqual([
+      { emoji: '👍', actor_ids: ['a', 'b'] },
+    ]);
+    on(5, 'comment.resolved', {
+      item_id: 'i1',
+      resolved_at: '2026-12-02T22:00:00Z',
+      resolved_by_actor_id: 'a',
+    });
+    expect(getRecord(tables, 'comment', 'c1')).toMatchObject({
+      resolved_at: '2026-12-02T22:00:00Z',
+      resolved_by_actor_id: 'a',
+    });
+    on(6, 'comment.unresolved', { item_id: 'i1' });
+    expect(getRecord(tables, 'comment', 'c1')).toMatchObject({
+      resolved_at: null,
+      resolved_by_actor_id: null,
+    });
+  });
+
   it('replaces the body and records edited_at on comment.edited', () => {
     const tables = seeded();
     applyEvent(
