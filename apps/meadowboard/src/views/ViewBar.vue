@@ -514,6 +514,7 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
           />
         </div>
       </div>
+      <p v-if="openView?.description" class="view-description">{{ openView.description }}</p>
       <p v-if="openView && !representable" class="view-note">{{ t('savedViews.apiFilter') }}</p>
     </div>
     <SavedViewDialog
@@ -571,6 +572,14 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
   flex-direction: column;
   gap: var(--mb-space-1-5);
   min-inline-size: 0;
+}
+
+.view-description {
+  max-inline-size: 48rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  color: var(--mb-color-text-muted);
 }
 
 .view-note {

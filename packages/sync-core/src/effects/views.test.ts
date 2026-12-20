@@ -19,6 +19,7 @@ describe('viewEffects', () => {
     expect(getRecord(view, 'view', 'v1')).toEqual({
       id: 'v1',
       name: 'Mine',
+      description: '',
       scope: { kind: 'workspace', id: null },
       owner_actor_id: 'me',
       shared: false,
@@ -58,6 +59,20 @@ describe('viewEffects', () => {
       order_by: { field: 'priority', direction: 'asc' },
       properties: ['key'],
     });
+  });
+
+  it('createView and updateView trim the description, and an empty one clears it', () => {
+    const view: Tables = new Map();
+    viewEffects.createView!(
+      view,
+      { view_id: 'v1', scope: { kind: 'workspace' }, name: 'Mine', description: ' Bugs to fix ' },
+      context,
+    );
+    expect(getRecord(view, 'view', 'v1')).toMatchObject({ description: 'Bugs to fix' });
+    viewEffects.updateView!(view, { view_id: 'v1', fields: { description: ' Triage ' } }, context);
+    expect(getRecord(view, 'view', 'v1')).toMatchObject({ description: 'Triage' });
+    viewEffects.updateView!(view, { view_id: 'v1', fields: { description: '' } }, context);
+    expect(getRecord(view, 'view', 'v1')).toMatchObject({ description: '', name: 'Mine' });
   });
 
   it('updateView sets only the given fields and deleteView removes it', () => {

@@ -116,6 +116,7 @@ describe('saved views', () => {
     await viewMenu(wrapper, 'Save as new view…');
     const dialog = wrapper.get('dialog[open]');
     await dialog.get('input:not([type="checkbox"])').setValue('Finished');
+    await dialog.get('textarea').setValue('Done and named write');
     await dialog.get('input[type="checkbox"]').setValue(true);
     await dialog.get('form').trigger('submit');
     await flush();
@@ -123,6 +124,7 @@ describe('saved views', () => {
     const [saved] = engine.list('view') as Record<string, unknown>[];
     expect(saved).toMatchObject({
       name: 'Finished',
+      description: 'Done and named write',
       shared: true,
       layout: 'list',
       scope: { kind: 'project', id: 'p1' },
@@ -171,6 +173,41 @@ describe('saved views', () => {
       filter: { all: [{ field: 'status', op: 'in', value: ['s2'] }] },
     });
     expect(wrapper.find('.unsaved').exists()).toBe(false);
+  });
+
+  it('describes a view, shows the description above its items, and clears it', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB?status=s1&view=v1',
+      records: [...records, view('v1', {})],
+    });
+    expect(wrapper.find('.view-description').exists()).toBe(false);
+    await viewMenu(wrapper, 'Edit view…');
+    const field = () => wrapper.get('dialog[open] textarea');
+    expect(wrapper.get(`label[for="${field().attributes('id')}"]`).text()).toBe('Description');
+    await field().setValue('x'.repeat(501));
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(field().attributes('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field().element);
+    expect(engine.pendingMutations).toEqual([]);
+    await field().setValue(' Everything still to do ');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+      { view_id: 'v1', fields: { description: 'Everything still to do' } },
+    ]);
+    expect(wrapper.get('.view-description').text()).toBe('Everything still to do');
+
+    await viewMenu(wrapper, 'Edit view…');
+    expect((field().element as HTMLTextAreaElement).value).toBe('Everything still to do');
+    await field().setValue('');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations.at(-1)!.args).toEqual({
+      view_id: 'v1',
+      fields: { description: '' },
+    });
+    expect(wrapper.find('.view-description').exists()).toBe(false);
   });
 
   it('applies a filter the bar cannot show', async () => {
