@@ -28,6 +28,7 @@ import NotFoundView from './NotFoundView.vue';
 import PriorityMark from './PriorityMark.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { formatDay } from './releases.ts';
+import { estimateText } from './estimates.ts';
 import {
   hideFromColumns,
   tableFieldColumnsFromQuery,
@@ -233,7 +234,8 @@ function formatUpdated(at: string | undefined): string {
   const time = at ? Date.parse(at) : Number.NaN;
   return Number.isNaN(time) ? '' : updatedFormat.value.format(time);
 }
-const numberFormat = computed(() => new Intl.NumberFormat(formattingLocale(i18n.locale.value)));
+/** The project's estimate scale, so sizes read as S or M rather than 2 or 3. */
+const scale = computed(() => project.value?.estimate_scale);
 
 // Tell screen reader users how many rows match, once typing pauses.
 let announceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -613,7 +615,7 @@ function onRowKey(event: KeyboardEvent) {
                 }}</time>
               </td>
               <td v-if="shows('estimate')" class="col-estimate">
-                {{ item.estimate != null ? numberFormat.format(item.estimate) : '' }}
+                {{ item.estimate != null ? estimateText(i18n, scale, item.estimate) : '' }}
               </td>
               <td v-if="shows('updated_at')" class="col-updated">
                 <time v-if="item.updated_at" :datetime="item.updated_at">{{

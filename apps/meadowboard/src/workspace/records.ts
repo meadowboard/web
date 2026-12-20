@@ -8,7 +8,12 @@ export interface Project extends LocalRecord {
   archived_at?: string | null;
   /** The team the project belongs to, if any. */
   team_id?: string | null;
+  /** How the project's items are estimated; absent means `points`. */
+  estimate_scale?: EstimateScale;
 }
+
+/** The scales an item estimate can be on (see `estimate_scale` in the data model). */
+export type EstimateScale = 'points' | 'fibonacci' | 'tshirt' | 'hours';
 
 /** A team of people within the workspace (see the Team schema in the API spec). */
 export interface Team extends LocalRecord {

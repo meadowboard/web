@@ -72,6 +72,19 @@ describe('item list row properties', () => {
     wrapper.unmount();
   });
 
+  it('shows estimates on the project scale, such as t-shirt sizes', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?show=estimate',
+      records: records.map((r) =>
+        r.kind === 'project' ? { ...r, record: { ...r.record, estimate_scale: 'tshirt' } } : r,
+      ),
+    });
+    const copy = row(wrapper, 'Write copy');
+    expect(copy.get('.estimate [aria-hidden="true"]').text()).toBe('M');
+    expect(copy.get('.estimate .mb-visually-hidden').text()).toBe('Estimate M');
+    wrapper.unmount();
+  });
+
   it('shows due dates, marking open overdue items, and estimates when asked', async () => {
     const { wrapper } = await mountApp({
       path: '/projects/WEB?show=key,due_on,estimate',

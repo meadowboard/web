@@ -4,6 +4,7 @@ export {
   type Attachment,
   type Comment,
   type Cycle,
+  type EstimateScale,
   type Item,
   type ItemLink,
   type Label,
