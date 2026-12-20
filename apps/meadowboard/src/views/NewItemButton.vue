@@ -4,12 +4,14 @@ import { uuidv7 } from '@meadowboard/sync-core';
 import { computed, ref, shallowRef, useId, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
+import { readItemTemplates, type ItemTemplate } from '../connection/item-templates.ts';
 import { findSimilarItems, type SimilarItem } from '../connection/similar.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
 import { useActorGroups } from './actors.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
+import { estimateChoices, estimateText, fitsScale } from './estimates.ts';
 import { useItemLabels } from './labels.ts';
 import { statusName } from './status-name.ts';
 
@@ -82,6 +84,52 @@ const labelIds = ref<string[]>([]);
 
 const open = ref(false);
 const title = ref('');
+/** The createItem spec allows a description of at most 100000 characters. */
+const MAX_BODY = 100000;
+const body = ref('');
+/** An estimate comes only from a template; empty for none. */
+const estimate = ref('');
+const estimateShown = ref(false);
+const estimateScale = computed(() => shownProject.value?.estimate_scale);
+const estimateList = computed(() => estimateChoices(estimateScale.value));
+
+// Templates: read from the server for the chosen project, and copied into the fields when picked.
+const templates = ref<ItemTemplate[]>([]);
+const templateId = ref('');
+let templatesFor = '';
+async function loadTemplates() {
+  const id = projectId.value;
+  templates.value = [];
+  templateId.value = '';
+  templatesFor = id;
+  if (!account || !id) return;
+  const answer = await readItemTemplates(id);
+  if (templatesFor === id) templates.value = answer ?? [];
+}
+
+/** Copies the template's values into the fields, leaving out any that no longer fit. */
+function applyTemplate() {
+  const template = templates.value.find((entry) => entry.id === templateId.value);
+  if (!template) return;
+  if (template.title) title.value = template.title;
+  body.value = template.body_md;
+  priority.value = String(template.priority);
+  estimate.value =
+    template.estimate !== null && fitsScale(estimateScale.value, template.estimate)
+      ? String(template.estimate)
+      : '';
+  estimateShown.value = estimate.value !== '';
+  statusId.value =
+    template.status_id && statuses.value.some((s) => s.id === template.status_id)
+      ? template.status_id
+      : defaultStatusId.value;
+  assigneeId.value =
+    template.assignee_actor_id && actorById.value.has(template.assignee_actor_id)
+      ? template.assignee_actor_id
+      : '';
+  labelIds.value = labels.value.filter((l) => template.label_ids.includes(l.id)).map((l) => l.id);
+  announce(t('newItem.templateApplied', { name: template.name }));
+}
 
 // Before creating an item, people can look for one that already says the same. The search runs
 // only on request, since the text goes to the workspace's embedding provider.
@@ -136,7 +184,10 @@ function onProjectChange() {
   statusId.value = defaultStatusId.value;
   cycleId.value = '';
   labelIds.value = [];
+  estimate.value = '';
+  estimateShown.value = false;
   duplicates.value = undefined;
+  void loadTemplates();
 }
 
 function start() {
@@ -150,8 +201,12 @@ function start() {
 function startWith(initialTitle: string, status?: string) {
   startProject();
   title.value = initialTitle.trim();
+  body.value = '';
+  estimate.value = '';
+  estimateShown.value = false;
   error.value = undefined;
   priority.value = '0';
+  void loadTemplates();
   // Start in the status and cycle the list or board is filtered by, if any.
   const filteredStatus = route.query.status;
   const startStatus = status ?? filteredStatus;
@@ -195,6 +250,8 @@ async function submit() {
     item_id: uuidv7(),
     project_id: projectId.value,
     title: value,
+    ...(body.value.trim() ? { body_md: body.value.trim().slice(0, MAX_BODY) } : {}),
+    ...(estimate.value !== '' ? { estimate: Number(estimate.value) } : {}),
     ...(props.parent ? { parent_item_id: props.parent.id } : {}),
     ...(statusId.value && statusId.value !== defaultStatusId.value
       ? { status_id: statusId.value }
@@ -249,6 +306,22 @@ defineExpose({ start, startWith });
           {{ projectError }}
         </p>
       </div>
+      <div v-if="templates.length > 0" class="field">
+        <label :for="`${formId}-template`">{{ t('newItem.field.template') }}</label>
+        <select
+          :id="`${formId}-template`"
+          v-model="templateId"
+          :aria-describedby="`${formId}-template-hint`"
+          data-new-item-template
+          @change="applyTemplate"
+        >
+          <option value="">{{ t('newItem.noTemplate') }}</option>
+          <option v-for="template in templates" :key="template.id" :value="template.id">
+            {{ template.name }}
+          </option>
+        </select>
+        <p :id="`${formId}-template-hint`" class="hint">{{ t('newItem.templateHint') }}</p>
+      </div>
       <MbTextField
         v-model="title"
         :label="t('newItem.field.title')"
@@ -282,6 +355,18 @@ defineExpose({ start, startWith });
           </template>
         </template>
       </div>
+      <div class="field">
+        <label :for="`${formId}-body`">{{ t('newItem.field.body') }}</label>
+        <textarea
+          :id="`${formId}-body`"
+          v-model="body"
+          rows="3"
+          :maxlength="MAX_BODY"
+          :aria-describedby="`${formId}-body-hint`"
+          data-new-item-body
+        ></textarea>
+        <p :id="`${formId}-body-hint`" class="hint">{{ t('newItem.bodyHint') }}</p>
+      </div>
       <div class="selects">
         <div v-if="statuses.length > 0" class="field">
           <label :for="`${formId}-status`">{{ t('item.field.status') }}</label>
@@ -298,6 +383,27 @@ defineExpose({ start, startWith });
               {{ t('items.priority', { priority: String(p) }) }}
             </option>
           </select>
+        </div>
+        <div v-if="estimateShown" class="field">
+          <label :for="`${formId}-estimate`">{{
+            t(estimateScale === 'hours' ? 'item.field.estimateHours' : 'item.field.estimate')
+          }}</label>
+          <select v-if="estimateList" :id="`${formId}-estimate`" v-model="estimate">
+            <option value="">{{ t('item.estimateNone') }}</option>
+            <option v-for="value in estimateList" :key="value" :value="String(value)">
+              {{ estimateText(i18n, estimateScale, value) }}
+            </option>
+          </select>
+          <input
+            v-else
+            :id="`${formId}-estimate`"
+            v-model="estimate"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="1000"
+            step="1"
+          />
         </div>
         <div v-if="cycles.length > 0" class="field">
           <label :for="`${formId}-cycle`">{{ t('item.field.cycle') }}</label>
@@ -373,6 +479,30 @@ defineExpose({ start, startWith });
 
 .field label {
   font-weight: 600;
+}
+
+.field textarea,
+.field input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: var(--mb-space-2);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+  /* 16px or more, so iOS doesn't zoom in on focus. */
+  font-size: max(1rem, 16px);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field textarea:focus-visible,
+.field input:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
 }
 
 .field select {
@@ -452,7 +582,8 @@ defineExpose({ start, startWith });
   padding-block: var(--mb-space-1);
 }
 
-.duplicates .hint {
+.duplicates .hint,
+.field .hint {
   margin: 0;
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
