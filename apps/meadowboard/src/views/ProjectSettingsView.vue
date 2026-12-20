@@ -249,6 +249,9 @@ async function deleteLabel() {
                 {{ label.name }}
                 <span class="color">{{ t(`labels.color.${label.color}`) }}</span>
               </span>
+              <span v-if="label.description" class="label-description">{{
+                label.description
+              }}</span>
               <MbMenuButton
                 v-if="!archived"
                 :items="rowActions"
@@ -397,6 +400,14 @@ async function deleteLabel() {
   padding: 0;
   list-style: none;
   border-block-start: 1px solid var(--mb-color-border);
+}
+
+.label-description {
+  flex-basis: 100%;
+  order: 3;
+  overflow-wrap: anywhere;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
 }
 
 .label {

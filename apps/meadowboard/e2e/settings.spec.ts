@@ -42,7 +42,9 @@ test('keyboard only: create a label, then rename it, and it survives a reload', 
   const dialog = page.getByRole('dialog', { name: 'New label' });
   await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
   await page.keyboard.type('Research');
-  // Tab to the colour group, then pick Green with the arrow keys.
+  // Tab past the optional description to the colour group, then pick Green with the arrow keys.
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('textbox', { name: 'Description' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('radio', { name: 'Grey' })).toBeFocused();
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');

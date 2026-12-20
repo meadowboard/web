@@ -40,7 +40,10 @@ const records = [
     },
   },
   { kind: 'label', record: { id: 'l1', project_id: 'p1', name: 'Zebra', color: 'gray' } },
-  { kind: 'label', record: { id: 'l2', project_id: 'p1', name: 'Apple', color: 'red' } },
+  {
+    kind: 'label',
+    record: { id: 'l2', project_id: 'p1', name: 'Apple', color: 'red', description: 'Fruit' },
+  },
   { kind: 'label', record: { id: 'l3', project_id: 'p2', name: 'Other', color: 'blue' } },
   {
     kind: 'item',
@@ -380,10 +383,13 @@ describe('ItemView', () => {
   it("offers the project's labels sorted by name and toggles them", async () => {
     const { wrapper, engine } = await open();
     expect(shown(wrapper, 'Labels')).toBe('Zebra');
-    expect((await openPicker(wrapper, 'Labels')).map(([, label]) => label)).toEqual([
-      'Apple',
-      'Zebra',
-    ]);
+    // A label's description shows under its name, so people pick the right one.
+    expect((await openPicker(wrapper, 'Labels')).map(([, label, about]) => [label, about])).toEqual(
+      [
+        ['Apple', 'Fruit'],
+        ['Zebra', ''],
+      ],
+    );
     await choose(wrapper, 'Labels', 'Apple');
     await choose(wrapper, 'Labels', 'Zebra');
     expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
