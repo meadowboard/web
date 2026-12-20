@@ -280,6 +280,56 @@ describe('ProjectSettingsView', () => {
     });
   });
 
+  describe('icon', () => {
+    const liveText = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+
+    it('sets one emoji as the icon, refuses text and clears it', async () => {
+      const { wrapper, engine } = await mountApp({
+        path: '/projects/WEB/settings',
+        records: [project()],
+      });
+      const input = wrapper.get('[data-project-icon]');
+      expect(wrapper.get(`label[for="${input.attributes('id')}"]`).text()).toBe('Icon');
+      await input.setValue('rocket');
+      await flush();
+      expect(input.attributes('aria-invalid')).toBe('true');
+      const errorId = input.attributes('aria-describedby')!.split(' ')[0]!;
+      expect(document.getElementById(errorId)?.textContent).toBe(
+        'Enter a single emoji, or leave it empty.',
+      );
+      expect(engine.pendingMutations).toEqual([]);
+
+      await input.setValue('🚀');
+      await flush();
+      expect(input.attributes('aria-invalid')).toBeUndefined();
+      await vi.waitFor(() => expect(liveText()).toBe("The project's icon is now 🚀."));
+      // A flag is one emoji made of two characters.
+      await input.setValue('🇨🇿');
+      await flush();
+      await input.setValue('');
+      await flush();
+      expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+        { project_id: 'p1', fields: { icon: '🚀' } },
+        { project_id: 'p1', fields: { icon: '🇨🇿' } },
+        { project_id: 'p1', fields: { icon: null } },
+      ]);
+      await vi.waitFor(() => expect(liveText()).toBe("Removed the project's icon."));
+      wrapper.unmount();
+    });
+
+    it('refuses two emoji', async () => {
+      const { wrapper, engine } = await mountApp({
+        path: '/projects/WEB/settings',
+        records: [project()],
+      });
+      await wrapper.get('[data-project-icon]').setValue('🚀🚀');
+      await flush();
+      expect(wrapper.get('[data-project-icon]').attributes('aria-invalid')).toBe('true');
+      expect(engine.pendingMutations).toEqual([]);
+      wrapper.unmount();
+    });
+  });
+
   describe('plan', () => {
     const liveText = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
 
