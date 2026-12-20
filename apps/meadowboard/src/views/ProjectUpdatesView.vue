@@ -20,6 +20,7 @@ import EmptyState from './EmptyState.vue';
 import HealthBadge from './HealthBadge.vue';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
+import ProjectLinks from './ProjectLinks.vue';
 
 /**
  * A project's updates: short posts on how it is going, each with a health. The newest one is
@@ -181,6 +182,7 @@ const exactly = (iso: string) =>
   <div v-if="project">
     <ProjectHeader :project="project" :page="t('updates.heading')" />
     <p class="help">{{ t('updates.help') }}</p>
+    <ProjectLinks v-if="account" :project-id="project.id" :read-only="archived" class="links" />
 
     <form v-if="canPost" class="compose" novalidate @submit.prevent="post">
       <fieldset class="healths">
@@ -289,6 +291,11 @@ const exactly = (iso: string) =>
   max-inline-size: 60ch;
   margin-block: 0 var(--mb-space-4);
   color: var(--mb-color-text-muted);
+}
+
+.links {
+  max-inline-size: 48rem;
+  margin-block-end: var(--mb-space-6);
 }
 
 .compose {
