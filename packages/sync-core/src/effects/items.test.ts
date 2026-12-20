@@ -65,6 +65,20 @@ describe('itemEffects', () => {
     });
   });
 
+  it('addLabel takes the item out of other labels of the same group', () => {
+    const tables = view();
+    putRecord(tables, 'label', { id: 'size', project_id: 'p1', parent_label_id: null });
+    putRecord(tables, 'label', { id: 'small', project_id: 'p1', parent_label_id: 'size' });
+    putRecord(tables, 'label', { id: 'large', project_id: 'p1', parent_label_id: 'size' });
+    putRecord(tables, 'label', { id: 'l1', project_id: 'p1', parent_label_id: null });
+    putRecord(tables, 'item', { ...base, label_ids: ['l1', 'small'] });
+    itemEffects.addLabel!(tables, { item_id: 'i1', label_id: 'large' }, context);
+    expect(getRecord(tables, 'item', 'i1')?.label_ids).toEqual(['l1', 'large']);
+    // A label outside any group keeps the others.
+    itemEffects.addLabel!(tables, { item_id: 'i1', label_id: 'l2' }, context);
+    expect(getRecord(tables, 'item', 'i1')?.label_ids).toEqual(['l1', 'large', 'l2']);
+  });
+
   it('archiveItem sets archived_at to the time the mutation was issued, once', () => {
     const issued = { actorId: 'me', mutation: { issued_at: '2026-12-17T00:10:00.000Z' } };
     const tables = view();
