@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbIcon, MbMenuButton, type MenuItem } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
@@ -108,6 +108,41 @@ async function submit() {
 }
 
 const section = ref<HTMLElement>();
+
+/** The emoji offered for a quick reaction, with the message key of each one's name. */
+const QUICK_REACTIONS = [
+  ['👍', 'thumbsUp'],
+  ['👎', 'thumbsDown'],
+  ['😄', 'laugh'],
+  ['🎉', 'hooray'],
+  ['😕', 'confused'],
+  ['❤️', 'heart'],
+  ['🚀', 'rocket'],
+  ['👀', 'eyes'],
+] as const;
+
+function reacted(comment: Comment, emoji: string): boolean {
+  const me = engine.actorId;
+  return Boolean(
+    me && comment.reactions?.some((r) => r.emoji === emoji && r.actor_ids.includes(me)),
+  );
+}
+
+function reactionMenu(comment: Comment): MenuItem[] {
+  return QUICK_REACTIONS.map(([emoji, name]) => ({
+    id: emoji,
+    label: `${emoji} ${t(`comments.reaction.name.${name}`)}`,
+    type: 'checkbox',
+    checked: reacted(comment, emoji),
+  }));
+}
+
+/** Adds the caller's reaction with emoji, or takes it back when it is there. */
+async function toggleReaction(comment: Comment, emoji: string) {
+  const remove = reacted(comment, emoji);
+  await engine.mutate(remove ? 'removeReaction' : 'addReaction', { comment_id: comment.id, emoji });
+  announce(t(remove ? 'comments.reaction.removed' : 'comments.reaction.added', { emoji }));
+}
 
 /**
  * Only the author may edit a comment, and the server checks it. Comments written on this
@@ -223,6 +258,41 @@ async function deleteComment() {
           </form>
           <template v-else>
             <MarkdownView class="body" :source="comment.body_md" :heading-level="3" />
+            <div
+              v-if="comment.reactions?.length || (!readOnly && engine.actorId)"
+              class="reactions"
+              role="group"
+              :aria-label="t('comments.reaction.group')"
+            >
+              <button
+                v-for="reaction in comment.reactions ?? []"
+                :key="reaction.emoji"
+                type="button"
+                class="reaction"
+                :aria-pressed="reacted(comment, reaction.emoji)"
+                :aria-label="
+                  t('comments.reaction.toggle', {
+                    emoji: reaction.emoji,
+                    count: reaction.actor_ids.length,
+                  })
+                "
+                :disabled="readOnly || !engine.actorId"
+                @click="toggleReaction(comment, reaction.emoji)"
+              >
+                <span class="emoji">{{ reaction.emoji }}</span>
+                {{ i18n.n(reaction.actor_ids.length) }}
+              </button>
+              <MbMenuButton
+                v-if="!readOnly && engine.actorId"
+                class="add-reaction"
+                variant="quiet"
+                :items="reactionMenu(comment)"
+                @select="(emoji: string) => toggleReaction(comment, emoji)"
+              >
+                <MbIcon name="plus" />
+                <span class="mb-visually-hidden">{{ t('comments.reaction.add') }}</span>
+              </MbMenuButton>
+            </div>
             <div v-if="!readOnly && isOwn(comment)" class="actions">
               <MbButton
                 variant="secondary"
@@ -282,6 +352,55 @@ async function deleteComment() {
 </template>
 
 <style scoped>
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-1);
+  margin-block-start: var(--mb-space-2);
+}
+
+.reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  min-block-size: max(var(--mb-control-sm), 1.5rem);
+  min-inline-size: 2.75rem;
+  padding-block: 0;
+  padding-inline: var(--mb-space-2);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+  font-size: var(--mb-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+}
+
+.reaction[aria-pressed='true'] {
+  border-color: var(--mb-color-accent);
+  background-color: var(--mb-color-surface);
+  font-weight: 600;
+}
+
+.reaction:disabled {
+  cursor: default;
+}
+
+.reaction:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+@media (forced-colors: active) {
+  .reaction[aria-pressed='true'] {
+    border-width: 2px;
+    border-color: Highlight;
+  }
+}
+
 .comments {
   display: flex;
   flex-direction: column;

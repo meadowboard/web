@@ -198,3 +198,97 @@ describe('Comment editing', () => {
     wrapper.unmount();
   });
 });
+
+describe('Comment reactions', () => {
+  const withReactions = records.map((r) =>
+    r.kind === 'comment'
+      ? {
+          ...r,
+          record: {
+            ...r.record,
+            reactions: [
+              { emoji: '👍', actor_ids: ['a2', 'me'] },
+              { emoji: '🎉', actor_ids: ['a2'] },
+            ],
+          },
+        }
+      : r,
+  );
+  const reactionButtons = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
+    articles(wrapper)[0]!.findAll('.reactions button.reaction');
+
+  it('shows reactions with counts, and toggles your own', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: withReactions,
+      actorId: 'me',
+    });
+    const group = articles(wrapper)[0]!.get('.reactions');
+    expect(group.attributes('role')).toBe('group');
+    expect(group.attributes('aria-label')).toBe('Reactions');
+    expect(
+      reactionButtons(wrapper).map((b) => [
+        b.text().replace(/\s+/g, ' '),
+        b.attributes('aria-label'),
+        b.attributes('aria-pressed'),
+      ]),
+    ).toEqual([
+      ['👍 2', '👍 2 reactions', 'true'],
+      ['🎉 1', '🎉 1 reaction', 'false'],
+    ]);
+    await reactionButtons(wrapper)[0]!.trigger('click');
+    await flush();
+    await reactionButtons(wrapper)[1]!.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['removeReaction', { comment_id: 'c1', emoji: '👍' }],
+      ['addReaction', { comment_id: 'c1', emoji: '🎉' }],
+    ]);
+    expect(reactionButtons(wrapper).map((b) => b.text().replace(/\s+/g, ' '))).toEqual([
+      '👍 1',
+      '🎉 2',
+    ]);
+    expect(reactionButtons(wrapper).map((b) => b.attributes('aria-pressed'))).toEqual([
+      'false',
+      'true',
+    ]);
+    wrapper.unmount();
+  });
+
+  it('adds a reaction from the menu', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records,
+      actorId: 'me',
+    });
+    const menu = articles(wrapper)[0]!.get('.add-reaction');
+    expect(menu.get('button').text()).toBe('Add a reaction');
+    await menu.get('button').trigger('click');
+    await flush();
+    const items = menu.findAll('[role="menuitemcheckbox"]');
+    expect(items.map((i) => i.text())).toEqual([
+      '👍 Thumbs up',
+      '👎 Thumbs down',
+      '😄 Laugh',
+      '🎉 Hooray',
+      '😕 Confused',
+      '❤️ Heart',
+      '🚀 Rocket',
+      '👀 Eyes',
+    ]);
+    await items[6]!.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['addReaction', { comment_id: 'c1', emoji: '🚀' }],
+    ]);
+    expect(reactionButtons(wrapper).map((b) => b.text().replace(/\s+/g, ' '))).toEqual(['🚀 1']);
+    wrapper.unmount();
+  });
+
+  it('shows reactions without changes when signed out or read-only', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records: withReactions });
+    expect(reactionButtons(wrapper).map((b) => b.attributes('disabled'))).toEqual(['', '']);
+    expect(articles(wrapper)[0]!.find('.add-reaction').exists()).toBe(false);
+    wrapper.unmount();
+  });
+});
