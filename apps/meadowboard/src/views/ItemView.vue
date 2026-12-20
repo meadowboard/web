@@ -33,6 +33,7 @@ import { useActorGroups } from './actors.ts';
 import BlockedNote from './BlockedNote.vue';
 import { useOpenBlockers } from './blockers.ts';
 import { formatDay } from './releases.ts';
+import { estimateChoices, estimateText, fitsScale } from './estimates.ts';
 import NotFoundView from './NotFoundView.vue';
 import { ago } from '../changes/when.ts';
 import { formattingLocale } from '../i18n/locales.ts';
@@ -386,15 +387,19 @@ async function saveDay(field: 'start_on' | 'due_on', day: string | null) {
   announce(day ? t(`${key}Set`, { day: formatDay(i18n, day) }) : t(`${key}Cleared`));
 }
 
+/** The estimate scale of the item's project; sizes and Fibonacci numbers are picked from a list. */
+const estimateScale = computed(() => project.value?.estimate_scale);
+const estimateList = computed(() => estimateChoices(estimateScale.value));
+
 async function setEstimate(event: Event) {
-  const input = event.target as HTMLInputElement;
+  const input = event.target as HTMLInputElement | HTMLSelectElement;
   const current = item.value;
   if (!current) return;
   const raw = input.value.trim();
   const estimate = raw === '' ? null : Number(raw);
   if (
     estimate !== null &&
-    (input.validity.badInput || !Number.isInteger(estimate) || estimate < 0 || estimate > 1000)
+    (('validity' in input && input.validity.badInput) || !fitsScale(estimateScale.value, estimate))
   ) {
     scheduleError.value = { field: 'estimate', message: t('item.estimateInvalid') };
     return;
@@ -402,7 +407,11 @@ async function setEstimate(event: Event) {
   scheduleError.value = undefined;
   if ((current.estimate ?? null) === estimate) return;
   await engine.mutate('updateItemFields', { item_id: current.id, fields: { estimate } }, base());
-  announce(estimate === null ? t('item.estimateCleared') : t('item.estimateSet', { estimate }));
+  announce(
+    estimate === null
+      ? t('item.estimateCleared')
+      : t('item.estimateSetTo', { estimate: estimateText(i18n, estimateScale.value, estimate) }),
+  );
 }
 
 /** An embargo that has not passed yet, by this device's clock. */
@@ -562,8 +571,34 @@ function noteEditing(event: FocusEvent) {
               </p>
             </div>
             <div class="row">
-              <label :for="`${id}-estimate`">{{ t('item.field.estimate') }}</label>
+              <label :for="`${id}-estimate`">{{
+                t(estimateScale === 'hours' ? 'item.field.estimateHours' : 'item.field.estimate')
+              }}</label>
+              <select
+                v-if="estimateList"
+                :id="`${id}-estimate`"
+                :value="item.estimate ?? ''"
+                :disabled="archived"
+                :aria-invalid="scheduleError?.field === 'estimate' || undefined"
+                :aria-describedby="
+                  scheduleError?.field === 'estimate' ? `${id}-schedule-error` : undefined
+                "
+                @change="setEstimate"
+              >
+                <option value="">{{ t('item.estimateNone') }}</option>
+                <!-- An estimate set before the scale changed stays, so it is still shown. -->
+                <option
+                  v-if="item.estimate != null && !estimateList.includes(item.estimate)"
+                  :value="item.estimate"
+                >
+                  {{ i18n.n(item.estimate) }}
+                </option>
+                <option v-for="value in estimateList" :key="value" :value="value">
+                  {{ estimateText(i18n, estimateScale, value) }}
+                </option>
+              </select>
               <input
+                v-else
                 :id="`${id}-estimate`"
                 type="number"
                 inputmode="numeric"

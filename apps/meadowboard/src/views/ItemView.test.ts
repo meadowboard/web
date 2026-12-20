@@ -665,6 +665,85 @@ describe('ItemView dates and estimate', () => {
   });
 });
 
+describe('ItemView estimate scales', () => {
+  const onScale = (scale: string, estimate: number | null) =>
+    records.map((r) =>
+      r.kind === 'project' && r.record.id === 'p1'
+        ? { ...r, record: { ...r.record, estimate_scale: scale } }
+        : r.kind === 'item' && r.record.id === 'i1'
+          ? { ...r, record: { ...r.record, estimate } }
+          : r,
+    );
+
+  it('picks t-shirt sizes from a list and keeps an estimate set before the scale changed', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: onScale('tshirt', 40),
+    });
+    const select = wrapper.get('select[id$="-estimate"]');
+    expect(wrapper.get(`label[for="${select.attributes('id')}"]`).text()).toBe('Estimate');
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'Not estimated',
+      '40',
+      'XS',
+      'S',
+      'M',
+      'L',
+      'XL',
+      'XXL',
+    ]);
+    expect((select.element as HTMLSelectElement).value).toBe('40');
+    await select.setValue('3');
+    await flush();
+    await select.setValue('');
+    await flush();
+    expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+      { item_id: 'i1', fields: { estimate: 3 } },
+      { item_id: 'i1', fields: { estimate: null } },
+    ]);
+    wrapper.unmount();
+  });
+
+  it('offers Fibonacci numbers and labels hours', async () => {
+    const fib = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: onScale('fibonacci', 8),
+    });
+    const select = fib.wrapper.get('select[id$="-estimate"]');
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'Not estimated',
+      '0',
+      '1',
+      '2',
+      '3',
+      '5',
+      '8',
+      '13',
+      '21',
+      '34',
+      '55',
+      '89',
+    ]);
+    expect((select.element as HTMLSelectElement).value).toBe('8');
+    fib.wrapper.unmount();
+
+    const hours = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: onScale('hours', null),
+    });
+    const input = hours.wrapper.get('input[id$="-estimate"]');
+    expect(hours.wrapper.get(`label[for="${input.attributes('id')}"]`).text()).toBe(
+      'Estimate (hours)',
+    );
+    await input.setValue('12');
+    await flush();
+    expect(hours.engine.pendingMutations.map((m) => m.args)).toEqual([
+      { item_id: 'i1', fields: { estimate: 12 } },
+    ]);
+    hours.wrapper.unmount();
+  });
+});
+
 describe('ItemView move to project', () => {
   const withProjects = [
     ...records,

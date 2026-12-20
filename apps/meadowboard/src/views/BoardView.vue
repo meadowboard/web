@@ -67,6 +67,7 @@ import {
   type ListProperty,
 } from './saved-views.ts';
 import { formatDay } from './releases.ts';
+import { estimateText } from './estimates.ts';
 import { useRowDrag, type DropTarget } from './row-drag.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
@@ -184,6 +185,8 @@ const closedIds = computed(
 const overdue = (item: Item) =>
   Boolean(item.due_on && item.due_on < todayOnDevice() && !closedIds.value.has(item.status_id));
 const numberFormat = computed(() => new Intl.NumberFormat(formattingLocale(i18n.locale.value)));
+/** The project's estimate scale, so sizes read as S or M rather than 2 or 3. */
+const scale = computed(() => project.value?.estimate_scale);
 
 /** The Display menu: swimlanes, none by default, then what cards show. */
 const displayItems = computed<MenuItem[]>(() => {
@@ -1165,9 +1168,11 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                     }}</time>
                   </span>
                   <span v-if="shows('estimate') && item.estimate != null" class="estimate">
-                    <span aria-hidden="true">{{ numberFormat.format(item.estimate) }}</span>
+                    <span aria-hidden="true">{{ estimateText(i18n, scale, item.estimate) }}</span>
                     <span class="mb-visually-hidden">{{
-                      t('items.row.estimate', { estimate: item.estimate })
+                      t('items.row.estimateText', {
+                        estimate: estimateText(i18n, scale, item.estimate),
+                      })
                     }}</span>
                   </span>
                   <PendingMark v-if="pendingItems.has(item.id)" :id="`board-pending-${item.id}`" />

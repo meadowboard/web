@@ -30,7 +30,7 @@ import {
 import FieldValue from '../fields/FieldValue.vue';
 import { workspaceValue } from '../fields/item-fields.ts';
 import { formatDay } from './releases.ts';
-import { formattingLocale } from '../i18n/locales.ts';
+import { estimateText } from './estimates.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 
 /**
@@ -169,7 +169,8 @@ const today = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 const overdue = (item: Item) => Boolean(item.due_on && item.due_on < today() && !closed(item));
-const numberFormat = computed(() => new Intl.NumberFormat(formattingLocale(i18n.locale.value)));
+/** The project's estimate scale, so sizes read as S or M rather than 2 or 3. */
+const scale = computed(() => props.project.estimate_scale);
 
 const groups = computed<Group[]>(() => {
   const by = props.groupBy;
@@ -749,9 +750,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             </span>
             <PendingMark v-if="pending?.has(item.id)" :id="`${id}-pending-${item.id}`" />
             <span v-if="shows('estimate') && item.estimate != null" class="estimate">
-              <span aria-hidden="true">{{ numberFormat.format(item.estimate) }}</span>
+              <span aria-hidden="true">{{ estimateText(i18n, scale, item.estimate) }}</span>
               <span class="mb-visually-hidden">{{
-                t('items.row.estimate', { estimate: item.estimate })
+                t('items.row.estimateText', { estimate: estimateText(i18n, scale, item.estimate) })
               }}</span>
             </span>
             <FieldValue
