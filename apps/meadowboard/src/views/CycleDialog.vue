@@ -16,16 +16,21 @@ const engine = useEngine();
 const MAX_NAME = 100;
 /** A new cycle lasts two weeks unless changed. */
 const DEFAULT_DAYS = 14;
+/** The cycle specs allow a goal of at most 500 characters. */
+const MAX_GOAL = 500;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const name = ref('');
 const startsOn = ref('');
 const endsOn = ref('');
+const goal = ref('');
+const goalError = ref<string>();
 const nameError = ref<string>();
 const startError = ref<string>();
 const endError = ref<string>();
 const form = ref<HTMLFormElement>();
 const formId = useId();
+const id = useId();
 
 /** The local calendar date `days` from today, as YYYY-MM-DD. */
 function localDate(days: number): string {
@@ -40,7 +45,8 @@ watch(open, (isOpen) => {
   name.value = props.cycle?.name ?? '';
   startsOn.value = props.cycle?.starts_on ?? localDate(0);
   endsOn.value = props.cycle?.ends_on ?? localDate(DEFAULT_DAYS - 1);
-  nameError.value = startError.value = endError.value = undefined;
+  goal.value = props.cycle?.goal ?? '';
+  nameError.value = startError.value = endError.value = goalError.value = undefined;
 });
 
 async function submit() {
@@ -57,9 +63,12 @@ async function submit() {
     : !startError.value && endsOn.value < startsOn.value
       ? t('cycleDialog.error.endBeforeStart')
       : undefined;
-  const firstInvalid = [nameError, startError, endError].findIndex((e) => e.value);
+  const newGoal = goal.value.trim();
+  goalError.value =
+    newGoal.length > MAX_GOAL ? t('cycleDialog.error.goalTooLong', { max: MAX_GOAL }) : undefined;
+  const firstInvalid = [nameError, startError, endError, goalError].findIndex((e) => e.value);
   if (firstInvalid >= 0) {
-    form.value?.querySelectorAll('input')[firstInvalid]?.focus();
+    form.value?.querySelectorAll<HTMLElement>('input, textarea')[firstInvalid]?.focus();
     return;
   }
   if (props.cycle) {
@@ -67,6 +76,7 @@ async function submit() {
     if (newName !== props.cycle.name) fields.name = newName;
     if (startsOn.value !== props.cycle.starts_on) fields.starts_on = startsOn.value;
     if (endsOn.value !== props.cycle.ends_on) fields.ends_on = endsOn.value;
+    if (newGoal !== (props.cycle.goal ?? '')) fields.goal = newGoal;
     if (Object.keys(fields).length > 0) {
       await engine.mutate('updateCycle', { cycle_id: props.cycle.id, fields });
     }
@@ -78,6 +88,7 @@ async function submit() {
       name: newName,
       starts_on: startsOn.value,
       ends_on: endsOn.value,
+      ...(newGoal ? { goal: newGoal } : {}),
     });
     announce(t('cycleDialog.created', { name: newName }));
   }
@@ -118,6 +129,19 @@ async function submit() {
           required
         />
       </div>
+      <div>
+        <label :for="`${id}-goal`" class="label">{{ t('cycleDialog.field.goal') }}</label>
+        <textarea
+          :id="`${id}-goal`"
+          v-model="goal"
+          rows="2"
+          autocapitalize="sentences"
+          :aria-invalid="goalError ? 'true' : undefined"
+          :aria-describedby="goalError ? `${id}-goal-error ${id}-goal-hint` : `${id}-goal-hint`"
+        ></textarea>
+        <p :id="`${id}-goal-hint`" class="hint">{{ t('cycleDialog.field.goalHelp') }}</p>
+        <p v-if="goalError" :id="`${id}-goal-error`" class="error">{{ goalError }}</p>
+      </div>
     </form>
     <template #actions>
       <MbButton variant="secondary" @click="open = false">{{ t('cycleDialog.cancel') }}</MbButton>
@@ -139,5 +163,48 @@ async function submit() {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: var(--mb-space-4);
+}
+
+.label {
+  display: block;
+  margin-block-end: var(--mb-space-1);
+  font-weight: 600;
+}
+
+textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 4rem;
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+textarea:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+textarea[aria-invalid='true'] {
+  border-color: var(--mb-color-danger);
+}
+
+.hint,
+.error {
+  margin-block: var(--mb-space-1) 0;
+  font-size: var(--mb-font-size-sm);
+}
+
+.hint {
+  color: var(--mb-color-text-muted);
+}
+
+.error {
+  color: var(--mb-color-danger);
 }
 </style>

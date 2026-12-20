@@ -96,6 +96,7 @@ async function deleteCycle() {
               cycleDates(i18n, cycle)
             }}</span>
           </span>
+          <span v-if="cycle.goal" class="goal">{{ cycle.goal }}</span>
           <span :id="`${headingId}-${cycle.id}-progress`" class="progress">{{
             progressText(cycle)
           }}</span>
@@ -187,6 +188,11 @@ async function deleteCycle() {
 .dates {
   font-size: var(--mb-font-size-sm);
   font-weight: normal;
+}
+
+.goal {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .summary {
