@@ -17,6 +17,7 @@ import {
   type Team,
 } from '../workspace/index.ts';
 import { useAccount } from '../connection/account.ts';
+import { readProjectHealth, type ProjectHealth } from '../connection/project-health.ts';
 import FirstRun from '../setup/FirstRun.vue';
 import ActorAvatar from './ActorAvatar.vue';
 import { useFavorites } from './favorites.ts';
@@ -125,9 +126,21 @@ function leadOf(project: Project): Actor | undefined {
   return leadId ? actorById.value.get(leadId) : undefined;
 }
 
-/** What describes a project's link: its progress, its lead and when it last changed. */
+/**
+ * Each project's health from its newest update. Updates are read from the server, so this
+ * needs a signed-in account; projects stay without a health offline or before any update.
+ */
+const health = ref(new Map<string, ProjectHealth>());
+onMounted(async () => {
+  if (!account) return;
+  const answer = await readProjectHealth();
+  if (answer) health.value = answer;
+});
+
+/** What describes a project's link: its health, its progress, its lead and when it last changed. */
 function describedBy(project: Project): string {
   return [
+    health.value.has(project.id) ? `${id}-${project.id}-health` : '',
     `${id}-${project.id}`,
     leadOf(project) ? `${id}-${project.id}-lead` : '',
     lastActivity.value.has(project.id) ? `${id}-${project.id}-activity` : '',
@@ -245,6 +258,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             <span class="project-name">{{ project.name }}</span>
           </RouterLink>
           <span class="project-progress-cell">
+            <span
+              v-if="health.has(project.id)"
+              :id="`${id}-${project.id}-health`"
+              :class="['health', `health--${health.get(project.id)}`]"
+            >
+              <span class="health-mark" aria-hidden="true"></span>
+              {{ t(`projects.health.${health.get(project.id)}`) }}
+            </span>
             <span class="bar" aria-hidden="true">
               <span class="fill" :style="{ inlineSize: `${doneShare(project) * 100}%` }"></span>
             </span>
@@ -457,6 +478,54 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   display: block;
   block-size: 100%;
   background-color: var(--mb-color-accent);
+}
+
+/*
+ * The health from the project's newest update. The words carry it; the mark's shape (filled,
+ * hollow, crossed-out) and colour only repeat it.
+ */
+.health {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mb-space-1);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-xs);
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.health-mark {
+  box-sizing: border-box;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+}
+
+.health--on_track .health-mark {
+  border-color: var(--mb-color-accent);
+  background-color: var(--mb-color-accent);
+}
+
+.health--off_track {
+  color: var(--mb-color-danger);
+}
+
+.health--off_track .health-mark {
+  border-radius: var(--mb-radius-xs);
+  background-color: currentcolor;
+}
+
+@media (forced-colors: active) {
+  .health-mark {
+    border-color: CanvasText;
+  }
+
+  .health--on_track .health-mark,
+  .health--off_track .health-mark {
+    background-color: CanvasText;
+  }
 }
 
 .project-progress {
