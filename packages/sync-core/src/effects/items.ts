@@ -10,6 +10,7 @@ import {
   setCustomField,
   type Tables,
 } from '../tables.ts';
+import { withoutReaction, withReaction } from '../reactions.ts';
 import { rankBetween } from './rank.ts';
 
 /**
@@ -238,9 +239,13 @@ export const itemEffects: Record<string, OptimisticEffect> = {
     putRecord(view, 'comment', {
       id: String(args.comment_id),
       item_id: args.item_id,
+      parent_comment_id: args.parent_comment_id ?? null,
       author_actor_id: actorId ?? null,
       body_md: args.body_md,
       edited_at: null,
+      reactions: [],
+      resolved_at: null,
+      resolved_by_actor_id: null,
     });
   },
 
@@ -255,8 +260,48 @@ export const itemEffects: Record<string, OptimisticEffect> = {
     });
   },
 
+  // Deleting a comment deletes its replies too.
   deleteComment(view, args) {
-    deleteRecord(view, 'comment', String(args.comment_id));
+    const id = String(args.comment_id);
+    for (const reply of listRecords(view, 'comment')) {
+      if (reply.parent_comment_id === id) deleteRecord(view, 'comment', reply.id);
+    }
+    deleteRecord(view, 'comment', id);
+  },
+
+  addReaction(view, args, { actorId }) {
+    const comment = getRecord(view, 'comment', String(args.comment_id));
+    if (!comment || !actorId) return;
+    putRecord(view, 'comment', {
+      ...comment,
+      reactions: withReaction(comment.reactions, String(args.emoji), actorId),
+    });
+  },
+
+  removeReaction(view, args, { actorId }) {
+    const comment = getRecord(view, 'comment', String(args.comment_id));
+    if (!comment || !actorId) return;
+    putRecord(view, 'comment', {
+      ...comment,
+      reactions: withoutReaction(comment.reactions, String(args.emoji), actorId),
+    });
+  },
+
+  // "The client's current time" is when the mutation was issued, so replays agree.
+  resolveComment(view, args, { actorId, mutation }) {
+    const comment = getRecord(view, 'comment', String(args.comment_id));
+    if (!comment || comment.resolved_at) return;
+    putRecord(view, 'comment', {
+      ...comment,
+      resolved_at: mutation.issued_at,
+      resolved_by_actor_id: actorId ?? null,
+    });
+  },
+
+  unresolveComment(view, args) {
+    const comment = getRecord(view, 'comment', String(args.comment_id));
+    if (!comment) return;
+    putRecord(view, 'comment', { ...comment, resolved_at: null, resolved_by_actor_id: null });
   },
 
   addAttachment(view, args, { actorId }) {

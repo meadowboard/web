@@ -163,10 +163,24 @@ describe('itemEffects', () => {
     expect(getRecord(tables, 'comment', 'c2')).toEqual({
       id: 'c2',
       item_id: 'i1',
+      parent_comment_id: null,
       author_actor_id: 'me',
       body_md: 'Hi',
       edited_at: null,
+      reactions: [],
+      resolved_at: null,
+      resolved_by_actor_id: null,
     });
+  });
+
+  it('adds a reply under its parent', () => {
+    const tables = run('addComment', {
+      comment_id: 'c2',
+      item_id: 'i1',
+      parent_comment_id: 'c1',
+      body_md: 'Agreed',
+    });
+    expect(getRecord(tables, 'comment', 'c2')?.parent_comment_id).toBe('c1');
   });
 
   it.each(['setStatus', 'deleteItem', 'addComment'])(
@@ -212,15 +226,61 @@ describe('comment effects', () => {
     });
   });
 
-  it('deleteComment removes the comment', () => {
+  it('deleteComment removes the comment and its replies', () => {
     const tables = comments();
+    putRecord(tables, 'comment', { id: 'c2', item_id: 'i1', parent_comment_id: 'c1' });
+    putRecord(tables, 'comment', { id: 'c3', item_id: 'i1', parent_comment_id: null });
     itemEffects.deleteComment!(tables, { comment_id: 'c1' }, issued);
-    expect(getRecord(tables, 'comment', 'c1')).toBeUndefined();
+    expect(listRecords(tables, 'comment').map((c) => c.id)).toEqual(['c3']);
   });
 
-  it.each(['editComment', 'deleteComment'])('%s does nothing for a missing comment', (name) => {
+  it('addReaction and removeReaction change only the caller', () => {
     const tables = comments();
-    itemEffects[name]!(tables, { comment_id: 'gone', body_md: 'x' }, issued);
+    putRecord(tables, 'comment', {
+      ...getRecord(tables, 'comment', 'c1')!,
+      reactions: [{ emoji: '👍', actor_ids: ['kai'] }],
+    });
+    itemEffects.addReaction!(tables, { comment_id: 'c1', emoji: '👍' }, issued);
+    itemEffects.addReaction!(tables, { comment_id: 'c1', emoji: '👍' }, issued);
+    itemEffects.addReaction!(tables, { comment_id: 'c1', emoji: '🎉' }, issued);
+    expect(getRecord(tables, 'comment', 'c1')?.reactions).toEqual([
+      { emoji: '👍', actor_ids: ['kai', 'me'] },
+      { emoji: '🎉', actor_ids: ['me'] },
+    ]);
+    itemEffects.removeReaction!(tables, { comment_id: 'c1', emoji: '🎉' }, issued);
+    itemEffects.removeReaction!(tables, { comment_id: 'c1', emoji: '👍' }, issued);
+    expect(getRecord(tables, 'comment', 'c1')?.reactions).toEqual([
+      { emoji: '👍', actor_ids: ['kai'] },
+    ]);
+  });
+
+  it('resolveComment records the local time and caller once; unresolveComment clears them', () => {
+    const tables = comments();
+    itemEffects.resolveComment!(tables, { comment_id: 'c1' }, issued);
+    expect(getRecord(tables, 'comment', 'c1')).toMatchObject({
+      resolved_at: '2026-12-02T21:00:00.000Z',
+      resolved_by_actor_id: 'me',
+    });
+    const later = { actorId: 'kai', mutation: { issued_at: '2026-12-03T08:00:00.000Z' } };
+    itemEffects.resolveComment!(tables, { comment_id: 'c1' }, later as EffectContext);
+    expect(getRecord(tables, 'comment', 'c1')?.resolved_by_actor_id).toBe('me');
+    itemEffects.unresolveComment!(tables, { comment_id: 'c1' }, issued);
+    expect(getRecord(tables, 'comment', 'c1')).toMatchObject({
+      resolved_at: null,
+      resolved_by_actor_id: null,
+    });
+  });
+
+  it.each([
+    'editComment',
+    'deleteComment',
+    'addReaction',
+    'removeReaction',
+    'resolveComment',
+    'unresolveComment',
+  ])('%s does nothing for a missing comment', (name) => {
+    const tables = comments();
+    itemEffects[name]!(tables, { comment_id: 'gone', body_md: 'x', emoji: '👍' }, issued);
     expect(tables).toEqual(comments());
   });
 });
