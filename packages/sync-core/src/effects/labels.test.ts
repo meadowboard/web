@@ -24,8 +24,27 @@ describe('labelEffects', () => {
       project_id: 'p1',
       name: 'Bug',
       color: 'red',
+      description: '',
       version: 1,
     });
+  });
+
+  it('createLabel and updateLabel trim the description, and an empty one clears it', () => {
+    const view: Tables = new Map();
+    labelEffects.createLabel!(
+      view,
+      { label_id: 'l2', project_id: 'p1', name: 'Bug', color: 'red', description: ' Broken ' },
+      context,
+    );
+    expect(getRecord(view, 'label', 'l2')).toMatchObject({ description: 'Broken' });
+    labelEffects.updateLabel!(
+      view,
+      { label_id: 'l2', fields: { description: ' Fails ' } },
+      context,
+    );
+    expect(getRecord(view, 'label', 'l2')).toMatchObject({ description: 'Fails', name: 'Bug' });
+    labelEffects.updateLabel!(view, { label_id: 'l2', fields: { description: '' } }, context);
+    expect(getRecord(view, 'label', 'l2')).toMatchObject({ description: '' });
   });
 
   it('createLabel keeps an existing label', () => {

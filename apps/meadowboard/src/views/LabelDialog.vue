@@ -25,10 +25,16 @@ const COLORS: LabelColor[] = [
   'pink',
 ];
 const MAX_NAME = 50;
+/** The label specs allow a description of at most 500 characters. */
+const MAX_DESCRIPTION = 500;
 
 const name = ref('');
 const color = ref<LabelColor>('gray');
 const nameError = ref<string>();
+const description = ref('');
+const descriptionError = ref<string>();
+const descriptionField = ref<HTMLTextAreaElement>();
+const descriptionId = useId();
 const form = ref<HTMLFormElement>();
 const formId = useId();
 const colorName = useId();
@@ -37,7 +43,8 @@ watch(open, (isOpen) => {
   if (!isOpen) return;
   name.value = props.label?.name ?? '';
   color.value = props.label?.color ?? 'gray';
-  nameError.value = undefined;
+  description.value = props.label?.description ?? '';
+  nameError.value = descriptionError.value = undefined;
 });
 
 /** The server compares label names case-insensitively within a project. */
@@ -58,14 +65,24 @@ async function submit() {
         : nameTaken(newName)
           ? t('labelDialog.error.taken', { name: newName })
           : undefined;
+  const newDescription = description.value.trim();
+  descriptionError.value =
+    newDescription.length > MAX_DESCRIPTION
+      ? t('labelDialog.error.descriptionTooLong', { max: MAX_DESCRIPTION })
+      : undefined;
   if (nameError.value) {
     form.value?.querySelector('input')?.focus();
+    return;
+  }
+  if (descriptionError.value) {
+    descriptionField.value?.focus();
     return;
   }
   if (props.label) {
     const fields: Record<string, unknown> = {};
     if (newName !== props.label.name) fields.name = newName;
     if (color.value !== props.label.color) fields.color = color.value;
+    if (newDescription !== (props.label.description ?? '')) fields.description = newDescription;
     if (Object.keys(fields).length > 0) {
       await engine.mutate('updateLabel', { label_id: props.label.id, fields });
     }
@@ -76,6 +93,7 @@ async function submit() {
       project_id: props.project.id,
       name: newName,
       color: color.value,
+      ...(newDescription ? { description: newDescription } : {}),
     });
     announce(t('labelDialog.created', { name: newName }));
   }
@@ -99,6 +117,30 @@ async function submit() {
         autocapitalize="sentences"
         enterkeyhint="done"
       />
+      <div>
+        <label :for="descriptionId" class="field-label">{{
+          t('labelDialog.field.description')
+        }}</label>
+        <textarea
+          :id="descriptionId"
+          ref="descriptionField"
+          v-model="description"
+          rows="2"
+          autocapitalize="sentences"
+          :aria-invalid="descriptionError ? 'true' : undefined"
+          :aria-describedby="
+            descriptionError
+              ? `${descriptionId}-error ${descriptionId}-hint`
+              : `${descriptionId}-hint`
+          "
+        ></textarea>
+        <p :id="`${descriptionId}-hint`" class="hint">
+          {{ t('labelDialog.field.descriptionHelp') }}
+        </p>
+        <p v-if="descriptionError" :id="`${descriptionId}-error`" class="error">
+          {{ descriptionError }}
+        </p>
+      </div>
       <fieldset class="colors">
         <legend>{{ t('labelDialog.field.color') }}</legend>
         <label v-for="option in COLORS" :key="option" class="color">
@@ -126,6 +168,49 @@ async function submit() {
   display: flex;
   flex-direction: column;
   gap: var(--mb-space-4);
+}
+
+.field-label {
+  display: block;
+  margin-block-end: var(--mb-space-1);
+  font-weight: 600;
+}
+
+textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 4rem;
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+textarea:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+textarea[aria-invalid='true'] {
+  border-color: var(--mb-color-danger);
+}
+
+.hint,
+.error {
+  margin-block: var(--mb-space-1) 0;
+  font-size: var(--mb-font-size-sm);
+}
+
+.hint {
+  color: var(--mb-color-text-muted);
+}
+
+.error {
+  color: var(--mb-color-danger);
 }
 
 .colors {

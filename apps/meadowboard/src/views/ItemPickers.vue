@@ -122,7 +122,11 @@ const labelOptions = computed<PickerOption[]>(() => {
   const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
   return labels.value
     .toSorted((a, b) => collator.compare(a.name, b.name))
-    .map((label) => ({ id: label.id, label: label.name }));
+    .map((label) => ({
+      id: label.id,
+      label: label.name,
+      ...(label.description ? { description: label.description } : {}),
+    }));
 });
 const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === option.id);
 

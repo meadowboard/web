@@ -65,11 +65,12 @@ describe('ProjectSettingsView', () => {
     await clickButton(wrapper, 'New label');
     await wrapper.get('dialog[open] input:not([type="radio"])').setValue(' Design ');
     await wrapper.get('dialog[open] input[value="teal"]').setValue(true);
+    await wrapper.get('dialog[open] textarea').setValue('Looks and layout');
     await wrapper.get('dialog[open] form').trigger('submit');
     await flush();
     expect(engine.pendingMutations[0]).toMatchObject({
       name: 'createLabel',
-      args: { project_id: 'p1', name: 'Design', color: 'teal' },
+      args: { project_id: 'p1', name: 'Design', color: 'teal', description: 'Looks and layout' },
     });
     expect(rows(wrapper)).toEqual(['Accessibility Purple', 'Bug Red', 'Design Teal']);
     wrapper.unmount();
@@ -111,6 +112,38 @@ describe('ProjectSettingsView', () => {
     });
     expect(engine.pendingMutations[0]?.args.fields).not.toHaveProperty('name');
     expect(rows(wrapper)).toEqual(['Accessibility Purple', 'Bug Orange']);
+    wrapper.unmount();
+  });
+
+  it('describes a label, shows the description, and clears it', async () => {
+    const { wrapper, engine } = await open();
+    await choose(wrapper, 'Bug', 'Edit');
+    const field = () => wrapper.get('dialog[open] textarea');
+    expect(wrapper.get(`label[for="${field().attributes('id')}"]`).text()).toBe('Description');
+    await field().setValue('x'.repeat(501));
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(field().attributes('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field().element);
+    expect(engine.pendingMutations).toEqual([]);
+    await field().setValue(' Something is broken ');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]!.args).toEqual({
+      label_id: 'l1',
+      fields: { description: 'Something is broken' },
+    });
+    expect(wrapper.get('.list .label-description').text()).toBe('Something is broken');
+    await choose(wrapper, 'Bug', 'Edit');
+    expect((field().element as HTMLTextAreaElement).value).toBe('Something is broken');
+    await field().setValue('');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[1]!.args).toEqual({
+      label_id: 'l1',
+      fields: { description: '' },
+    });
+    expect(wrapper.find('.list .label-description').exists()).toBe(false);
     wrapper.unmount();
   });
 

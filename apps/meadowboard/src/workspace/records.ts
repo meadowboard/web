@@ -49,6 +49,8 @@ export interface Label extends LocalRecord {
   project_id: string;
   name: string;
   color: LabelColor;
+  /** What the label means, in plain text; empty when none is set. */
+  description?: string;
 }
 
 /** A time box of one project. Dates are calendar dates (YYYY-MM-DD), both days included. */
