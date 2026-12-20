@@ -157,6 +157,7 @@ onUnmounted(() => document.removeEventListener('keydown', onNewItemKey));
 const PAGES_WITH_MAIN_ACTION = new Set([
   'projects',
   'teams',
+  'initiatives',
   'releases',
   'change-set',
   'setup',
@@ -198,6 +199,7 @@ const workspaceName = account ? useWorkspaceName().label : undefined;
 const currentProject = computed(() => route.params.projectKey);
 const inProjects = computed(() => route.path.startsWith('/projects'));
 const inTeams = computed(() => route.path.startsWith('/teams'));
+const inInitiatives = computed(() => route.path.startsWith('/initiatives'));
 const inChanges = computed(() => route.path.startsWith('/changes'));
 const inPeople = computed(() => /^\/team(\/|$)/.test(route.path));
 const WORKSPACE_PAGES = new Set([
@@ -602,6 +604,12 @@ router.afterEach(async (to, from, failure) => {
           <section class="workspace-section" :aria-labelledby="`${navId}-workspace`">
             <h2 :id="`${navId}-workspace`" class="section-label">{{ t('nav.workspace') }}</h2>
             <ul class="nav-list">
+              <li>
+                <RouterLink :to="{ name: 'initiatives' }" :class="{ 'is-current': inInitiatives }">
+                  <MbIcon name="initiative" />
+                  {{ t('initiatives.heading') }}
+                </RouterLink>
+              </li>
               <li>
                 <RouterLink :to="{ name: 'roadmap' }">
                   <MbIcon name="roadmap" />

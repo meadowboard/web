@@ -108,6 +108,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/initiatives',
+        name: 'initiatives',
+        component: () => import('./views/InitiativesView.vue'),
+      },
+      {
         path: '/roadmap',
         name: 'roadmap',
         component: () => import('./views/TimelineView.vue'),
