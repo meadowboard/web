@@ -154,6 +154,8 @@ export interface Comment extends LocalRecord {
   body_md: string;
   created_at?: string;
   edited_at?: string | null;
+  /** Each emoji with the actors who reacted with it, earliest first. */
+  reactions?: { emoji: string; actor_ids: string[] }[];
 }
 
 /** A link to a file stored elsewhere. The core keeps the link, never the file. */
