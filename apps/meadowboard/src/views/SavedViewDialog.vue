@@ -29,9 +29,15 @@ const router = useRouter();
 
 /** The createView and updateView specs allow 1–100 characters. */
 const MAX_NAME = 100;
+/** The view specs allow a description of at most 500 characters. */
+const MAX_DESCRIPTION = 500;
 
 const name = ref('');
 const shared = ref(false);
+const description = ref('');
+const descriptionError = ref<string>();
+const descriptionField = ref<HTMLTextAreaElement>();
+const descriptionId = useId();
 const nameError = ref<string>();
 const nameField = ref<HTMLElement>();
 const formId = useId();
@@ -41,7 +47,8 @@ watch(open, (isOpen) => {
   if (!isOpen) return;
   name.value = props.view?.name ?? '';
   shared.value = props.view?.shared ?? false;
-  nameError.value = undefined;
+  description.value = props.view?.description ?? '';
+  nameError.value = descriptionError.value = undefined;
 });
 
 async function submit() {
@@ -52,14 +59,24 @@ async function submit() {
       : newName.length > MAX_NAME
         ? t('savedViews.error.nameTooLong', { max: MAX_NAME })
         : undefined;
+  const newDescription = description.value.trim();
+  descriptionError.value =
+    newDescription.length > MAX_DESCRIPTION
+      ? t('savedViews.error.descriptionTooLong', { max: MAX_DESCRIPTION })
+      : undefined;
   if (nameError.value) {
     nameField.value?.querySelector('input')?.focus();
+    return;
+  }
+  if (descriptionError.value) {
+    descriptionField.value?.focus();
     return;
   }
   if (props.view) {
     const fields: Record<string, unknown> = {};
     if (newName !== props.view.name) fields.name = newName;
     if (shared.value !== props.view.shared) fields.shared = shared.value;
+    if (newDescription !== (props.view.description ?? '')) fields.description = newDescription;
     if (Object.keys(fields).length > 0) {
       await engine.mutate('updateView', { view_id: props.view.id, fields });
     }
@@ -72,6 +89,7 @@ async function submit() {
     view_id: viewId,
     scope: { kind: 'project', id: props.project.id },
     name: newName,
+    ...(newDescription ? { description: newDescription } : {}),
     shared: shared.value,
     layout: layoutOfRoute(route.name),
     filter: filterFromQuery(route.query, fieldTypes.value),
@@ -107,6 +125,28 @@ async function submit() {
           autocapitalize="sentences"
           enterkeyhint="done"
         />
+      </div>
+      <div>
+        <label :for="descriptionId" class="label">{{ t('savedViews.field.description') }}</label>
+        <textarea
+          :id="descriptionId"
+          ref="descriptionField"
+          v-model="description"
+          rows="2"
+          autocapitalize="sentences"
+          :aria-invalid="descriptionError ? 'true' : undefined"
+          :aria-describedby="
+            descriptionError
+              ? `${descriptionId}-error ${descriptionId}-hint`
+              : `${descriptionId}-hint`
+          "
+        ></textarea>
+        <p :id="`${descriptionId}-hint`" class="hint">
+          {{ t('savedViews.field.descriptionHelp') }}
+        </p>
+        <p v-if="descriptionError" :id="`${descriptionId}-error`" class="error">
+          {{ descriptionError }}
+        </p>
       </div>
       <div class="check">
         <input :id="sharedId" v-model="shared" type="checkbox" />
@@ -155,5 +195,44 @@ async function submit() {
 .hint {
   color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-sm);
+}
+
+.label {
+  display: block;
+  margin-block-end: var(--mb-space-1);
+  font-weight: 600;
+}
+
+textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 4rem;
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background-color: var(--mb-color-bg);
+  color: var(--mb-color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+textarea:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
+textarea[aria-invalid='true'] {
+  border-color: var(--mb-color-danger);
+}
+
+p.hint,
+.error {
+  margin-block: var(--mb-space-1) 0;
+  font-size: var(--mb-font-size-sm);
+}
+
+.error {
+  color: var(--mb-color-danger);
 }
 </style>

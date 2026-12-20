@@ -8,6 +8,7 @@ import { deleteRecord, getRecord, putRecord } from '../tables.ts';
 
 const VIEW_FIELDS = [
   'name',
+  'description',
   'shared',
   'layout',
   'filter',
@@ -26,7 +27,7 @@ const order = (value: unknown) =>
   value && typeof value === 'object' ? { direction: 'asc', ...value } : value;
 
 function normalized(name: string, value: unknown): unknown {
-  if (name === 'name') return trimmed(value);
+  if (name === 'name' || name === 'description') return trimmed(value);
   if (name === 'order_by') return order(value);
   return value;
 }
@@ -40,6 +41,7 @@ export const viewEffects: Record<string, OptimisticEffect> = {
     putRecord(view, 'view', {
       id,
       name: trimmed(args.name),
+      description: trimmed(args.description ?? ''),
       scope: { kind: scope.kind, id: scope.id ?? null },
       owner_actor_id: actorId ?? null,
       shared: args.shared ?? false,

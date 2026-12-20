@@ -75,6 +75,8 @@ export interface Release extends LocalRecord {
 /** A saved way of looking at items (see `specs/views.md` in meadowboard/server). */
 export interface SavedView extends LocalRecord {
   name: string;
+  /** What the view is for, in plain text; empty when none is set. */
+  description?: string;
   scope: { kind: 'workspace' | 'team' | 'project'; id: string | null };
   owner_actor_id: string | null;
   shared: boolean;
