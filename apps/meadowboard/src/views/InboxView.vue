@@ -71,6 +71,15 @@ function itemLink(itemId: string | null | undefined) {
     : undefined;
 }
 
+/** The project a project update notification is about, when it is on this device. */
+function updatedProject(notification: Notification): Project | undefined {
+  if (notification.event.subject.kind !== 'project_update') return undefined;
+  const update = notification.event.payload?.update as { project_id?: unknown } | undefined;
+  return typeof update?.project_id === 'string'
+    ? projectById.value.get(update.project_id)
+    : undefined;
+}
+
 const changeSetId = (notification: Notification) =>
   notification.event.subject.kind === 'change_set' ? notification.event.subject.id : undefined;
 
@@ -97,6 +106,10 @@ watch(
 function notificationLink(notification: Notification) {
   const setId = changeSetId(notification);
   if (setId) return { name: 'change-set', params: { changeSetId: setId } };
+  if (notification.reason === 'project_update_posted') {
+    const project = updatedProject(notification);
+    return project ? { name: 'project', params: { projectKey: project.key } } : undefined;
+  }
   return itemLink(notification.item_id);
 }
 
@@ -123,6 +136,12 @@ function notificationText(notification: Notification): string {
       notification.event.type
     ];
     return t('inbox.changeSet.decided', { ...values, decision: decision ?? 'other' });
+  }
+  if (notification.reason === 'project_update_posted') {
+    return t('inbox.projectUpdate', {
+      actor: actorName(notification.event.actor.id),
+      project: updatedProject(notification)?.name ?? t('inbox.aProject'),
+    });
   }
   const item = itemTitle(notification.item_id);
   if (notification.reason === 'proposal_decided') {

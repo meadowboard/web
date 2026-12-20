@@ -32,11 +32,12 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(title, {
       body: typeof data.body === 'string' ? data.body : undefined,
       icon: '/icons/icon-192.png',
-      // One notification per item or change set, like the server's Topic header, so a burst
-      // shows once.
+      // One notification per item, change set or project, like the server's Topic header, so
+      // a burst shows once.
       tag:
         (data.item && data.item.id) ||
         (data.change_set && data.change_set.id) ||
+        (data.project && data.project.id) ||
         data.notification_id ||
         undefined,
       data: { url: targetUrl(data) },

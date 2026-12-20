@@ -67,6 +67,24 @@ describe('push service worker', () => {
     });
   });
 
+  it('collapses project update pushes per project, opening the inbox', async () => {
+    const { listeners, showNotification } = loadWorker();
+    const payload = {
+      notification_id: 'n4',
+      reason: 'project_update_posted',
+      project: { id: 'p1', name: 'Mobile app' },
+      title: 'Mobile app',
+      body: 'New project update',
+    };
+    await dispatch(listeners.push!, { data: { json: () => payload } });
+    expect(showNotification).toHaveBeenCalledWith('Mobile app', {
+      body: 'New project update',
+      icon: '/icons/icon-192.png',
+      tag: 'p1',
+      data: { url: '/inbox' },
+    });
+  });
+
   it('shows a confidential notification without details, opening the inbox', async () => {
     const { listeners, showNotification } = loadWorker();
     await dispatch(listeners.push!, {
