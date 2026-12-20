@@ -279,4 +279,82 @@ describe('ProjectSettingsView', () => {
       wrapper.unmount();
     });
   });
+
+  describe('plan', () => {
+    const liveText = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+
+    it('sets the state and the estimate scale', async () => {
+      const { wrapper, engine } = await mountApp({
+        path: '/projects/WEB/settings',
+        records: [project()],
+      });
+      const state = wrapper.get('[data-project-state]');
+      expect(wrapper.get(`label[for="${state.attributes('id')}"]`).text()).toBe('State');
+      expect(state.findAll('option').map((o) => o.text())).toEqual([
+        'Planned',
+        'Active',
+        'Paused',
+        'Completed',
+        'Cancelled',
+      ]);
+      expect((state.element as HTMLSelectElement).value).toBe('active');
+      await state.setValue('paused');
+      await flush();
+      await vi.waitFor(() => expect(liveText()).toBe('State set to Paused.'));
+      const scale = wrapper.get('[data-project-scale]');
+      expect((scale.element as HTMLSelectElement).value).toBe('points');
+      await scale.setValue('tshirt');
+      await flush();
+      expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+        { project_id: 'p1', fields: { state: 'paused' } },
+        { project_id: 'p1', fields: { estimate_scale: 'tshirt' } },
+      ]);
+      await vi.waitFor(() =>
+        expect(liveText()).toBe('Estimate scale set to T-shirt sizes (XS to XXL).'),
+      );
+      wrapper.unmount();
+    });
+
+    it('sets and clears the planned dates, refusing a target before the start', async () => {
+      const { wrapper, engine } = await mountApp({
+        path: '/projects/WEB/settings',
+        records: [project()],
+      });
+      const start = wrapper.get('input[id$="-starts_on"]');
+      const target = wrapper.get('input[id$="-target_on"]');
+      expect(wrapper.get('fieldset.dates legend').text()).toBe('Planned dates');
+      await start.setValue('2027-01-10');
+      await flush();
+      expect(target.attributes('min')).toBe('2027-01-10');
+      await target.setValue('2027-01-05');
+      await flush();
+      expect(target.attributes('aria-invalid')).toBe('true');
+      expect(wrapper.get(`#${target.attributes('aria-describedby')}`).text()).toBe(
+        "The target date can't be before the start date.",
+      );
+      await target.setValue('2027-03-31');
+      await flush();
+      expect(target.attributes('aria-invalid')).toBeUndefined();
+      await start.setValue('');
+      await flush();
+      expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+        { project_id: 'p1', fields: { starts_on: '2027-01-10' } },
+        { project_id: 'p1', fields: { target_on: '2027-03-31' } },
+        { project_id: 'p1', fields: { starts_on: null } },
+      ]);
+      await vi.waitFor(() => expect(liveText()).toBe('Planned start removed.'));
+      wrapper.unmount();
+    });
+
+    it('is read-only in an archived project', async () => {
+      const { wrapper } = await mountApp({
+        path: '/projects/WEB/settings',
+        records: [project('2026-01-01T00:00:00Z')],
+      });
+      expect(wrapper.get('[data-project-state]').attributes('disabled')).toBeDefined();
+      expect(wrapper.get('[data-project-scale]').attributes('disabled')).toBeDefined();
+      expect(wrapper.get('input[id$="-target_on"]').attributes('disabled')).toBeDefined();
+      wrapper.unmount();
+    });
+  });
 });
