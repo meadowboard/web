@@ -170,6 +170,11 @@ export interface Comment extends LocalRecord {
   edited_at?: string | null;
   /** Each emoji with the actors who reacted with it, earliest first. */
   reactions?: { emoji: string; actor_ids: string[] }[];
+  /** The top-level comment this one replies to; replies are one level deep. */
+  parent_comment_id?: string | null;
+  /** Set while the thread this top-level comment starts is resolved. */
+  resolved_at?: string | null;
+  resolved_by_actor_id?: string | null;
 }
 
 /** A link to a file stored elsewhere. The core keeps the link, never the file. */

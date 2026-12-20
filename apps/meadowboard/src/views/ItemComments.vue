@@ -38,6 +38,39 @@ const comments = computed(() =>
     }),
 );
 
+/**
+ * Threads in order: each top-level comment, then its replies oldest first. A resolved thread
+ * shows only its first comment until it is opened. A reply whose thread isn't on this device
+ * stands on its own.
+ */
+const byId = computed(() => new Map(comments.value.map((c) => [c.id, c])));
+const isReply = (comment: Comment) =>
+  Boolean(comment.parent_comment_id && byId.value.has(comment.parent_comment_id));
+const repliesOf = (comment: Comment) =>
+  comments.value.filter((c) => c.parent_comment_id === comment.id);
+const expanded = ref(new Set<string>());
+const collapsed = (comment: Comment) =>
+  Boolean(comment.resolved_at) && !expanded.value.has(comment.id);
+const entries = computed(() =>
+  comments.value
+    .filter((c) => !isReply(c))
+    .flatMap((thread) => {
+      const replies = collapsed(thread) ? [] : repliesOf(thread);
+      return [thread, ...replies].map((comment, index, all) => ({
+        comment,
+        thread,
+        last: index === all.length - 1,
+      }));
+    }),
+);
+
+function toggleThread(comment: Comment) {
+  const next = new Set(expanded.value);
+  if (next.has(comment.id)) next.delete(comment.id);
+  else next.add(comment.id);
+  expanded.value = next;
+}
+
 function author(comment: Comment): { name: string; kind?: string } {
   const actor = comment.author_actor_id ? actorById.value.get(comment.author_actor_id) : undefined;
   if (!actor) return { name: t('comments.you') };
@@ -109,6 +142,63 @@ async function submit() {
 
 const section = ref<HTMLElement>();
 
+// Replying: one reply field at a time, under the thread it answers.
+const replyingTo = ref<string>();
+const reply = ref('');
+const replyError = ref<string>();
+const replyField = ref<HTMLTextAreaElement[]>();
+
+async function startReply(comment: Comment) {
+  replyingTo.value = comment.id;
+  reply.value = '';
+  replyError.value = undefined;
+  await nextTick();
+  replyField.value?.[0]?.focus();
+}
+
+async function stopReply() {
+  const threadId = replyingTo.value;
+  replyingTo.value = undefined;
+  await nextTick();
+  if (threadId) focusAction(threadId, 'reply');
+}
+
+async function sendReply(thread: Comment) {
+  const value = reply.value;
+  replyError.value = validate(value);
+  if (replyError.value) {
+    replyField.value?.[0]?.focus();
+    return;
+  }
+  await engine.mutate('addComment', {
+    comment_id: uuidv7(),
+    item_id: props.itemId,
+    parent_comment_id: thread.id,
+    body_md: value,
+  });
+  reply.value = '';
+  announce(t('comments.reply.added'));
+  await stopReply();
+}
+
+/** Anyone who may comment may resolve a thread or open it again, not only its author. */
+async function setResolved(thread: Comment, resolve: boolean) {
+  await engine.mutate(resolve ? 'resolveComment' : 'unresolveComment', { comment_id: thread.id });
+  const next = new Set(expanded.value);
+  next.delete(thread.id);
+  expanded.value = next;
+  announce(t(resolve ? 'comments.thread.resolved' : 'comments.thread.reopened'));
+  await nextTick();
+  focusAction(thread.id, resolve ? 'show' : 'resolve');
+}
+
+function resolvedBy(comment: Comment): string {
+  const actor = comment.resolved_by_actor_id
+    ? actorById.value.get(comment.resolved_by_actor_id)
+    : undefined;
+  return actor?.display_name ?? t('comments.you');
+}
+
 /** The emoji offered for a quick reaction, with the message key of each one's name. */
 const QUICK_REACTIONS = [
   ['👍', 'thumbsUp'],
@@ -152,7 +242,7 @@ function isOwn(comment: Comment): boolean {
   return (comment.author_actor_id ?? null) === (engine.actorId ?? null);
 }
 
-function focusAction(commentId: string, action: 'edit' | 'delete') {
+function focusAction(commentId: string, action: 'edit' | 'delete' | 'reply' | 'resolve' | 'show') {
   section.value
     ?.querySelector<HTMLElement>(`[data-comment="${commentId}"][data-action="${action}"]`)
     ?.focus();
@@ -217,9 +307,16 @@ async function deleteComment() {
     <h2 :id="`${id}-heading`">{{ t('comments.heading') }}</h2>
     <p v-if="comments.length === 0" class="empty">{{ t('comments.empty') }}</p>
     <ol v-else class="list">
-      <li v-for="comment in comments" :key="comment.id">
+      <li
+        v-for="{ comment, thread, last } in entries"
+        :key="comment.id"
+        :class="{ reply: comment !== thread }"
+      >
         <article class="comment" :aria-labelledby="`${id}-${comment.id}`">
           <header :id="`${id}-${comment.id}`" class="meta">
+            <span v-if="comment !== thread" class="mb-visually-hidden">{{
+              t('comments.reply.to', { name: author(thread).name })
+            }}</span>
             <span class="author">{{ author(comment).name }}</span>{{ ' ' }}
             <span v-if="author(comment).kind" class="kind">{{
               t(`comments.kind.${author(comment).kind}`)
@@ -231,6 +328,22 @@ async function deleteComment() {
             <span v-else class="pending">{{ t('comments.pending') }}</span>{{ ' ' }}
             <span v-if="comment.edited_at" class="edited">{{ t('comments.edited.badge') }}</span>
           </header>
+          <div v-if="comment === thread && comment.resolved_at" class="resolved">
+            <span>{{ t('comments.thread.resolvedBy', { name: resolvedBy(comment) }) }}</span>
+            <MbButton
+              variant="secondary"
+              :data-comment="comment.id"
+              data-action="show"
+              :aria-expanded="!collapsed(comment)"
+              :aria-describedby="`${id}-${comment.id}`"
+              @click="toggleThread(comment)"
+              >{{
+                collapsed(comment)
+                  ? t('comments.thread.show', { count: repliesOf(comment).length })
+                  : t('comments.thread.hide')
+              }}</MbButton
+            >
+          </div>
           <form
             v-if="editingId === comment.id"
             class="edit"
@@ -256,7 +369,7 @@ async function deleteComment() {
               }}</MbButton>
             </div>
           </form>
-          <template v-else>
+          <template v-else-if="!collapsed(comment)">
             <MarkdownView class="body" :source="comment.body_md" :heading-level="3" />
             <div
               v-if="comment.reactions?.length || (!readOnly && engine.actorId)"
@@ -293,26 +406,78 @@ async function deleteComment() {
                 <span class="mb-visually-hidden">{{ t('comments.reaction.add') }}</span>
               </MbMenuButton>
             </div>
-            <div v-if="!readOnly && isOwn(comment)" class="actions">
+            <div v-if="!readOnly && (isOwn(comment) || comment === thread)" class="actions">
               <MbButton
+                v-if="comment === thread"
                 variant="secondary"
                 :data-comment="comment.id"
-                data-action="edit"
+                data-action="reply"
                 :aria-describedby="`${id}-${comment.id}`"
-                @click="startEdit(comment)"
-                >{{ t('comments.edit.button') }}</MbButton
+                @click="startReply(comment)"
+                >{{ t('comments.reply.button') }}</MbButton
               >
               <MbButton
+                v-if="comment === thread"
                 variant="secondary"
                 :data-comment="comment.id"
-                data-action="delete"
+                data-action="resolve"
                 :aria-describedby="`${id}-${comment.id}`"
-                @click="deleting = comment"
-                >{{ t('comments.delete.button') }}</MbButton
+                @click="setResolved(comment, !comment.resolved_at)"
+                >{{
+                  comment.resolved_at ? t('comments.thread.reopen') : t('comments.thread.resolve')
+                }}</MbButton
               >
+              <template v-if="isOwn(comment)">
+                <MbButton
+                  variant="secondary"
+                  :data-comment="comment.id"
+                  data-action="edit"
+                  :aria-describedby="`${id}-${comment.id}`"
+                  @click="startEdit(comment)"
+                  >{{ t('comments.edit.button') }}</MbButton
+                >
+                <MbButton
+                  variant="secondary"
+                  :data-comment="comment.id"
+                  data-action="delete"
+                  :aria-describedby="`${id}-${comment.id}`"
+                  @click="deleting = comment"
+                  >{{ t('comments.delete.button') }}</MbButton
+                >
+              </template>
             </div>
           </template>
         </article>
+        <form
+          v-if="last && replyingTo === thread.id"
+          class="edit reply-form"
+          novalidate
+          @submit.prevent="sendReply(thread)"
+          @keydown.esc.prevent="stopReply"
+          @keydown.enter.ctrl.exact.prevent="sendReply(thread)"
+          @keydown.enter.meta.exact.prevent="sendReply(thread)"
+        >
+          <label :for="`${id}-reply`">{{
+            t('comments.reply.field', { name: author(thread).name })
+          }}</label>
+          <textarea
+            :id="`${id}-reply`"
+            ref="replyField"
+            v-model="reply"
+            rows="2"
+            autocapitalize="sentences"
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            :aria-invalid="replyError ? 'true' : undefined"
+            :aria-describedby="replyError ? `${id}-reply-error` : undefined"
+          ></textarea>
+          <p v-if="replyError" :id="`${id}-reply-error`" class="error">{{ replyError }}</p>
+          <div class="actions">
+            <MbButton type="submit">{{ t('comments.reply.send') }}</MbButton>
+            <MbButton variant="secondary" @click="stopReply">{{
+              t('comments.edit.cancel')
+            }}</MbButton>
+          </div>
+        </form>
       </li>
     </ol>
     <form v-if="!readOnly" class="new" novalidate @submit.prevent="submit">
@@ -352,6 +517,22 @@ async function deleteComment() {
 </template>
 
 <style scoped>
+.reply {
+  margin-inline-start: var(--mb-space-6);
+  padding-inline-start: var(--mb-space-3);
+  border-inline-start: 2px solid var(--mb-color-border);
+}
+
+.resolved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+  margin-block-start: var(--mb-space-1);
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+}
+
 .reactions {
   display: flex;
   flex-wrap: wrap;

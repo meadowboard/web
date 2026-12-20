@@ -33,11 +33,12 @@ const articles = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
   wrapper.findAll('.comment');
 
 describe('Comment editing', () => {
-  it("marks edited comments and offers no actions on someone else's", async () => {
+  it("marks edited comments and offers no edit or delete on someone else's", async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records });
     const [theirs] = articles(wrapper);
     expect(theirs!.get('header').text()).toContain('Edited');
-    expect(theirs!.findAll('button')).toEqual([]);
+    // Anyone may reply to a thread or resolve it; only the author edits or deletes.
+    expect(theirs!.findAll('button').map((b) => b.text())).toEqual(['Reply', 'Resolve thread']);
     wrapper.unmount();
   });
 
@@ -289,6 +290,147 @@ describe('Comment reactions', () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records: withReactions });
     expect(reactionButtons(wrapper).map((b) => b.attributes('disabled'))).toEqual(['', '']);
     expect(articles(wrapper)[0]!.find('.add-reaction').exists()).toBe(false);
+    wrapper.unmount();
+  });
+});
+
+describe('Comment threads', () => {
+  const thread = (resolved: boolean) => [
+    ...records.map((r) =>
+      r.kind === 'comment' && resolved
+        ? {
+            ...r,
+            record: {
+              ...r.record,
+              resolved_at: '2026-11-30T10:00:00Z',
+              resolved_by_actor_id: 'a2',
+            },
+          }
+        : r,
+    ),
+    {
+      kind: 'comment',
+      record: {
+        id: 'c2',
+        item_id: 'i1',
+        author_actor_id: 'a2',
+        parent_comment_id: 'c1',
+        body_md: 'A reply',
+        created_at: '2026-11-30T09:10:00Z',
+      },
+    },
+    {
+      kind: 'comment',
+      record: {
+        id: 'c3',
+        item_id: 'i1',
+        author_actor_id: 'a2',
+        body_md: 'Later, on its own',
+        created_at: '2026-11-30T09:05:00Z',
+      },
+    },
+  ];
+  const bodies = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
+    wrapper
+      .findAll('.list > li')
+      .map((li) => [li.classes('reply'), li.find('.body').exists() ? li.get('.body').text() : '']);
+  const button = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper'], name: string) =>
+    wrapper.findAll('.list button').find((b) => b.text() === name)!;
+
+  it('puts replies under the comment they answer and sends a reply', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: thread(false),
+    });
+    expect(bodies(wrapper)).toEqual([
+      [false, 'From the bot'],
+      [true, 'A reply'],
+      [false, 'Later, on its own'],
+    ]);
+    expect(wrapper.findAll('.list > li')[1]!.get('header').text()).toContain('Reply to Bot:');
+    // A reply offers no Reply of its own: replies are one level deep.
+    expect(
+      wrapper
+        .findAll('.list > li')[1]!
+        .findAll('button')
+        .map((b) => b.text()),
+    ).toEqual([]);
+    await button(wrapper, 'Reply').trigger('click');
+    await flush();
+    const field = wrapper.get('.reply-form textarea');
+    expect(document.activeElement).toBe(field.element);
+    expect(wrapper.get(`label[for="${field.attributes('id')}"]`).text()).toBe('Reply to Bot');
+    // The field sits under the thread's last reply.
+    expect(wrapper.findAll('.list > li')[1]!.find('.reply-form').exists()).toBe(true);
+    await wrapper.get('.reply-form').trigger('submit');
+    await flush();
+    expect(field.attributes('aria-invalid')).toBe('true');
+    await field.setValue('Thanks');
+    await wrapper.get('.reply-form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      [
+        'addComment',
+        {
+          comment_id: expect.any(String),
+          item_id: 'i1',
+          parent_comment_id: 'c1',
+          body_md: 'Thanks',
+        },
+      ],
+    ]);
+    expect(bodies(wrapper).map(([, body]) => body)).toEqual([
+      'From the bot',
+      'A reply',
+      'Thanks',
+      'Later, on its own',
+    ]);
+    expect(wrapper.find('.reply-form').exists()).toBe(false);
+    expect((document.activeElement as HTMLElement).textContent?.trim()).toBe('Reply');
+    wrapper.unmount();
+  });
+
+  it('resolves a thread, which folds it away, and opens it again', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: thread(false),
+      actorId: 'me',
+    });
+    await button(wrapper, 'Resolve thread').trigger('click');
+    await flush();
+    expect(bodies(wrapper)).toEqual([
+      [false, ''],
+      [false, 'Later, on its own'],
+    ]);
+    const first = wrapper.findAll('.list > li')[0]!;
+    expect(first.get('.resolved').text()).toContain('Resolved by You');
+    const show = first.get('[data-action="show"]');
+    expect(show.text()).toBe('Show thread and 1 reply');
+    expect(show.attributes('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(show.element);
+    await show.trigger('click');
+    await flush();
+    expect(show.attributes('aria-expanded')).toBe('true');
+    expect(show.text()).toBe('Hide thread');
+    expect(bodies(wrapper).map(([, body]) => body)).toEqual([
+      'From the bot',
+      'A reply',
+      'Later, on its own',
+    ]);
+    await button(wrapper, 'Reopen thread').trigger('click');
+    await flush();
+    expect(wrapper.find('.resolved').exists()).toBe(false);
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['resolveComment', { comment_id: 'c1' }],
+      ['unresolveComment', { comment_id: 'c1' }],
+    ]);
+    wrapper.unmount();
+  });
+
+  it('shows a resolved thread folded, with who resolved it', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records: thread(true) });
+    expect(wrapper.get('.resolved').text()).toContain('Resolved by Bot');
+    expect(bodies(wrapper).map(([, body]) => body)).toEqual(['', 'Later, on its own']);
     wrapper.unmount();
   });
 });
