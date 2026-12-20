@@ -5,6 +5,20 @@ import { getRecord, putRecord } from '../tables.ts';
  * Optimistic effects of the project mutations, each exactly as its mutation spec describes
  * under "Optimistic client effect". Effects never change `version`.
  */
+/** The fields of updateProject besides `name`, set as given. */
+const PROJECT_FIELDS = [
+  'visibility',
+  'icon',
+  'starts_on',
+  'target_on',
+  'state',
+  'estimate_scale',
+  'description_md',
+  'lead_actor_id',
+  'team_id',
+  'features',
+] as const;
+
 export const projectEffects: Record<string, OptimisticEffect> = {
   // The default statuses arrive with project.created; until then the project has none.
   createProject(view, args) {
@@ -15,6 +29,15 @@ export const projectEffects: Record<string, OptimisticEffect> = {
       key: args.key,
       name: typeof args.name === 'string' ? args.name.trim() : '',
       visibility: args.visibility ?? 'workspace',
+      icon: args.icon ?? null,
+      starts_on: args.starts_on ?? null,
+      target_on: args.target_on ?? null,
+      state: args.state ?? 'active',
+      estimate_scale: args.estimate_scale ?? 'points',
+      description_md: args.description_md ?? '',
+      lead_actor_id: args.lead_actor_id ?? null,
+      team_id: args.team_id ?? null,
+      features: args.features ?? ['cycles'],
       archived_at: null,
       version: 1,
     });
@@ -28,7 +51,7 @@ export const projectEffects: Record<string, OptimisticEffect> = {
     if ('name' in fields) {
       change.name = typeof fields.name === 'string' ? fields.name.trim() : fields.name;
     }
-    for (const name of ['visibility', 'description_md', 'lead_actor_id', 'team_id', 'features']) {
+    for (const name of PROJECT_FIELDS) {
       if (name in fields) change[name] = fields[name];
     }
     putRecord(view, 'project', { ...project, ...change });

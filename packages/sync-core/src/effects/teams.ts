@@ -6,7 +6,7 @@ import { deleteRecord, getRecord, putRecord } from '../tables.ts';
  * under "Optimistic client effect". Effects never change `version`.
  */
 
-const TEAM_FIELDS = ['name', 'description_md', 'color_token'] as const;
+const TEAM_FIELDS = ['name', 'description_md', 'color_token', 'icon'] as const;
 
 const trimmed = (value: unknown) => (typeof value === 'string' ? value.trim() : value);
 const byId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -26,6 +26,7 @@ export const teamEffects: Record<string, OptimisticEffect> = {
       name: trimmed(args.name),
       description_md: args.description_md ?? '',
       color_token: args.color_token ?? 'gray',
+      icon: args.icon ?? null,
       member_actor_ids: actorId ? [actorId] : [],
       version: 1,
       created_at: mutation.issued_at,
