@@ -490,6 +490,57 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('writes replies and project updates, and links a project update to its project', async () => {
+    const note = (
+      id: string,
+      reason: string,
+      event: Record<string, unknown>,
+      item_id: string | null,
+    ) => ({
+      kind: 'notification',
+      record: {
+        id,
+        reason,
+        event: { actor: { id: 'zoe', kind: 'human' }, occurred_at: minutesAgo(1), ...event },
+        item_id,
+        created_at: minutesAgo(1),
+        read_at: null,
+      },
+    });
+    const { wrapper } = await mountApp({
+      path: '/inbox',
+      records: [
+        ...RECORDS.filter((r) => r.kind !== 'notification'),
+        note(
+          'n7',
+          'replied',
+          { type: 'comment.created', subject: { kind: 'comment', id: 'c7' } },
+          'i1',
+        ),
+        note(
+          'n8',
+          'project_update_posted',
+          {
+            type: 'project_update.posted',
+            subject: { kind: 'project_update', id: 'u1' },
+            payload: { update: { id: 'u1', project_id: 'p1', health: 'at_risk' } },
+          },
+          null,
+        ),
+      ] as never[],
+      account: ACCOUNT,
+      actorId: 'me',
+    });
+    const rows = wrapper.findAll('.notification');
+    expect(rows.map((r) => r.get('.text').text()).toSorted()).toEqual([
+      'Zoe posted an update on Website',
+      'Zoe replied to your comment on Fix login',
+    ]);
+    const update = rows.find((r) => r.text().includes('posted an update'))!;
+    expect(update.get('a').attributes('href')).toBe('/projects/WEB');
+    wrapper.unmount();
+  });
+
   it('marks every unread notification about an item read from its row', async () => {
     // Ids of their own: a notification is only ever marked read once per page load.
     const records = RECORDS.map((r) =>

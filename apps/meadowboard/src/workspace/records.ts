@@ -183,8 +183,10 @@ export interface Notification extends LocalRecord {
     | 'assigned'
     | 'review_requested'
     | 'proposal_decided'
+    | 'replied'
     | 'commented'
     | 'status_changed'
+    | 'project_update_posted'
     | 'change_set_waiting'
     | 'change_set_decided';
   event: {
@@ -192,6 +194,8 @@ export interface Notification extends LocalRecord {
     actor: { id: string; kind: string };
     subject: { kind: string; id: string };
     occurred_at: string;
+    /** The event's payload; a project update's names its project. */
+    payload?: Record<string, unknown>;
   };
   item_id: string | null;
   created_at: string;

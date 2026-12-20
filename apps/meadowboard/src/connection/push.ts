@@ -8,8 +8,10 @@ export const PUSH_REASONS = [
   'assigned',
   'review_requested',
   'proposal_decided',
+  'replied',
   'commented',
   'status_changed',
+  'project_update_posted',
   'change_set_waiting',
   'change_set_decided',
 ] as const;
