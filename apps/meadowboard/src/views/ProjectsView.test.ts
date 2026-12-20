@@ -281,4 +281,87 @@ describe('ProjectsView', () => {
     expect(document.activeElement).toBe(links()[2]);
     wrapper.unmount();
   });
+  it("shows each project's health from its newest update, signed in", async () => {
+    const urls: string[] = [];
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        urls.push(String(input));
+        const url = new URL(String(input), 'https://acme.test');
+        if (url.pathname !== '/v1/projects') return new Response(null, { status: 404 });
+        const update = (project_id: string, health: string) => ({
+          id: `u-${project_id}`,
+          project_id,
+          author_actor_id: 'me',
+          on_behalf_of_actor_id: null,
+          health,
+          body_md: '',
+          created_at: '2026-12-01T10:00:00Z',
+        });
+        return url.searchParams.get('cursor')
+          ? json({ projects: [], latest_updates: [update('p3', 'off_track')], next_cursor: null })
+          : json({
+              projects: [],
+              latest_updates: [update('p1', 'at_risk'), update('p2', 'on_track')],
+              next_cursor: 'next',
+            });
+      }),
+    );
+    const { wrapper } = await mountApp({
+      account: { account: { host: 'acme.test', actorId: 'me' }, signOut: async () => 'signed-out' },
+      records: [
+        { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+        { kind: 'project', record: { id: 'p2', key: 'API', name: 'API', archived_at: null } },
+        { kind: 'project', record: { id: 'p3', key: 'OPS', name: 'Ops', archived_at: null } },
+        { kind: 'project', record: { id: 'p4', key: 'NEW', name: 'Zero', archived_at: null } },
+      ],
+    });
+    await vi.waitFor(() => expect(wrapper.findAll('main .health')).toHaveLength(3));
+    const rows = wrapper.findAll('main .project-row');
+    const healthOf = (name: string) =>
+      rows.find((row) => row.get('.project-name').text() === name)!.find('.health');
+    expect(healthOf('API').text()).toBe('On track');
+    expect(healthOf('Website').text()).toBe('At risk');
+    expect(healthOf('Ops').text()).toBe('Off track');
+    expect(healthOf('Zero').exists()).toBe(false);
+    // The health describes the project's link, ahead of its progress.
+    const link = rows
+      .find((row) => row.get('.project-name').text() === 'Website')!
+      .get('.project-link');
+    const described = link.attributes('aria-describedby')!.split(' ');
+    expect(document.getElementById(described[0]!)?.textContent?.trim()).toBe('At risk');
+    expect(urls.filter((u) => u.startsWith('/v1/projects?'))).toEqual([
+      '/v1/projects?limit=200',
+      '/v1/projects?limit=200&cursor=next',
+    ]);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows no health signed out or when the server cannot be reached', async () => {
+    const calls = vi.fn(async (_input: string) => {
+      throw new TypeError('offline');
+    });
+    vi.stubGlobal('fetch', calls);
+    const records = [
+      { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null } },
+    ];
+    let { wrapper } = await mountApp({ records });
+    await flush();
+    expect(wrapper.find('main .health').exists()).toBe(false);
+    expect(calls.mock.calls.filter(([url]) => String(url).startsWith('/v1/projects'))).toEqual([]);
+    wrapper.unmount();
+    ({ wrapper } = await mountApp({
+      records,
+      account: { account: { host: 'acme.test', actorId: 'me' }, signOut: async () => 'signed-out' },
+    }));
+    await flush();
+    await flush();
+    expect(wrapper.find('main .project-name').text()).toBe('Website');
+    expect(wrapper.find('main .health').exists()).toBe(false);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
 });
