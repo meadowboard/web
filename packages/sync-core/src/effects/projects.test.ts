@@ -21,10 +21,85 @@ describe('projectEffects', () => {
       key: 'WEB',
       name: 'Website',
       visibility: 'workspace',
+      icon: null,
+      starts_on: null,
+      target_on: null,
+      state: 'active',
+      estimate_scale: 'points',
+      description_md: '',
+      lead_actor_id: null,
+      team_id: null,
+      features: ['cycles'],
       archived_at: null,
       version: 1,
     });
     expect(view.get('status')).toBeUndefined();
+  });
+
+  it('createProject keeps the icon, dates, state and estimate scale it is given', () => {
+    const view: Tables = new Map();
+    projectEffects.createProject!(
+      view,
+      {
+        project_id: 'p1',
+        key: 'WEB',
+        name: 'Website',
+        icon: '🌱',
+        starts_on: '2027-01-04',
+        target_on: '2027-03-31',
+        state: 'planned',
+        estimate_scale: 'tshirt',
+        features: ['cycles', 'estimates'],
+      },
+      context,
+    );
+    expect(getRecord(view, 'project', 'p1')).toMatchObject({
+      icon: '🌱',
+      starts_on: '2027-01-04',
+      target_on: '2027-03-31',
+      state: 'planned',
+      estimate_scale: 'tshirt',
+      features: ['cycles', 'estimates'],
+    });
+  });
+
+  it('updateProject sets and clears the icon, dates, state and estimate scale', () => {
+    const view: Tables = new Map();
+    putRecord(view, 'project', { id: 'p1', name: 'Web', icon: null, state: 'active', version: 2 });
+    projectEffects.updateProject!(
+      view,
+      {
+        project_id: 'p1',
+        fields: {
+          icon: '🚀',
+          starts_on: '2027-01-04',
+          target_on: '2027-02-01',
+          state: 'paused',
+          estimate_scale: 'hours',
+        },
+      },
+      context,
+    );
+    expect(getRecord(view, 'project', 'p1')).toEqual({
+      id: 'p1',
+      name: 'Web',
+      icon: '🚀',
+      starts_on: '2027-01-04',
+      target_on: '2027-02-01',
+      state: 'paused',
+      estimate_scale: 'hours',
+      version: 2,
+    });
+    projectEffects.updateProject!(
+      view,
+      { project_id: 'p1', fields: { icon: null, target_on: null } },
+      context,
+    );
+    expect(getRecord(view, 'project', 'p1')).toMatchObject({
+      icon: null,
+      starts_on: '2027-01-04',
+      target_on: null,
+    });
   });
 
   it('createProject keeps an existing project', () => {

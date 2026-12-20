@@ -32,11 +32,22 @@ describe('teamEffects', () => {
       name: 'Web',
       description_md: '',
       color_token: 'gray',
+      icon: null,
       member_actor_ids: ['b-me'],
       version: 1,
       created_at: '2026-12-04T10:00:00.000Z',
       updated_at: '2026-12-04T10:00:00.000Z',
     });
+  });
+
+  it('createTeam and updateTeam set and clear the icon', () => {
+    const view: Tables = new Map();
+    teamEffects.createTeam!(view, { team_id: 't1', key: 'WEB', name: 'Web', icon: '🌱' }, context);
+    expect(getRecord(view, 'team', 't1')).toMatchObject({ icon: '🌱' });
+    teamEffects.updateTeam!(view, { team_id: 't1', fields: { icon: '🚀' } }, context);
+    expect(getRecord(view, 'team', 't1')).toMatchObject({ icon: '🚀', name: 'Web' });
+    teamEffects.updateTeam!(view, { team_id: 't1', fields: { icon: null } }, context);
+    expect(getRecord(view, 'team', 't1')).toMatchObject({ icon: null });
   });
 
   it('updateTeam sets only the given fields', () => {
