@@ -214,6 +214,38 @@ describe('ProjectCycles', () => {
     wrapper.unmount();
   });
 
+  it('sets, shows, changes and clears a cycle goal', async () => {
+    const { wrapper, engine } = await open();
+    await clickButton(wrapper, 'New cycle');
+    const goal = () => wrapper.get('dialog[open] textarea');
+    expect(wrapper.get(`label[for="${goal().attributes('id')}"]`).text()).toBe('Goal');
+    await wrapper.get('dialog[open] input:not([type="date"])').setValue('Sprint 3');
+    await goal().setValue(' Ship sign-in with passkeys ');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    const created = engine.pendingMutations[0]!;
+    expect(created.args).toMatchObject({ name: 'Sprint 3', goal: 'Ship sign-in with passkeys' });
+    expect(section(wrapper).get('.goal').text()).toBe('Ship sign-in with passkeys');
+
+    await choose(wrapper, 'Sprint 3', 'Edit');
+    expect((goal().element as HTMLTextAreaElement).value).toBe('Ship sign-in with passkeys');
+    await goal().setValue('x'.repeat(501));
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(goal().attributes('aria-invalid')).toBe('true');
+    expect(wrapper.get('dialog[open]').text()).toContain('Use at most 500 characters.');
+    expect(document.activeElement).toBe(goal().element);
+    await goal().setValue('');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[1]).toMatchObject({
+      name: 'updateCycle',
+      args: { cycle_id: created.args.cycle_id, fields: { goal: '' } },
+    });
+    expect(section(wrapper).find('.goal').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('deletes a cycle after confirming, takes its items out, and moves focus on', async () => {
     const { wrapper, engine } = await open();
     await choose(wrapper, 'Sprint 1', 'Delete');

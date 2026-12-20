@@ -6,7 +6,10 @@ import { deleteRecord, getRecord, listRecords, putRecord } from '../tables.ts';
  * under "Optimistic client effect". Effects never change `version`.
  */
 
-const CYCLE_FIELDS = ['name', 'starts_on', 'ends_on'] as const;
+const CYCLE_FIELDS = ['name', 'starts_on', 'ends_on', 'goal'] as const;
+
+/** Text fields the server trims before saving. */
+const TRIMMED = new Set<string>(['name', 'goal']);
 
 const trimmed = (value: unknown) => (typeof value === 'string' ? value.trim() : value);
 
@@ -20,6 +23,7 @@ export const cycleEffects: Record<string, OptimisticEffect> = {
       name: trimmed(args.name),
       starts_on: args.starts_on,
       ends_on: args.ends_on,
+      goal: trimmed(args.goal ?? ''),
       version: 1,
     });
   },
@@ -30,7 +34,7 @@ export const cycleEffects: Record<string, OptimisticEffect> = {
     const fields = (args.fields ?? {}) as Record<string, unknown>;
     const change: Record<string, unknown> = {};
     for (const name of CYCLE_FIELDS) {
-      if (name in fields) change[name] = name === 'name' ? trimmed(fields[name]) : fields[name];
+      if (name in fields) change[name] = TRIMMED.has(name) ? trimmed(fields[name]) : fields[name];
     }
     putRecord(view, 'cycle', { ...cycle, ...change });
   },

@@ -57,6 +57,8 @@ export interface Cycle extends LocalRecord {
   name: string;
   starts_on: string;
   ends_on: string;
+  /** What the cycle sets out to achieve, in plain text; empty when none is set. */
+  goal?: string;
 }
 
 /**

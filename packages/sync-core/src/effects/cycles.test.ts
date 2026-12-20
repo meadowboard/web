@@ -11,6 +11,7 @@ const CYCLE = {
   name: 'Sprint 1',
   starts_on: '2026-12-01',
   ends_on: '2026-12-14',
+  goal: '',
   version: 3,
 };
 
@@ -53,6 +54,31 @@ describe('cycleEffects', () => {
     expect(getRecord(view, 'cycle', 'c1')).toEqual({ ...CYCLE, ends_on: '2026-12-21' });
     cycleEffects.updateCycle!(view, { cycle_id: 'c1', fields: { name: ' Sprint A ' } }, context);
     expect(getRecord(view, 'cycle', 'c1')).toMatchObject({ name: 'Sprint A', version: 3 });
+  });
+
+  it('createCycle and updateCycle trim the goal, and an empty goal clears it', () => {
+    const view: Tables = new Map();
+    cycleEffects.createCycle!(
+      view,
+      {
+        cycle_id: 'c2',
+        project_id: 'p1',
+        name: 'Sprint 2',
+        starts_on: '2026-12-15',
+        ends_on: '2026-12-28',
+        goal: ' Ship passkeys ',
+      },
+      context,
+    );
+    expect(getRecord(view, 'cycle', 'c2')).toMatchObject({ goal: 'Ship passkeys' });
+    cycleEffects.updateCycle!(
+      view,
+      { cycle_id: 'c2', fields: { goal: ' Ship sign-in ' } },
+      context,
+    );
+    expect(getRecord(view, 'cycle', 'c2')).toMatchObject({ goal: 'Ship sign-in' });
+    cycleEffects.updateCycle!(view, { cycle_id: 'c2', fields: { goal: '' } }, context);
+    expect(getRecord(view, 'cycle', 'c2')).toMatchObject({ goal: '', name: 'Sprint 2' });
   });
 
   it('updateCycle does nothing for a missing cycle', () => {
