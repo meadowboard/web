@@ -4,6 +4,8 @@ import type { LocalRecord } from '@meadowboard/sync-core';
 export interface Project extends LocalRecord {
   key: string;
   name: string;
+  /** One emoji shown next to the name, or null for the default. */
+  icon?: string | null;
   visibility?: 'workspace' | 'private' | 'public';
   archived_at?: string | null;
   /** The team the project belongs to, if any. */
@@ -15,6 +17,8 @@ export interface Team extends LocalRecord {
   /** Short key such as WEB, unique among teams; it never changes. */
   key: string;
   name: string;
+  /** One emoji shown next to the name, or null for the default. */
+  icon?: string | null;
   description_md?: string;
   color_token?: LabelColor;
   member_actor_ids?: string[];
