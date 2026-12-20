@@ -2,9 +2,11 @@
 import { announce, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
 import type { Project } from '../workspace/index.ts';
 import { useFavorites } from './favorites.ts';
+import ProjectFollow from './ProjectFollow.vue';
 import { SHARED_FILTERS, isFieldParam } from './item-filters.ts';
 import { LAYOUT_ICONS, useOpenView, viewLocation } from './saved-views.ts';
 
@@ -18,6 +20,8 @@ const props = defineProps<{
 }>();
 const { t } = useI18n();
 const route = useRoute();
+// Following is personal and not synced, so it needs a signed-in account.
+const account = useAccount();
 const router = useRouter();
 
 // Saved views come after the layouts. With one open, the layouts start afresh rather than
@@ -102,6 +106,7 @@ async function onMore(id: string) {
     />
     <p v-if="project.archived_at" class="archived">{{ t('project.archivedBadge') }}</p>
     <div class="actions">
+      <ProjectFollow v-if="account && !page" :project-id="project.id" />
       <MbMenuButton :items="moreItems" variant="quiet" align="end" @select="onMore">
         <MbIcon name="more" />
         <span class="mb-visually-hidden">{{ t('project.more') }}</span>
