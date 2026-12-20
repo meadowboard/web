@@ -15,6 +15,7 @@ import ItemAttachments from './ItemAttachments.vue';
 import ItemComments from './ItemComments.vue';
 import ItemFields from '../fields/ItemFields.vue';
 import ItemCustomFields from './ItemCustomFields.vue';
+import ItemWorklog from './ItemWorklog.vue';
 import ItemLinks from './ItemLinks.vue';
 import ItemSimilar from './ItemSimilar.vue';
 import ItemPresence from './ItemPresence.vue';
@@ -624,6 +625,7 @@ function noteEditing(event: FocusEvent) {
           </div>
           <ItemFields :item="item" :read-only="archived" />
           <ItemCustomFields v-if="account" :item="item" :read-only="archived" />
+          <ItemWorklog v-if="account" :item-id="item.id" :read-only="archived" />
           <dl v-if="history" class="history">
             <div>
               <dt>{{ t('item.history.created') }}</dt>
