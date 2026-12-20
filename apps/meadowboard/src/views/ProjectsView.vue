@@ -19,6 +19,7 @@ import {
 import { useAccount } from '../connection/account.ts';
 import { readProjectHealth, type ProjectHealth } from '../connection/project-health.ts';
 import FirstRun from '../setup/FirstRun.vue';
+import HealthBadge from './HealthBadge.vue';
 import ActorAvatar from './ActorAvatar.vue';
 import { useFavorites } from './favorites.ts';
 import NewProjectButton from './NewProjectButton.vue';
@@ -258,14 +259,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             <span class="project-name">{{ project.name }}</span>
           </RouterLink>
           <span class="project-progress-cell">
-            <span
+            <HealthBadge
               v-if="health.has(project.id)"
               :id="`${id}-${project.id}-health`"
-              :class="['health', `health--${health.get(project.id)}`]"
-            >
-              <span class="health-mark" aria-hidden="true"></span>
-              {{ t(`projects.health.${health.get(project.id)}`) }}
-            </span>
+              :health="health.get(project.id)!"
+            />
             <span class="bar" aria-hidden="true">
               <span class="fill" :style="{ inlineSize: `${doneShare(project) * 100}%` }"></span>
             </span>
@@ -478,54 +476,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   display: block;
   block-size: 100%;
   background-color: var(--mb-color-accent);
-}
-
-/*
- * The health from the project's newest update. The words carry it; the mark's shape (filled,
- * hollow, crossed-out) and colour only repeat it.
- */
-.health {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--mb-space-1);
-  color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-xs);
-  font-weight: 550;
-  white-space: nowrap;
-}
-
-.health-mark {
-  box-sizing: border-box;
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border: 2px solid currentcolor;
-  border-radius: 50%;
-}
-
-.health--on_track .health-mark {
-  border-color: var(--mb-color-accent);
-  background-color: var(--mb-color-accent);
-}
-
-.health--off_track {
-  color: var(--mb-color-danger);
-}
-
-.health--off_track .health-mark {
-  border-radius: var(--mb-radius-xs);
-  background-color: currentcolor;
-}
-
-@media (forced-colors: active) {
-  .health-mark {
-    border-color: CanvasText;
-  }
-
-  .health--on_track .health-mark,
-  .health--off_track .health-mark {
-    background-color: CanvasText;
-  }
 }
 
 .project-progress {

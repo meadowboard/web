@@ -273,6 +273,7 @@ describe('BoardView', () => {
     await more.trigger('click');
     await flush();
     expect(wrapper.findAll('.top-bar [role="menuitem"]').map((item) => item.text())).toEqual([
+      'Updates',
       'Releases',
       'Insights',
       'Settings',
