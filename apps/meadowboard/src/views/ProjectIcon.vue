@@ -3,6 +3,7 @@ import { announce } from '@meadowboard/ui';
 import { ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, type Project } from '../workspace/index.ts';
+import { isOneEmoji } from './emoji.ts';
 
 /**
  * A project's emoji, shown next to its name. One emoji (a flag or a skin-tone variant counts as
@@ -22,15 +23,6 @@ watch(
     error.value = undefined;
   },
 );
-
-const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
-
-/** Whether the text is exactly one emoji. */
-function isOneEmoji(text: string): boolean {
-  const graphemes = [...segmenter.segment(text)];
-  return graphemes.length === 1 && EMOJI.test(text);
-}
 
 async function save() {
   const icon = value.value.trim();
