@@ -12,6 +12,7 @@ import ProjectCycles from './ProjectCycles.vue';
 import ProjectIcon from './ProjectIcon.vue';
 import ProjectPlan from './ProjectPlan.vue';
 import ProjectStatuses from './ProjectStatuses.vue';
+import ProjectTemplates from './ProjectTemplates.vue';
 import { useItemLabels } from './labels.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
@@ -25,6 +26,7 @@ const SECTIONS = [
   { key: 'access', label: 'settings.access.heading' },
   { key: 'statuses', label: 'settings.statuses.heading' },
   { key: 'labels', label: 'settings.labels.heading' },
+  { key: 'templates', label: 'settings.templates.heading' },
   { key: 'fields', label: 'fields.heading' },
   { key: 'cycles', label: 'settings.cycles.heading' },
   { key: 'automations', label: 'automations.heading' },
@@ -316,6 +318,9 @@ async function deleteLabel() {
             </li>
           </ul>
         </section>
+      </div>
+      <div :id="anchorId('templates')" tabindex="-1">
+        <ProjectTemplates :project="project" :read-only="archived" />
       </div>
       <div :id="anchorId('fields')" tabindex="-1">
         <ProjectFields :project="project" :read-only="archived" />

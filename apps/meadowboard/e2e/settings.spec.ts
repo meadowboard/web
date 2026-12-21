@@ -388,6 +388,7 @@ test('keyboard only: jump to a section from the settings navigation', async ({ p
     'Access',
     'Statuses',
     'Labels',
+    'Templates',
     'Fields',
     'Cycles',
     'Automations',
