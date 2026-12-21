@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectHome } from './project-home.ts';
 import {
   announce,
   MbButton,
@@ -111,7 +112,7 @@ function notificationLink(notification: Notification) {
   if (setId) return { name: 'change-set', params: { changeSetId: setId } };
   if (notification.reason === 'project_update_posted') {
     const project = updatedProject(notification);
-    return project ? { name: 'project', params: { projectKey: project.key } } : undefined;
+    return project ? projectHome(project) : undefined;
   }
   return itemLink(notification.item_id);
 }

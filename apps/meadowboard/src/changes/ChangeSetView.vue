@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectHome } from '../views/project-home.ts';
 import PageCrumbs from '../views/PageCrumbs.vue';
 import {
   announce,
@@ -651,7 +652,7 @@ const byline = computed(() => {
             v-for="(project, index) in createdProjects"
             :key="project.id"
             :class="['open-project', index === 0 ? 'mb-button--highlight' : 'mb-button--secondary']"
-            :to="{ name: 'project', params: { projectKey: project.key } }"
+            :to="projectHome(project)"
           >
             {{ t('changes.openProject', { project: project.name }) }}
           </RouterLink>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectHome } from './views/project-home.ts';
 import {
   MbCombobox,
   MbDialog,
@@ -174,7 +175,7 @@ const projectTargets = computed<Target[]>(() => {
       id: `project:${project.id}`,
       label: project.name,
       description: t('palette.kind.project', { key: project.key }),
-      to: { name: 'project', params: { projectKey: project.key } },
+      to: projectHome(project),
       glyph: { kind: 'icon', name: 'project' },
     }));
 });

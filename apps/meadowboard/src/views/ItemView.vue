@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectHome } from './project-home.ts';
 import { branchName } from './branch-name.ts';
 import { announce, MbButton, MbDialog, MbIcon, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
@@ -440,7 +441,7 @@ function noteEditing(event: FocusEvent) {
         class="crumbs"
         :links="[
           { label: t('projects.heading'), to: { name: 'projects' } },
-          { label: project.name, to: { name: 'project', params: { projectKey: project.key } } },
+          { label: project.name, to: projectHome(project) },
         ]"
         :current="displayId"
         :current-translate="false"

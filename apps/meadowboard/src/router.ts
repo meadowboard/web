@@ -26,6 +26,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/projects/:projectKey/queues',
+        name: 'queues',
+        component: () => import('./views/ProjectQueuesView.vue'),
+        props: true,
+      },
+      {
         path: '/projects/:projectKey/backlog',
         name: 'backlog',
         component: () => import('./views/ProjectView.vue'),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectHome } from './views/project-home.ts';
 import {
   announce,
   MbButton,
@@ -485,7 +486,7 @@ router.afterEach(async (to, from, failure) => {
               >
                 <RouterLink
                   v-if="favorite.kind === 'project'"
-                  :to="{ name: 'project', params: { projectKey: favorite.project.key } }"
+                  :to="projectHome(favorite.project)"
                   class="project-link"
                   :class="{ 'is-current': currentProject === favorite.project.key }"
                 >
@@ -558,7 +559,7 @@ router.afterEach(async (to, from, failure) => {
                 >
                   <li v-for="project in teamProjects" :key="project.id">
                     <RouterLink
-                      :to="{ name: 'project', params: { projectKey: project.key } }"
+                      :to="projectHome(project)"
                       class="project-link"
                       :class="{ 'is-current': currentProject === project.key }"
                     >
@@ -586,7 +587,7 @@ router.afterEach(async (to, from, failure) => {
             <ul class="nav-list">
               <li v-for="project in unteamed" :key="project.id">
                 <RouterLink
-                  :to="{ name: 'project', params: { projectKey: project.key } }"
+                  :to="projectHome(project)"
                   class="project-link"
                   :class="{ 'is-current': currentProject === project.key }"
                 >
