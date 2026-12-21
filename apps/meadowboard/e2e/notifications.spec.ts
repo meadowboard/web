@@ -74,7 +74,7 @@ async function fakeServer(page: Page) {
       case 'GET /v1/sync/snapshot':
         return route.fulfill(json(200, SNAPSHOT));
       case 'GET /v1/notifications/preferences':
-        return route.fulfill(json(200, { push: PUSH }));
+        return route.fulfill(json(200, { push: PUSH, email: { ...PUSH, due_soon: false } }));
       case 'GET /v1/push-subscriptions':
         return route.fulfill(json(200, { subscriptions: DEVICES }));
       case 'POST /v1/mutations':
@@ -97,7 +97,9 @@ async function openPreferences(page: Page) {
   await expect(section(page).getByText('Safari on Mac')).toBeVisible();
 }
 
-test('keyboard only: choose what to be pushed about and remove a device', async ({ page }) => {
+test('keyboard only: choose what to be pushed and emailed about, and remove a device', async ({
+  page,
+}) => {
   const requests = await fakeServer(page);
   await openPreferences(page);
   const reasons = section(page).getByRole('group', { name: 'Push me when' });
@@ -110,6 +112,18 @@ test('keyboard only: choose what to be pushed about and remove a device', async 
   expect(requests[0]!.body).toMatchObject({
     name: 'setNotificationPreferences',
     args: { push: { commented: true } },
+  });
+
+  const email = section(page).getByRole('group', { name: 'Email me when' });
+  const mentioned = email.getByRole('checkbox', { name: 'Someone mentions me' });
+  await expect(mentioned).toBeChecked();
+  await mentioned.focus();
+  await page.keyboard.press('Space');
+  await expect(mentioned).not.toBeChecked();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[1]!.body).toMatchObject({
+    name: 'setNotificationPreferences',
+    args: { email: { mentioned: false } },
   });
 
   const devices = section(page).getByRole('list', { name: 'Devices that get push notifications' });

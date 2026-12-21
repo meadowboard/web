@@ -26,7 +26,7 @@ const PREFERENCES = {
 
 type Call = { path: string; method: string; body?: unknown };
 
-function fakeServer(role?: string) {
+function fakeServer(role?: string, email?: Record<string, boolean>) {
   const calls: Call[] = [];
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -36,7 +36,7 @@ function fakeServer(role?: string) {
       const path = String(input);
       const method = init?.method ?? 'GET';
       calls.push({ path, method, body: init?.body ? JSON.parse(init.body as string) : undefined });
-      if (path === '/v1/notifications/preferences') return json({ push: PREFERENCES });
+      if (path === '/v1/notifications/preferences') return json({ push: PREFERENCES, email });
       if (path === '/v1/push-subscriptions' && method === 'GET')
         return json({ subscriptions: [DEVICE] });
       if (path === '/v1/push-subscriptions' && method === 'POST')
@@ -124,6 +124,52 @@ describe('NotificationSettings', () => {
       path: '/v1/mutations',
       body: { name: 'setNotificationPreferences', args: { push: { commented: true } } },
     });
+    wrapper.unmount();
+  });
+
+  it('shows the email reasons when the server emails notifications, and saves a change', async () => {
+    const email = {
+      ...PREFERENCES,
+      due_soon: false,
+      change_set_decided: false,
+    };
+    const calls = fakeServer(undefined, email);
+    const { wrapper, section } = await open();
+    expect(section.find('fieldset[data-channel="email"] legend').text()).toBe('Email me when');
+    const boxes = section.findAll<HTMLInputElement>(
+      'fieldset[data-channel="email"] input[type="checkbox"]',
+    );
+    expect(boxes.map((b) => b.element.checked)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    await boxes[0]!.setValue(false);
+    await flush();
+    expect(calls.at(-1)).toMatchObject({
+      path: '/v1/mutations',
+      body: { name: 'setNotificationPreferences', args: { email: { mentioned: false } } },
+    });
+    // The push choices stay as they were.
+    const push = section.findAll<HTMLInputElement>(
+      'fieldset[data-channel="push"] input[type="checkbox"]',
+    );
+    expect(push[0]!.element.checked).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('leaves email out when the server does not email notifications', async () => {
+    fakeServer();
+    const { wrapper, section } = await open();
+    expect(section.find('fieldset[data-channel="email"]').exists()).toBe(false);
     wrapper.unmount();
   });
 
