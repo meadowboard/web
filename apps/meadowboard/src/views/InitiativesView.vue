@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { MbButton, MbIcon } from '@meadowboard/ui';
 import { computed, nextTick, ref } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import {
   INITIATIVE_STATUSES,
@@ -71,10 +72,11 @@ function worstHealth(initiative: Initiative): ProjectHealth | undefined {
 }
 
 const creating = ref(false);
-async function onCreated() {
-  await refresh();
+const router = useRouter();
+/** Opens the new initiative's page, so its projects can be added next. */
+async function onCreated(initiativeId: string) {
   await nextTick();
-  document.querySelector<HTMLElement>('main h1')?.focus();
+  await router.push({ name: 'initiative', params: { initiativeId } });
 }
 </script>
 
@@ -112,7 +114,11 @@ async function onCreated() {
         class="initiative"
         :data-initiative="initiative.id"
       >
-        <span class="name">{{ initiative.name }}</span>
+        <RouterLink
+          :to="{ name: 'initiative', params: { initiativeId: initiative.id } }"
+          class="name"
+          >{{ initiative.name }}</RouterLink
+        >
         <HealthBadge v-if="worstHealth(initiative)" :health="worstHealth(initiative)!" />
         <span class="meta">
           <span>{{ t('initiatives.projects', { count: projectsOf(initiative).length }) }}</span>
@@ -199,7 +205,15 @@ async function onCreated() {
   flex: 1 1 12rem;
   min-inline-size: 0;
   overflow-wrap: anywhere;
+  color: var(--mb-color-text);
   font-weight: 600;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .name:hover {
+    text-decoration: underline;
+  }
 }
 
 .meta {

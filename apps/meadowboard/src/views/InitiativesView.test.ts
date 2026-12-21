@@ -160,7 +160,7 @@ describe('InitiativesView', () => {
 
   it('creates an initiative with a lead, a status and a target', async () => {
     const calls = fakeServer();
-    const { wrapper } = await open();
+    const { wrapper, router } = await open();
     const start = wrapper.findAll('main button').find((b) => b.text() === 'New initiative')!;
     await start.trigger('click');
     await flush();
@@ -188,7 +188,10 @@ describe('InitiativesView', () => {
       },
     ]);
     await vi.waitFor(() => expect(live()).toBe('Created the initiative Payments v2.'));
-    expect(main().textContent).toContain('Payments v2');
+    const [created] = creates(calls);
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.fullPath).toBe(`/initiatives/${created!.initiative_id}`),
+    );
   });
 
   it('sends only the name and status when nothing else is set', async () => {

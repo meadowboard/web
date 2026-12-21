@@ -76,8 +76,24 @@ async function fakeServer(page: Page) {
     if (path === '/v1/mutations' && route.request().method() === 'POST') {
       const mutation = route.request().postDataJSON() as {
         name: string;
-        args: { initiative_id: string; name: string; status: string; lead_actor_id?: string };
+        args: {
+          initiative_id: string;
+          name: string;
+          status: string;
+          lead_actor_id?: string;
+          project_id: string;
+          fields: Partial<Initiative>;
+        };
       };
+      const target = initiatives.find((i) => i.id === mutation.args.initiative_id);
+      if (mutation.name === 'updateInitiative' && target)
+        Object.assign(target, mutation.args.fields);
+      if (mutation.name === 'addInitiativeProject' && target)
+        target.project_ids.push(mutation.args.project_id);
+      if (mutation.name === 'removeInitiativeProject' && target)
+        target.project_ids = target.project_ids.filter((p) => p !== mutation.args.project_id);
+      if (mutation.name === 'deleteInitiative' && target)
+        initiatives.splice(initiatives.indexOf(target), 1);
       if (mutation.name === 'createInitiative')
         initiatives.push({
           id: mutation.args.initiative_id,
@@ -122,8 +138,8 @@ test('keyboard only: open initiatives from the sidebar and create one', async ({
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('status')).toHaveText('Created the initiative Mobile apps.');
-  await expect(active.getByRole('listitem')).toHaveCount(2);
-  await expect(active.getByRole('listitem').nth(1)).toContainText('Led by Jana');
+  await expect(page.getByRole('heading', { level: 1, name: 'Mobile apps' })).toBeVisible();
+  await expect(page).toHaveURL(/\/initiatives\/[0-9a-f-]{36}$/);
 });
 
 test('refuses a name another initiative has', async ({ page }) => {
@@ -137,6 +153,64 @@ test('refuses a name another initiative has', async ({ page }) => {
   await expect(name).toBeFocused();
   await expect(name).toHaveAttribute('aria-invalid', 'true');
 });
+
+test('keyboard only: edit an initiative, add and remove projects, then delete it', async ({
+  page,
+}) => {
+  await fakeServer(page);
+  await page.goto('/initiatives');
+  await page.getByRole('link', { name: 'Launch in Germany' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Launch in Germany' })).toBeVisible();
+  const projects = page.getByRole('main').getByRole('region', { name: 'Projects' });
+  await expect(projects.getByRole('listitem')).toHaveCount(1);
+  await expect(projects.getByRole('listitem')).toContainText('At risk');
+
+  await page.getByRole('button', { name: 'Edit' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Name' })).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Launch in DACH');
+  await page.getByRole('combobox', { name: 'Status' }).selectOption('Completed');
+  await page.getByRole('button', { name: 'Save' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Launch in DACH' })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Saved the initiative Launch in DACH.');
+  await expect(page.getByRole('button', { name: 'Edit' })).toBeFocused();
+
+  await projects.getByRole('button', { name: 'Remove Website from the initiative' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Removed Website.');
+  await expect(projects.getByRole('listitem')).toHaveCount(0);
+  await expect(projects.getByRole('combobox', { name: 'Project' })).toBeFocused();
+  await projects.getByRole('combobox', { name: 'Project' }).selectOption('Website');
+  await projects.getByRole('button', { name: 'Add project' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Added Website.');
+  await expect(projects.getByRole('listitem')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Delete', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Delete Launch in DACH?' });
+  await expect(dialog.getByRole('button', { name: 'Keep initiative' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Initiatives' })).toBeVisible();
+  await expect(page.getByText('No initiatives yet')).toBeVisible();
+});
+
+for (const theme of THEMES) {
+  test(`an initiative's page has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await fakeServer(page);
+    await page.goto('/initiatives/0193f000-0000-7000-8000-000000000001');
+    await expect(page.getByRole('main').getByRole('region', { name: 'Projects' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await expect(page.getByRole('textbox', { name: 'Name' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}
 
 for (const theme of THEMES) {
   test(`initiatives have no axe violations (${theme.name})`, async ({ page }) => {
