@@ -100,6 +100,11 @@ export const ICONS = {
     { d: 'M2.5 7h11M5.5 2v3M10.5 2v3' },
   ],
   cycle: [{ d: 'M13 8a5 5 0 1 1-1.5-3.5' }, { d: 'M13 2.5v3h-3' }],
+  // Two arrows chasing each other: something that comes back on a schedule.
+  repeat: [
+    { d: 'M2.5 7.5v-1a2 2 0 0 1 2-2h9M13.5 8.5v1a2 2 0 0 1-2 2h-9' },
+    { d: 'm11 2 2.5 2.5L11 7M5 9l-2.5 2.5L5 14' },
+  ],
   insights: [{ d: 'M2.5 2.5v11h11' }, { d: 'M5 10.5 8 7l2 2 3.5-4.5' }],
   release: [{ d: 'M3.5 14V2.5' }, { d: 'M3.5 3H12l-2 3 2 3H3.5' }],
   document: [{ d: 'M4 1.5h5.5l3 3v10H4Z' }, { d: 'M9.5 1.5v3h3M6 8h4.5M6 10.5h4.5' }],

@@ -103,6 +103,26 @@ describe('item list row properties', () => {
     wrapper.unmount();
   });
 
+  it('marks items that repeat beside their due date', async () => {
+    const weekly = { frequency: 'weekly', interval: 1, anchor_on: '2020-01-10' };
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?show=key,due_on',
+      records: records.map((r) =>
+        r.record.id === 'i1' || r.record.id === 'i2'
+          ? { ...r, record: { ...r.record, recurrence: { ...weekly, anchor_on: r.record.due_on } } }
+          : r,
+      ),
+    });
+    const copy = row(wrapper, 'Write copy');
+    expect(copy.find('.due .repeats').exists()).toBe(true);
+    expect(copy.get('.due .mb-visually-hidden').text()).toBe('Overdue, due Jan 10, 2020, repeats');
+    expect(row(wrapper, 'Ship it').get('.due .mb-visually-hidden').text()).toBe(
+      'Due Jan 10, 2999, repeats',
+    );
+    expect(row(wrapper, 'Old work').find('.due .repeats').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('turns properties on and off from the Display menu, keeping at least one', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB?show=key', records });
     const toggle = async (label: string) => {

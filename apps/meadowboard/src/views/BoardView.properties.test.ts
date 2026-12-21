@@ -60,6 +60,28 @@ describe('board card properties', () => {
     wrapper.unmount();
   });
 
+  it('marks a card that repeats beside its due date', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/board?show=due_on',
+      records: records.map((r) =>
+        r.kind === 'item'
+          ? {
+              ...r,
+              record: {
+                ...r.record,
+                recurrence: { frequency: 'monthly', interval: 1, anchor_on: '2020-01-10' },
+              },
+            }
+          : r,
+      ),
+    });
+    expect(card(wrapper).find('.due .repeats').exists()).toBe(true);
+    expect(card(wrapper).get('.due .mb-visually-hidden').text()).toBe(
+      'Overdue, due Jan 10, 2020, repeats',
+    );
+    wrapper.unmount();
+  });
+
   it('turns card properties on and off from the Display menu', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB/board', records });
     await wrapper.get('.display-menu button').trigger('click');

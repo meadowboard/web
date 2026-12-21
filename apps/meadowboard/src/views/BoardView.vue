@@ -184,6 +184,9 @@ const closedIds = computed(
 );
 const overdue = (item: Item) =>
   Boolean(item.due_on && item.due_on < todayOnDevice() && !closedIds.value.has(item.status_id));
+/** What a screen reader hears for the due date: overdue, and whether the item repeats. */
+const dueKey = (item: Item) =>
+  `items.row.${overdue(item) ? 'overdue' : 'due'}${item.recurrence ? 'Repeats' : ''}`;
 const numberFormat = computed(() => new Intl.NumberFormat(formattingLocale(i18n.locale.value)));
 /** The project's estimate scale, so sizes read as S or M rather than 2 or 3. */
 const scale = computed(() => project.value?.estimate_scale);
@@ -1158,8 +1161,9 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                     :class="{ overdue: overdue(item) }"
                   >
                     <MbIcon v-if="overdue(item)" name="alert" />
+                    <MbIcon v-if="item.recurrence" name="repeat" class="repeats" />
                     <span class="mb-visually-hidden">{{
-                      t(overdue(item) ? 'items.row.overdue' : 'items.row.due', {
+                      t(dueKey(item), {
                         date: formatDay(i18n, item.due_on),
                       })
                     }}</span>
