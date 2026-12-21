@@ -2738,5 +2738,11 @@
   "projectLinks.unreachable": "The server can't be reached. Try again when you're back online.",
   "projectLinks.error.url": "Enter a full web address starting with https://",
   "projectLinks.error.title": "Enter a title.",
-  "projectLinks.error.titleLong": "Use at most {max, number} characters."
+  "projectLinks.error.titleLong": "Use at most {max, number} characters.",
+  "newItem.field.template": "Template",
+  "newItem.noTemplate": "No template",
+  "newItem.templateHint": "Fills in the fields below. You can still change them.",
+  "newItem.templateApplied": "Filled in from the template {name}.",
+  "newItem.field.body": "Description",
+  "newItem.bodyHint": "Optional. Markdown works."
 }

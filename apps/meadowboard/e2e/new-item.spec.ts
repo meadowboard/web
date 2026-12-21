@@ -117,6 +117,8 @@ test('keyboard only: create an urgent item', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'New item in Website' });
   await page.keyboard.type('Fix the broken signup');
   await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('textbox', { name: 'Description' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(dialog.getByRole('combobox', { name: 'Status' })).toBeFocused();
   await page.keyboard.press('Tab');
   const priority = dialog.getByRole('combobox', { name: 'Priority' });
