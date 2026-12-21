@@ -17,6 +17,8 @@ const PREFERENCES = {
   replied: true,
   commented: false,
   status_changed: false,
+  due_soon: true,
+  overdue: true,
   project_update_posted: false,
   change_set_waiting: true,
   change_set_decided: true,
@@ -106,12 +108,15 @@ describe('NotificationSettings', () => {
       true,
       false,
       false,
+      true,
+      true,
       false,
       true,
     ]);
     expect(section.text()).toContain('A change set I drafted is applied or discarded');
     expect(section.text()).toContain('Someone replies to a comment thread I wrote in');
     expect(section.text()).toContain('A project I follow posts an update');
+    expect(section.text()).toContain("An item I'm responsible for is overdue");
     expect(section.text()).not.toContain('A change set waits for my review');
     await boxes[5]!.setValue(true);
     await flush();
@@ -126,7 +131,7 @@ describe('NotificationSettings', () => {
     fakeServer('admin');
     const { wrapper, section } = await open();
     await vi.waitFor(() => expect(section.text()).toContain('A change set waits for my review'));
-    expect(section.findAll('input[type="checkbox"]')).toHaveLength(10);
+    expect(section.findAll('input[type="checkbox"]')).toHaveLength(12);
     wrapper.unmount();
   });
 

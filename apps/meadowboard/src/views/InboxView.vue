@@ -58,6 +58,9 @@ const avatarOf = (notification: Notification): Pick<Actor, 'kind' | 'display_nam
     kind: notification.event.actor.kind as Actor['kind'],
     display_name: actorName(notification.event.actor.id),
   };
+/** Due-date reminders are nobody's doing, so they show a calendar instead of an avatar. */
+const isReminder = (notification: Notification) =>
+  notification.reason === 'due_soon' || notification.reason === 'overdue';
 const actorName = (actorId: string | null | undefined) =>
   (actorId && actorById.value.get(actorId)?.display_name) || t('inbox.someone');
 const itemTitle = (itemId: string | null | undefined) =>
@@ -1001,7 +1004,14 @@ function selectAllShown() {
             <span v-if="row.unreadIds.length > 0" class="mb-visually-hidden">{{
               t('inbox.unread')
             }}</span>
-            <ActorAvatar :actor="avatarOf(row.newest)" size="sm" />
+            <span
+              v-if="isReminder(row.newest)"
+              :class="['reminder', { 'reminder--overdue': row.newest.reason === 'overdue' }]"
+              aria-hidden="true"
+            >
+              <MbIcon :name="row.newest.reason === 'overdue' ? 'alert' : 'calendar'" />
+            </span>
+            <ActorAvatar v-else :actor="avatarOf(row.newest)" size="sm" />
             <span class="body">
               <component
                 :is="notificationLink(row.newest) ? RouterLink : 'span'"
@@ -1364,6 +1374,23 @@ h2 {
 .unread .text {
   color: var(--mb-color-text);
   font-weight: 600;
+}
+
+.reminder {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  inline-size: var(--mb-avatar-sm);
+  block-size: var(--mb-avatar-sm);
+  border-radius: 50%;
+  background-color: var(--mb-color-sunken);
+  color: var(--mb-color-text-muted);
+}
+
+.reminder--overdue {
+  background-color: var(--mb-color-danger-soft);
+  color: var(--mb-color-danger);
 }
 
 .dot {

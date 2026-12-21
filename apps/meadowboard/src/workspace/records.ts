@@ -210,6 +210,8 @@ export interface Notification extends LocalRecord {
     | 'replied'
     | 'commented'
     | 'status_changed'
+    | 'due_soon'
+    | 'overdue'
     | 'project_update_posted'
     | 'change_set_waiting'
     | 'change_set_decided';

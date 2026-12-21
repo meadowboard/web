@@ -541,6 +541,40 @@ describe('InboxView', () => {
     wrapper.unmount();
   });
 
+  it('writes due-date reminders with a calendar instead of an avatar', async () => {
+    const reminder = (id: string, reason: string, type: string) => ({
+      kind: 'notification',
+      record: {
+        id,
+        reason,
+        event: {
+          actor: { id: 'zoe', kind: 'human' },
+          occurred_at: minutesAgo(1),
+          type,
+          subject: { kind: 'item', id: 'i1' },
+          payload: { due_on: '2026-03-10' },
+        },
+        item_id: 'i1',
+        created_at: minutesAgo(1),
+        read_at: null,
+      },
+    });
+    const { wrapper } = await mountApp({
+      path: '/inbox',
+      records: [
+        ...RECORDS.filter((r) => r.kind !== 'notification'),
+        reminder('n9', 'due_soon', 'item.due_soon'),
+      ] as never[],
+      account: ACCOUNT,
+      actorId: 'me',
+    });
+    const row = wrapper.get('.notification');
+    expect(row.get('.text').text()).toBe('Fix login is due tomorrow');
+    expect(row.find('.reminder').exists()).toBe(true);
+    expect(row.find('.avatar').exists()).toBe(false);
+    expect(row.get('a').attributes('href')).toContain('/items/');
+    wrapper.unmount();
+  });
   it('marks every unread notification about an item read from its row', async () => {
     // Ids of their own: a notification is only ever marked read once per page load.
     const records = RECORDS.map((r) =>
