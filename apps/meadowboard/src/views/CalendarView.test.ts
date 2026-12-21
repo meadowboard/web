@@ -93,6 +93,28 @@ describe('CalendarView', () => {
     wrapper.unmount();
   });
 
+  it('offers a button on each item that opens its due date, and none in an archived project', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB/calendar', records });
+    const change = wrapper
+      .findAll('button')
+      .find((b) => b.attributes('aria-label') === 'Change due date of Write copy')!;
+    expect(change.element.closest('[data-item-id]')?.getAttribute('data-item-id')).toBe('i1');
+    await change.trigger('click');
+    await flush();
+    const field = document.querySelector<HTMLInputElement>('dialog input[type="date"]');
+    expect(field?.value).toBe('2026-12-04');
+    wrapper.unmount();
+
+    const archived = records.map((r) =>
+      r.kind === 'project'
+        ? { ...r, record: { ...r.record, archived_at: '2026-11-01T00:00:00Z' } }
+        : r,
+    );
+    const second = await mountApp({ path: '/projects/WEB/calendar', records: archived });
+    expect(second.wrapper.find('[data-item-id] button').exists()).toBe(false);
+    second.wrapper.unmount();
+  });
+
   it('says when nothing is due in the weeks shown', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/calendar?month=2026-06', records });
     expect(wrapper.findAll('[data-item-id]')).toHaveLength(0);

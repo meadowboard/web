@@ -336,6 +336,8 @@
   "calendar.next": "Next month",
   "calendar.showing": "Showing {month}.",
   "calendar.repeats": "repeats",
+  "calendar.changeDue": "Change due date of {title}",
+  "calendar.moved": "{title} is now due {day}",
   "calendar.noneThisMonth": "Nothing is due in these weeks.",
   "calendar.withoutDue": "{count, plural, one {# matching item has no due date. Set one on its page to place it on the calendar.} other {# matching items have no due date. Set one on their pages to place them on the calendar.}}",
   "roadmap.heading": "Roadmap",
