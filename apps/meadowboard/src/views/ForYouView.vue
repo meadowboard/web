@@ -26,6 +26,7 @@ import ActorAvatar from './ActorAvatar.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
+import { formatDay } from './releases.ts';
 
 /**
  * The home page: what concerns the signed-in person across every project. Their open work,
@@ -70,6 +71,28 @@ const sections = computed(() =>
   })).filter((section) => section.items.length > 0),
 );
 const openCount = computed(() => sections.value.reduce((sum, s) => sum + s.items.length, 0));
+
+/** This device's calendar day `offset` days from now, as YYYY-MM-DD. */
+function localDay(offset = 0): string {
+  const date = new Date(now.value);
+  date.setDate(date.getDate() + offset);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** The person's open items that are overdue or due within a week, soonest first. */
+const DUE_DAYS = 7;
+const DUE_LIMIT = 8;
+const dueSoon = computed(() => {
+  const until = localDay(DUE_DAYS);
+  const open = new Set<string | undefined>(SECTIONS);
+  return mine.value
+    .filter((item) => item.due_on && item.due_on <= until && open.has(categoryOf(item)))
+    .toSorted((a, b) => (a.due_on! < b.due_on! ? -1 : a.due_on! > b.due_on! ? 1 : byUrgency(a, b)));
+});
+const overdue = (item: Item) => item.due_on! < localDay();
+const dueKey = (item: Item) =>
+  `items.row.${overdue(item) ? 'overdue' : 'due'}${item.recurrence ? 'Repeats' : ''}`;
 
 /** Projects the person has work in: their recent changes are worth a look. */
 const myProjects = computed(() => new Set(mine.value.map((item) => item.project_id)));
@@ -176,6 +199,37 @@ function ago(iso: string): string {
         <RouterLink :to="{ name: 'inbox' }">{{
           t('home.reviewMore', { count: proposals.length - REVIEW_LIMIT })
         }}</RouterLink>
+      </p>
+    </section>
+
+    <section v-if="dueSoon.length > 0" class="block" aria-labelledby="home-due">
+      <h2 id="home-due">{{ t('home.due') }}</h2>
+      <ul class="rows">
+        <li v-for="item in dueSoon.slice(0, DUE_LIMIT)" :key="item.id" class="row">
+          <StatusGlyph
+            v-if="statusById.get(item.status_id)"
+            :category="statusById.get(item.status_id)!.category"
+          />
+          <span v-if="statusById.get(item.status_id)" class="mb-visually-hidden">{{
+            statusName(i18n, statusById.get(item.status_id)!)
+          }}</span>
+          <span class="reference" translate="no">{{ reference(item) }}</span>
+          <RouterLink class="title" :to="itemLink(item)">{{ item.title }}</RouterLink>
+          <span class="where">{{ projectById.get(item.project_id)?.name }}</span>
+          <span class="due" :class="{ overdue: overdue(item) }">
+            <MbIcon v-if="overdue(item)" name="alert" />
+            <MbIcon v-if="item.recurrence" name="repeat" />
+            <span class="mb-visually-hidden">{{
+              t(dueKey(item), { date: formatDay(i18n, item.due_on!) })
+            }}</span>
+            <time :datetime="item.due_on!" aria-hidden="true">{{
+              formatDay(i18n, item.due_on!)
+            }}</time>
+          </span>
+        </li>
+      </ul>
+      <p v-if="dueSoon.length > DUE_LIMIT" class="more">
+        {{ t('home.dueMore', { count: dueSoon.length - DUE_LIMIT }) }}
       </p>
     </section>
 
@@ -383,6 +437,22 @@ h2 {
   color: var(--mb-color-text-subtle);
   font-size: var(--mb-font-size-xs);
   white-space: nowrap;
+}
+
+.due {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mb-space-1);
+  color: var(--mb-color-text-subtle);
+  font-size: var(--mb-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.due.overdue {
+  color: var(--mb-color-danger);
+  font-weight: 600;
 }
 
 .review-icon {

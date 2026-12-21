@@ -97,6 +97,53 @@ describe('For you', () => {
     wrapper.unmount();
   });
 
+  it('lists my open items due within a week, overdue first, and leaves the rest out', async () => {
+    const due = (id: string, due_on: string, extra: Record<string, unknown> = {}) =>
+      RECORDS.map((r) =>
+        r.record.id === id ? { ...r, record: { ...r.record, due_on, ...extra } } : r,
+      );
+    let records = due('i1', '2026-12-10');
+    records = records.map((r) =>
+      r.record.id === 'i2'
+        ? {
+            ...r,
+            record: {
+              ...r.record,
+              due_on: '2026-12-01',
+              recurrence: { frequency: 'weekly', interval: 1, anchor_on: '2026-12-01' },
+            },
+          }
+        : r.record.id === 'i3'
+          ? { ...r, record: { ...r.record, due_on: '2026-12-20' } }
+          : r.record.id === 'i4' || r.record.id === 'i5'
+            ? { ...r, record: { ...r.record, due_on: '2026-12-02' } }
+            : r,
+    );
+    const { wrapper } = await mountApp({ path: '/', records, actorId: 'me' });
+    const section = wrapper.get('section[aria-labelledby="home-due"]');
+    expect(section.get('h2').text()).toBe('Due soon');
+    const rows = section.findAll('li');
+    // Not i3 (due in more than a week), i4 (done) or i5 (someone else's).
+    expect(rows.map((row) => row.get('a').text())).toEqual([
+      'Pick the illustration',
+      'Write the copy',
+    ]);
+    expect(rows[0]!.get('.due').classes()).toContain('overdue');
+    expect(rows[0]!.get('.due .mb-visually-hidden').text()).toBe(
+      'Overdue, due Dec 1, 2026, repeats',
+    );
+    expect(rows[1]!.get('.due').classes()).not.toContain('overdue');
+    expect(rows[1]!.get('.due .mb-visually-hidden').text()).toBe('Due Dec 10, 2026');
+    expect(rows[1]!.get('time').attributes('datetime')).toBe('2026-12-10');
+    wrapper.unmount();
+  });
+
+  it('has no due soon section when nothing of mine is due', async () => {
+    const { wrapper } = await mountApp({ path: '/', records: RECORDS, actorId: 'me' });
+    expect(wrapper.find('section[aria-labelledby="home-due"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('shows what changed in the last week, newest first, with a relative time', async () => {
     const { wrapper } = await mountApp({ path: '/', records: RECORDS, actorId: 'me' });
     const recent = wrapper.get('section[aria-labelledby="home-recent"]');
