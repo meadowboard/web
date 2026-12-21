@@ -169,6 +169,9 @@ const today = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 const overdue = (item: Item) => Boolean(item.due_on && item.due_on < today() && !closed(item));
+/** What a screen reader hears for the due date: overdue, and whether the item repeats. */
+const dueKey = (item: Item) =>
+  `items.row.${overdue(item) ? 'overdue' : 'due'}${item.recurrence ? 'Repeats' : ''}`;
 /** The project's estimate scale, so sizes read as S or M rather than 2 or 3. */
 const scale = computed(() => props.project.estimate_scale);
 
@@ -739,8 +742,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
               :class="{ overdue: overdue(item) }"
             >
               <MbIcon v-if="overdue(item)" name="alert" />
+              <MbIcon v-if="item.recurrence" name="repeat" class="repeats" />
               <span class="mb-visually-hidden">{{
-                t(overdue(item) ? 'items.row.overdue' : 'items.row.due', {
+                t(dueKey(item), {
                   date: formatDay(i18n, item.due_on),
                 })
               }}</span>

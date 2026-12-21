@@ -1453,6 +1453,8 @@
   "items.show.hidden": "Rows no longer show {property}.",
   "items.row.due": "Due {date}",
   "items.row.overdue": "Overdue, due {date}",
+  "items.row.dueRepeats": "Due {date}, repeats",
+  "items.row.overdueRepeats": "Overdue, due {date}, repeats",
   "items.row.estimateText": "Estimate {estimate}",
   "items.groupBy.label": "Group by",
   "items.groupBy.status": "By status",
