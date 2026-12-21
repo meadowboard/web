@@ -184,7 +184,7 @@ export const itemEffects: Record<string, OptimisticEffect> = {
     updateItem(view, args, () => ({ assignee_actor_id: args.assignee_actor_id })),
 
   updateItemFields: (view, args) =>
-    updateItem(view, args, () => {
+    updateItem(view, args, (item) => {
       const fields = (args.fields ?? {}) as Record<string, unknown>;
       const change: Partial<LocalRecord> = {};
       for (const name of UPDATABLE_FIELDS) {
@@ -192,7 +192,29 @@ export const itemEffects: Record<string, OptimisticEffect> = {
         const value = fields[name];
         change[name] = name === 'title' && typeof value === 'string' ? value.trim() : value;
       }
+      // A new due day moves the schedule's anchor to it; no due day means no schedule.
+      if ('due_on' in fields && item.recurrence && typeof item.recurrence === 'object') {
+        change.recurrence =
+          typeof fields.due_on === 'string'
+            ? { ...(item.recurrence as object), anchor_on: fields.due_on }
+            : null;
+      }
       return change;
+    }),
+
+  // The server refuses a schedule on an item without a due day; so does the effect.
+  setItemRecurrence: (view, args) =>
+    updateItem(view, args, (item) => {
+      const rule = args.recurrence as { frequency?: unknown; interval?: unknown } | null;
+      if (rule === null) return { recurrence: null };
+      if (typeof item.due_on !== 'string') return {};
+      return {
+        recurrence: {
+          frequency: rule.frequency,
+          interval: typeof rule.interval === 'number' ? rule.interval : 1,
+          anchor_on: item.due_on,
+        },
+      };
     }),
 
   // A label of a group replaces the item's other labels of that group.

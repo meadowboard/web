@@ -76,6 +76,16 @@ function fieldLine(field: string, change: Change, names: ActivityNames): Activit
       return typeof to === 'number'
         ? { key: 'estimate', params: { estimate: to } }
         : { key: 'estimateCleared', params: {} };
+    case 'recurrence': {
+      const rule = (to ?? null) as { frequency?: unknown; interval?: unknown } | null;
+      if (rule === null) return { key: 'recurrenceCleared', params: {} };
+      const frequency = str(rule.frequency);
+      if (!frequency) return undefined;
+      return {
+        key: 'recurrence',
+        params: { frequency, interval: typeof rule.interval === 'number' ? rule.interval : 1 },
+      };
+    }
     case 'project_id':
       return { key: 'moved', params: {} };
     default:
@@ -136,6 +146,9 @@ export function activityLines(event: TimelineEvent, names: ActivityNames): Activ
       for (const [field, change] of Object.entries(changes)) {
         if (field === 'label_ids') lines.push(...labelLines(change as never, names));
         else if (field === 'custom_fields') lines.push(...customFieldLines(change, names));
+        // Closing a recurring item hands its schedule on to the next occurrence.
+        else if (field === 'recurrence' && 'status_id' in changes && !(change as Change)?.to)
+          lines.push({ key: 'recurrenceMoved', params: {} });
         else {
           const line = fieldLine(field, (change ?? {}) as Change, names);
           if (line) lines.push(line);

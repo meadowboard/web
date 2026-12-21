@@ -98,7 +98,8 @@ test('keyboard only: add and remove labels, shown in the list', async ({ page })
   await page.keyboard.press('l');
   const filter = page.getByRole('combobox', { name: 'Labels' });
   await expect(filter).toBeFocused();
-  await expect(page.getByRole('option')).toHaveCount(3);
+  // Only the picker's own options: the properties hold native selects with options too.
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
   await filter.fill('Launch');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('option', { name: 'Launch blocker' })).toHaveAttribute(
@@ -321,6 +322,53 @@ test('keyboard only: quick dates set today, tomorrow or next week, or clear the 
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Due date removed.');
   await expect(due).toHaveValue('');
+});
+
+test('keyboard only: make an item repeat once it has a due date', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-11T10:00:00'));
+  await openItem(page);
+  await showAllProperties(page);
+  const repeat = page.getByRole('combobox', { name: 'Repeat' });
+  await expect(repeat).toBeDisabled();
+  await expect(repeat).toHaveAccessibleDescription(
+    'Set a due date first: the item repeats from it.',
+  );
+
+  const quick = page.getByRole('button', { name: 'Quick dates for Due' });
+  await quick.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Next week' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(repeat).toBeEnabled();
+
+  await repeat.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(repeat).toHaveValue('weekly');
+  await expect(page.getByRole('status')).toHaveText('Repeats every week.');
+  const interval = page.getByRole('spinbutton', { name: 'Weeks between repeats' });
+  await page.keyboard.press('Tab');
+  await expect(interval).toBeFocused();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('2');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('status')).toHaveText('Repeats every 2 weeks.');
+  await expectNoAxeViolations(page);
+
+  await page.reload();
+  await expect(page.getByRole('main')).toBeVisible();
+  await showAllProperties(page);
+  await expect(repeat).toHaveValue('weekly');
+  await expect(interval).toHaveValue('2');
+
+  // Clearing the due date stops the schedule.
+  await quick.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'No date' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(repeat).toHaveValue('');
+  await expect(repeat).toBeDisabled();
+  await expect(interval).toBeHidden();
 });
 
 test('keyboard only: assign an agent, then unassign', async ({ page }) => {

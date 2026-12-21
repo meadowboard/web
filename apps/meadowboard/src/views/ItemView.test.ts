@@ -708,6 +708,61 @@ describe('ItemView dates and estimate', () => {
   });
 });
 
+describe('ItemView repeat', () => {
+  const withDue = (due_on: string | null) =>
+    records.map((r) =>
+      r.kind === 'item' && r.record.id === 'i1' ? { ...r, record: { ...r.record, due_on } } : r,
+    );
+  const frequency = (wrapper: Wrapper) =>
+    wrapper.get<HTMLSelectElement>('select[id$="-frequency"]');
+
+  it('stays off until the item has a due date, and says why', async () => {
+    const { wrapper } = await mountApp({ path: '/projects/WEB/items/i1', records: withDue(null) });
+    const select = frequency(wrapper);
+    expect(wrapper.get(`label[for="${select.attributes('id')}"]`).text()).toBe('Repeat');
+    expect(select.attributes('disabled')).toBeDefined();
+    expect(wrapper.get(`#${select.attributes('aria-describedby')}`).text()).toBe(
+      'Set a due date first: the item repeats from it.',
+    );
+  });
+
+  it('sets a schedule, changes how often, and stops it', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: withDue('2026-12-28'),
+    });
+    const select = frequency(wrapper);
+    expect(select.attributes('disabled')).toBeUndefined();
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      "Doesn't repeat",
+      'Daily',
+      'Weekly',
+      'Monthly',
+      'Yearly',
+    ]);
+    expect(wrapper.find('.interval').exists()).toBe(false);
+    await select.setValue('weekly');
+    await flush();
+    const interval = wrapper.get('.interval');
+    expect(interval.attributes('aria-label')).toBe('Weeks between repeats');
+    expect((interval.element as HTMLInputElement).value).toBe('1');
+    await interval.setValue('2');
+    await flush();
+    // A value that isn't a whole number of weeks puts the current one back.
+    await interval.setValue('0');
+    await flush();
+    expect((interval.element as HTMLInputElement).value).toBe('2');
+    await select.setValue('');
+    await flush();
+    expect(wrapper.find('.interval').exists()).toBe(false);
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['setItemRecurrence', { item_id: 'i1', recurrence: { frequency: 'weekly', interval: 1 } }],
+      ['setItemRecurrence', { item_id: 'i1', recurrence: { frequency: 'weekly', interval: 2 } }],
+      ['setItemRecurrence', { item_id: 'i1', recurrence: null }],
+    ]);
+  });
+});
+
 describe('ItemView estimate scales', () => {
   const onScale = (scale: string, estimate: number | null) =>
     records.map((r) =>
