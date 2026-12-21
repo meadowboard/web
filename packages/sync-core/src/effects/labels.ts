@@ -6,7 +6,7 @@ import { deleteRecord, getRecord, listRecords, putRecord } from '../tables.ts';
  * under "Optimistic client effect". Effects never change `version`.
  */
 
-const LABEL_FIELDS = ['name', 'color', 'description'] as const;
+const LABEL_FIELDS = ['name', 'color', 'description', 'parent_label_id'] as const;
 
 /** Text fields the server trims before saving. */
 const TRIMMED = new Set<string>(['name', 'description']);
@@ -23,6 +23,7 @@ export const labelEffects: Record<string, OptimisticEffect> = {
       name: trimmed(args.name),
       color: args.color,
       description: trimmed(args.description ?? ''),
+      parent_label_id: args.parent_label_id ?? null,
       version: 1,
     });
   },

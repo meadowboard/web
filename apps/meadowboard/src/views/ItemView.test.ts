@@ -399,6 +399,43 @@ describe('ItemView', () => {
     expect(shown(wrapper, 'Labels')).toBe('Apple');
   });
 
+  it('lists the labels of a group under its name, never the group, and keeps one per group', async () => {
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB/items/i1',
+      records: [
+        ...records,
+        { kind: 'label', record: { id: 'g1', project_id: 'p1', name: 'Platform', color: 'blue' } },
+        {
+          kind: 'label',
+          record: { id: 'l4', project_id: 'p1', name: 'iOS', color: 'gray', parent_label_id: 'g1' },
+        },
+        {
+          kind: 'label',
+          record: {
+            id: 'l5',
+            project_id: 'p1',
+            name: 'Android',
+            color: 'gray',
+            parent_label_id: 'g1',
+          },
+        },
+      ],
+    });
+    expect((await openPicker(wrapper, 'Labels')).map(([group, label]) => [group, label])).toEqual([
+      ['', 'Apple'],
+      ['', 'Zebra'],
+      ['Platform', 'Android'],
+      ['Platform', 'iOS'],
+    ]);
+    await choose(wrapper, 'Labels', 'iOS');
+    await choose(wrapper, 'Labels', 'Android');
+    expect(engine.pendingMutations.map((m) => [m.name, m.args])).toEqual([
+      ['addLabel', { item_id: 'i1', label_id: 'l4' }],
+      ['addLabel', { item_id: 'i1', label_id: 'l5' }],
+    ]);
+    expect(shown(wrapper, 'Labels')).toBe('Android Zebra');
+  });
+
   it('lists comments oldest first, marks agents, and adds one', async () => {
     const { wrapper, engine } = await open();
     const meta = () => wrapper.findAll('.comment header').map((h) => h.text().replace(/\s+/g, ' '));

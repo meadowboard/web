@@ -441,3 +441,77 @@ describe('ProjectSettingsView', () => {
     });
   });
 });
+
+describe('label groups', () => {
+  const grouped = [
+    { id: 'g1', project_id: 'p1', name: 'Platform', color: 'blue', version: 1 },
+    { id: 'l4', project_id: 'p1', name: 'iOS', color: 'gray', parent_label_id: 'g1', version: 1 },
+  ].map((record) => ({ kind: 'label', record }));
+  const openGrouped = () =>
+    mountApp({
+      path: '/projects/WEB/settings',
+      records: [project(), ...labels, ...grouped, ...items],
+    });
+  const groupSelect = (wrapper: Wrapper) =>
+    wrapper.get<HTMLSelectElement>('dialog[open] select[data-label-group]');
+
+  it('nests the labels of a group under it', async () => {
+    const { wrapper } = await openGrouped();
+    expect(rows(wrapper)).toEqual(['Accessibility Purple', 'Bug Red', 'Platform Blue', 'iOS Grey']);
+    const children = wrapper.get('ul.children');
+    expect(children.attributes('aria-label')).toBe('Labels in Platform');
+    expect(children.findAll('li').map((li) => li.get('.name').text())).toEqual(['iOS Grey']);
+    wrapper.unmount();
+  });
+
+  it('creates a label in a group, offering only top-level labels no item carries', async () => {
+    const { wrapper, engine } = await openGrouped();
+    await clickButton(wrapper, 'New label');
+    expect(
+      groupSelect(wrapper)
+        .findAll('option')
+        .map((o) => o.text()),
+    ).toEqual(['No group', 'Accessibility', 'Platform']);
+    await wrapper.get('dialog[open] input:not([type="radio"])').setValue('Android');
+    await groupSelect(wrapper).setValue('g1');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'createLabel',
+      args: { project_id: 'p1', name: 'Android', parent_label_id: 'g1' },
+    });
+    expect(rows(wrapper)).toEqual([
+      'Accessibility Purple',
+      'Bug Red',
+      'Platform Blue',
+      'Android Grey',
+      'iOS Grey',
+    ]);
+    wrapper.unmount();
+  });
+
+  it('moves a label out of its group', async () => {
+    const { wrapper, engine } = await openGrouped();
+    await choose(wrapper, 'iOS', 'Edit');
+    expect(groupSelect(wrapper).element.value).toBe('g1');
+    await groupSelect(wrapper).setValue('');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'updateLabel',
+      args: { label_id: 'l4', fields: { parent_label_id: null } },
+    });
+    wrapper.unmount();
+  });
+
+  it('keeps a group with labels in it top-level', async () => {
+    const { wrapper } = await openGrouped();
+    await choose(wrapper, 'Platform', 'Edit');
+    expect(groupSelect(wrapper).element.disabled).toBe(true);
+    const hint = wrapper.get(`#${groupSelect(wrapper).attributes('aria-describedby')}`);
+    expect(hint.text()).toBe(
+      'This label is a group with labels in it, so it stays at the top level.',
+    );
+    wrapper.unmount();
+  });
+});

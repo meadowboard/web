@@ -3,14 +3,13 @@ import { announce, MbIcon, MbPicker, type PickerOption } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import { useAccount } from '../connection/account.ts';
-import { formattingLocale } from '../i18n/locales.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { useEngine, type Actor, type Item, type Status } from '../workspace/index.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { lastSetters, type SignedProperty } from './activity.ts';
 import { useActorGroups } from './actors.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
-import { useItemLabels } from './labels.ts';
+import { pickableLabels, useItemLabels } from './labels.ts';
 import { useItemTimeline } from './item-timeline.ts';
 import PriorityMark from './PriorityMark.vue';
 import PropertySignature from './PropertySignature.vue';
@@ -118,16 +117,15 @@ const itemLabels = computed(() => {
   const chosen = new Set(props.item.label_ids ?? []);
   return labels.value.filter((label) => chosen.has(label.id));
 });
-const labelOptions = computed<PickerOption[]>(() => {
-  const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
-  return labels.value
-    .toSorted((a, b) => collator.compare(a.name, b.name))
-    .map((label) => ({
-      id: label.id,
-      label: label.name,
-      ...(label.description ? { description: label.description } : {}),
-    }));
-});
+const labelOptions = computed<PickerOption[]>(() =>
+  // Groups are never put on items; the labels in a group are listed under its name.
+  pickableLabels(labels.value).map(({ label, group }) => ({
+    id: label.id,
+    label: label.name,
+    ...(label.description ? { description: label.description } : {}),
+    ...(group ? { group: group.name } : {}),
+  })),
+);
 const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === option.id);
 
 async function setLabels(value: unknown) {

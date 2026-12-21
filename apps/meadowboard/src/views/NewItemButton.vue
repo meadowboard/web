@@ -8,11 +8,18 @@ import { readItemTemplates, type ItemTemplate } from '../connection/item-templat
 import { findSimilarItems, type SimilarItem } from '../connection/similar.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
-import { useEngine, useRecords, type Item, type Project, type Status } from '../workspace/index.ts';
+import {
+  useEngine,
+  useRecords,
+  type Item,
+  type Label,
+  type Project,
+  type Status,
+} from '../workspace/index.ts';
 import { useActorGroups } from './actors.ts';
 import { cycleDates, useProjectCycles } from './cycles.ts';
 import { estimateChoices, estimateText, fitsScale } from './estimates.ts';
-import { useItemLabels } from './labels.ts';
+import { chooseLabel, pickableLabels, useItemLabels } from './labels.ts';
 import { statusName } from './status-name.ts';
 
 /**
@@ -81,6 +88,21 @@ const { groups: assigneeGroups, byId: actorById } = useActorGroups();
 const { byProject } = useItemLabels();
 const labels = computed(() => byProject(projectId.value));
 const labelIds = ref<string[]>([]);
+/** The labels to choose from: loose ones, then each group's, under the group's name. */
+const labelSets = computed(() => {
+  const sets: { group?: Label; labels: Label[] }[] = [];
+  for (const { label, group } of pickableLabels(labels.value)) {
+    const last = sets.at(-1);
+    if (last && last.group?.id === group?.id) last.labels.push(label);
+    else sets.push({ group, labels: [label] });
+  }
+  return sets;
+});
+/** Checking a label of a group unchecks the group's other label, as an item carries one. */
+function onLabelChange(event: Event, labelId: string) {
+  if ((event.target as HTMLInputElement).checked)
+    labelIds.value = chooseLabel(labels.value, labelIds.value, labelId);
+}
 
 const open = ref(false);
 const title = ref('');
@@ -431,24 +453,33 @@ defineExpose({ start, startWith });
           </select>
         </div>
       </div>
-      <fieldset v-if="labels.length > 0" class="label-choices">
+      <fieldset v-if="labelSets.length > 0" class="label-choices">
         <legend>{{ t('item.field.labels') }}</legend>
-        <div v-for="label in labels" :key="label.id" class="choice">
-          <input
-            :id="`${formId}-label-${label.id}`"
-            v-model="labelIds"
-            type="checkbox"
-            :value="label.id"
-          />
-          <label :for="`${formId}-label-${label.id}`">
-            <span
-              class="swatch"
-              :style="{ backgroundColor: `var(--mb-label-${label.color})` }"
-              aria-hidden="true"
-            ></span>
-            {{ label.name }}
-          </label>
-        </div>
+        <template v-for="set in labelSets" :key="set.group?.id ?? ''">
+          <component
+            :is="set.group ? 'fieldset' : 'div'"
+            :class="set.group ? 'label-group' : 'label-loose'"
+          >
+            <legend v-if="set.group">{{ set.group.name }}</legend>
+            <div v-for="label in set.labels" :key="label.id" class="choice">
+              <input
+                :id="`${formId}-label-${label.id}`"
+                v-model="labelIds"
+                type="checkbox"
+                :value="label.id"
+                @change="onLabelChange($event, label.id)"
+              />
+              <label :for="`${formId}-label-${label.id}`">
+                <span
+                  class="swatch"
+                  :style="{ backgroundColor: `var(--mb-label-${label.color})` }"
+                  aria-hidden="true"
+                ></span>
+                {{ label.name }}
+              </label>
+            </div>
+          </component>
+        </template>
       </fieldset>
     </form>
     <template #actions>
@@ -516,6 +547,27 @@ defineExpose({ start, startWith });
   background-color: var(--mb-color-bg);
   color: var(--mb-color-text);
   font: inherit;
+}
+
+.label-loose {
+  display: contents;
+}
+
+.label-group {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  column-gap: var(--mb-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label-group legend {
+  flex-basis: 100%;
+  padding: 0;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
 }
 
 .label-choices {

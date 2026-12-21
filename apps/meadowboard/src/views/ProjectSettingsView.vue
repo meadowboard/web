@@ -42,6 +42,17 @@ const projects = useRecords<Project>('project');
 const project = computed(() => projects.value.find((p) => p.key === props.projectKey));
 const { byProject } = useItemLabels();
 const labels = computed(() => byProject(project.value?.id));
+/** Labels outside any group, and groups, with the labels of each group nested under it. */
+const topLevel = computed(() =>
+  labels.value.filter(
+    (label) =>
+      !label.parent_label_id || !labels.value.some((other) => other.id === label.parent_label_id),
+  ),
+);
+const childrenOf = (groupId: string) =>
+  labels.value.filter((label) => label.parent_label_id === groupId);
+/** The labels in the order the list shows them. */
+const shown = computed(() => topLevel.value.flatMap((label) => [label, ...childrenOf(label.id)]));
 const archived = computed(() => Boolean(project.value?.archived_at));
 
 usePageTitle(() =>
@@ -162,7 +173,7 @@ function act(label: Label, action: string) {
 async function deleteLabel() {
   const label = deleting.value;
   if (!label) return;
-  const index = labels.value.findIndex((l) => l.id === label.id);
+  const index = shown.value.findIndex((l) => l.id === label.id);
   deleting.value = undefined;
   await engine.mutate('deleteLabel', { label_id: label.id });
   announce(t('settings.labels.deleted', { name: label.name }));
@@ -241,32 +252,67 @@ async function deleteLabel() {
           <p v-if="archived" class="note">{{ t('settings.archivedNote') }}</p>
           <p v-if="labels.length === 0" class="empty">{{ t('settings.labels.empty') }}</p>
           <ul v-else class="list">
-            <li v-for="label in labels" :key="label.id" class="label">
-              <span class="name">
-                <span
-                  class="swatch"
-                  :style="{ backgroundColor: `var(--mb-label-${label.color})` }"
-                  aria-hidden="true"
-                ></span>
-                {{ label.name }}
-                <span class="color">{{ t(`labels.color.${label.color}`) }}</span>
-              </span>
-              <span v-if="label.description" class="label-description">{{
-                label.description
-              }}</span>
-              <MbMenuButton
-                v-if="!archived"
-                :items="rowActions"
-                variant="quiet"
-                align="end"
-                data-label-actions
-                @select="(action: string) => act(label, action)"
-              >
-                <MbIcon name="more" />
-                <span class="mb-visually-hidden">{{
-                  t('settings.labels.actionsLabel', { name: label.name })
+            <li v-for="label in topLevel" :key="label.id" class="label-entry">
+              <div class="label">
+                <span class="name">
+                  <span
+                    class="swatch"
+                    :style="{ backgroundColor: `var(--mb-label-${label.color})` }"
+                    aria-hidden="true"
+                  ></span>
+                  {{ label.name }}
+                  <span class="color">{{ t(`labels.color.${label.color}`) }}</span>
+                </span>
+                <span v-if="label.description" class="label-description">{{
+                  label.description
                 }}</span>
-              </MbMenuButton>
+                <MbMenuButton
+                  v-if="!archived"
+                  :items="rowActions"
+                  variant="quiet"
+                  align="end"
+                  data-label-actions
+                  @select="(action: string) => act(label, action)"
+                >
+                  <MbIcon name="more" />
+                  <span class="mb-visually-hidden">{{
+                    t('settings.labels.actionsLabel', { name: label.name })
+                  }}</span>
+                </MbMenuButton>
+              </div>
+              <ul
+                v-if="childrenOf(label.id).length > 0"
+                class="children"
+                :aria-label="t('settings.labels.inGroup', { name: label.name })"
+              >
+                <li v-for="child in childrenOf(label.id)" :key="child.id" class="label">
+                  <span class="name">
+                    <span
+                      class="swatch"
+                      :style="{ backgroundColor: `var(--mb-label-${child.color})` }"
+                      aria-hidden="true"
+                    ></span>
+                    {{ child.name }}
+                    <span class="color">{{ t(`labels.color.${child.color}`) }}</span>
+                  </span>
+                  <span v-if="child.description" class="label-description">{{
+                    child.description
+                  }}</span>
+                  <MbMenuButton
+                    v-if="!archived"
+                    :items="rowActions"
+                    variant="quiet"
+                    align="end"
+                    data-label-actions
+                    @select="(action: string) => act(child, action)"
+                  >
+                    <MbIcon name="more" />
+                    <span class="mb-visually-hidden">{{
+                      t('settings.labels.actionsLabel', { name: child.name })
+                    }}</span>
+                  </MbMenuButton>
+                </li>
+              </ul>
             </li>
           </ul>
         </section>
@@ -402,6 +448,13 @@ async function deleteLabel() {
   padding: 0;
   list-style: none;
   border-block-start: 1px solid var(--mb-color-border);
+}
+
+.children {
+  margin: 0;
+  padding: 0;
+  padding-inline-start: var(--mb-space-6);
+  list-style: none;
 }
 
 .label-description {

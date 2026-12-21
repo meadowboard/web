@@ -25,8 +25,21 @@ describe('labelEffects', () => {
       name: 'Bug',
       color: 'red',
       description: '',
+      parent_label_id: null,
       version: 1,
     });
+  });
+
+  it('createLabel and updateLabel put a label in a group and take it out again', () => {
+    const view: Tables = new Map();
+    labelEffects.createLabel!(
+      view,
+      { label_id: 'l3', project_id: 'p1', name: 'Safari', color: 'blue', parent_label_id: 'g1' },
+      context,
+    );
+    expect(getRecord(view, 'label', 'l3')).toMatchObject({ parent_label_id: 'g1' });
+    labelEffects.updateLabel!(view, { label_id: 'l3', fields: { parent_label_id: null } }, context);
+    expect(getRecord(view, 'label', 'l3')).toMatchObject({ parent_label_id: null });
   });
 
   it('createLabel and updateLabel trim the description, and an empty one clears it', () => {

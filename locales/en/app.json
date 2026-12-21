@@ -2839,5 +2839,10 @@
   "agents.resumed": "Resumed {name}.",
   "agents.status.active": "Active",
   "actor.agent.state": "State",
-  "actor.agent.pausedSince": "Paused since {date}"
+  "actor.agent.pausedSince": "Paused since {date}",
+  "labelDialog.field.group": "Group",
+  "labelDialog.field.noGroup": "No group",
+  "labelDialog.field.groupHelp": "Put it in a group, such as Browser or Platform. An item can have only one label of a group, and the group itself is never put on items.",
+  "labelDialog.field.isGroupHelp": "This label is a group with labels in it, so it stays at the top level.",
+  "settings.labels.inGroup": "Labels in {name}"
 }
