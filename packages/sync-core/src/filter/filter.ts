@@ -139,7 +139,7 @@ const CUSTOM: FieldSpec = {
   me: true,
 };
 
-const CATEGORIES = ['backlog', 'todo', 'in_progress', 'done', 'cancelled'];
+const CATEGORIES = ['backlog', 'todo', 'in_progress', 'review', 'done', 'cancelled'];
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const REL_DATE = /^@today(?:([+-])([1-9][0-9]{0,3}))?$/;
 const REL_NOW = /^@now-([1-9][0-9]{0,4})([dh])$/;

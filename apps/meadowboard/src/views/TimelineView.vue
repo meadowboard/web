@@ -615,7 +615,8 @@ const hasItems = computed(() =>
   background-color: var(--mb-color-accent-soft);
 }
 
-.bar--in_progress {
+.bar--in_progress,
+.bar--review {
   background-color: var(--mb-color-accent);
 }
 
@@ -724,7 +725,8 @@ const hasItems = computed(() =>
     background-color: Canvas;
   }
 
-  .bar--in_progress {
+  .bar--in_progress,
+  .bar--review {
     background-color: Highlight;
   }
 

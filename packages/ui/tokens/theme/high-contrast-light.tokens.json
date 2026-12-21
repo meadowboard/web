@@ -310,7 +310,7 @@
       }
     },
     "chart-ramp-1": {
-      "$description": "Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (4).",
+      "$description": "Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (5).",
       "$value": {
         "colorSpace": "srgb",
         "components": [0.3725, 0.6235, 0.4784],
@@ -320,18 +320,25 @@
     "chart-ramp-2": {
       "$value": {
         "colorSpace": "srgb",
-        "components": [0.2275, 0.4902, 0.3451],
-        "hex": "#3a7d58"
+        "components": [0.2902, 0.5176, 0.3922],
+        "hex": "#4a8464"
       }
     },
     "chart-ramp-3": {
       "$value": {
         "colorSpace": "srgb",
-        "components": [0.1216, 0.3608, 0.2314],
-        "hex": "#1f5c3b"
+        "components": [0.2078, 0.4118, 0.302],
+        "hex": "#35694d"
       }
     },
     "chart-ramp-4": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.1255, 0.3059, 0.2118],
+        "hex": "#204e36"
+      }
+    },
+    "chart-ramp-5": {
       "$value": {
         "colorSpace": "srgb",
         "components": [0.0431, 0.2, 0.1255],

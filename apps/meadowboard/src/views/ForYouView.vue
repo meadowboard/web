@@ -62,7 +62,7 @@ const categoryOf = (item: Item) => statusById.value.get(item.status_id)?.categor
 const byUrgency = (a: Item, b: Item) => (a.priority || 5) - (b.priority || 5) || compareRank(a, b);
 
 const mine = computed(() => (me ? live.value.filter((item) => item.assignee_actor_id === me) : []));
-const SECTIONS = ['in_progress', 'todo', 'backlog'] as const;
+const SECTIONS = ['review', 'in_progress', 'todo', 'backlog'] as const;
 const sections = computed(() =>
   SECTIONS.map((category) => ({
     category,

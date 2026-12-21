@@ -52,7 +52,7 @@ const totals = computed(() => {
     value.items.filter((item) => categories.includes(categoryOf(item, statuses))).length;
   return {
     done: count('done'),
-    inProgress: count('in_progress'),
+    inProgress: count('in_progress', 'review'),
     waiting: count('todo', 'backlog'),
   };
 });

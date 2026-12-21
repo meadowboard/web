@@ -78,8 +78,8 @@ describe.each(THEMES)('$theme theme', ({ theme, text }) => {
     ['person', 'bg'],
     ['app', 'bg'],
     // Chart marks: every step of the ramp is read as data (WCAG 1.4.11).
-    ...['chart-ramp-1', 'chart-ramp-2', 'chart-ramp-3', 'chart-ramp-4'].flatMap((fg) =>
-      ['ground', 'bg', 'raised'].map((bg): [string, string] => [fg, bg]),
+    ...['chart-ramp-1', 'chart-ramp-2', 'chart-ramp-3', 'chart-ramp-4', 'chart-ramp-5'].flatMap(
+      (fg) => ['ground', 'bg', 'raised'].map((bg): [string, string] => [fg, bg]),
     ),
   ];
 

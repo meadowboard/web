@@ -71,11 +71,12 @@
   --mb-color-status-fill: #17734a;
   --mb-color-status-idle: #46544c;
   --mb-color-status-track: #737e77;
-  /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (4). */
+  /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (5). */
   --mb-color-chart-ramp-1: #4b9a6f;
-  --mb-color-chart-ramp-2: #2f7650;
-  --mb-color-chart-ramp-3: #1c5636;
-  --mb-color-chart-ramp-4: #0c3521;
+  --mb-color-chart-ramp-2: #3b815b;
+  --mb-color-chart-ramp-3: #2c6748;
+  --mb-color-chart-ramp-4: #1c4e35;
+  --mb-color-chart-ramp-5: #0c3521;
   /* Deprecated alias, kept for one release. */
   --mb-color-surface: var(--mb-color-ground);
   /* Deprecated alias, kept for one release. */
@@ -148,11 +149,12 @@
     --mb-color-status-fill: #5fd39a;
     --mb-color-status-idle: #a6b5ab;
     --mb-color-status-track: #6d8076;
-    /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (4). */
+    /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (5). */
     --mb-color-chart-ramp-1: #337551;
-    --mb-color-chart-ramp-2: #4c9a6e;
-    --mb-color-chart-ramp-3: #66bd8e;
-    --mb-color-chart-ramp-4: #a8e7c5;
+    --mb-color-chart-ramp-2: #50926e;
+    --mb-color-chart-ramp-3: #6dae8b;
+    --mb-color-chart-ramp-4: #8bcaa8;
+    --mb-color-chart-ramp-5: #a8e7c5;
     /* Deprecated alias, kept for one release. */
     --mb-color-surface: var(--mb-color-ground);
     /* Deprecated alias, kept for one release. */
@@ -221,11 +223,12 @@
   --mb-color-status-fill: #5fd39a;
   --mb-color-status-idle: #a6b5ab;
   --mb-color-status-track: #6d8076;
-  /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (4). */
+  /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (5). */
   --mb-color-chart-ramp-1: #337551;
-  --mb-color-chart-ramp-2: #4c9a6e;
-  --mb-color-chart-ramp-3: #66bd8e;
-  --mb-color-chart-ramp-4: #a8e7c5;
+  --mb-color-chart-ramp-2: #50926e;
+  --mb-color-chart-ramp-3: #6dae8b;
+  --mb-color-chart-ramp-4: #8bcaa8;
+  --mb-color-chart-ramp-5: #a8e7c5;
   /* Deprecated alias, kept for one release. */
   --mb-color-surface: var(--mb-color-ground);
   /* Deprecated alias, kept for one release. */
@@ -293,11 +296,12 @@
     --mb-color-status-fill: #0d3d26;
     --mb-color-status-idle: #000000;
     --mb-color-status-track: #000000;
-    /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (4). */
+    /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (5). */
     --mb-color-chart-ramp-1: #5f9f7a;
-    --mb-color-chart-ramp-2: #3a7d58;
-    --mb-color-chart-ramp-3: #1f5c3b;
-    --mb-color-chart-ramp-4: #0b3320;
+    --mb-color-chart-ramp-2: #4a8464;
+    --mb-color-chart-ramp-3: #35694d;
+    --mb-color-chart-ramp-4: #204e36;
+    --mb-color-chart-ramp-5: #0b3320;
     /* Deprecated alias, kept for one release. */
     --mb-color-surface: var(--mb-color-ground);
     /* Deprecated alias, kept for one release. */
@@ -368,11 +372,12 @@
     --mb-color-status-fill: #b9f0cc;
     --mb-color-status-idle: #ffffff;
     --mb-color-status-track: #ffffff;
-    /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (4). */
+    /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (5). */
     --mb-color-chart-ramp-1: #3f8a60;
-    --mb-color-chart-ramp-2: #62b98a;
-    --mb-color-chart-ramp-3: #93dcb3;
-    --mb-color-chart-ramp-4: #d0f5e0;
+    --mb-color-chart-ramp-2: #63a580;
+    --mb-color-chart-ramp-3: #88c0a0;
+    --mb-color-chart-ramp-4: #acdac0;
+    --mb-color-chart-ramp-5: #d0f5e0;
     /* Deprecated alias, kept for one release. */
     --mb-color-surface: var(--mb-color-ground);
     /* Deprecated alias, kept for one release. */
@@ -443,11 +448,12 @@
   --mb-color-status-fill: #0d3d26;
   --mb-color-status-idle: #000000;
   --mb-color-status-track: #000000;
-  /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (4). */
+  /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (5). */
   --mb-color-chart-ramp-1: #5f9f7a;
-  --mb-color-chart-ramp-2: #3a7d58;
-  --mb-color-chart-ramp-3: #1f5c3b;
-  --mb-color-chart-ramp-4: #0b3320;
+  --mb-color-chart-ramp-2: #4a8464;
+  --mb-color-chart-ramp-3: #35694d;
+  --mb-color-chart-ramp-4: #204e36;
+  --mb-color-chart-ramp-5: #0b3320;
   /* Deprecated alias, kept for one release. */
   --mb-color-surface: var(--mb-color-ground);
   /* Deprecated alias, kept for one release. */
@@ -517,11 +523,12 @@
   --mb-color-status-fill: #b9f0cc;
   --mb-color-status-idle: #ffffff;
   --mb-color-status-track: #ffffff;
-  /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (4). */
+  /* Charts: an ordinal one-hue ramp from the least prominent step (1) to the most (5). */
   --mb-color-chart-ramp-1: #3f8a60;
-  --mb-color-chart-ramp-2: #62b98a;
-  --mb-color-chart-ramp-3: #93dcb3;
-  --mb-color-chart-ramp-4: #d0f5e0;
+  --mb-color-chart-ramp-2: #63a580;
+  --mb-color-chart-ramp-3: #88c0a0;
+  --mb-color-chart-ramp-4: #acdac0;
+  --mb-color-chart-ramp-5: #d0f5e0;
   /* Deprecated alias, kept for one release. */
   --mb-color-surface: var(--mb-color-ground);
   /* Deprecated alias, kept for one release. */

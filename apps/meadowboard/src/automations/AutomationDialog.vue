@@ -106,7 +106,7 @@ const PRIORITIES = ['1', '2', '3', '4', '0'];
 const priorityChoices = computed(() =>
   PRIORITIES.map((p) => ({ value: p, label: t('items.priority', { priority: p }) })),
 );
-const CATEGORIES = ['backlog', 'todo', 'in_progress', 'done', 'cancelled'];
+const CATEGORIES = ['backlog', 'todo', 'in_progress', 'review', 'done', 'cancelled'];
 const categoryChoices = computed(() =>
   CATEGORIES.map((c) => ({ value: c, label: t(`statusCategory.${c}`) })),
 );

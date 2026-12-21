@@ -5,6 +5,7 @@ export const STATUS_CATEGORIES: readonly StatusCategory[] = [
   'backlog',
   'todo',
   'in_progress',
+  'review',
   'done',
   'cancelled',
 ];

@@ -41,7 +41,7 @@ const categoryOf = computed(() => new Map(statuses.value.map((s) => [s.id, s.cat
 const projectById = computed(() => new Map(projects.value.map((p) => [p.id, p])));
 /** Most urgent first ("no priority" last), then each project's manual order. */
 const byUrgency = (a: Item, b: Item) => (a.priority || 5) - (b.priority || 5) || compareRank(a, b);
-const ACTIVE = ['in_progress', 'todo'] as const;
+const ACTIVE = ['review', 'in_progress', 'todo'] as const;
 const activeGroups = computed(() =>
   ACTIVE.map((category) => ({
     category,

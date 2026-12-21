@@ -14,10 +14,11 @@ const byRank = (a: PublicItem, b: PublicItem) => (a.rank < b.rank ? -1 : a.rank 
 /** The order items are drawn in a release's meadow: grown blades first, seeds last. */
 const GROWTH: Record<StatusCategory, number> = {
   done: 0,
-  in_progress: 1,
-  todo: 2,
-  backlog: 3,
-  cancelled: 4,
+  review: 1,
+  in_progress: 2,
+  todo: 3,
+  backlog: 4,
+  cancelled: 5,
 };
 
 export interface ReleaseProgress {
@@ -57,7 +58,7 @@ function progress(
     release,
     items: own,
     done: count('done'),
-    inProgress: count('in_progress'),
+    inProgress: count('in_progress', 'review'),
     waiting: count('todo', 'backlog'),
   };
 }
@@ -89,7 +90,7 @@ export function buildRoadmap(
     open.filter((item) => categoryOf(item, statuses) === category);
   return {
     upcoming: unreleased.map((release) => progress(release, snapshot.items, statuses)),
-    now: inCategory('in_progress'),
+    now: [...inCategory('in_progress'), ...inCategory('review')].sort(byRank),
     next: inCategory('todo'),
     later: inCategory('backlog'),
     shipped: released.map((release) => progress(release, snapshot.items, statuses)),
