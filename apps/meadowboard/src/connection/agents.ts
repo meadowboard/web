@@ -42,6 +42,8 @@ export interface Agent {
     model_hint: string | null;
   };
   client_id: string | null;
+  /** When a person paused the agent; null while it may work. */
+  paused_at?: string | null;
 }
 
 export interface Credentials {
@@ -89,6 +91,14 @@ export const setAgentEnabled = (
   fetchFn: typeof fetch = fetch,
 ): Promise<SubmitResult> =>
   submitDirect(enabled ? 'enableAgent' : 'disableAgent', { agent_id: agentId }, fetchFn);
+
+/** Pauses an agent, so the server rejects its changes until it is resumed, or resumes it. */
+export const setAgentPaused = (
+  agentId: string,
+  paused: boolean,
+  fetchFn: typeof fetch = fetch,
+): Promise<SubmitResult> =>
+  submitDirect(paused ? 'pauseAgent' : 'resumeAgent', { agent_id: agentId }, fetchFn);
 
 /**
  * Creates the agent's OAuth client credentials, replacing any it had. The secret is shown

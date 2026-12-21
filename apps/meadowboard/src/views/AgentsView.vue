@@ -10,6 +10,7 @@ import {
   DEFAULT_SCOPES,
   listAgents,
   setAgentEnabled,
+  setAgentPaused,
   tokenEndpoint,
   updateAgent,
   type Agent,
@@ -341,6 +342,28 @@ async function setEnabled(agent: Agent, enabled: boolean) {
   await nextTick();
   agentsHeading.value?.focus();
 }
+
+// Pausing is the quick, reversible stop: no confirmation, and focus stays on the button that
+// now undoes it.
+async function setPaused(agent: Agent, paused: boolean) {
+  if (busy.value) return;
+  problem.value = undefined;
+  busy.value = agent.actor.id;
+  const result = await setAgentPaused(agent.actor.id, paused);
+  busy.value = undefined;
+  if (result.kind === 'rejected') {
+    fail(result.reasonKey);
+    return;
+  }
+  agents.value = agents.value?.map((a) =>
+    a.actor.id === agent.actor.id
+      ? { ...a, paused_at: paused ? new Date().toISOString() : null }
+      : a,
+  );
+  announce(t(paused ? 'agents.paused' : 'agents.resumed', { name: agent.actor.display_name }));
+  await nextTick();
+  document.querySelector<HTMLElement>(`[data-pause-agent="${agent.actor.id}"]`)?.focus();
+}
 </script>
 
 <template>
@@ -377,6 +400,9 @@ async function setEnabled(agent: Agent, enabled: boolean) {
                 <span translate="no">{{ agent.actor.display_name }}</span>{{ ' '
                 }}<span v-if="agent.status === 'disabled'" class="badge">{{
                   t('agents.status.disabled')
+                }}</span
+                ><span v-else-if="agent.paused_at" class="badge paused">{{
+                  t('agents.status.paused')
                 }}</span>
                 <RouterLink
                   v-if="waitingByAgent.get(agent.actor.id)"
@@ -412,6 +438,9 @@ async function setEnabled(agent: Agent, enabled: boolean) {
                   {{ reviewText(stats.get(agent.actor.id)!) }}
                 </p>
               </template>
+              <p v-if="agent.status === 'active' && agent.paused_at" class="hint">
+                {{ t('agents.pausedHint') }}
+              </p>
               <p v-if="agent.status === 'active' && agent.client_id === null" class="hint">
                 {{ t('agents.credentials.missing') }}
               </p>
@@ -445,6 +474,19 @@ async function setEnabled(agent: Agent, enabled: boolean) {
                         : 'agents.credentials.replace',
                     )
                   }}</MbButton
+                >
+                <MbButton
+                  variant="secondary"
+                  size="sm"
+                  :busy="busy === agent.actor.id"
+                  :data-pause-agent="agent.actor.id"
+                  :aria-label="
+                    t(agent.paused_at ? 'agents.resumeLabel' : 'agents.pauseLabel', {
+                      name: agent.actor.display_name,
+                    })
+                  "
+                  @click="setPaused(agent, !agent.paused_at)"
+                  >{{ t(agent.paused_at ? 'agents.resume' : 'agents.pause') }}</MbButton
                 >
                 <MbButton
                   variant="secondary"

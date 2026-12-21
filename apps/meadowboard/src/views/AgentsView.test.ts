@@ -25,11 +25,17 @@ type Call = { path: string; method: string; body?: Record<string, unknown> };
 
 /** A fake server. `role` is the viewer's role; `reject` rejects every mutation. */
 function fakeServer(
-  options: { role?: string; reject?: string; elevated?: boolean; none?: boolean } = {},
+  options: {
+    role?: string;
+    reject?: string;
+    elevated?: boolean;
+    none?: boolean;
+    pausedAt?: string;
+  } = {},
 ) {
   const calls: Call[] = [];
   const agents = [
-    agent('g1', 'Triage bot', ME),
+    agent('g1', 'Triage bot', ME, options.pausedAt ? { paused_at: options.pausedAt } : {}),
     agent('g2', 'Release notes', 'a2', { client_id: null }),
     ...(options.elevated
       ? [
@@ -128,6 +134,7 @@ describe('AgentsView', () => {
     expect(rows[1]!.findAll('button').map((b) => b.text())).toEqual([
       'Edit',
       'New credentials',
+      'Pause',
       'Disable',
     ]);
     wrapper.unmount();
@@ -248,6 +255,38 @@ describe('AgentsView', () => {
     expect(mutations(calls).at(-1)).toEqual(['enableAgent', { agent_id: 'g1' }]);
     // Enabling doesn't bring credentials back.
     expect(listRows(wrapper)[1]!.text()).toContain("No credentials yet, so it can't sign in.");
+    wrapper.unmount();
+  });
+
+  it('pauses an agent at once and resumes it, keeping focus on the button', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    await wrapper.get('button[aria-label="Pause Triage bot"]').trigger('click');
+    await flush();
+    expect(mutations(calls).at(-1)).toEqual(['pauseAgent', { agent_id: 'g1' }]);
+    let row = listRows(wrapper)[1]!;
+    expect(row.find('.row-title').text()).toBe('Triage bot Paused');
+    expect(row.text()).toContain('Its changes are refused until someone resumes it.');
+    const resume = row.get('button[aria-label="Resume Triage bot"]');
+    expect(document.activeElement).toBe(resume.element);
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Paused Triage bot. Its changes are refused until you resume it.',
+      ),
+    );
+    await resume.trigger('click');
+    await flush();
+    expect(mutations(calls).at(-1)).toEqual(['resumeAgent', { agent_id: 'g1' }]);
+    row = listRows(wrapper)[1]!;
+    expect(row.find('.row-title').text()).toBe('Triage bot');
+    expect(document.activeElement).toBe(row.get('button[aria-label="Pause Triage bot"]').element);
+    wrapper.unmount();
+  });
+
+  it('shows an agent the server reports as paused', async () => {
+    fakeServer({ pausedAt: '2026-12-20T10:00:00Z' });
+    const { wrapper } = await open();
+    expect(listRows(wrapper)[1]!.find('.row-title').text()).toBe('Triage bot Paused');
     wrapper.unmount();
   });
 
