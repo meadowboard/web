@@ -1,8 +1,10 @@
 export {
+  activeClaim,
   compareRank,
   type Actor,
   type Attachment,
   type Comment,
+  type Criterion,
   type Cycle,
   type EstimateScale,
   type Item,

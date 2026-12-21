@@ -41,6 +41,16 @@ function updateItem(
   if (item) putRecord(view, 'item', { ...item, ...change(item) });
 }
 
+interface Criterion {
+  id: unknown;
+  text: string;
+  met: boolean;
+}
+
+function criteriaOf(item: LocalRecord): Criterion[] {
+  return Array.isArray(item.criteria) ? (item.criteria as Criterion[]) : [];
+}
+
 function labelIds(item: LocalRecord): unknown[] {
   return Array.isArray(item.label_ids) ? item.label_ids : [];
 }
@@ -223,6 +233,48 @@ export const itemEffects: Record<string, OptimisticEffect> = {
         args.value,
       ),
     })),
+
+  // Acceptance criteria (addCriterion, updateCriterion, removeCriterion).
+  addCriterion: (view, args) =>
+    updateItem(view, args, (item) => {
+      const criteria = criteriaOf(item);
+      if (criteria.some((c) => c.id === args.criterion_id)) return {};
+      const text = typeof args.text === 'string' ? args.text.trim() : '';
+      return { criteria: [...criteria, { id: args.criterion_id, text, met: false }] };
+    }),
+
+  updateCriterion: (view, args) =>
+    updateItem(view, args, (item) => {
+      const fields = (args.fields ?? {}) as { text?: unknown; met?: unknown };
+      return {
+        criteria: criteriaOf(item).map((c) =>
+          c.id !== args.criterion_id
+            ? c
+            : {
+                ...c,
+                ...(typeof fields.text === 'string' ? { text: fields.text.trim() } : {}),
+                ...(typeof fields.met === 'boolean' ? { met: fields.met } : {}),
+              },
+        ),
+      };
+    }),
+
+  removeCriterion: (view, args) =>
+    updateItem(view, args, (item) => ({
+      criteria: criteriaOf(item).filter((c) => c.id !== args.criterion_id),
+    })),
+
+  // A claim says who works on an item until when (claimItem, releaseClaim).
+  claimItem: (view, args, { actorId, mutation }) =>
+    updateItem(view, args, () => {
+      if (!actorId) return {};
+      const lease = typeof args.lease_minutes === 'number' ? args.lease_minutes : 30;
+      const expires = new Date(Date.parse(mutation.issued_at) + lease * 60_000).toISOString();
+      return { claimed_by_actor_id: actorId, claim_expires_at: expires };
+    }),
+
+  releaseClaim: (view, args) =>
+    updateItem(view, args, () => ({ claimed_by_actor_id: null, claim_expires_at: null })),
 
   // Links are commutative and may join items of different projects.
   linkItems(view, args) {

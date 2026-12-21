@@ -144,12 +144,34 @@ export interface Item extends LocalRecord {
   archived_at?: string | null;
   /** Values of app-defined fields, by the app's manifest id, then field key. */
   custom_fields?: Record<string, Record<string, string | number | boolean | null>>;
+  /** What must be true for the item to be done, in order; each marked met or not. */
+  criteria?: Criterion[];
+  /**
+   * Who is working on the item right now under a claim, until `claim_expires_at`. A claim whose
+   * time has passed is free, though it may still be stored.
+   */
+  claimed_by_actor_id?: string | null;
+  claim_expires_at?: string | null;
   created_at?: string;
   updated_at?: string;
   created_by_actor_id?: string | null;
   /** Fractional index; compare as a byte string. */
   rank?: string;
   version: number;
+}
+
+/** An acceptance criterion of an item. */
+export interface Criterion {
+  id: string;
+  text: string;
+  met: boolean;
+}
+
+/** The actor holding a claim on the item that has not lapsed by `now`, if any. */
+export function activeClaim(item: Item, now: number): string | undefined {
+  const holder = item.claimed_by_actor_id;
+  const until = item.claim_expires_at ? Date.parse(item.claim_expires_at) : NaN;
+  return holder && until > now ? holder : undefined;
 }
 
 /** Compares ranks byte by byte, as the server does, not by locale. */
