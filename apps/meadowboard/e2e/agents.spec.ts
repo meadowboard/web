@@ -215,6 +215,22 @@ test('keyboard only: replace credentials and disable an agent', async ({ page })
   expect(mutations.at(-1)).toEqual({ name: 'disableAgent', args: { agent_id: TRIAGE.actor.id } });
 });
 
+test('keyboard only: pause an agent and resume it', async ({ page }) => {
+  const { mutations } = await fakeServer(page);
+  await openAgents(page);
+  await page.getByRole('button', { name: 'Pause Triage bot' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Resume Triage bot' })).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText(
+    'Paused Triage bot. Its changes are refused until you resume it.',
+  );
+  expect(mutations.at(-1)).toEqual({ name: 'pauseAgent', args: { agent_id: TRIAGE.actor.id } });
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Pause Triage bot' })).toBeFocused();
+  expect(mutations.at(-1)).toEqual({ name: 'resumeAgent', args: { agent_id: TRIAGE.actor.id } });
+});
+
 test('keyboard only: edit an agent', async ({ page }) => {
   const { mutations } = await fakeServer(page);
   await openAgents(page);

@@ -2828,5 +2828,13 @@
   "document.deleteCancel": "Keep document",
   "document.deleteConfirm": "Delete document",
   "document.deleted": "Deleted the document {title}.",
-  "document.deleteFailed": "The document wasn't deleted. Try again."
+  "document.deleteFailed": "The document wasn't deleted. Try again.",
+  "agents.status.paused": "Paused",
+  "agents.pausedHint": "Its changes are refused until someone resumes it. It can still read.",
+  "agents.pause": "Pause",
+  "agents.pauseLabel": "Pause {name}",
+  "agents.paused": "Paused {name}. Its changes are refused until you resume it.",
+  "agents.resume": "Resume",
+  "agents.resumeLabel": "Resume {name}",
+  "agents.resumed": "Resumed {name}."
 }
