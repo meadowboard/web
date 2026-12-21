@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
-import { ref, useId, watch } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from '../i18n/index.ts';
-import { useEngine, type Label, type LabelColor, type Project } from '../workspace/index.ts';
+import {
+  useEngine,
+  useRecords,
+  type Item,
+  type Label,
+  type LabelColor,
+  type Project,
+} from '../workspace/index.ts';
 
 /** Creates a label in `project`, or edits `label` when given. */
 const props = defineProps<{ project: Project; label?: Label; labels: Label[] }>();
@@ -38,12 +45,35 @@ const descriptionId = useId();
 const form = ref<HTMLFormElement>();
 const formId = useId();
 const colorName = useId();
+const groupId = useId();
+
+/** The group the label is in, or empty for none. */
+const group = ref('');
+const items = useRecords<Item>('item');
+/** Labels that items carry can't become groups. */
+const carried = computed(() => new Set(items.value.flatMap((item) => item.label_ids ?? [])));
+/** A group the label can go into: another top-level label of the project that no item carries. */
+const groups = computed(() =>
+  props.labels.filter(
+    (other) =>
+      other.id !== props.label?.id &&
+      other.project_id === props.project.id &&
+      !other.parent_label_id &&
+      !carried.value.has(other.id),
+  ),
+);
+/** A group with labels in it stays top-level. */
+const isGroup = computed(
+  () =>
+    Boolean(props.label) && props.labels.some((other) => other.parent_label_id === props.label?.id),
+);
 
 watch(open, (isOpen) => {
   if (!isOpen) return;
   name.value = props.label?.name ?? '';
   color.value = props.label?.color ?? 'gray';
   description.value = props.label?.description ?? '';
+  group.value = props.label?.parent_label_id ?? '';
   nameError.value = descriptionError.value = undefined;
 });
 
@@ -83,6 +113,8 @@ async function submit() {
     if (newName !== props.label.name) fields.name = newName;
     if (color.value !== props.label.color) fields.color = color.value;
     if (newDescription !== (props.label.description ?? '')) fields.description = newDescription;
+    if ((group.value || null) !== (props.label.parent_label_id ?? null))
+      fields.parent_label_id = group.value || null;
     if (Object.keys(fields).length > 0) {
       await engine.mutate('updateLabel', { label_id: props.label.id, fields });
     }
@@ -94,6 +126,7 @@ async function submit() {
       name: newName,
       color: color.value,
       ...(newDescription ? { description: newDescription } : {}),
+      ...(group.value ? { parent_label_id: group.value } : {}),
     });
     announce(t('labelDialog.created', { name: newName }));
   }
@@ -139,6 +172,24 @@ async function submit() {
         </p>
         <p v-if="descriptionError" :id="`${descriptionId}-error`" class="error">
           {{ descriptionError }}
+        </p>
+      </div>
+      <div>
+        <label :for="groupId" class="field-label">{{ t('labelDialog.field.group') }}</label>
+        <select
+          :id="groupId"
+          v-model="group"
+          :disabled="isGroup"
+          :aria-describedby="`${groupId}-hint`"
+          data-label-group
+        >
+          <option value="">{{ t('labelDialog.field.noGroup') }}</option>
+          <option v-for="option in groups" :key="option.id" :value="option.id">
+            {{ option.name }}
+          </option>
+        </select>
+        <p :id="`${groupId}-hint`" class="hint">
+          {{ t(isGroup ? 'labelDialog.field.isGroupHelp' : 'labelDialog.field.groupHelp') }}
         </p>
       </div>
       <fieldset class="colors">
@@ -190,7 +241,13 @@ textarea {
   resize: vertical;
 }
 
-textarea:focus-visible {
+select {
+  box-sizing: border-box;
+  inline-size: 100%;
+}
+
+textarea:focus-visible,
+select:focus-visible {
   outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
   outline-offset: var(--mb-focus-ring-offset);
 }

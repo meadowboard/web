@@ -68,6 +68,11 @@ export interface Label extends LocalRecord {
   color: LabelColor;
   /** What the label means, in plain text; empty when none is set. */
   description?: string;
+  /**
+   * The label group it is in: a top-level label of the same project. A label with labels in it
+   * is a group, is never put on items, and an item carries at most one label of a group.
+   */
+  parent_label_id?: string | null;
 }
 
 /** A time box of one project. Dates are calendar dates (YYYY-MM-DD), both days included. */

@@ -25,3 +25,45 @@ export function useItemLabels(): {
       ),
   };
 }
+
+/** The ids of the labels that are groups: those other labels are in. */
+export function groupIds(labels: readonly Label[]): Set<string> {
+  return new Set(labels.flatMap((label) => (label.parent_label_id ? [label.parent_label_id] : [])));
+}
+
+/**
+ * The labels an item can carry, in the order pickers offer them: labels outside any group first,
+ * then each group's labels under the group's name. Groups themselves are never offered. Both
+ * lists are expected to be sorted already.
+ */
+export function pickableLabels(labels: readonly Label[]): { label: Label; group?: Label }[] {
+  const groups = groupIds(labels);
+  const byId = new Map(labels.map((label) => [label.id, label]));
+  const loose = labels.filter(
+    (label) => !groups.has(label.id) && !(label.parent_label_id && byId.has(label.parent_label_id)),
+  );
+  const grouped = labels
+    .filter((label) => groups.has(label.id))
+    .flatMap((group) =>
+      labels
+        .filter((label) => label.parent_label_id === group.id)
+        .map((label) => ({ label, group })),
+    );
+  return [...loose.map((label) => ({ label })), ...grouped];
+}
+
+/**
+ * The label ids after `added` is chosen: an item carries at most one label of a group, so the
+ * other labels of its group are dropped, as the server does.
+ */
+export function chooseLabel(
+  labels: readonly Label[],
+  ids: readonly string[],
+  added: string,
+): string[] {
+  const group = labels.find((label) => label.id === added)?.parent_label_id;
+  const kept = group
+    ? ids.filter((id) => id === added || labels.find((l) => l.id === id)?.parent_label_id !== group)
+    : [...ids];
+  return kept.includes(added) ? kept : [...kept, added];
+}

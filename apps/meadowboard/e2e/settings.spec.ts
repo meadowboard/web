@@ -45,6 +45,9 @@ test('keyboard only: create a label, then rename it, and it survives a reload', 
   // Tab past the optional description to the colour group, then pick Green with the arrow keys.
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('textbox', { name: 'Description' })).toBeFocused();
+  // Past the group, which stays at No group.
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('combobox', { name: 'Group' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('radio', { name: 'Grey' })).toBeFocused();
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
@@ -73,6 +76,42 @@ test('keyboard only: create a label, then rename it, and it survives a reload', 
 
   await page.reload();
   await expect(labelList(page).last()).toHaveText(/User research\s*Green/);
+});
+
+test('keyboard only: put a new label in a group, and the list nests it', async ({ page }) => {
+  await openSettings(page);
+  for (const [name, group] of [
+    ['Platform', ''],
+    ['iOS', 'Platform'],
+  ] as const) {
+    await page.getByRole('button', { name: 'New label' }).focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'New label' });
+    await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
+    await page.keyboard.type(name);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const select = dialog.getByRole('combobox', { name: 'Group' });
+    await expect(select).toBeFocused();
+    if (group) {
+      await page.keyboard.type(group.slice(0, 3));
+      await expect(select).toHaveValue(/.+/);
+      await expect(select.locator('option:checked')).toHaveText(group);
+    }
+    await dialog.getByRole('textbox', { name: 'Name' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+  }
+  const children = page.getByRole('list', { name: 'Labels in Platform' });
+  await expect(children.getByRole('listitem')).toHaveText([/iOS\s*Grey/]);
+  await expectNoAxeViolations(page);
+
+  // A group with labels in it can't go into another group.
+  await page.getByRole('button', { name: 'Actions for Platform' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit the label Platform' });
+  await expect(edit.getByRole('combobox', { name: 'Group' })).toBeDisabled();
+  await expectNoAxeViolations(page);
 });
 
 test('delete a label after confirming, and items lose it', async ({ page }) => {
