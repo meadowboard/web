@@ -58,6 +58,7 @@ const setStarred = (on: boolean) =>
   setFavorite('project', props.project.id, on, props.project.name);
 
 const moreItems = computed(() => [
+  { id: 'project-updates', label: t('project.updates'), icon: 'comment' as const },
   { id: 'releases', label: t('project.releases'), icon: 'release' as const },
   { id: 'insights', label: t('project.insights'), icon: 'insights' as const },
   { id: 'settings', label: t('views.settings'), icon: 'settings' as const },
@@ -65,7 +66,7 @@ const moreItems = computed(() => [
 ]);
 
 async function onMore(id: string) {
-  if (id === 'settings' || id === 'releases' || id === 'insights') {
+  if (id === 'settings' || id === 'releases' || id === 'insights' || id === 'project-updates') {
     await router.push({ name: id, params: { projectKey: props.project.key } });
     return;
   }
