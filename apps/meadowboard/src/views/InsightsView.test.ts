@@ -81,10 +81,28 @@ function fakeServer(options: { reject?: string; empty?: boolean; review?: number
                   values: { scope: options.empty ? 0 : 6, completed: options.empty ? 0 : 3 },
                 },
               ]
-            : [
-                { date: '2026-12-01', values: { completed: 0, p50_hours: null, p85_hours: null } },
-                { date: '2026-12-02', values: { completed: 2, p50_hours: 20.5, p85_hours: 30 } },
-              ];
+            : query.chart === 'flow'
+              ? [
+                  {
+                    date: '2026-12-01',
+                    values: {
+                      completed: 3,
+                      by_agents: 2,
+                      first_pass: 1,
+                      reworked: 1,
+                      lead_p50_hours: 6,
+                      lead_p85_hours: 9,
+                      review_p50_hours: 2,
+                    },
+                  },
+                ]
+              : [
+                  {
+                    date: '2026-12-01',
+                    values: { completed: 0, p50_hours: null, p85_hours: null },
+                  },
+                  { date: '2026-12-02', values: { completed: 2, p50_hours: 20.5, p85_hours: 30 } },
+                ];
       return new Response(
         JSON.stringify({
           chart: query.chart,
@@ -201,6 +219,36 @@ describe('InsightsView', () => {
       'Backlog',
     ]);
     expect(wrapper.findAll('path.area')).toHaveLength(5);
+    wrapper.unmount();
+  });
+
+  it('charts the review flow in hours, with its counts in the table', async () => {
+    const queries = fakeServer();
+    const { wrapper } = await open();
+    await wrapper.get('input[value="flow"]').setValue(true);
+    await flush();
+    expect(queries.at(-1)).toMatchObject({ chart: 'flow', measure: 'count' });
+    expect(wrapper.find(`select[id$="-measure"]`).exists()).toBe(false);
+    expect(wrapper.get('.summary').text()).toBe(
+      '3 items finished in this period: 2 submitted by agents, 1 accepted at the first review and 1 sent back at least once.',
+    );
+    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
+      'Day',
+      'Lead time, median',
+      'Time in review, median',
+      'Finished items',
+      'By agents',
+      'Accepted first time',
+      'Sent back',
+    ]);
+    expect(wrapper.findAll('tbody td').map((td) => td.text())).toEqual([
+      '6 h',
+      '2 h',
+      '3',
+      '2',
+      '1',
+      '1',
+    ]);
     wrapper.unmount();
   });
 
