@@ -305,12 +305,38 @@ test('keyboard only: the page of an agent says who it acts for and what waits fo
   await expect(page.getByRole('heading', { level: 1, name: 'Triage bot' })).toBeVisible();
   const about = page.getByRole('region', { name: 'About this agent' });
   await expect(about).toContainText('Sorts new bug reports');
-  await expect(about.getByRole('definition').nth(0)).toHaveText('Jana');
+  await expect(about.getByRole('definition').nth(0)).toHaveText('Active');
+  await expect(about.getByRole('definition').nth(1)).toHaveText('Jana');
   await expect(about).toContainText('Apply low-risk changes');
-  await expect(about.getByRole('definition').nth(2)).toHaveText(/See items/);
+  await expect(about.getByRole('definition').nth(3)).toHaveText(/See items/);
   await expectNoAxeViolations(page);
   const waiting = about.getByRole('link', { name: '1 proposal waiting' });
   await waiting.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/inbox\\?agent=${TRIAGE.actor.id}$`));
+});
+
+test('the page of a paused agent says since when', async ({ page }) => {
+  await fakeServer(page);
+  await page.route('**/v1/sync/snapshot**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...SNAPSHOT, actors: [ME.actor, TRIAGE.actor] }),
+    }),
+  );
+  await page.route(`**/v1/agents/${TRIAGE.actor.id}`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...TRIAGE, paused_at: '2026-12-20T10:00:00Z' }),
+    }),
+  );
+  await page.goto(`/team/${TRIAGE.actor.id}`);
+  const about = page.getByRole('region', { name: 'About this agent' });
+  await expect(about.getByRole('definition').nth(0)).toContainText(/^Paused since Dec 20, 2026/);
+  await expect(about.getByRole('definition').nth(0)).toContainText(
+    'Its changes are refused until someone resumes it.',
+  );
+  await expectNoAxeViolations(page);
 });

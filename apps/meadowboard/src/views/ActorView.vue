@@ -90,6 +90,18 @@ const scopesText = computed(() => {
     ? t('agents.scopes.none')
     : list(scopes.map((scope) => t(`authorize.scope.${scope.replace(':', '.')}`)));
 });
+/** Whether the agent may work: active, paused (since when) or disabled. */
+const stateText = computed(() => {
+  if (!agent.value) return '';
+  if (agent.value.status === 'disabled') return t('agents.status.disabled');
+  const pausedAt = agent.value.paused_at;
+  if (!pausedAt) return t('agents.status.active');
+  const date = new Intl.DateTimeFormat(formattingLocale(i18n.locale.value), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(pausedAt));
+  return t('actor.agent.pausedSince', { date });
+});
 const { proposals } = useInbox();
 const waiting = computed(
   () => proposals.value.filter((proposal) => proposal.proposer_actor_id === props.actorId).length,
@@ -119,6 +131,15 @@ const finishedCount = computed(() =>
       <h2 :id="`${id}-agent`">{{ t('actor.agent.heading') }}</h2>
       <p v-if="agent.details.description" translate="no">{{ agent.details.description }}</p>
       <dl>
+        <div>
+          <dt>{{ t('actor.agent.state') }}</dt>
+          <dd data-agent-state>
+            {{ stateText }}
+            <span v-if="agent.status === 'active' && agent.paused_at" class="hint">{{
+              t('agents.pausedHint')
+            }}</span>
+          </dd>
+        </div>
         <div>
           <dt>{{ t('actor.agent.actsFor') }}</dt>
           <dd>{{ ownerName }}</dd>
