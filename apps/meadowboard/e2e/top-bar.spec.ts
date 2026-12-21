@@ -32,12 +32,13 @@ test('keyboard only: star the project, then open settings from More', async ({ p
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitem')).toHaveText([
     'Updates',
+    'Documents',
     'Releases',
     'Insights',
     'Settings',
     'Copy link',
   ]);
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeFocused();
   await expect(crumbs(page).getByRole('listitem')).toHaveText(['Projects', 'Website', 'Settings']);

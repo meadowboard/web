@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { announce, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed } from 'vue';
-import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
 import type { Project } from '../workspace/index.ts';
@@ -17,6 +17,8 @@ const props = defineProps<{
    * heading, and the project becomes a link. Without it the project name is the heading.
    */
   page?: string;
+  /** A section the page belongs to, such as Documents, shown as a crumb before the page. */
+  section?: { label: string; to: RouteLocationRaw };
 }>();
 const { t } = useI18n();
 const route = useRoute();
@@ -59,6 +61,7 @@ const setStarred = (on: boolean) =>
 
 const moreItems = computed(() => [
   { id: 'project-updates', label: t('project.updates'), icon: 'comment' as const },
+  { id: 'documents', label: t('project.documents'), icon: 'document' as const },
   { id: 'releases', label: t('project.releases'), icon: 'release' as const },
   { id: 'insights', label: t('project.insights'), icon: 'insights' as const },
   { id: 'settings', label: t('views.settings'), icon: 'settings' as const },
@@ -66,7 +69,13 @@ const moreItems = computed(() => [
 ]);
 
 async function onMore(id: string) {
-  if (id === 'settings' || id === 'releases' || id === 'insights' || id === 'project-updates') {
+  if (
+    id === 'settings' ||
+    id === 'releases' ||
+    id === 'insights' ||
+    id === 'project-updates' ||
+    id === 'documents'
+  ) {
     await router.push({ name: id, params: { projectKey: props.project.key } });
     return;
   }
@@ -90,6 +99,10 @@ async function onMore(id: string) {
         <li v-if="page">
           <MbIcon name="chevron-end" class="separator" />
           <RouterLink :to="projectLink">{{ project.name }}</RouterLink>
+        </li>
+        <li v-if="page && section">
+          <MbIcon name="chevron-end" class="separator" />
+          <RouterLink :to="section.to">{{ section.label }}</RouterLink>
         </li>
         <li aria-current="page">
           <MbIcon name="chevron-end" class="separator" />

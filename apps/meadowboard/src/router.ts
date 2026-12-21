@@ -68,6 +68,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/projects/:projectKey/docs',
+        name: 'documents',
+        component: () => import('./views/DocumentsView.vue'),
+        props: true,
+      },
+      {
+        path: '/projects/:projectKey/docs/:documentId',
+        name: 'document',
+        component: () => import('./views/DocumentView.vue'),
+        props: true,
+      },
+      {
         path: '/projects/:projectKey/insights',
         name: 'insights',
         component: () => import('./views/InsightsView.vue'),
