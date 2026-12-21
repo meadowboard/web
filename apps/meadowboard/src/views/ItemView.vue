@@ -15,6 +15,8 @@ import ItemAttachments from './ItemAttachments.vue';
 import ItemComments from './ItemComments.vue';
 import ItemFields from '../fields/ItemFields.vue';
 import ItemCustomFields from './ItemCustomFields.vue';
+import ItemClaim from './ItemClaim.vue';
+import ItemCriteria from './ItemCriteria.vue';
 import ItemWorklog from './ItemWorklog.vue';
 import ItemLinks from './ItemLinks.vue';
 import ItemSimilar from './ItemSimilar.vue';
@@ -477,6 +479,7 @@ function noteEditing(event: FocusEvent) {
       </p>
     </div>
     <ItemPresence v-if="account" :item-id="item.id" :editing="editingField" />
+    <ItemClaim :item="item" :read-only="archived || itemArchived" />
     <p v-if="archived" class="archived-note">{{ t('item.archivedNote') }}</p>
     <p v-else-if="itemArchived" class="archived-note">
       {{ t('item.archive.note') }}
@@ -496,6 +499,7 @@ function noteEditing(event: FocusEvent) {
     <div class="layout">
       <div class="main-column" @focusin="noteEditing" @focusout="editingField = undefined">
         <ItemDescription :item="item" :read-only="archived" />
+        <ItemCriteria :item="item" :read-only="archived" />
       </div>
 
       <section class="properties" :aria-labelledby="`${id}-properties`">

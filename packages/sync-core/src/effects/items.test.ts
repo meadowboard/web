@@ -375,3 +375,67 @@ describe('attachment effects', () => {
     expect(listRecords(tables, 'attachment')).toEqual([]);
   });
 });
+
+describe('criteria and claim effects', () => {
+  const context = {
+    actorId: 'me',
+    mutation: { issued_at: '2027-01-04T10:00:00.000Z' },
+  } as EffectContext;
+  const withItem = (extra: Partial<LocalRecord> = {}) => {
+    const tables: Tables = new Map();
+    putRecord(tables, 'item', { id: 'i1', title: 'x', version: 3, ...extra });
+    return tables;
+  };
+
+  it('adds, marks and removes criteria in order', () => {
+    const tables = withItem();
+    itemEffects.addCriterion!(
+      tables,
+      { item_id: 'i1', criterion_id: 'c1', text: ' Works ' },
+      context,
+    );
+    itemEffects.addCriterion!(
+      tables,
+      { item_id: 'i1', criterion_id: 'c2', text: 'Documented' },
+      context,
+    );
+    itemEffects.addCriterion!(
+      tables,
+      { item_id: 'i1', criterion_id: 'c2', text: 'again' },
+      context,
+    );
+    itemEffects.updateCriterion!(
+      tables,
+      { item_id: 'i1', criterion_id: 'c1', fields: { met: true } },
+      context,
+    );
+    itemEffects.updateCriterion!(
+      tables,
+      { item_id: 'i1', criterion_id: 'c2', fields: { text: 'Docs' } },
+      context,
+    );
+    expect(getRecord(tables, 'item', 'i1')?.criteria).toEqual([
+      { id: 'c1', text: 'Works', met: true },
+      { id: 'c2', text: 'Docs', met: false },
+    ]);
+    itemEffects.removeCriterion!(tables, { item_id: 'i1', criterion_id: 'c1' }, context);
+    expect(getRecord(tables, 'item', 'i1')).toMatchObject({
+      criteria: [{ id: 'c2', text: 'Docs', met: false }],
+      version: 3,
+    });
+  });
+
+  it('claims for the signed-in actor for the lease, and releases', () => {
+    const tables = withItem();
+    itemEffects.claimItem!(tables, { item_id: 'i1', lease_minutes: 60 }, context);
+    expect(getRecord(tables, 'item', 'i1')).toMatchObject({
+      claimed_by_actor_id: 'me',
+      claim_expires_at: '2027-01-04T11:00:00.000Z',
+    });
+    itemEffects.releaseClaim!(tables, { item_id: 'i1' }, context);
+    expect(getRecord(tables, 'item', 'i1')).toMatchObject({
+      claimed_by_actor_id: null,
+      claim_expires_at: null,
+    });
+  });
+});
