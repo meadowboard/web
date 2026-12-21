@@ -82,6 +82,27 @@ describe('activityLines', () => {
     ]);
   });
 
+  it('describes a schedule being set, stopped and handed on to the next occurrence', () => {
+    const rule = { frequency: 'monthly', interval: 3, anchor_on: '2026-12-31' };
+    expect(lines('item.updated', { changes: { recurrence: { from: null, to: rule } } })).toEqual([
+      { key: 'recurrence', params: { frequency: 'monthly', interval: 3 } },
+    ]);
+    expect(lines('item.updated', { changes: { recurrence: { from: rule, to: null } } })).toEqual([
+      { key: 'recurrenceCleared', params: {} },
+    ]);
+    expect(
+      lines('item.updated', {
+        changes: {
+          status_id: { from: 's1', to: 's2' },
+          recurrence: { from: rule, to: null },
+        },
+      }),
+    ).toEqual([
+      { key: 'status', params: { status: 'Done' } },
+      { key: 'recurrenceMoved', params: {} },
+    ]);
+  });
+
   it('falls back to a general line when a name is not known on this device', () => {
     expect(
       lines('item.updated', {

@@ -10,6 +10,8 @@ export {
   type EstimateScale,
   type Item,
   type ItemLink,
+  type ItemRecurrence,
+  type RecurrenceFrequency,
   type Label,
   type Notification,
   type Proposal,

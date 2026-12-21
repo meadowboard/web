@@ -18,6 +18,7 @@ import ItemCustomFields from './ItemCustomFields.vue';
 import ItemClaim from './ItemClaim.vue';
 import ItemCriteria from './ItemCriteria.vue';
 import ItemWorklog from './ItemWorklog.vue';
+import ItemRepeat from './ItemRepeat.vue';
 import ItemLinks from './ItemLinks.vue';
 import ItemSimilar from './ItemSimilar.vue';
 import ItemPresence from './ItemPresence.vue';
@@ -575,6 +576,7 @@ function noteEditing(event: FocusEvent) {
                 {{ scheduleError.message }}
               </p>
             </div>
+            <ItemRepeat :item="item" :read-only="archived" />
             <div class="row">
               <label :for="`${id}-estimate`">{{
                 t(estimateScale === 'hours' ? 'item.field.estimateHours' : 'item.field.estimate')

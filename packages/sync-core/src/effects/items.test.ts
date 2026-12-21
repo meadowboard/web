@@ -65,6 +65,57 @@ describe('itemEffects', () => {
     });
   });
 
+  describe('recurrence', () => {
+    const weekly = { frequency: 'weekly', interval: 1, anchor_on: '2026-12-07' };
+
+    function withItem(fields: Partial<LocalRecord>): Tables {
+      const tables = view();
+      putRecord(tables, 'item', { ...base, ...fields });
+      return tables;
+    }
+
+    it('setItemRecurrence anchors the rule on the due day, with interval 1 by default', () => {
+      const tables = withItem({ due_on: '2026-12-07' });
+      itemEffects.setItemRecurrence!(
+        tables,
+        { item_id: 'i1', recurrence: { frequency: 'weekly' } },
+        context,
+      );
+      expect(getRecord(tables, 'item', 'i1')?.recurrence).toEqual(weekly);
+    });
+
+    it('setItemRecurrence leaves an item without a due day alone', () => {
+      const tables = withItem({ due_on: null });
+      itemEffects.setItemRecurrence!(
+        tables,
+        { item_id: 'i1', recurrence: { frequency: 'daily', interval: 2 } },
+        context,
+      );
+      expect(getRecord(tables, 'item', 'i1')?.recurrence).toBeUndefined();
+    });
+
+    it('setItemRecurrence with null stops the schedule', () => {
+      const tables = withItem({ due_on: '2026-12-07', recurrence: weekly });
+      itemEffects.setItemRecurrence!(tables, { item_id: 'i1', recurrence: null }, context);
+      expect(getRecord(tables, 'item', 'i1')?.recurrence).toBeNull();
+    });
+
+    it('a new due day moves the anchor, and clearing it stops the schedule', () => {
+      const tables = withItem({ due_on: '2026-12-07', recurrence: weekly });
+      itemEffects.updateItemFields!(
+        tables,
+        { item_id: 'i1', fields: { due_on: '2026-12-09' } },
+        context,
+      );
+      expect(getRecord(tables, 'item', 'i1')?.recurrence).toEqual({
+        ...weekly,
+        anchor_on: '2026-12-09',
+      });
+      itemEffects.updateItemFields!(tables, { item_id: 'i1', fields: { due_on: null } }, context);
+      expect(getRecord(tables, 'item', 'i1')?.recurrence).toBeNull();
+    });
+  });
+
   it('addLabel takes the item out of other labels of the same group', () => {
     const tables = view();
     putRecord(tables, 'label', { id: 'size', project_id: 'p1', parent_label_id: null });

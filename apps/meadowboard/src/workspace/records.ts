@@ -146,6 +146,8 @@ export interface Item extends LocalRecord {
   due_on?: string | null;
   /** Estimated size in the project's own units (0–1000). */
   estimate?: number | null;
+  /** How the item repeats; it needs a due day, which the schedule counts from. */
+  recurrence?: ItemRecurrence | null;
   /**
    * A confidential item, or one under an embargo that has not passed, is restricted: only
    * owners, admins, its creator, its assignee and people given access see it.
@@ -184,6 +186,17 @@ export function activeClaim(item: Item, now: number): string | undefined {
   const holder = item.claimed_by_actor_id;
   const until = item.claim_expires_at ? Date.parse(item.claim_expires_at) : NaN;
   return holder && until > now ? holder : undefined;
+}
+
+/** How often a recurring item comes back. */
+export type RecurrenceFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+/** An item's schedule: every `interval` days, weeks, months or years from `anchor_on`. */
+export interface ItemRecurrence {
+  frequency: RecurrenceFrequency;
+  interval: number;
+  /** The due day the schedule counts from (YYYY-MM-DD); set by the server. */
+  anchor_on: string;
 }
 
 /** Compares ranks byte by byte, as the server does, not by locale. */
