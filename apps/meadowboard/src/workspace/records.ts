@@ -37,7 +37,7 @@ export interface Team extends LocalRecord {
   member_actor_ids?: string[];
 }
 
-export type StatusCategory = 'backlog' | 'todo' | 'in_progress' | 'done' | 'cancelled';
+export type StatusCategory = 'backlog' | 'todo' | 'in_progress' | 'review' | 'done' | 'cancelled';
 
 /** A workflow state of one project. */
 export interface Status extends LocalRecord {

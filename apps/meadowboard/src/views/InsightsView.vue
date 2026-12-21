@@ -115,11 +115,12 @@ watch(query, load, { immediate: true, deep: true });
 
 /**
  * The series of each chart. Burn-up and cycle time draw two lines, the first being the one the
- * chart is about. Cumulative flow stacks its four stages, done at the bottom.
+ * chart is about. Cumulative flow stacks its five stages, done at the bottom.
  */
 const LINES: Record<(typeof CHARTS)[number], { key: string; label: string }[]> = {
   cumulative_flow: [
     { key: 'done', label: 'insights.series.done' },
+    { key: 'review', label: 'insights.series.review' },
     { key: 'in_progress', label: 'insights.series.in_progress' },
     { key: 'todo', label: 'insights.series.todo' },
     { key: 'backlog', label: 'insights.series.backlog' },
@@ -135,7 +136,13 @@ const LINES: Record<(typeof CHARTS)[number], { key: string; label: string }[]> =
 };
 const shownChart = computed(() => series.value?.chart ?? 'burn_up');
 const stacked = computed(() => shownChart.value === 'cumulative_flow');
-const lines = computed(() => LINES[shownChart.value]);
+// Most projects have no review status: their review band would always be empty.
+const lines = computed(() =>
+  LINES[shownChart.value].filter(
+    (line) =>
+      line.key !== 'review' || (series.value?.points ?? []).some((p) => (p.values.review ?? 0) > 0),
+  ),
+);
 const points = computed(() => series.value?.points ?? []);
 const hasData = computed(() =>
   points.value.some((p) => lines.value.some((line) => (p.values[line.key] ?? 0) > 0)),
@@ -168,6 +175,7 @@ const summary = computed(() => {
       backlog: last.values.backlog ?? 0,
       todo: last.values.todo ?? 0,
       inProgress: last.values.in_progress ?? 0,
+      review: last.values.review ?? 0,
       done: last.values.done ?? 0,
     });
   }
@@ -801,21 +809,26 @@ td {
 
 [data-area='0'] rect,
 .area[data-area='0'] {
-  fill: var(--mb-color-chart-ramp-4);
+  fill: var(--mb-color-chart-ramp-5);
 }
 
 [data-area='1'] rect,
 .area[data-area='1'] {
-  fill: var(--mb-color-chart-ramp-3);
+  fill: var(--mb-color-chart-ramp-4);
 }
 
 [data-area='2'] rect,
 .area[data-area='2'] {
-  fill: var(--mb-color-chart-ramp-2);
+  fill: var(--mb-color-chart-ramp-3);
 }
 
 [data-area='3'] rect,
 .area[data-area='3'] {
+  fill: var(--mb-color-chart-ramp-2);
+}
+
+[data-area='4'] rect,
+.area[data-area='4'] {
   fill: var(--mb-color-chart-ramp-1);
 }
 

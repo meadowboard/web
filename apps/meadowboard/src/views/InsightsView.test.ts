@@ -41,7 +41,7 @@ type Query = {
   interval: string;
 };
 
-function fakeServer(options: { reject?: string; empty?: boolean } = {}) {
+function fakeServer(options: { reject?: string; empty?: boolean; review?: number } = {}) {
   const queries: Query[] = [];
   vi.stubGlobal(
     'fetch',
@@ -63,7 +63,14 @@ function fakeServer(options: { reject?: string; empty?: boolean } = {}) {
               },
               {
                 date: '2026-12-02',
-                values: { backlog: 4, todo: 2, in_progress: 2, done: 2, cancelled: 1 },
+                values: {
+                  backlog: 4,
+                  todo: 2,
+                  in_progress: 2,
+                  review: options.review ?? 0,
+                  done: 2,
+                  cancelled: 1,
+                },
               },
             ]
           : query.chart === 'burn_up'
@@ -175,6 +182,25 @@ describe('InsightsView', () => {
         .findAll('td')
         .map((td) => td.text()),
     ).toEqual(['20.5 h', '30 h', '2']);
+    wrapper.unmount();
+  });
+
+  it('adds a review band when items were in review', async () => {
+    fakeServer({ review: 3 });
+    const { wrapper } = await open();
+    await wrapper.get('input[value="cumulative_flow"]').setValue(true);
+    await flush();
+    expect(wrapper.get('.summary').text()).toBe(
+      'Now 2 in progress, 3 in review, 2 to do, 4 in the backlog and 2 done.',
+    );
+    expect(wrapper.findAll('.legend li').map((li) => li.text())).toEqual([
+      'Done',
+      'In review',
+      'In progress',
+      'To do',
+      'Backlog',
+    ]);
+    expect(wrapper.findAll('path.area')).toHaveLength(5);
     wrapper.unmount();
   });
 
