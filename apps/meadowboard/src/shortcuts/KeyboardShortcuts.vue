@@ -35,6 +35,7 @@ const VIEWS: { key: string; label: string; route: string }[] = [
   { key: 'B', label: 'views.board', route: 'board' },
   { key: 'T', label: 'views.table', route: 'table' },
   { key: 'I', label: 'views.timeline', route: 'timeline' },
+  { key: 'C', label: 'views.calendar', route: 'calendar' },
 ];
 
 /** The project on screen, whose layouts `V` switches between. */

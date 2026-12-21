@@ -123,7 +123,7 @@ export interface SavedView extends LocalRecord {
   scope: { kind: 'workspace' | 'team' | 'project'; id: string | null };
   owner_actor_id: string | null;
   shared: boolean;
-  layout: 'list' | 'board' | 'table' | 'timeline';
+  layout: 'list' | 'board' | 'table' | 'timeline' | 'calendar';
   /** An item filter tree (`specs/filters.md`). */
   filter: unknown;
   group_by: string | null;

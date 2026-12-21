@@ -56,6 +56,7 @@ test('keyboard only: V shows the layouts, then the letter shows the project that
     'B Board',
     'T Table',
     'I Timeline',
+    'C Calendar',
   ]);
   await page.keyboard.press('b');
   await expect(hint).toBeHidden();

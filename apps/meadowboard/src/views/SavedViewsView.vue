@@ -23,6 +23,7 @@ const LAYOUT_LABELS = {
   board: 'views.board',
   table: 'views.table',
   timeline: 'views.timeline',
+  calendar: 'views.calendar',
 } as const;
 
 /** Saved views of every open project, grouped by project, both in name order. */

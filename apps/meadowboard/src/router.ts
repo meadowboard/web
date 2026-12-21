@@ -56,6 +56,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         props: true,
       },
       {
+        path: '/projects/:projectKey/calendar',
+        name: 'calendar',
+        component: () => import('./views/CalendarView.vue'),
+        props: true,
+      },
+      {
         path: '/projects/:projectKey/settings',
         name: 'settings',
         component: () => import('./views/ProjectSettingsView.vue'),
