@@ -2,7 +2,7 @@ import { API_BASE } from './server.ts';
 
 /** Charts of how a set of items moved over time (specs/insights.md). */
 
-export type InsightChart = 'burn_up' | 'cumulative_flow' | 'cycle_time';
+export type InsightChart = 'burn_up' | 'cumulative_flow' | 'cycle_time' | 'flow';
 
 export interface InsightQuery {
   chart: InsightChart;

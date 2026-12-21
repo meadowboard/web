@@ -47,13 +47,15 @@ usePageTitle(() => {
   return name ? t('insights.pageTitle', { project: name }) : t('notFound.heading');
 });
 
-const CHARTS = ['burn_up', 'cumulative_flow', 'cycle_time'] as const;
+const CHARTS = ['burn_up', 'cumulative_flow', 'cycle_time', 'flow'] as const;
+/** Charts of durations in hours, which always count items. */
+const HOURS_CHARTS: readonly string[] = ['cycle_time', 'flow'];
 const PERIODS = [2, 4, 12] as const;
 const chart = ref<(typeof CHARTS)[number]>('burn_up');
 /** `all`, `cycle:<id>` or `release:<id>`. */
 const scope = ref('all');
 const weeks = ref<(typeof PERIODS)[number]>(4);
-/** Count items, or sum their estimates. Cycle time always counts items. */
+/** Count items, or sum their estimates. Cycle time and flow always count items. */
 const MEASURES = ['count', 'estimate'] as const;
 const measure = ref<(typeof MEASURES)[number]>('count');
 const today = localToday();
@@ -82,7 +84,7 @@ const query = computed(() => {
     from,
     to,
     interval: days > 60 ? ('week' as const) : ('day' as const),
-    measure: chart.value === 'cycle_time' ? ('count' as const) : measure.value,
+    measure: HOURS_CHARTS.includes(chart.value) ? ('count' as const) : measure.value,
     time_zone: viewerTimeZone(),
     today,
   };
@@ -133,7 +135,19 @@ const LINES: Record<(typeof CHARTS)[number], { key: string; label: string }[]> =
     { key: 'p50_hours', label: 'insights.series.p50' },
     { key: 'p85_hours', label: 'insights.series.p85' },
   ],
+  // Where finished work waited: from ready to done, and in review alone.
+  flow: [
+    { key: 'lead_p50_hours', label: 'insights.series.lead' },
+    { key: 'review_p50_hours', label: 'insights.series.reviewWait' },
+  ],
 };
+/** The counts the flow table adds after its lines. */
+const FLOW_COUNTS = [
+  { key: 'completed', label: 'insights.series.finished' },
+  { key: 'by_agents', label: 'insights.series.byAgents' },
+  { key: 'first_pass', label: 'insights.series.firstPass' },
+  { key: 'reworked', label: 'insights.series.reworked' },
+];
 const shownChart = computed(() => series.value?.chart ?? 'burn_up');
 const stacked = computed(() => shownChart.value === 'cumulative_flow');
 // Most projects have no review status: their review band would always be empty.
@@ -162,7 +176,7 @@ const shortDay = computed(
 const dayLabel = (day: string) => shortDay.value.format(Date.parse(day));
 function valueText(value: number | null | undefined): string {
   if (value === null || value === undefined) return t('insights.noValue');
-  return series.value?.chart === 'cycle_time'
+  return HOURS_CHARTS.includes(series.value?.chart ?? '')
     ? t('insights.hours', { value })
     : numberFormat.value.format(value);
 }
@@ -177,6 +191,15 @@ const summary = computed(() => {
       inProgress: last.values.in_progress ?? 0,
       review: last.values.review ?? 0,
       done: last.values.done ?? 0,
+    });
+  }
+  if (series.value.chart === 'flow') {
+    const total = (key: string) => points.value.reduce((sum, p) => sum + (p.values[key] ?? 0), 0);
+    return t('insights.summary.flow', {
+      count: total('completed'),
+      byAgents: total('by_agents'),
+      firstPass: total('first_pass'),
+      reworked: total('reworked'),
     });
   }
   if (series.value.chart === 'cycle_time') {
@@ -411,7 +434,7 @@ const tableDateHeading = computed(() =>
             </optgroup>
           </select>
         </div>
-        <div v-if="chart !== 'cycle_time'" class="field">
+        <div v-if="!HOURS_CHARTS.includes(chart)" class="field">
           <label :for="`${id}-measure`">{{ t('insights.measure') }}</label>
           <select :id="`${id}-measure`" v-model="measure">
             <option v-for="name in MEASURES" :key="name" :value="name">
@@ -482,7 +505,7 @@ const tableDateHeading = computed(() =>
                       dominant-baseline="middle"
                     >
                       {{
-                        series.chart === 'cycle_time'
+                        HOURS_CHARTS.includes(series.chart)
                           ? t('insights.hours', { value: tick })
                           : numberFormat.format(tick)
                       }}
@@ -562,6 +585,11 @@ const tableDateHeading = computed(() =>
                   <th v-if="series.chart === 'cumulative_flow'" scope="col">
                     {{ t('insights.series.cancelled') }}
                   </th>
+                  <template v-if="series.chart === 'flow'">
+                    <th v-for="count in FLOW_COUNTS" :key="count.key" scope="col">
+                      {{ t(count.label) }}
+                    </th>
+                  </template>
                 </tr>
               </thead>
               <tbody translate="no">
@@ -576,6 +604,11 @@ const tableDateHeading = computed(() =>
                   <td v-if="series.chart === 'cumulative_flow'">
                     {{ numberFormat.format(point.values.cancelled ?? 0) }}
                   </td>
+                  <template v-if="series.chart === 'flow'">
+                    <td v-for="count in FLOW_COUNTS" :key="count.key">
+                      {{ numberFormat.format(point.values[count.key] ?? 0) }}
+                    </td>
+                  </template>
                 </tr>
               </tbody>
             </table>
