@@ -3,7 +3,8 @@ import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
 import { ref, useId } from 'vue';
 import { useI18n } from '../i18n/index.ts';
-import { useEngine, useRecords, type Project } from '../workspace/index.ts';
+import { useEngine, useRecords, type Project, type ProjectMethod } from '../workspace/index.ts';
+import ProjectMethodField from './ProjectMethodField.vue';
 
 const { t } = useI18n();
 const engine = useEngine();
@@ -16,6 +17,8 @@ const MAX_NAME = 200;
 const open = ref(false);
 const name = ref('');
 const key = ref('');
+/** Relay is preselected; the other methods are always offered. */
+const method = ref<ProjectMethod>('relay');
 const nameError = ref<string>();
 const keyError = ref<string>();
 const form = ref<HTMLFormElement>();
@@ -24,6 +27,7 @@ const formId = useId();
 function start() {
   name.value = '';
   key.value = '';
+  method.value = 'relay';
   nameError.value = undefined;
   keyError.value = undefined;
   open.value = true;
@@ -49,7 +53,12 @@ async function submit() {
     form.value?.querySelectorAll('input')[nameError.value ? 0 : 1]?.focus();
     return;
   }
-  await engine.mutate('createProject', { project_id: uuidv7(), key: newKey, name: newName });
+  await engine.mutate('createProject', {
+    project_id: uuidv7(),
+    key: newKey,
+    name: newName,
+    method: method.value,
+  });
   open.value = false;
   announce(t('newProject.created', { name: newName }));
 }
@@ -80,6 +89,7 @@ async function submit() {
         translate="no"
         enterkeyhint="done"
       />
+      <ProjectMethodField v-model="method" :description="t('newProject.field.methodHelp')" />
     </form>
     <template #actions>
       <MbButton variant="secondary" @click="open = false">{{ t('newProject.cancel') }}</MbButton>

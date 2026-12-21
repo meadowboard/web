@@ -37,11 +37,23 @@ describe('New project', () => {
     await fill(wrapper, ' Mobile apps ', 'mob');
     expect(engine.pendingMutations[0]).toMatchObject({
       name: 'createProject',
-      args: { key: 'MOB', name: 'Mobile apps' },
+      args: { key: 'MOB', name: 'Mobile apps', method: 'relay' },
     });
     expect(
       wrapper.findAll('main section .project-list .project-name').map((n) => n.text()),
     ).toEqual(['Mobile apps', 'Website']);
+  });
+
+  it('offers every method with Relay preselected', async () => {
+    const { wrapper, engine } = await openDialog();
+    const radios = wrapper.findAll('dialog input[type="radio"]');
+    expect(radios.map((r) => r.attributes('data-method'))).toEqual(['relay', 'kanban', 'scrum']);
+    expect((radios[0]!.element as HTMLInputElement).checked).toBe(true);
+    const about = document.getElementById(radios[2]!.attributes('aria-describedby')!);
+    expect(about?.textContent).toBe('Work planned in cycles and estimated up front.');
+    await radios[2]!.setValue(true);
+    await fill(wrapper, 'Mobile', 'MOB');
+    expect(engine.pendingMutations[0]?.args).toMatchObject({ method: 'scrum' });
   });
 
   it.each([

@@ -1,5 +1,6 @@
 export {
   compareRank,
+  projectMethod,
   type Actor,
   type Attachment,
   type Comment,
@@ -12,6 +13,7 @@ export {
   type Proposal,
   type LabelColor,
   type Project,
+  type ProjectMethod,
   type ProjectState,
   type Release,
   type SavedView,

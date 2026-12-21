@@ -17,6 +17,7 @@ const PROJECT_FIELDS = [
   'lead_actor_id',
   'team_id',
   'features',
+  'method',
 ] as const;
 
 export const projectEffects: Record<string, OptimisticEffect> = {
@@ -37,7 +38,10 @@ export const projectEffects: Record<string, OptimisticEffect> = {
       description_md: args.description_md ?? '',
       lead_actor_id: args.lead_actor_id ?? null,
       team_id: args.team_id ?? null,
-      features: args.features ?? ['cycles'],
+      // Each method turns on its own features (specs/data-model.md, methods).
+      method: args.method ?? 'relay',
+      features:
+        args.features ?? ((args.method ?? 'relay') === 'scrum' ? ['cycles', 'estimates'] : []),
       archived_at: null,
       version: 1,
     });

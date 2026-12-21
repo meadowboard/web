@@ -366,6 +366,25 @@ describe('ProjectSettingsView', () => {
   describe('plan', () => {
     const liveText = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
 
+    it('switches the method, showing older projects as Scrum when they use cycles', async () => {
+      const { wrapper, engine } = await mountApp({
+        path: '/projects/WEB/settings',
+        records: [{ kind: 'project', record: { ...project().record, features: ['cycles'] } }],
+      });
+      const checked = () =>
+        wrapper.findAll('input[data-method]').find((r) => (r.element as HTMLInputElement).checked);
+      expect(checked()?.attributes('data-method')).toBe('scrum');
+      expect(wrapper.get('fieldset.methods legend').text()).toBe('How the project works');
+      await wrapper.get('input[data-method="relay"]').setValue(true);
+      await flush();
+      expect(engine.pendingMutations.map((m) => m.args)).toEqual([
+        { project_id: 'p1', fields: { method: 'relay' } },
+      ]);
+      await vi.waitFor(() => expect(liveText()).toBe('The project now works as Relay.'));
+      expect(checked()?.attributes('data-method')).toBe('relay');
+      wrapper.unmount();
+    });
+
     it('sets the state and the estimate scale', async () => {
       const { wrapper, engine } = await mountApp({
         path: '/projects/WEB/settings',

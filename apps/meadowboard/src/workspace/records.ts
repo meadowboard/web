@@ -17,7 +17,19 @@ export interface Project extends LocalRecord {
   /** The planned first and last days (YYYY-MM-DD), or null for none. */
   starts_on?: string | null;
   target_on?: string | null;
+  /** How the project's work is planned; it picks the project's home and charts. */
+  method?: ProjectMethod;
+  /** What clients show for the project, such as `cycles`, `releases` or `estimates`. */
+  features?: string[];
 }
+
+/** A project's method; projects from before methods existed are Scrum with cycles, else Kanban. */
+export function projectMethod(project: Pick<Project, 'method' | 'features'>): ProjectMethod {
+  return project.method ?? (project.features?.includes('cycles') ? 'scrum' : 'kanban');
+}
+
+/** How a project's work is planned (see `projects.method` in the data model). */
+export type ProjectMethod = 'relay' | 'kanban' | 'scrum';
 
 /** Where a project stands (see `projects.state` in the data model). */
 export type ProjectState = 'planned' | 'active' | 'paused' | 'completed' | 'cancelled';

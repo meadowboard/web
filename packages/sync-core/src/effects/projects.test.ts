@@ -29,11 +29,25 @@ describe('projectEffects', () => {
       description_md: '',
       lead_actor_id: null,
       team_id: null,
-      features: ['cycles'],
+      method: 'relay',
+      features: [],
       archived_at: null,
       version: 1,
     });
     expect(view.get('status')).toBeUndefined();
+  });
+
+  it('createProject turns on the features of the method it is given', () => {
+    const view: Tables = new Map();
+    projectEffects.createProject!(
+      view,
+      { project_id: 'p1', key: 'WEB', name: 'Web', method: 'scrum' },
+      context,
+    );
+    expect(getRecord(view, 'project', 'p1')).toMatchObject({
+      method: 'scrum',
+      features: ['cycles', 'estimates'],
+    });
   });
 
   it('createProject keeps the icon, dates, state and estimate scale it is given', () => {
