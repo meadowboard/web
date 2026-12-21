@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectHome } from './project-home.ts';
 import { announce, MbButton, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, useId, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -328,10 +329,7 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
         <h2 v-if="headed" :id="`${id}-projects`">{{ t('search.scope.projects') }}</h2>
         <ul class="results">
           <li v-for="project in projectResults" :key="project.id">
-            <RouterLink
-              @click="recordSearch(query)"
-              :to="{ name: 'project', params: { projectKey: project.key } }"
-            >
+            <RouterLink @click="recordSearch(query)" :to="projectHome(project)">
               <span class="id" translate="no">{{ project.key }}</span>{{ ' '
               }}<span class="title"><MarkedText :text="project.name" :needle="needle" /></span>
             </RouterLink>

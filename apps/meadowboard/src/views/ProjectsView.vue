@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectHome } from './project-home.ts';
 import { MbIconButton } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -249,7 +250,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           <!-- The counts describe the link rather than name it, so the name stays short. -->
           <RouterLink
             class="project-link"
-            :to="{ name: 'project', params: { projectKey: project.key } }"
+            :to="projectHome(project)"
             :aria-describedby="describedBy(project)"
           >
             <span v-if="project.icon" class="entity-icon" aria-hidden="true">{{
@@ -298,10 +299,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
     <summary>{{ t('projects.archived', { count: archived.length }) }}</summary>
     <ul class="project-list">
       <li v-for="project in archived" :key="project.id">
-        <RouterLink
-          class="project-link"
-          :to="{ name: 'project', params: { projectKey: project.key } }"
-        >
+        <RouterLink class="project-link" :to="projectHome(project)">
           <span class="project-key" translate="no">{{ project.key }}</span>{{ ' ' }}
           <span class="project-name">{{ project.name }}</span>
         </RouterLink>

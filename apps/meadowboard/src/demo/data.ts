@@ -53,7 +53,7 @@ const STATUSES = [
   { key: 'backlog', category: 'backlog', name: null },
   { key: 'todo', category: 'todo', name: null },
   { key: 'doing', category: 'in_progress', name: null },
-  { key: 'review', category: 'in_progress', name: 'In review' },
+  { key: 'review', category: 'review', name: null },
   { key: 'done', category: 'done', name: null },
   { key: 'cancelled', category: 'cancelled', name: null },
 ] as const;
@@ -72,6 +72,10 @@ interface ItemSpec {
   blocks?: number[];
   /** Days ago the item was created. */
   age?: number;
+  /** What must be true for the item to be done: text and whether it is met. */
+  criteria?: [text: string, met: boolean][];
+  /** The actor working on the item under a claim. */
+  claimedBy?: number;
 }
 
 interface ProjectSpec {
@@ -81,6 +85,7 @@ interface ProjectSpec {
   visibility: 'workspace' | 'private' | 'public';
   labels: [name: string, color: string][];
   cycles: boolean;
+  method: 'relay' | 'kanban' | 'scrum';
   items: ItemSpec[];
 }
 
@@ -98,6 +103,7 @@ const PROJECTS: ProjectSpec[] = [
       ['Accessibility', 'teal'],
     ],
     cycles: true,
+    method: 'scrum',
     items: [
       {
         title: 'Offline edits are lost when the app is killed mid-sync',
@@ -289,6 +295,7 @@ const PROJECTS: ProjectSpec[] = [
       ['SEO', 'yellow'],
     ],
     cycles: false,
+    method: 'kanban',
     items: [
       {
         title: 'Rewrite the pricing page',
@@ -358,6 +365,7 @@ const PROJECTS: ProjectSpec[] = [
       ['Security', 'pink'],
     ],
     cycles: false,
+    method: 'relay',
     items: [
       {
         title: 'Move backups to a second region',
@@ -382,6 +390,10 @@ const PROJECTS: ProjectSpec[] = [
         priority: 3,
         labels: ['Maintenance'],
         age: 9,
+        criteria: [
+          ['The runbook lists every step', true],
+          ['A full restore finishes within an hour', false],
+        ],
       },
       {
         title: 'API latency spike after the database upgrade',
@@ -399,6 +411,22 @@ const PROJECTS: ProjectSpec[] = [
         assignee: 6,
         labels: ['Maintenance'],
         age: 11,
+      },
+      {
+        title: 'Renew the certificates before they expire',
+        status: 'doing',
+        priority: 2,
+        assignee: 6,
+        labels: ['Security'],
+        age: 1,
+        claimedBy: 6,
+      },
+      {
+        title: 'Alert when the disk is nearly full',
+        status: 'backlog',
+        priority: 3,
+        labels: ['Maintenance'],
+        age: 2,
       },
     ],
   },
@@ -457,6 +485,8 @@ export function demoSnapshot(today: Date): Snapshot {
       key: p.key,
       name: p.name,
       visibility: p.visibility,
+      method: p.method,
+      features: p.method === 'scrum' ? ['cycles', 'estimates'] : [],
       archived_at: null,
       version: 1,
     });
@@ -472,6 +502,8 @@ export function demoSnapshot(today: Date): Snapshot {
         name: s.name,
         category: s.category,
         position,
+        // A Relay project's review takes a few items at a time, so agents wait for people.
+        wip_limit: s.category === 'review' && p.method === 'relay' ? 3 : null,
         version: 1,
       });
     });
@@ -529,6 +561,14 @@ export function demoSnapshot(today: Date): Snapshot {
         created_at: created,
         updated_at: hoursAgo(Math.min((spec.age ?? 7) * 24, index * 5 + 2)),
         created_by_actor_id: actor(1 + (index % 5)),
+        criteria: (spec.criteria ?? []).map(([text, met], c) => ({
+          id: uid(`g${p.n}`, number * 100 + c + 1),
+          text,
+          met,
+        })),
+        claimed_by_actor_id: spec.claimedBy ? actor(spec.claimedBy) : null,
+        // A real lease lasts minutes to hours; the demo's lasts a week, since it is kept on the device.
+        claim_expires_at: spec.claimedBy ? hoursAgo(-7 * 24) : null,
         version: 1,
       });
     });

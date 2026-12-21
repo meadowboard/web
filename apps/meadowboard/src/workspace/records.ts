@@ -60,6 +60,11 @@ export interface Status extends LocalRecord {
   name: string | null;
   category: StatusCategory;
   position: number;
+  /**
+   * How many items the status should hold at most, or null for no limit. Advisory: a full review
+   * status holds back new work from agents, nothing more.
+   */
+  wip_limit?: number | null;
 }
 
 export type LabelColor =

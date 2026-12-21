@@ -4,9 +4,10 @@ import { computed } from 'vue';
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
-import type { Project } from '../workspace/index.ts';
+import { projectMethod, type Project } from '../workspace/index.ts';
 import { useFavorites } from './favorites.ts';
 import ProjectFollow from './ProjectFollow.vue';
+import { projectHome } from './project-home.ts';
 import { SHARED_FILTERS, isFieldParam } from './item-filters.ts';
 import { LAYOUT_ICONS, useOpenView, viewLocation } from './saved-views.ts';
 
@@ -36,6 +37,11 @@ const LAYOUTS = [
   { route: 'table', icon: 'layout-table', label: 'views.table' },
   { route: 'timeline', icon: 'layout-timeline', label: 'views.timeline' },
 ] as const;
+// A Relay project's queues come first: they are where its people start.
+const QUEUES = { route: 'queues', icon: 'sync', label: 'views.queues' } as const;
+const layouts = computed(() =>
+  projectMethod(props.project) === 'relay' ? [QUEUES, ...LAYOUTS] : LAYOUTS,
+);
 
 // The list and the board share their search and cycle filters, so switching keeps them.
 const sharedQuery = computed(() =>
@@ -48,10 +54,7 @@ const sharedQuery = computed(() =>
       ),
 );
 
-const projectLink = computed(() => ({
-  name: 'project',
-  params: { projectKey: props.project.key },
-}));
+const projectLink = computed(() => projectHome(props.project));
 
 // Favourites are personal and synced: one ordered list per person.
 const { isFavorite, setFavorite } = useFavorites();
@@ -131,7 +134,7 @@ async function onMore(id: string) {
   <div v-if="!page" class="view-row">
     <nav :aria-label="t('views.label')" class="views">
       <ul>
-        <li v-for="layout in LAYOUTS" :key="layout.route">
+        <li v-for="layout in layouts" :key="layout.route">
           <RouterLink
             v-slot="{ href, navigate, isExactActive }"
             :to="{ name: layout.route, params: { projectKey: project.key }, query: sharedQuery }"

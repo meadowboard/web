@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectHome } from './project-home.ts';
 import PageCrumbs from './PageCrumbs.vue';
 import { announce, MbButton, MbDialog, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
@@ -171,9 +172,7 @@ async function deleteTeam() {
       <ul v-else class="list">
         <li v-for="project in projects" :key="project.id" class="row">
           <span class="key">{{ project.key }}</span>
-          <RouterLink :to="{ name: 'project', params: { projectKey: project.key } }">{{
-            project.name
-          }}</RouterLink>
+          <RouterLink :to="projectHome(project)">{{ project.name }}</RouterLink>
         </li>
       </ul>
       <p class="muted help">{{ t('teamPage.projectsHelp') }}</p>
