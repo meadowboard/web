@@ -63,19 +63,29 @@ async function getJson<T>(path: string, fetchFn: typeof fetch): Promise<T | numb
   }
 }
 
+/** The channels a notification can also go out on, besides the inbox. */
+export type NotificationChannel = 'push' | 'email';
+
+export interface NotificationPreferences {
+  push: PushPreferences;
+  /** Left out by a server that doesn't email notifications. */
+  email?: PushPreferences;
+}
+
 export async function getPreferences(
   fetchFn: typeof fetch = fetch,
-): Promise<PushPreferences | undefined> {
-  const body = await getJson<{ push: PushPreferences }>('/notifications/preferences', fetchFn);
-  return typeof body === 'number' ? undefined : body.push;
+): Promise<NotificationPreferences | undefined> {
+  const body = await getJson<NotificationPreferences>('/notifications/preferences', fetchFn);
+  return typeof body === 'number' ? undefined : { push: body.push, email: body.email };
 }
 
 export const setPreference = (
+  channel: NotificationChannel,
   reason: PushReason,
   on: boolean,
   fetchFn: typeof fetch = fetch,
 ): Promise<SubmitResult> =>
-  submitDirect('setNotificationPreferences', { push: { [reason]: on } }, fetchFn);
+  submitDirect('setNotificationPreferences', { [channel]: { [reason]: on } }, fetchFn);
 
 export async function listDevices(
   fetchFn: typeof fetch = fetch,

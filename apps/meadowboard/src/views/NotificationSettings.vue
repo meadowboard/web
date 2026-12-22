@@ -14,8 +14,9 @@ import {
   setPreference,
   subscribedHere,
   thisDeviceId,
+  type NotificationChannel,
+  type NotificationPreferences,
   type PushDevice,
-  type PushPreferences,
   type PushReason,
 } from '../connection/push.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -31,7 +32,7 @@ const reasons = computed(() =>
     ? PUSH_REASONS
     : PUSH_REASONS.filter((reason) => !ADMIN_PUSH_REASONS.includes(reason)),
 );
-const preferences = ref<PushPreferences>();
+const preferences = ref<NotificationPreferences>();
 const devices = ref<PushDevice[]>();
 const here = ref(false);
 const loadFailed = ref(false);
@@ -131,17 +132,18 @@ async function remove(device: PushDevice) {
   announce(t('push.removed', { device: device.device_label || t('push.unnamed') }));
 }
 
-async function toggle(reason: PushReason, event: Event) {
+async function toggle(channel: NotificationChannel, reason: PushReason, event: Event) {
   const box = event.target as HTMLInputElement;
   const on = box.checked;
   message.value = undefined;
-  const result = await setPreference(reason, on);
+  const result = await setPreference(channel, reason, on);
   if (result.kind === 'rejected') {
     box.checked = !on;
     message.value = t('push.failed');
     return;
   }
-  preferences.value = { ...preferences.value!, [reason]: on };
+  const current = preferences.value!;
+  preferences.value = { ...current, [channel]: { ...current[channel]!, [reason]: on } };
 }
 </script>
 
@@ -189,15 +191,29 @@ async function toggle(reason: PushReason, event: Event) {
       </ul>
     </template>
 
-    <fieldset v-if="preferences">
+    <fieldset v-if="preferences" data-channel="push">
       <legend>{{ t('push.reasons') }}</legend>
       <p :id="`${id}-reasons-hint`" class="hint">{{ t('push.reasons.hint') }}</p>
       <label v-for="reason in reasons" :key="reason" class="choice">
         <input
           type="checkbox"
-          :checked="preferences[reason]"
+          :checked="preferences.push[reason]"
           :aria-describedby="`${id}-reasons-hint`"
-          @change="toggle(reason, $event)"
+          @change="toggle('push', reason, $event)"
+        />
+        <span>{{ t(`push.reason.${reason}`) }}</span>
+      </label>
+    </fieldset>
+
+    <fieldset v-if="preferences?.email" data-channel="email">
+      <legend>{{ t('email.reasons') }}</legend>
+      <p :id="`${id}-email-hint`" class="hint">{{ t('email.reasons.hint') }}</p>
+      <label v-for="reason in reasons" :key="reason" class="choice">
+        <input
+          type="checkbox"
+          :checked="preferences.email[reason]"
+          :aria-describedby="`${id}-email-hint`"
+          @change="toggle('email', reason, $event)"
         />
         <span>{{ t(`push.reason.${reason}`) }}</span>
       </label>

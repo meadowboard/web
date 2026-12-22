@@ -1606,6 +1606,8 @@
   "push.removed": "Removed {device}.",
   "push.reasons": "Push me when",
   "push.reasons.hint": "Applies to all your devices.",
+  "email.reasons": "Email me when",
+  "email.reasons.hint": "Only what you haven't read in Meadowboard within 10 minutes. Several notifications at once come as one email.",
   "push.reason.mentioned": "Someone mentions me",
   "push.reason.assigned": "An item is assigned to me",
   "push.reason.review_requested": "My review is requested",
