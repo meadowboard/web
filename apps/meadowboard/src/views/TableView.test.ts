@@ -168,6 +168,51 @@ describe('TableView', () => {
     wrapper.unmount();
   });
 
+  it('downloads the rows and columns shown as CSV from the Display menu', async () => {
+    let blob: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      blob = b as Blob;
+      return 'blob:table';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let downloaded = '';
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloaded = this.download;
+    });
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/table?hide=release,updated_at,start_on',
+      records: records.map((r) =>
+        r.record.id === 'i2' ? { ...r, record: { ...r.record, title: '=cmd|calc' } } : r,
+      ),
+    });
+    await wrapper.get('.display-menu button').trigger('click');
+    await flush();
+    await wrapper
+      .findAll('.display-menu [role="menuitem"]')
+      .find((i) => i.text() === 'Download as CSV')!
+      .trigger('click');
+    await flush();
+    expect(downloaded).toBe('WEB.csv');
+    expect(await blob!.text()).toBe(
+      '\uFEFF' +
+        [
+          'ID,Title,Status,Priority,Assignee,Labels,Cycle,Due,Estimate',
+          "WEB-2,'=cmd|calc,Shipped,No priority,,,,,",
+          'WEB-1,Write copy,To do,High,Alex,Copy,Week 49,2026-12-04,3',
+        ].join('\r\n') +
+        '\r\n',
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-mb-live="polite"]')?.textContent).toBe(
+        'Downloaded 2 items as CSV.',
+      ),
+    );
+    vi.restoreAllMocks();
+    wrapper.unmount();
+  });
+
   it('keeps the last shown column and the title', async () => {
     const hideAllBut =
       'key,status,priority,assignee,labels,cycle,release,start_on,due_on,updated_at';

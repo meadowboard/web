@@ -137,6 +137,28 @@ test('keyboard only: hide table columns, and save them as a view', async ({ page
   await expect(headers.filter({ hasText: 'Labels' })).toHaveCount(0);
 });
 
+test('keyboard only: download the table as CSV', async ({ page }) => {
+  await openTable(page);
+  const display = page.getByRole('button', { name: 'Display' });
+  await display.focus();
+  await page.keyboard.press('Enter');
+  const download = page.waitForEvent('download');
+  await chooseMenuItem(page, 'Download as CSV');
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('WEB.csv');
+  const text = await (await file.createReadStream()).toArray();
+  const [header, ...rows] = Buffer.concat(text)
+    .toString('utf8')
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .split('\r\n');
+  expect(header).toBe(
+    'ID,Title,Status,Priority,Assignee,Labels,Cycle,Release,Start,Due,Estimate,Updated',
+  );
+  expect(rows).toHaveLength(await titles(page).count());
+  await expect(page.getByRole('status')).toHaveText(/^Downloaded \d+ items as CSV\.$/);
+});
+
 test('keyboard only: show a custom field as a column, and save it as a view', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, [

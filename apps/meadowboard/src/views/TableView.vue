@@ -58,7 +58,9 @@ import { isSelectAll, useClickSelection } from './click-select.ts';
 import { useAccount } from '../connection/account.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import FieldValue from '../fields/FieldValue.vue';
-import { workspaceValue } from '../fields/item-fields.ts';
+import { valueInWords, workspaceValue, type FieldValue as Value } from '../fields/item-fields.ts';
+import type { Field } from '../connection/config.ts';
+import { toCsv } from '../transfer/csv.ts';
 
 /**
  * A project's items as a table: one row per item and one column per property, sortable by
@@ -163,7 +165,7 @@ const fieldColumns = computed(() =>
 const displayItems = computed<MenuItem[]>(() => {
   const group = t('table.columns.label');
   return COLUMNS.filter((column) => column.property)
-    .map((column) => ({
+    .map<MenuItem>((column) => ({
       id: `column:${column.property}`,
       label: t(column.label),
       group,
@@ -184,9 +186,94 @@ const displayItems = computed<MenuItem[]>(() => {
           disabled: false,
         };
       }),
-    );
+    )
+    .concat({
+      id: 'download:csv',
+      label: t('table.download.csv'),
+      group: t('table.download.label'),
+      disabled: rows.value.length === 0,
+    });
 });
+
+/** A cell as text for the CSV: dates stay ISO 8601 and nothing is shortened. */
+function cellText(item: Item, column: (typeof COLUMNS)[number]['key']): string {
+  switch (column) {
+    case 'id':
+      return item.number != null && project.value ? `${project.value.key}-${item.number}` : '';
+    case 'title':
+      return item.title;
+    case 'status': {
+      const status = statusById.value.get(item.status_id);
+      return status ? statusName(i18n, status) : '';
+    }
+    case 'priority':
+      return t('items.priority', { priority: String(item.priority ?? 0) });
+    case 'assignee':
+      return item.assignee_actor_id
+        ? (actorById.value.get(item.assignee_actor_id)?.display_name ?? '')
+        : '';
+    case 'labels':
+      return ofItem(item)
+        .map((label) => label.name)
+        .join(', ');
+    case 'cycle':
+      return item.cycle_id ? (cycleById.value.get(item.cycle_id)?.name ?? '') : '';
+    case 'release':
+      return item.release_id ? (releaseById.value.get(item.release_id)?.name ?? '') : '';
+    case 'start':
+      return item.start_on ?? '';
+    case 'due':
+      return item.due_on ?? '';
+    case 'estimate':
+      return item.estimate != null ? estimateText(i18n, scale.value, item.estimate) : '';
+    case 'updated':
+      return item.updated_at ?? '';
+    default:
+      return '';
+  }
+}
+
+function fieldText(field: Field, value: Value | undefined): string {
+  if (value === undefined || value === null) return '';
+  if (field.type === 'text' || field.type === 'url') return String(value);
+  return valueInWords(field, value, {
+    actor: (actorId) => actorById.value.get(actorId)?.display_name,
+    day: (day) => day,
+    number: (n) => String(n),
+    list: (values) => values.join(', '),
+    yes: t('item.customFields.yes'),
+    no: t('item.customFields.no'),
+    unknown: t('fields.value.unknownOption'),
+    someone: t('item.fields.unknownActor'),
+  });
+}
+
+/** Downloads the rows shown, in their order, with the columns shown. */
+function downloadCsv() {
+  if (!project.value || rows.value.length === 0) return;
+  const header = [
+    ...columns.value.map((column) => t(column.label)),
+    ...fieldColumns.value.map((field) => field.name),
+  ];
+  const body = rows.value.map((item) => [
+    ...columns.value.map((column) => cellText(item, column.key)),
+    ...fieldColumns.value.map((field) => fieldText(field, workspaceValue(item, field.key))),
+  ]);
+  const url = URL.createObjectURL(
+    new Blob([toCsv([header, ...body])], { type: 'text/csv;charset=utf-8' }),
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${project.value.key}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  announce(t('table.download.done', { count: rows.value.length }));
+}
 async function onDisplay(choice: string) {
+  if (choice === 'download:csv') {
+    downloadCsv();
+    return;
+  }
   const property = choice.replace(/^column:/, '');
   const field = projectFields.value.get(property as FieldProperty);
   if (field) {

@@ -66,3 +66,17 @@ export function readTable(text: string): CsvTable {
   }));
   return { headers: names, records };
 }
+
+/**
+ * Writes rows as CSV (RFC 4180, CRLF line ends) with a byte order mark, so spreadsheet apps
+ * read it as UTF-8. A cell that starts like a formula (`=`, `+`, `-`, `@`, tab or carriage
+ * return) gets a leading apostrophe, so opening the file never runs anything someone typed
+ * into an item.
+ */
+export function toCsv(rows: readonly (readonly string[])[]): string {
+  const cell = (value: string) => {
+    const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+    return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+  };
+  return '\uFEFF' + rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { parseCsv, readTable } from './csv.ts';
+import { parseCsv, readTable, toCsv } from './csv.ts';
 
 describe('parseCsv', () => {
   it.each([
@@ -43,5 +43,30 @@ describe('readTable', () => {
     expect(record!.get('Key')).toBe('A-1');
     expect(record!.get('Missing')).toBe('');
     expect(record!.all('Labels')).toEqual(['x', 'y']);
+  });
+});
+
+describe('toCsv', () => {
+  it('quotes what needs it and starts with a byte order mark', () => {
+    expect(
+      toCsv([
+        ['a', 'b, c'],
+        ['say "hi"', 'two\nlines'],
+      ]),
+    ).toBe('\uFEFFa,"b, c"\r\n"say ""hi""","two\nlines"\r\n');
+  });
+
+  it('defuses cells that look like formulas', () => {
+    expect(toCsv([['=HYPERLINK("x")', '+1', '-2', '@SUM(A1)', 'plain']])).toBe(
+      '\uFEFF"\'=HYPERLINK(""x"")",\'+1,\'-2,\'@SUM(A1),plain\r\n',
+    );
+  });
+
+  it('reads back what it writes', () => {
+    const rows = [
+      ['id', 'title'],
+      ['A-1', 'Comma, "quote"\nand line'],
+    ];
+    expect(parseCsv(toCsv(rows))).toEqual(rows);
   });
 });
