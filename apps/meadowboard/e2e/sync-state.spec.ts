@@ -101,6 +101,8 @@ test('keyboard only: offline, the sync state says when it last synced', async ({
   server.recover();
   await page.goto('/projects');
   await expect(page.getByRole('main').getByRole('link', { name: /Website/ })).toBeVisible();
+  // Offline only has a "last synced" time once the app has synced.
+  await expect(syncState(page)).toHaveText('Up to date');
   await context.setOffline(true);
   const offline = syncState(page).getByRole('button', { name: 'Offline' });
   await expect(offline).toHaveAttribute('aria-expanded', 'false');
