@@ -33,6 +33,7 @@ export interface SourceItem {
   cycle?: { key: string; name: string; startsOn: string; endsOn: string };
   release?: string;
   parentRef?: string;
+  startOn?: string;
   dueOn?: string;
   estimate?: number;
   createdAt: string;
@@ -55,6 +56,8 @@ export interface BuildContext {
   importer: WorkspacePerson;
   /** Project keys to use instead of the source's, by source key. */
   keys?: Record<string, string>;
+  /** Statuses the source defines, by source project key, kept even when no item uses them. */
+  statuses?: Record<string, { name: string; category: StatusCategory }[]>;
   now: string;
   newId: () => string;
 }
@@ -187,6 +190,20 @@ export function buildDocument(items: SourceItem[], ctx: BuildContext) {
     });
   }
   for (const it of sorted) itemIds.set(it.ref, { id: newId(), project: it.projectKey });
+  for (const [key, declared] of Object.entries(ctx.statuses ?? {})) {
+    const project = projects.get(key);
+    if (!project) continue;
+    for (const status of declared) {
+      const statusKey = `${key}\u0000${fold(status.name)}`;
+      if (!statuses.has(statusKey) && status.name.trim())
+        statuses.set(statusKey, {
+          id: newId(),
+          project_id: project.id,
+          name: status.name.trim(),
+          category: status.category,
+        });
+    }
+  }
 
   const documentItems = sorted.map((it, index) => {
     const project = projects.get(it.projectKey)!;
@@ -273,7 +290,8 @@ export function buildDocument(items: SourceItem[], ctx: BuildContext) {
       release_id: releaseId,
       // A parent in another project can't be kept: an item's parent is in its own project.
       parent_item_id: parent && parent.project === it.projectKey ? parent.id : null,
-      start_on: null,
+      // A start after the due date can't be kept.
+      start_on: it.startOn && (!it.dueOn || it.startOn <= it.dueOn) ? it.startOn : null,
       due_on: it.dueOn ?? null,
       estimate: it.estimate ?? null,
       label_ids: labelIds,
