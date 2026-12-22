@@ -26,6 +26,7 @@ import {
   type SourceItem,
   type SourceProject,
 } from '../transfer/document.ts';
+import { isJira, readJira } from '../transfer/jira.ts';
 import { isLinear, readLinear } from '../transfer/linear.ts';
 
 const { t, d, list, locale } = useI18n();
@@ -162,7 +163,12 @@ const checked = computed(
 
 // Another tracker's CSV export is turned into a Meadowboard export here, in the browser, and
 // then checked and imported like any other export.
-const converted = ref<{ items: SourceItem[]; skipped: number; projects: SourceProject[] }>();
+const converted = ref<{
+  source: 'linear' | 'jira';
+  items: SourceItem[];
+  skipped: number;
+  projects: SourceProject[];
+}>();
 const keys = ref<Record<string, string>>({});
 const takenKeys = computed(() => new Set(projects.value.map((p) => p.key)));
 function keyProblem(sourceKey: string): string | undefined {
@@ -192,20 +198,25 @@ async function pickFile(event: Event) {
     return;
   const table = readTable(await picked.text());
   if (file.value !== picked) return;
-  if (!isLinear(table)) {
+  const now = new Date().toISOString();
+  const source = isLinear(table) ? 'linear' : isJira(table) ? 'jira' : undefined;
+  if (!source) {
     importProblem.value = t('transfer.import.csvUnknown');
     return;
   }
-  const { items, skipped } = readLinear(table, {
-    now: new Date().toISOString(),
-    cycleName: (number) => t('transfer.import.cycleName', { number }),
-  });
+  const { items, skipped } =
+    source === 'linear'
+      ? readLinear(table, {
+          now,
+          cycleName: (number) => t('transfer.import.cycleName', { number }),
+        })
+      : readJira(table, { now });
   if (items.length === 0) {
     importProblem.value = t('transfer.import.csvEmpty');
     return;
   }
   const found = projectsOf(items);
-  converted.value = { items, skipped, projects: found };
+  converted.value = { source, items, skipped, projects: found };
   keys.value = Object.fromEntries(found.map((p) => [p.key, p.key]));
 }
 
@@ -362,10 +373,10 @@ async function runImport(dryRun: boolean) {
             <p :id="`${id}-file-hint`" class="hint">{{ t('transfer.import.fileHint') }}</p>
           </div>
           <fieldset v-if="converted" class="keys">
-            <legend>{{ t('transfer.import.fromLinear') }}</legend>
+            <legend>{{ t(`transfer.import.from.${converted.source}`) }}</legend>
             <p class="hint">
               {{
-                t('transfer.import.found', {
+                t(`transfer.import.found.${converted.source}`, {
                   items: converted.items.length,
                   projects: converted.projects.length,
                 })
