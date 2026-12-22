@@ -52,7 +52,14 @@ test('keyboard only: save the filtered list as a view, then delete it', async ({
   await page.keyboard.press('Enter');
   await expect(confirm).toBeHidden();
   await expect(page.getByRole('status')).toHaveText('View “Finished” deleted.');
-  await expect(viewTabs(page)).toHaveText(['List', 'Backlog', 'Board', 'Table', 'Timeline']);
+  await expect(viewTabs(page)).toHaveText([
+    'List',
+    'Backlog',
+    'Board',
+    'Table',
+    'Timeline',
+    'Calendar',
+  ]);
   await expect(page.getByRole('button', { name: 'View', exact: true })).toBeFocused();
 });
 

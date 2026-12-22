@@ -35,6 +35,7 @@ export const LAYOUT_ROUTES: Record<ViewLayout, string> = {
   board: 'board',
   table: 'table',
   timeline: 'timeline',
+  calendar: 'calendar',
 };
 
 export const LAYOUT_ICONS = {
@@ -42,6 +43,7 @@ export const LAYOUT_ICONS = {
   board: 'layout-board',
   table: 'layout-table',
   timeline: 'layout-timeline',
+  calendar: 'calendar',
 } as const;
 
 /** The fields a board can split into swimlanes (`sub_group_by`), as the `lanes` URL parameter. */
@@ -223,7 +225,8 @@ export function propertiesFromQuery(
 
 /** The layout of a project page; the Backlog is a list. */
 export function layoutOfRoute(name: unknown): ViewLayout {
-  if (name === 'board' || name === 'table' || name === 'timeline') return name;
+  if (name === 'board' || name === 'table' || name === 'timeline' || name === 'calendar')
+    return name;
   return 'list';
 }
 

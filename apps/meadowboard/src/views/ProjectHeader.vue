@@ -36,6 +36,7 @@ const LAYOUTS = [
   { route: 'board', icon: 'layout-board', label: 'views.board' },
   { route: 'table', icon: 'layout-table', label: 'views.table' },
   { route: 'timeline', icon: 'layout-timeline', label: 'views.timeline' },
+  { route: 'calendar', icon: 'calendar', label: 'views.calendar' },
 ] as const;
 // A Relay project's queues come first: they are where its people start.
 const QUEUES = { route: 'queues', icon: 'sync', label: 'views.queues' } as const;

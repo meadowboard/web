@@ -152,6 +152,7 @@ describe('saved views', () => {
       'Board',
       'Table',
       'Timeline',
+      'Calendar',
       'Open work',
     ]);
     await wrapper.findAll('nav.views a').at(-1)!.trigger('click');
