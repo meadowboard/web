@@ -93,6 +93,9 @@ watch(
         <p class="hint">{{ t('firstRun.empty') }}</p>
         <NewProjectButton />
       </div>
+      <p class="hint import">
+        <RouterLink :to="{ name: 'export' }">{{ t('firstRun.import') }}</RouterLink>
+      </p>
     </template>
     <template v-else>
       <h2 id="first-run-heading">{{ t('firstRun.memberHeading') }}</h2>
@@ -103,6 +106,10 @@ watch(
 </template>
 
 <style scoped>
+.import {
+  margin-block-start: var(--mb-space-4);
+}
+
 .first-run {
   max-inline-size: 42rem;
   margin-block: var(--mb-space-4) var(--mb-space-8);

@@ -101,6 +101,10 @@ describe('FirstRun', () => {
       'Support desk',
     );
     expect(panel.find('.empty-project button').exists()).toBe(true);
+    expect(panel.get('.import a').text()).toBe(
+      'Or bring your work over from Linear, Jira or Trello.',
+    );
+    expect(panel.get('.import a').attributes('href')).toBe('/export');
     wrapper.unmount();
   });
 
@@ -202,6 +206,8 @@ describe('FirstRun', () => {
     const panel = wrapper.get('[data-first-run]');
     expect(panel.get('h2').text()).toBe('No projects yet');
     expect(panel.get('a').attributes('href')).toBe('/setup');
+    // Only owners and admins can import.
+    expect(panel.find('.import').exists()).toBe(false);
     wrapper.unmount();
   });
 
