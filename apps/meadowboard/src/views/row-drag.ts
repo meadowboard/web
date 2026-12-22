@@ -48,6 +48,11 @@ export function useRowDrag(options: {
    * the row down, and the element this returns scrolls sideways near its edges.
    */
   across?: () => HTMLElement | undefined;
+  /**
+   * Groups laid out in a grid (calendar days): the group is the one under the pointer, else the
+   * nearest one, and a drop always lands at its end.
+   */
+  grid?: boolean;
 }) {
   const rowSelector = options.rows ?? 'li.row';
   /** The row being dragged, where the pointer is, and the group it was picked up from. */
@@ -70,6 +75,8 @@ export function useRowDrag(options: {
       ...(options.root.value?.querySelectorAll<HTMLElement>('[data-group-key]') ?? []),
     ];
     if (sections.length === 0) return null;
+    if (options.grid)
+      return { groupKey: nearestCell(sections, x, y).dataset.groupKey ?? '', beforeId: null };
     const section = options.across ? nearestAcross(sections, x) : nearestDown(sections, y);
     const groupKey = section.dataset.groupKey ?? '';
     if (section.querySelector('ul[hidden]')) return { groupKey, beforeId: null };
@@ -87,6 +94,20 @@ export function useRowDrag(options: {
         return y >= box.top && y < box.bottom;
       }) ?? (y < sections[0]!.getBoundingClientRect().top ? sections[0]! : sections.at(-1)!)
     );
+  }
+
+  /** The cell under the point, else the nearest one. */
+  function nearestCell(sections: HTMLElement[], x: number, y: number) {
+    let best = sections[0]!;
+    let bestDistance = Infinity;
+    for (const s of sections) {
+      const box = s.getBoundingClientRect();
+      const dx = x < box.left ? box.left - x : x > box.right ? x - box.right : 0;
+      const dy = y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0;
+      const distance = Math.hypot(dx, dy);
+      if (distance < bestDistance) [best, bestDistance] = [s, distance];
+    }
+    return best;
   }
 
   /** The column under `x`, else the nearest one; logical order doesn't matter here. */

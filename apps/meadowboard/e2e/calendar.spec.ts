@@ -62,6 +62,54 @@ test('keyboard only: see items on their due day, change month and open an item',
   await expect(page.getByRole('heading', { level: 1, name: 'Register the domain' })).toBeVisible();
 });
 
+test('keyboard only: move an item to another day with its button', async ({ page }) => {
+  await openCalendar(page);
+  const month = page.getByRole('table', { name: 'December 2026' });
+  await month
+    .getByRole('button', { name: 'Change due date of Write the landing page copy' })
+    .focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Due date')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  // D on the item's link opens the same dialog.
+  await month.getByRole('link', { name: 'Write the landing page copy' }).focus();
+  await page.keyboard.press('d');
+  await expect(dialog.getByLabel('Due date')).toBeFocused();
+  await dialog.getByLabel('Due date').fill('2026-12-18');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(
+    month.getByRole('cell', { name: /Friday, December 18/ }).getByRole('link'),
+  ).toHaveText(['Write the landing page copy']);
+  await expect(
+    month.getByRole('cell', { name: /Tuesday, December 15/ }).getByRole('link'),
+  ).toHaveText(['Pick the hero illustration']);
+});
+
+test('drag an item to another day', async ({ page }, testInfo) => {
+  test.skip(
+    testInfo.project.name === 'phone',
+    'The phone layout is a list; the button covers it there.',
+  );
+  await openCalendar(page);
+  const month = page.getByRole('table', { name: 'December 2026' });
+  const link = month.getByRole('link', { name: 'Write the landing page copy' });
+  const target = month.getByRole('cell', { name: /Thursday, December 17/ });
+  const from = (await link.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(from.x + 10, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, from.y + from.height / 2, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(target.getByRole('link')).toHaveText(['Write the landing page copy']);
+  await expect(page.getByText('Write the landing page copy is now due')).toBeVisible();
+  // The drop doesn't open the item.
+  await expect(page).toHaveURL(/\/projects\/WEB\/calendar$/);
+});
+
 test('on a phone the month is a list of the days that have items', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await openCalendar(page);

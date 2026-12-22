@@ -1,23 +1,28 @@
 <script setup lang="ts">
 import { announce, MbButton, MbIcon, MbIconButton } from '@meadowboard/ui';
-import { computed, onBeforeUnmount, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
+import { offerUndo } from '../undo.ts';
 import {
   compareRank,
+  useEngine,
   useRecords,
   type Item,
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { addMonths, isMonth, monthOf, monthWeeks } from './calendar.ts';
+import DueDateDialog from './DueDateDialog.vue';
 import EmptyState from './EmptyState.vue';
 import { useItemFilters } from './item-filters.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
-import { localToday } from './releases.ts';
+import { formatDay, localToday } from './releases.ts';
+import { useRowDrag } from './row-drag.ts';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
 import { firstDayOfWeek, isDay, weekday } from './timeline.ts';
@@ -28,13 +33,16 @@ import ViewBar from './ViewBar.vue';
  * day. The month is a table, one row per week and one column per weekday, so screen readers name
  * the weekday of each cell; on a narrow screen it turns into a list of the days that have items.
  * Items without a due day are counted under the grid. A repeating item shows once, on the due day
- * of its open occurrence. Due days are changed on the item page. The month lives in the URL
+ * of its open occurrence. An item moves to another day by dragging it there, or with its
+ * "Change due date" button, which works with a keyboard or one tap (D on a focused item opens it
+ * too). The month lives in the URL
  * (`month`), with the filters.
  */
 const props = defineProps<{ projectKey: string }>();
 const i18n = useI18n();
 const { t } = i18n;
 const id = useId();
+const engine = useEngine();
 
 const projects = useRecords<Project>('project');
 const allItems = useRecords<Item>('item');
@@ -144,6 +152,79 @@ watch([matchCount, filtering], ([count, active], [oldCount, wasActive]) => {
 });
 onBeforeUnmount(() => clearTimeout(announceTimer));
 
+const archived = computed(() => Boolean(project.value?.archived_at));
+const referenceOf = (item: Item) => `${props.projectKey}-${item.number}`;
+
+/** The item whose due date dialog is open. */
+const dating = ref<Item>();
+const dueOpen = computed({
+  get: () => dating.value !== undefined,
+  set: (open: boolean) => {
+    if (!open) dating.value = undefined;
+  },
+});
+
+/** Moves an item to another due day, with undo. A day before its start day is refused. */
+async function moveTo(item: Item, day: string) {
+  const before = item.due_on ?? null;
+  if (day === before) return;
+  if (item.start_on && day < item.start_on) {
+    announce(t('item.dueBeforeStart'));
+    return;
+  }
+  const confirmed = engine.getConfirmed('item', item.id);
+  const setDue = (due: string | null, options = {}) =>
+    engine.mutate('updateItemFields', { item_id: item.id, fields: { due_on: due } }, options);
+  const message = t('calendar.moved', { title: item.title, day: formatDay(i18n, day) });
+  const offer = () =>
+    offerUndo(t, message, {
+      undo: () => setDue(before),
+      redo: async () => {
+        await setDue(day);
+        offer();
+      },
+    });
+  await setDue(
+    day,
+    typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
+  );
+  offer();
+  // The item's link moved to another cell; keep focus on it.
+  await nextTick();
+  table.value?.querySelector<HTMLElement>(`li[data-item-id="${item.id}"] a`)?.focus();
+}
+
+/** D on a focused item opens its due date, as on lists and boards. */
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== 'd' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (archived.value || !singleKeyShortcuts.value) return;
+  const itemId = (event.target as HTMLElement).closest<HTMLElement>('li[data-item-id]')?.dataset
+    .itemId;
+  const item = itemId ? projectItems.value.find((i) => i.id === itemId) : undefined;
+  if (!item || (event.target as HTMLElement).tagName !== 'A') return;
+  event.preventDefault();
+  dating.value = item;
+}
+
+const table = ref<HTMLElement>();
+const drag = useRowDrag({
+  root: table,
+  enabled: () => !archived.value,
+  blockedMessage: () => undefined,
+  rows: 'li[data-item-id]',
+  grid: true,
+  onDrop: (itemId, drop) => {
+    const item = projectItems.value.find((i) => i.id === itemId);
+    if (item) void moveTo(item, drop.groupKey);
+  },
+});
+const dropDay = computed(() => (drag.dragging.value ? drag.target.value?.groupKey : undefined));
+const draggedItem = computed(() =>
+  drag.dragging.value
+    ? projectItems.value.find((i) => i.id === drag.dragging.value!.id)
+    : undefined,
+);
+
 const hasItems = computed(() =>
   allItems.value.some((item) => item.project_id === project.value?.id),
 );
@@ -189,7 +270,14 @@ const hasItems = computed(() =>
       </div>
 
       <div class="frame">
-        <table class="calendar" :aria-labelledby="`${id}-month`">
+        <table
+          ref="table"
+          class="calendar"
+          :aria-labelledby="`${id}-month`"
+          @pointerdown="drag.onPointerdown"
+          @dragstart.prevent
+          @keydown="onKeydown"
+        >
           <thead>
             <tr>
               <th v-for="name in weekdays" :key="name.long" scope="col">
@@ -207,7 +295,9 @@ const hasItems = computed(() =>
                   today: day === today,
                   weekend: weekday(day) >= 6,
                   empty: !byDay.get(day),
+                  target: dropDay === day,
                 }"
+                :data-group-key="day"
                 :aria-current="day === today ? 'date' : undefined"
               >
                 <span class="date">
@@ -217,7 +307,12 @@ const hasItems = computed(() =>
                   <span class="full">{{ fullDayFormat.format(Date.parse(day)) }}</span>
                 </span>
                 <ul v-if="byDay.get(day)" class="items">
-                  <li v-for="item in byDay.get(day)" :key="item.id" :data-item-id="item.id">
+                  <li
+                    v-for="item in byDay.get(day)"
+                    :key="item.id"
+                    :data-item-id="item.id"
+                    :class="{ dragging: drag.dragging.value?.id === item.id }"
+                  >
                     <StatusGlyph :category="category(item)" />
                     <span class="mb-visually-hidden">{{ statusText(item) }}</span>
                     <RouterLink :to="itemLink(item)" class="title">{{ item.title }}</RouterLink>
@@ -225,6 +320,14 @@ const hasItems = computed(() =>
                     <span v-if="item.recurrence" class="mb-visually-hidden">{{
                       t('calendar.repeats')
                     }}</span>
+                    <MbIconButton
+                      v-if="!archived"
+                      icon="calendar"
+                      size="sm"
+                      class="change"
+                      :label="t('calendar.changeDue', { title: item.title })"
+                      @click="dating = item"
+                    />
                   </li>
                 </ul>
               </td>
@@ -236,6 +339,22 @@ const hasItems = computed(() =>
       <p v-if="withoutDue > 0" class="note">
         {{ t('calendar.withoutDue', { count: withoutDue }) }}
       </p>
+      <div
+        v-if="drag.dragging.value && draggedItem"
+        class="drag-ghost"
+        aria-hidden="true"
+        :style="{
+          transform: `translate(${drag.dragging.value.x}px, ${drag.dragging.value.y}px)`,
+        }"
+      >
+        {{ draggedItem.title }}
+      </div>
+      <DueDateDialog
+        v-if="dating"
+        v-model:open="dueOpen"
+        :item="dating"
+        :reference="referenceOf(dating)"
+      />
     </template>
   </template>
   <NotFoundView v-else />
@@ -376,6 +495,46 @@ td.today .number {
   color: var(--mb-color-text-subtle);
 }
 
+.change {
+  flex: none;
+}
+
+/* On a screen with a mouse the button shows on hover and focus, so the cells stay calm. */
+@media (hover: hover) and (pointer: fine) {
+  .items li:not(:hover, :focus-within) .change {
+    opacity: 0;
+  }
+}
+
+.items li.dragging {
+  opacity: 0.4;
+}
+
+td.target {
+  outline: 2px solid var(--mb-color-accent);
+  outline-offset: -2px;
+  background-color: var(--mb-color-selected, transparent);
+}
+
+.drag-ghost {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 10;
+  max-inline-size: 16rem;
+  margin: var(--mb-space-2) 0 0 var(--mb-space-2);
+  padding: var(--mb-space-2) var(--mb-space-3);
+  overflow: hidden;
+  border: 1px solid var(--mb-color-border);
+  border-radius: var(--mb-radius-md);
+  background: var(--mb-color-raised);
+  box-shadow: var(--mb-shadow-2);
+  font-size: var(--mb-font-size-sm);
+  pointer-events: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .note {
   margin-block: var(--mb-space-2) 0;
   color: var(--mb-color-text-muted);
@@ -387,6 +546,10 @@ td.today .number {
   th,
   td {
     border-color: CanvasText;
+  }
+
+  td.target {
+    outline-color: Highlight;
   }
 
   td.today .number {
