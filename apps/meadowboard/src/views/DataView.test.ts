@@ -243,13 +243,42 @@ describe('DataView', () => {
     wrapper.unmount();
   });
 
-  it('says when a CSV is not from Linear', async () => {
+  it('turns a Jira CSV export into a Meadowboard export', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    const csv = [
+      'Summary,Issue key,Issue id,Status,Status Category,Project key,Project name,Reporter,Created,Parent,Comment',
+      'Epic,APP-1,101,To Do,To Do,APP,Mobile app,Jana,02/Jan/26 10:00 AM,,',
+      'Child,APP-2,102,Done,Done,APP,Mobile app,Jana,03/Jan/26 10:00 AM,101,03/Jan/26 11:00 AM;acc;Shipped',
+    ].join('\n');
+    await chooseFile(wrapper, new File([csv], 'jira.csv', { type: 'text/csv' }));
+    await flush();
+    await flush();
+    const keys = wrapper.get('fieldset.keys');
+    expect(keys.get('legend').text()).toBe('Issues from Jira');
+    expect(keys.text()).toContain('2 issues in 1 project.');
+    await wrapper.findAll('main form')[1]!.trigger('submit');
+    await flush();
+    await poll();
+    const upload = calls.find((c) => c.path.startsWith('/v1/imports?'))!;
+    const document = JSON.parse(await (upload.raw as Blob).text());
+    expect(document.projects[0].key).toBe('APP');
+    expect(document.items[1].parent_item_id).toBe(document.items[0].id);
+    expect(document.comments).toMatchObject([
+      { body_md: 'Shipped', item_id: document.items[1].id },
+    ]);
+    wrapper.unmount();
+  });
+
+  it('says when a CSV is not from Linear or Jira', async () => {
     fakeServer();
     const { wrapper } = await open();
     await chooseFile(wrapper, new File(['a,b\n1,2'], 'other.csv', { type: 'text/csv' }));
     await flush();
     await flush();
-    expect(wrapper.get('[role="alert"]').text()).toContain("This CSV isn't a Linear issue export.");
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      "This CSV isn't an issue export from Linear or Jira.",
+    );
     expect(wrapper.find('fieldset.keys').exists()).toBe(false);
     wrapper.unmount();
   });
