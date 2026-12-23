@@ -95,7 +95,7 @@ describe('readJira', () => {
         projectName: 'Mobile app',
         number: 7,
         title: 'Login fails',
-        body: 'h1. Steps',
+        body: '# Steps',
         status: { name: 'Code Review', category: 'review' },
         priority: 1,
         assignee: 'Petr',

@@ -1,4 +1,5 @@
 import type { CsvTable } from './csv.ts';
+import { jiraToMarkdown } from './jira-markup.ts';
 import {
   dateOnly,
   dateTime,
@@ -13,7 +14,8 @@ import {
  * display name with their account ids in `… Id` columns, and writes dates like
  * `15/Jan/24 9:30 AM` without a time zone (read as UTC). Each Jira project becomes a project
  * with the same key, so PROJ-12 stays item 12 of PROJ. Sprints aren't imported: the export has
- * their names but not their dates. Issue types other than tasks and stories become labels, as
+ * their names but not their dates. Descriptions and comments are turned from Jira's markup into
+ * Markdown. Issue types other than tasks and stories become labels, as
  * do components; the first fix version becomes the release.
  */
 
@@ -116,7 +118,7 @@ export function readJira(table: CsvTable, options: { now: string }) {
       projectName: r.get('Project name') || key,
       number: Number(match[2]!),
       title,
-      body: r.get('Description'),
+      body: jiraToMarkdown(r.get('Description')),
       status: { name: r.get('Status') || 'To Do', category: category(r) },
       priority: PRIORITIES[r.get('Priority').toLowerCase()] ?? 0,
       assignee: r.get('Assignee') || undefined,
@@ -140,7 +142,13 @@ export function readJira(table: CsvTable, options: { now: string }) {
         const text = body.join(';').trim();
         const at = jiraDateTime(when);
         if (!text || !at) return [];
-        return [{ author: names.get(author) ?? (author || undefined), body: text, createdAt: at }];
+        return [
+          {
+            author: names.get(author) ?? (author || undefined),
+            body: jiraToMarkdown(text),
+            createdAt: at,
+          },
+        ];
       }),
     });
   }
