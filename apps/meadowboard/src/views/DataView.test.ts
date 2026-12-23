@@ -7,7 +7,7 @@ const PROJECTS = [
   { kind: 'project', record: { id: 'p2', key: 'API', name: 'API', archived_at: null } },
 ];
 
-type Call = { path: string; method: string; body?: unknown };
+type Call = { path: string; method: string; body?: unknown; raw?: unknown };
 
 /**
  * A fake server. Jobs finish on their first poll. `problems` makes an import fail with them;
@@ -28,7 +28,7 @@ function fakeServer(options: { role?: string; problems?: unknown[] } = {}) {
       const method = init?.method ?? 'GET';
       const body =
         typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body ? 'file' : undefined;
-      calls.push({ path, method, body });
+      calls.push({ path, method, body, raw: init?.body });
       if (path.startsWith('/v1/members'))
         return json({
           members: [
@@ -102,11 +102,13 @@ async function poll() {
   await flush();
 }
 
-async function chooseFile(wrapper: Awaited<ReturnType<typeof open>>['wrapper']) {
-  const input = wrapper.get<HTMLInputElement>('input[type="file"]');
-  const file = new File(['{"format":"meadowboard.export"}'], 'export.json', {
+async function chooseFile(
+  wrapper: Awaited<ReturnType<typeof open>>['wrapper'],
+  file = new File(['{"format":"meadowboard.export"}'], 'export.json', {
     type: 'application/json',
-  });
+  }),
+) {
+  const input = wrapper.get<HTMLInputElement>('input[type="file"]');
   Object.defineProperty(input.element, 'files', { value: [file], configurable: true });
   await input.trigger('change');
 }
@@ -167,7 +169,7 @@ describe('DataView', () => {
     const form = wrapper.findAll('main form')[1]!;
     await form.trigger('submit');
     await flush();
-    expect(wrapper.get('[role="alert"]').text()).toBe('Choose an export file first.');
+    expect(wrapper.get('[role="alert"]').text()).toBe('Choose a file first.');
 
     await chooseFile(wrapper);
     expect(form.get('button[type="submit"]').text()).toBe('Check file');
@@ -190,6 +192,65 @@ describe('DataView', () => {
       '/v1/imports?dry_run=false&id_conflict=reject',
     );
     expect(wrapper.get('.result').text()).toContain('Imported: 1 project and 3 items.');
+    wrapper.unmount();
+  });
+
+  it('turns a Linear CSV export into a Meadowboard export, with keys that can change', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    const csv = [
+      'ID,Team,Title,Description,Status,Priority,Creator,Assignee,Labels,Created',
+      'WEB-1,Website,Fix header,,Done,High,Jana,Petr,"bug, ui",2026-01-02T10:00:00.000Z',
+      'MOB-3,Mobile,Offline mode,,Todo,No priority,Jana,,,2026-01-03T10:00:00.000Z',
+    ].join('\n');
+    await chooseFile(wrapper, new File([csv], 'issues.csv', { type: 'text/csv' }));
+    await flush();
+    await flush();
+    const keys = wrapper.get('fieldset.keys');
+    expect(keys.text()).toContain('2 issues in 2 teams.');
+    // WEB is taken here, so the import waits for another key.
+    const web = keys.get<HTMLInputElement>('input[id$="-key-WEB"]');
+    expect(web.attributes('aria-invalid')).toBe('true');
+    expect(wrapper.get(`#${web.attributes('aria-describedby')}`).text()).toBe(
+      'A project here already has this key.',
+    );
+    const form = wrapper.findAll('main form')[1]!;
+    await form.trigger('submit');
+    await flush();
+    expect(wrapper.get('[role="alert"]').text()).toBe('Fix the project keys first.');
+    expect(calls.some((c) => c.path.startsWith('/v1/imports?'))).toBe(false);
+
+    await web.setValue('site');
+    expect(web.element.value).toBe('SITE');
+    expect(web.attributes('aria-invalid')).toBeUndefined();
+    await form.trigger('submit');
+    await flush();
+    await poll();
+    const upload = calls.find((c) => c.path.startsWith('/v1/imports?'))!;
+    expect(upload.path).toBe('/v1/imports?dry_run=true&id_conflict=reject');
+    const document = JSON.parse(await (upload.raw as Blob).text());
+    expect(document.format).toBe('meadowboard.export');
+    expect(document.projects.map((p: { key: string }) => p.key)).toEqual(['SITE', 'MOB']);
+    expect(document.items.map((i: { title: string }) => i.title)).toEqual([
+      'Fix header',
+      'Offline mode',
+    ]);
+    // Jana is a member here and keeps the work; Petr is only a name.
+    expect(document.items[0].created_by_actor_id).toBe(ME);
+    const petr = document.actors.find((a: { display_name: string }) => a.display_name === 'Petr');
+    expect(petr.status).toBe('disabled');
+    expect(document.items[0].assignee_actor_id).toBe(petr.id);
+    wrapper.unmount();
+  });
+
+  it('says when a CSV is not from Linear', async () => {
+    fakeServer();
+    const { wrapper } = await open();
+    await chooseFile(wrapper, new File(['a,b\n1,2'], 'other.csv', { type: 'text/csv' }));
+    await flush();
+    await flush();
+    expect(wrapper.get('[role="alert"]').text()).toContain("This CSV isn't a Linear issue export.");
+    expect(wrapper.find('fieldset.keys').exists()).toBe(false);
     wrapper.unmount();
   });
 

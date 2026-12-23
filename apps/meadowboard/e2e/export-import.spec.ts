@@ -107,6 +107,18 @@ const FILE = {
   buffer: Buffer.from('{"format":"meadowboard.export","format_version":1}'),
 };
 
+const LINEAR = {
+  name: 'issues.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from(
+    [
+      'ID,Team,Title,Description,Status,Priority,Creator,Assignee,Labels,Created',
+      'WEB-1,Website,Fix header,,Done,High,Jana,,bug,2026-01-02T10:00:00.000Z',
+      'MOB-3,Mobile,Offline mode,,Todo,Low,Jana,,,2026-01-03T10:00:00.000Z',
+    ].join('\n'),
+  ),
+};
+
 async function openPage(page: Page) {
   await page.goto('/export');
   await expect(page.getByRole('heading', { level: 1, name: 'Export and import' })).toBeVisible();
@@ -142,7 +154,7 @@ test('keyboard only: export one project and get the download link', async ({ pag
 test('keyboard only: check a file, then import it', async ({ page }) => {
   const requests = await fakeServer(page);
   await openPage(page);
-  await page.getByLabel('Export file').setInputFiles(FILE);
+  await page.getByLabel('File to import').setInputFiles(FILE);
   await page.getByRole('button', { name: 'Check file' }).focus();
   await page.keyboard.press('Enter');
   await expect(
@@ -158,10 +170,30 @@ test('keyboard only: check a file, then import it', async ({ page }) => {
   ]);
 });
 
+test('keyboard only: import a Linear CSV after changing a taken project key', async ({ page }) => {
+  const requests = await fakeServer(page);
+  await openPage(page);
+  await page.getByLabel('File to import').setInputFiles(LINEAR);
+  await expect(page.getByText('2 issues in 2 teams.', { exact: false })).toBeVisible();
+  const key = page.getByLabel('Project key for Website');
+  await expect(key).toHaveAccessibleDescription('A project here already has this key.');
+  await key.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('site');
+  await expect(key).toHaveValue('SITE');
+  await expect(key).not.toHaveAttribute('aria-invalid');
+  await page.getByRole('button', { name: 'Check file' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByText('The file is fine. Importing adds: 1 project and 3 items.'),
+  ).toBeVisible();
+  expect(requests).toEqual(['/v1/imports?dry_run=true&id_conflict=reject']);
+});
+
 test('an import that fails lists its problems', async ({ page }) => {
   await fakeServer(page, [{ reason_key: 'import.team_key_taken', pointer: '/teams/0/key' }]);
   await openPage(page);
-  await page.getByLabel('Export file').setInputFiles(FILE);
+  await page.getByLabel('File to import').setInputFiles(FILE);
   await page.getByRole('button', { name: 'Check file' }).click();
   await expect(page.getByText('1 problem stops the import:')).toBeVisible();
   await expect(
@@ -178,9 +210,21 @@ for (const theme of THEMES) {
     await page.getByRole('checkbox', { name: 'Website' }).check();
     await page.getByRole('button', { name: 'Start export' }).click();
     await expect(page.getByRole('link', { name: 'Download the export' })).toBeVisible();
-    await page.getByLabel('Export file').setInputFiles(FILE);
+    await page.getByLabel('File to import').setInputFiles(FILE);
     await page.getByRole('button', { name: 'Check file' }).click();
     await expect(page.getByText('1 problem stops the import:')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test(`a Linear import has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await fakeServer(page);
+    await openPage(page);
+    await page.getByLabel('File to import').setInputFiles(LINEAR);
+    await expect(page.getByLabel('Project key for Website')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     await expectNoAxeViolations(page);
   });
 }
@@ -196,6 +240,8 @@ test('export and import are fully translated in the pseudo-locale', async ({ pag
   await page.locator('input[type="file"]').setInputFiles(FILE);
   await page.locator('main form').nth(1).locator('button[type="submit"]').click();
   await expect(page.locator('.problems code')).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles(LINEAR);
+  await expect(page.locator('fieldset.keys .field-problem')).toBeVisible();
   const untranslated = await page.locator('main').evaluate((root) => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const found: string[] = [];

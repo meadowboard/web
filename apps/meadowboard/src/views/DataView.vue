@@ -2,8 +2,9 @@
 import { useOnline } from '../online.ts';
 import { announce, MbButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { uuidv7 } from '@meadowboard/sync-core';
 import { useAccount } from '../connection/account.ts';
-import { listMembers } from '../connection/members.ts';
+import { listMembers, type Member } from '../connection/members.ts';
 import {
   getExport,
   getImport,
@@ -17,6 +18,15 @@ import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import SettingsLayout from './SettingsLayout.vue';
 import { useRecords, type Project } from '../workspace/index.ts';
+import { readTable } from '../transfer/csv.ts';
+import {
+  buildDocument,
+  PROJECT_KEY,
+  projectsOf,
+  type SourceItem,
+  type SourceProject,
+} from '../transfer/document.ts';
+import { isLinear, readLinear } from '../transfer/linear.ts';
 
 const { t, d, list, locale } = useI18n();
 const id = useId();
@@ -25,12 +35,12 @@ const account = useAccount();
 usePageTitle(() => t('transfer.heading'));
 
 const isAdmin = ref(false);
+const members = ref<Member[]>([]);
 onMounted(async () => {
   if (!account) return;
-  const members = await listMembers();
-  const me = Array.isArray(members)
-    ? members.find((m) => m.actor.id === account.account.actorId)
-    : undefined;
+  const answer = await listMembers();
+  if (Array.isArray(answer)) members.value = answer;
+  const me = members.value.find((m) => m.actor.id === account.account.actorId);
   isAdmin.value = me?.role === 'owner' || me?.role === 'admin';
 });
 
@@ -150,10 +160,71 @@ const checked = computed(
     importJob.value.problems.length === 0,
 );
 
-function pickFile(event: Event) {
+// Another tracker's CSV export is turned into a Meadowboard export here, in the browser, and
+// then checked and imported like any other export.
+const converted = ref<{ items: SourceItem[]; skipped: number; projects: SourceProject[] }>();
+const keys = ref<Record<string, string>>({});
+const takenKeys = computed(() => new Set(projects.value.map((p) => p.key)));
+function keyProblem(sourceKey: string): string | undefined {
+  const key = keys.value[sourceKey] ?? '';
+  if (!PROJECT_KEY.test(key)) return t('transfer.import.keyInvalid');
+  if (takenKeys.value.has(key)) return t('transfer.import.keyTaken');
+  const twice = Object.entries(keys.value).some(([k, v]) => k !== sourceKey && v === key);
+  return twice ? t('transfer.import.keyTwice') : undefined;
+}
+
+function setKey(sourceKey: string, event: Event) {
+  keys.value = {
+    ...keys.value,
+    [sourceKey]: (event.target as HTMLInputElement).value.trim().toUpperCase(),
+  };
+  importJob.value = undefined;
+}
+
+async function pickFile(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0];
   importJob.value = undefined;
   importProblem.value = undefined;
+  converted.value = undefined;
+  keys.value = {};
+  const picked = file.value;
+  if (!picked || !(picked.name.toLowerCase().endsWith('.csv') || picked.type === 'text/csv'))
+    return;
+  const table = readTable(await picked.text());
+  if (file.value !== picked) return;
+  if (!isLinear(table)) {
+    importProblem.value = t('transfer.import.csvUnknown');
+    return;
+  }
+  const { items, skipped } = readLinear(table, {
+    now: new Date().toISOString(),
+    cycleName: (number) => t('transfer.import.cycleName', { number }),
+  });
+  if (items.length === 0) {
+    importProblem.value = t('transfer.import.csvEmpty');
+    return;
+  }
+  const found = projectsOf(items);
+  converted.value = { items, skipped, projects: found };
+  keys.value = Object.fromEntries(found.map((p) => [p.key, p.key]));
+}
+
+/** What to upload: the file itself, or the export document made from the CSV. */
+function documentToSend(): Blob | undefined {
+  const source = converted.value;
+  if (!source) return file.value;
+  const me = members.value.find((m) => m.actor.id === account?.account.actorId);
+  const importer = me
+    ? { ...me.actor, email: me.email }
+    : { id: account!.account.actorId, kind: 'human', display_name: '' };
+  const document = buildDocument(source.items, {
+    members: members.value.map((m) => ({ ...m.actor, email: m.email })),
+    importer,
+    keys: keys.value,
+    now: new Date().toISOString(),
+    newId: uuidv7,
+  });
+  return new Blob([JSON.stringify(document)], { type: 'application/json' });
 }
 
 async function runImport(dryRun: boolean) {
@@ -163,8 +234,17 @@ async function runImport(dryRun: boolean) {
     importProblem.value = t('transfer.import.chooseFile');
     return;
   }
+  if (converted.value && converted.value.projects.some((p) => keyProblem(p.key))) {
+    importProblem.value = t('transfer.import.fixKeys');
+    return;
+  }
+  const document = documentToSend();
+  if (!document) return;
   importing.value = true;
-  const answer = await startImport(file.value, { dryRun, remapIds: remapIds.value });
+  const answer = await startImport(document, {
+    dryRun,
+    remapIds: converted.value ? false : remapIds.value,
+  });
   if (answer.kind === 'problem') {
     importing.value = false;
     importProblem.value = reason(answer.reasonKey);
@@ -275,11 +355,53 @@ async function runImport(dryRun: boolean) {
             <input
               :id="`${id}-file`"
               type="file"
-              accept="application/json,.json"
+              accept="application/json,.json,text/csv,.csv"
+              :aria-describedby="`${id}-file-hint`"
               @change="pickFile"
             />
+            <p :id="`${id}-file-hint`" class="hint">{{ t('transfer.import.fileHint') }}</p>
           </div>
-          <label class="choice">
+          <fieldset v-if="converted" class="keys">
+            <legend>{{ t('transfer.import.fromLinear') }}</legend>
+            <p class="hint">
+              {{
+                t('transfer.import.found', {
+                  items: converted.items.length,
+                  projects: converted.projects.length,
+                })
+              }}
+              <template v-if="converted.skipped">
+                {{ t('transfer.import.skipped', { count: converted.skipped }) }}
+              </template>
+            </p>
+            <div v-for="project in converted.projects" :key="project.key" class="field">
+              <label :for="`${id}-key-${project.key}`">{{
+                t('transfer.import.projectKey', { name: project.name })
+              }}</label>
+              <input
+                :id="`${id}-key-${project.key}`"
+                :value="keys[project.key]"
+                class="key"
+                type="text"
+                autocapitalize="characters"
+                spellcheck="false"
+                maxlength="10"
+                :aria-invalid="keyProblem(project.key) ? 'true' : undefined"
+                :aria-describedby="
+                  keyProblem(project.key) ? `${id}-key-${project.key}-problem` : undefined
+                "
+                @input="setKey(project.key, $event)"
+              />
+              <p
+                v-if="keyProblem(project.key)"
+                :id="`${id}-key-${project.key}-problem`"
+                class="field-problem"
+              >
+                {{ keyProblem(project.key) }}
+              </p>
+            </div>
+          </fieldset>
+          <label v-if="!converted" class="choice">
             <input
               v-model="remapIds"
               type="checkbox"
@@ -456,6 +578,23 @@ legend {
   margin-inline-start: var(--mb-space-2);
   font-size: var(--mb-font-size-sm);
   overflow-wrap: anywhere;
+}
+
+.keys {
+  display: grid;
+  gap: var(--mb-space-3);
+  margin-block-start: var(--mb-space-2);
+}
+
+.key {
+  max-inline-size: 12ch;
+  font-family: var(--mb-font-mono, monospace);
+}
+
+.field-problem {
+  margin: 0;
+  color: var(--mb-color-danger);
+  font-size: var(--mb-font-size-sm);
 }
 
 .problem {
