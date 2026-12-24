@@ -74,6 +74,37 @@ async function clickButton(wrapper: Wrapper, name: string) {
 const liveText = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
 
 describe('ReleasesView', () => {
+  it('adds a release to favourites, and the sidebar link brings focus back to it', async () => {
+    const { wrapper, engine } = await open();
+    const star = wrapper.get('[data-release="r0"]').get('button[aria-pressed]');
+    expect(star.attributes('aria-pressed')).toBe('false');
+    await star.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'setFavorites',
+      args: { favorites: [{ kind: 'release', id: 'r0' }] },
+    });
+    const link = wrapper
+      .get('header nav[aria-label="Main"]')
+      .findAll('section')
+      .find((s) => s.get('h2').text() === 'Favourites')!
+      .get('a');
+    expect(link.text().replace(/\s+/g, ' ')).toBe('WEB 0.9');
+    expect(link.attributes('href')).toBe('/projects/WEB/releases?release=r0');
+    wrapper.unmount();
+  });
+
+  it('puts focus on the release a link names', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/releases?release=r0',
+      records: [project(), ...statuses, ...RELEASES, ...ITEMS],
+    });
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(wrapper.get('[data-release="r0"] h3').element),
+    );
+    wrapper.unmount();
+  });
+
   it('lists unreleased releases by target date and released ones newest first', async () => {
     const { wrapper } = await open();
     expect(wrapper.get('h1').text()).toBe('Releases');

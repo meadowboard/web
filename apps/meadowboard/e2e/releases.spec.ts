@@ -181,3 +181,27 @@ test('keyboard only: add several items to a release and a cycle at once', async 
   await expect(propertyButton(page, 'Release')).toHaveAccessibleName(/^Release\s+1\.1$/);
   await expect(propertyButton(page, 'Cycle')).toHaveAccessibleName(/^Cycle\s+Sprint 9$/);
 });
+
+test('keyboard only: favourite a release and come back to it from the sidebar', async ({
+  page,
+}) => {
+  await openReleases(page);
+  const star = page.getByRole('button', { name: 'Favourite 1.1' });
+  await star.focus();
+  await page.keyboard.press('Enter');
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('status')).toHaveText('Added 1.1 to favourites.');
+  await expectNoAxeViolations(page);
+
+  // The sidebar is a drawer on phones; open the page wide enough to show it.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/projects/WEB');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const link = nav
+    .getByRole('region', { name: 'Favourites' })
+    .getByRole('link', { name: 'WEB 1.1' });
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\/releases\?release=r2$/);
+  await expect(page.getByRole('heading', { level: 3, name: '1.1' })).toBeFocused();
+});

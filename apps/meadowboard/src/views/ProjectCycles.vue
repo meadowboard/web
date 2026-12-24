@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbIcon, MbMenuButton } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, type Cycle, type Project } from '../workspace/index.ts';
 import CycleDialog from './CycleDialog.vue';
 import { cycleDates, useProjectCycles } from './cycles.ts';
+import { useFavorites } from './favorites.ts';
 import { useProgress } from './progress.ts';
 
 const props = defineProps<{ project: Project; readOnly: boolean }>();
@@ -14,6 +15,7 @@ const { t } = i18n;
 const engine = useEngine();
 
 const cycles = useProjectCycles(() => props.project.id);
+const favorites = useFavorites();
 const progress = useProgress((item) => item.cycle_id);
 function progressText(cycle: Cycle): string {
   const counts = progress.value.get(cycle.id);
@@ -101,6 +103,14 @@ async function deleteCycle() {
             progressText(cycle)
           }}</span>
         </span>
+        <MbIconButton
+          v-if="!project.archived_at"
+          icon="star"
+          size="sm"
+          :label="t('settings.cycles.favorite', { name: cycle.name })"
+          :pressed="favorites.isFavorite('cycle', cycle.id)"
+          @update:pressed="favorites.setFavorite('cycle', cycle.id, $event, cycle.name)"
+        />
         <MbMenuButton
           v-if="!readOnly"
           :items="rowActions"

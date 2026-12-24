@@ -374,6 +374,8 @@
   "viewsPage.emptyBody": "Filter or sort a project's items, then choose View, Save as new view.",
   "viewsPage.meta": "{layout} · {shared, select, yes {shared} other {only you}}",
   "viewsPage.favorite": "Favourite {name}",
+  "settings.cycles.favorite": "Favourite {name}",
+  "releases.favorite": "Favourite {name}",
   "table.pageTitle": "Table · {project}",
   "table.caption": "Items of {project}, {count, plural, one {# row} other {# rows}}",
   "table.column.updated": "Updated",
