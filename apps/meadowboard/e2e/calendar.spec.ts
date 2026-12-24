@@ -62,6 +62,22 @@ test('keyboard only: see items on their due day, change month and open an item',
   await expect(page.getByRole('heading', { level: 1, name: 'Register the domain' })).toBeVisible();
 });
 
+test('keyboard only: download the items with a due day for a calendar app', async ({ page }) => {
+  await openCalendar(page);
+  await page.getByRole('button', { name: 'Next month' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Download for a calendar app' })).toBeFocused();
+  const download = page.waitForEvent('download');
+  await page.keyboard.press('Enter');
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('WEB.ics');
+  const text = Buffer.concat(await (await file.createReadStream()).toArray()).toString('utf8');
+  expect(text.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
+  expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(3);
+  expect(text).toContain('DTSTART;VALUE=DATE:20270120\r\nDTEND;VALUE=DATE:20270121\r\n');
+  await expect(page.getByRole('status')).toHaveText('Downloaded 3 items as a calendar file.');
+});
+
 test('keyboard only: move an item to another day with its button', async ({ page }) => {
   await openCalendar(page);
   const month = page.getByRole('table', { name: 'December 2026' });

@@ -70,6 +70,56 @@ describe('CalendarView', () => {
     wrapper.unmount();
   });
 
+  it('downloads the matching items with a due day as a calendar file', async () => {
+    let blob: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      blob = b as Blob;
+      return 'blob:calendar';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let downloaded = '';
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloaded = this.download;
+    });
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/calendar',
+      records: records.map((r) =>
+        r.record.id === 'i3' ? { ...r, record: { ...r.record, start_on: '2027-01-12' } } : r,
+      ),
+    });
+    const button = wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Download for a calendar app')!;
+    await button.trigger('click');
+    await flush();
+    expect(downloaded).toBe('WEB.ics');
+    const ics = await blob!.text();
+    // Every month, not only the one shown; the item without a due day is left out.
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(4);
+    expect(ics).toContain('UID:i3@meadowboard\r\nDTSTAMP:20261203T');
+    expect(ics).toContain(
+      'DTSTART;VALUE=DATE:20270112\r\nDTEND;VALUE=DATE:20270116\r\nSUMMARY:WEB-1 Ship\r\n',
+    );
+    expect(ics).toContain('URL:http://localhost:3000/projects/WEB/items/i3\r\n');
+    expect(ics).not.toContain('Someday');
+    wrapper.unmount();
+  });
+
+  it('turns off the calendar download when no matching item has a due day', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/calendar?q=Someday',
+      records,
+    });
+    await flush();
+    const button = wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Download for a calendar app')!;
+    expect(button.attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
+
   it('moves by month, keeping the month in the URL, and comes back with Today', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB/calendar', records });
     const button = (name: string) =>
