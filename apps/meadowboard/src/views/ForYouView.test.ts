@@ -144,6 +144,49 @@ describe('For you', () => {
     wrapper.unmount();
   });
 
+  it('downloads my open items with a due day, in every month, as a calendar file', async () => {
+    let blob: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      blob = b as Blob;
+      return 'blob:due';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let downloaded = '';
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloaded = this.download;
+    });
+    const dates: Record<string, Record<string, unknown>> = {
+      i1: { due_on: '2027-03-10', start_on: '2027-03-01' },
+      i3: { due_on: '2026-12-20' },
+      // Done, and someone else's: left out.
+      i4: { due_on: '2026-12-02' },
+      i5: { due_on: '2026-12-02' },
+    };
+    const records = RECORDS.map((r) =>
+      dates[r.record.id] ? { ...r, record: { ...r.record, ...dates[r.record.id] } } : r,
+    );
+    const { wrapper } = await mountApp({ path: '/', records, actorId: 'me' });
+    const button = wrapper.get('section[aria-labelledby="home-mine"] button.download');
+    expect(button.text()).toBe('Download due dates for a calendar app');
+    await button.trigger('click');
+    expect(downloaded).toBe('my-due-dates.ics');
+    const ics = await blob!.text();
+    expect(ics.match(/SUMMARY:.*/g)).toEqual([
+      'SUMMARY:WEB-3 Fix the form',
+      'SUMMARY:WEB-1 Write the copy',
+    ]);
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270301\r\nDTEND;VALUE=DATE:20270311\r\n');
+    wrapper.unmount();
+  });
+
+  it('offers no calendar download when none of my open items has a due day', async () => {
+    const { wrapper } = await mountApp({ path: '/', records: RECORDS, actorId: 'me' });
+    expect(wrapper.find('button.download').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('shows what changed in the last week, newest first, with a relative time', async () => {
     const { wrapper } = await mountApp({ path: '/', records: RECORDS, actorId: 'me' });
     const recent = wrapper.get('section[aria-labelledby="home-recent"]');

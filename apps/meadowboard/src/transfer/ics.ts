@@ -76,3 +76,13 @@ function fold(line: string): string {
   pieces.push(piece);
   return pieces.join('\r\n ');
 }
+
+/** Saves `content` as a file named `name` through a temporary download link. */
+export function saveFile(name: string, content: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

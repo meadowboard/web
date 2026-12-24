@@ -15,7 +15,7 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
-import { toIcs } from '../transfer/ics.ts';
+import { saveFile, toIcs } from '../transfer/ics.ts';
 import { addMonths, isMonth, monthOf, monthWeeks } from './calendar.ts';
 import DueDateDialog from './DueDateDialog.vue';
 import EmptyState from './EmptyState.vue';
@@ -241,14 +241,7 @@ function downloadIcs() {
       summary: item.number != null ? `${referenceOf(item)} ${item.title}` : item.title,
       url: new URL(router.resolve(itemLink(item)).href, window.location.origin).href,
     }));
-  const url = URL.createObjectURL(
-    new Blob([toIcs(events, new Date())], { type: 'text/calendar;charset=utf-8' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${project.value.key}.ics`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveFile(`${project.value.key}.ics`, toIcs(events, new Date()), 'text/calendar;charset=utf-8');
   announce(t('calendar.download.done', { count: events.length }));
 }
 

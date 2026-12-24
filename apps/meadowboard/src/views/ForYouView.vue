@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { MbIcon } from '@meadowboard/ui';
-import { RouterLink } from 'vue-router';
+import { announce, MbButton, MbIcon } from '@meadowboard/ui';
+import { RouterLink, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
@@ -27,11 +27,14 @@ import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
 import { statusName } from './status-name.ts';
 import { formatDay } from './releases.ts';
+import { saveFile, toIcs } from '../transfer/ics.ts';
 
 /**
  * The home page: what concerns the signed-in person across every project. Their open work,
  * in progress first, then up next, and what changed lately in the projects they work in.
- * Everything comes from synced local data, so it works offline.
+ * Everything comes from synced local data, so it works offline. "Download due dates for a
+ * calendar app" saves every open item assigned to the person that has a due day, in every
+ * project, as an iCalendar file of all-day events.
  */
 const i18n = useI18n();
 const { t } = i18n;
@@ -93,6 +96,24 @@ const dueSoon = computed(() => {
 const overdue = (item: Item) => item.due_on! < localDay();
 const dueKey = (item: Item) =>
   `items.row.${overdue(item) ? 'overdue' : 'due'}${item.recurrence ? 'Repeats' : ''}`;
+
+/** The person's open items with a due day, in any month. */
+const dated = computed(() => sections.value.flatMap((s) => s.items).filter((item) => item.due_on));
+const router = useRouter();
+function downloadDue() {
+  if (dated.value.length === 0) return;
+  const events = dated.value
+    .toSorted((a, b) => (a.due_on! < b.due_on! ? -1 : a.due_on! > b.due_on! ? 1 : byUrgency(a, b)))
+    .map((item) => ({
+      uid: `${item.id}@meadowboard`,
+      start: item.start_on && item.start_on <= item.due_on! ? item.start_on : item.due_on!,
+      end: item.due_on!,
+      summary: [reference(item), item.title].filter(Boolean).join(' '),
+      url: new URL(router.resolve(itemLink(item)).href, window.location.origin).href,
+    }));
+  saveFile(t('home.download.file'), toIcs(events, new Date()), 'text/calendar;charset=utf-8');
+  announce(t('home.download.done', { count: events.length }));
+}
 
 /** Projects the person has work in: their recent changes are worth a look. */
 const myProjects = computed(() => new Set(mine.value.map((item) => item.project_id)));
@@ -293,6 +314,11 @@ function ago(iso: string): string {
           </li>
         </ul>
       </template>
+      <p v-if="dated.length > 0" class="more">
+        <MbButton variant="quiet" size="sm" class="download" @click="downloadDue">{{
+          t('home.download.label')
+        }}</MbButton>
+      </p>
     </section>
 
     <section v-if="recent.length > 0" class="block" aria-labelledby="home-recent">
