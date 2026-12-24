@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { announce, MbButton, MbIcon, MbIconButton } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
@@ -15,6 +15,7 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
+import { toIcs } from '../transfer/ics.ts';
 import { addMonths, isMonth, monthOf, monthWeeks } from './calendar.ts';
 import DueDateDialog from './DueDateDialog.vue';
 import EmptyState from './EmptyState.vue';
@@ -36,7 +37,8 @@ import ViewBar from './ViewBar.vue';
  * of its open occurrence. An item moves to another day by dragging it there, or with its
  * "Change due date" button, which works with a keyboard or one tap (D on a focused item opens it
  * too). The month lives in the URL
- * (`month`), with the filters.
+ * (`month`), with the filters. "Download for a calendar app" saves the matching items that have a
+ * due day as an iCalendar file of all-day events, from the start day (when set) to the due day.
  */
 const props = defineProps<{ projectKey: string }>();
 const i18n = useI18n();
@@ -225,6 +227,31 @@ const draggedItem = computed(() =>
     : undefined,
 );
 
+const router = useRouter();
+/** The matching items with a due day, in every month. */
+const dated = computed(() => projectItems.value.filter((item) => isDay(item.due_on)));
+function downloadIcs() {
+  if (!project.value || dated.value.length === 0) return;
+  const events = dated.value
+    .toSorted((a, b) => a.due_on!.localeCompare(b.due_on!) || compareRank(a, b))
+    .map((item) => ({
+      uid: `${item.id}@meadowboard`,
+      start: isDay(item.start_on) && item.start_on <= item.due_on! ? item.start_on : item.due_on!,
+      end: item.due_on!,
+      summary: item.number != null ? `${referenceOf(item)} ${item.title}` : item.title,
+      url: new URL(router.resolve(itemLink(item)).href, window.location.origin).href,
+    }));
+  const url = URL.createObjectURL(
+    new Blob([toIcs(events, new Date())], { type: 'text/calendar;charset=utf-8' }),
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${project.value.key}.ics`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  announce(t('calendar.download.done', { count: events.length }));
+}
+
 const hasItems = computed(() =>
   allItems.value.some((item) => item.project_id === project.value?.id),
 );
@@ -266,6 +293,14 @@ const hasItems = computed(() =>
             :label="t('calendar.next')"
             @click="show(addMonths(month, 1))"
           />
+          <MbButton
+            variant="quiet"
+            size="sm"
+            class="download"
+            :disabled="dated.length === 0"
+            @click="downloadIcs"
+            >{{ t('calendar.download.label') }}</MbButton
+          >
         </div>
       </div>
 
@@ -382,6 +417,10 @@ const hasItems = computed(() =>
 }
 
 /* One chevron icon for both arrows; `scale` turns it round and still composes with RTL mirroring. */
+.download {
+  margin-inline-start: var(--mb-space-2);
+}
+
 .moves :deep(.earlier .mb-icon) {
   scale: -1 1;
 }
