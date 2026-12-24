@@ -589,6 +589,27 @@ test('keyboard only: write, preview and save a Markdown description; comments re
   );
 });
 
+test('keyboard only: duplicate an item', async ({ page }) => {
+  await openItem(page);
+  await chooseMore(page, 'Duplicate…');
+  const dialog = page.getByRole('dialog', { name: 'Copy of Pick the hero illustration' });
+  await expect(dialog).toBeVisible();
+  await expectNoAxeViolations(page);
+  const title = dialog.getByRole('textbox', { name: 'Title' });
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue('Pick the hero illustration');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' (dark theme)');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText(
+    'Created Pick the hero illustration (dark theme).',
+  );
+  await page.goto('/projects/WEB');
+  await expect(itemRow(page, 'Pick the hero illustration (dark theme)')).toHaveCount(1);
+  await expect(itemRow(page, 'Pick the hero illustration')).toHaveCount(1);
+});
+
 test('keyboard only: move an item to another project', async ({ page }) => {
   await openItem(page);
   await chooseMore(page, 'Move to project');
