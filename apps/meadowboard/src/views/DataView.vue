@@ -30,6 +30,7 @@ import {
 import { isJira, readJira } from '../transfer/jira.ts';
 import { isLinear, readLinear } from '../transfer/linear.ts';
 import { isTrello, readTrello } from '../transfer/trello.ts';
+import { isAsana, readAsana } from '../transfer/asana.ts';
 
 const { t, d, list, locale } = useI18n();
 const id = useId();
@@ -184,11 +185,14 @@ function setKey(sourceKey: string, event: Event) {
   importJob.value = undefined;
 }
 
-/** Trello boards are JSON too; anything this large is a Meadowboard export, sent as it is. */
+/**
+ * Trello boards and Asana projects are JSON too; anything this large is a Meadowboard export,
+ * sent as it is.
+ */
 const TRELLO_MAX_BYTES = 100 * 1024 * 1024;
 
 type Read = {
-  source: 'linear' | 'jira' | 'trello';
+  source: 'linear' | 'jira' | 'trello' | 'asana';
   items: SourceItem[];
   skipped: number;
   statuses?: Record<string, { name: string; category: StatusCategory }[]>;
@@ -218,9 +222,12 @@ async function readSource(picked: File): Promise<Read | string | undefined> {
   } catch {
     return undefined;
   }
-  if (!isTrello(parsed)) return undefined;
-  const boardName = picked.name.replace(/\.json$/i, '');
-  return { source: 'trello', ...readTrello(parsed, { now, boardName }) };
+  const baseName = picked.name.replace(/\.json$/i, '');
+  if (isTrello(parsed))
+    return { source: 'trello', ...readTrello(parsed, { now, boardName: baseName }) };
+  if (isAsana(parsed))
+    return { source: 'asana', ...readAsana(parsed, { now, projectName: baseName }) };
+  return undefined;
 }
 
 async function pickFile(event: Event) {

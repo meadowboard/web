@@ -16,6 +16,22 @@ const CATEGORY_ORDER: StatusCategory[] = [
 ];
 
 /** One item as another tracker described it. People are names (or emails) as written there. */
+/**
+ * Guesses a status category from a column's name (a Trello list or an Asana section), in
+ * English as most boards are named. A name with no clue makes the first column the backlog and
+ * the rest to do.
+ */
+export function categoryFromName(name: string, index: number): StatusCategory {
+  const n = name.trim().toLowerCase();
+  if (/^(done|complete|completed|finished|shipped|released|closed)\b/.test(n)) return 'done';
+  if (/cancel|won.t|rejected|archive/.test(n)) return 'cancelled';
+  if (/review|qa|testing/.test(n)) return 'review';
+  if (/doing|progress|working|wip|started/.test(n)) return 'in_progress';
+  if (/backlog|ideas|icebox|someday|inbox/.test(n)) return 'backlog';
+  if (/^(to ?do|next|up next|ready|planned)\b/.test(n)) return 'todo';
+  return index === 0 ? 'backlog' : 'todo';
+}
+
 export interface SourceItem {
   /** The other tracker's reference, such as `ENG-12`. */
   ref: string;
@@ -24,6 +40,7 @@ export interface SourceItem {
   number: number;
   title: string;
   body: string;
+  /** The status by name; an empty name means the project's default status of the category. */
   status: { name: string; category: StatusCategory };
   /** 0 none, 1 urgent, 2 high, 3 medium, 4 low. */
   priority: number;
@@ -207,7 +224,10 @@ export function buildDocument(items: SourceItem[], ctx: BuildContext) {
 
   const documentItems = sorted.map((it, index) => {
     const project = projects.get(it.projectKey)!;
-    const statusKey = `${it.projectKey}\u0000${fold(it.status.name)}`;
+    // An empty name means the project's default status of that category.
+    const statusKey = it.status.name.trim()
+      ? `${it.projectKey}\u0000${fold(it.status.name)}`
+      : `${it.projectKey}\u0000\u0000${it.status.category}`;
     let status = statuses.get(statusKey);
     if (!status) {
       status = {
@@ -328,7 +348,9 @@ export function buildDocument(items: SourceItem[], ctx: BuildContext) {
     name_key: string | null;
     category: StatusCategory;
   };
-  const rows: Row[] = [...statuses.values()].map((s) => ({ ...s, name_key: null }));
+  const rows: Row[] = [...statuses.values()].map((s) =>
+    s.name ? { ...s, name_key: null } : { ...s, name: null, name_key: `status.${s.category}` },
+  );
   for (const project of projects.values())
     for (const category of CATEGORY_ORDER)
       if (
