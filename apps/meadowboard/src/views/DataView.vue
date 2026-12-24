@@ -25,9 +25,11 @@ import {
   projectsOf,
   type SourceItem,
   type SourceProject,
+  type StatusCategory,
 } from '../transfer/document.ts';
 import { isJira, readJira } from '../transfer/jira.ts';
 import { isLinear, readLinear } from '../transfer/linear.ts';
+import { isTrello, readTrello } from '../transfer/trello.ts';
 
 const { t, d, list, locale } = useI18n();
 const id = useId();
@@ -163,12 +165,7 @@ const checked = computed(
 
 // Another tracker's CSV export is turned into a Meadowboard export here, in the browser, and
 // then checked and imported like any other export.
-const converted = ref<{
-  source: 'linear' | 'jira';
-  items: SourceItem[];
-  skipped: number;
-  projects: SourceProject[];
-}>();
+const converted = ref<Read & { projects: SourceProject[] }>();
 const keys = ref<Record<string, string>>({});
 const takenKeys = computed(() => new Set(projects.value.map((p) => p.key)));
 function keyProblem(sourceKey: string): string | undefined {
@@ -187,6 +184,45 @@ function setKey(sourceKey: string, event: Event) {
   importJob.value = undefined;
 }
 
+/** Trello boards are JSON too; anything this large is a Meadowboard export, sent as it is. */
+const TRELLO_MAX_BYTES = 100 * 1024 * 1024;
+
+type Read = {
+  source: 'linear' | 'jira' | 'trello';
+  items: SourceItem[];
+  skipped: number;
+  statuses?: Record<string, { name: string; category: StatusCategory }[]>;
+};
+
+/** Reads another tracker's export, `undefined` for a Meadowboard export, or a problem's key. */
+async function readSource(picked: File): Promise<Read | string | undefined> {
+  const now = new Date().toISOString();
+  const name = picked.name.toLowerCase();
+  if (name.endsWith('.csv') || picked.type === 'text/csv') {
+    const table = readTable(await picked.text());
+    if (isLinear(table))
+      return {
+        source: 'linear',
+        ...readLinear(table, {
+          now,
+          cycleName: (number) => t('transfer.import.cycleName', { number }),
+        }),
+      };
+    if (isJira(table)) return { source: 'jira', ...readJira(table, { now }) };
+    return 'transfer.import.csvUnknown';
+  }
+  if (picked.size > TRELLO_MAX_BYTES) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await picked.text());
+  } catch {
+    return undefined;
+  }
+  if (!isTrello(parsed)) return undefined;
+  const boardName = picked.name.replace(/\.json$/i, '');
+  return { source: 'trello', ...readTrello(parsed, { now, boardName }) };
+}
+
 async function pickFile(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0];
   importJob.value = undefined;
@@ -194,29 +230,19 @@ async function pickFile(event: Event) {
   converted.value = undefined;
   keys.value = {};
   const picked = file.value;
-  if (!picked || !(picked.name.toLowerCase().endsWith('.csv') || picked.type === 'text/csv'))
-    return;
-  const table = readTable(await picked.text());
-  if (file.value !== picked) return;
-  const now = new Date().toISOString();
-  const source = isLinear(table) ? 'linear' : isJira(table) ? 'jira' : undefined;
-  if (!source) {
-    importProblem.value = t('transfer.import.csvUnknown');
+  if (!picked) return;
+  const read = await readSource(picked);
+  if (file.value !== picked || read === undefined) return;
+  if (typeof read === 'string') {
+    importProblem.value = t(read);
     return;
   }
-  const { items, skipped } =
-    source === 'linear'
-      ? readLinear(table, {
-          now,
-          cycleName: (number) => t('transfer.import.cycleName', { number }),
-        })
-      : readJira(table, { now });
-  if (items.length === 0) {
-    importProblem.value = t('transfer.import.csvEmpty');
+  if (read.items.length === 0) {
+    importProblem.value = t('transfer.import.empty');
     return;
   }
-  const found = projectsOf(items);
-  converted.value = { source, items, skipped, projects: found };
+  const found = projectsOf(read.items);
+  converted.value = { ...read, projects: found };
   keys.value = Object.fromEntries(found.map((p) => [p.key, p.key]));
 }
 
@@ -232,6 +258,7 @@ function documentToSend(): Blob | undefined {
     members: members.value.map((m) => ({ ...m.actor, email: m.email })),
     importer,
     keys: keys.value,
+    statuses: source.statuses,
     now: new Date().toISOString(),
     newId: uuidv7,
   });

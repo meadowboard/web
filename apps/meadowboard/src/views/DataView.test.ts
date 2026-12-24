@@ -270,6 +270,65 @@ describe('DataView', () => {
     wrapper.unmount();
   });
 
+  it('turns a Trello board into a Meadowboard export', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    const board = {
+      name: 'Launch',
+      lists: [
+        { id: 'l0', name: 'To do', pos: 0 },
+        { id: 'l1', name: 'Next', pos: 1 },
+        { id: 'l2', name: 'Done', pos: 2 },
+      ],
+      cards: [
+        { id: '6956a800aaaaaaaaaaaaaaaa', idShort: 1, name: 'Pick a date', idList: 'l2' },
+        { id: '6956a801aaaaaaaaaaaaaaaa', idShort: 2, name: 'Invite people', idList: 'l1' },
+      ],
+    };
+    await chooseFile(
+      wrapper,
+      new File([JSON.stringify(board)], 'launch.json', { type: 'application/json' }),
+    );
+    await flush();
+    await flush();
+    const keys = wrapper.get('fieldset.keys');
+    expect(keys.get('legend').text()).toBe('Cards from Trello');
+    expect(keys.text()).toContain('2 cards on the board.');
+    await wrapper.findAll('main form')[1]!.trigger('submit');
+    await flush();
+    await poll();
+    const upload = calls.find((c) => c.path.startsWith('/v1/imports?'))!;
+    const document = JSON.parse(await (upload.raw as Blob).text());
+    expect(document.projects[0].key).toBe('LAUNCH');
+    // Lists become statuses in board order; defaults fill the categories the board lacks.
+    expect(
+      document.statuses.map(
+        (s: { name: string | null; name_key: string | null }) => s.name ?? s.name_key,
+      ),
+    ).toEqual([
+      'status.backlog',
+      'To do',
+      'Next',
+      'status.in_progress',
+      'Done',
+      'status.cancelled',
+    ]);
+    wrapper.unmount();
+  });
+
+  it('sends a Meadowboard export as it is', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    await chooseFile(wrapper);
+    await flush();
+    expect(wrapper.find('fieldset.keys').exists()).toBe(false);
+    await wrapper.findAll('main form')[1]!.trigger('submit');
+    await flush();
+    const upload = calls.find((c) => c.path.startsWith('/v1/imports?'))!;
+    expect(await (upload.raw as Blob).text()).toBe('{"format":"meadowboard.export"}');
+    wrapper.unmount();
+  });
+
   it('says when a CSV is not from Linear or Jira', async () => {
     fakeServer();
     const { wrapper } = await open();
