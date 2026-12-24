@@ -165,6 +165,7 @@ describe('who set each property', () => {
       'Keyboard shortcuts',
       'Copy link',
       'Show who set each value',
+      'Duplicate…',
       'Archive item',
     ]);
     await field.setValue('>who');

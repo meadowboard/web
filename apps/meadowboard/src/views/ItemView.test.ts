@@ -859,6 +859,48 @@ describe('ItemView move to project', () => {
     },
   ];
 
+  it('duplicates the item through the new item dialog, keeping what it does not show', async () => {
+    const copied = records.map((r) =>
+      r.record.id === 'i1'
+        ? {
+            ...r,
+            record: {
+              ...r.record,
+              status_id: 's2',
+              assignee_actor_id: 'a1',
+              due_on: '2026-12-31',
+              confidential: true,
+            },
+          }
+        : r,
+    );
+    const { wrapper, engine } = await mountApp({ path: '/projects/WEB/items/i1', records: copied });
+    await more(wrapper, 'Duplicate…');
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.get('h2').text()).toBe('Copy of Write copy');
+    expect(dialog.text()).toContain("The copy also keeps the original's parent, release, dates");
+    expect((dialog.get('input').element as HTMLInputElement).value).toBe('Write copy');
+    expect((dialog.get('textarea').element as HTMLTextAreaElement).value).toBe('First draft');
+    await dialog.get('input').setValue('Write copy for the blog');
+    await dialog.get('form').trigger('submit');
+    await flush();
+    const created = engine.pendingMutations.at(-1)!;
+    expect(created.name).toBe('createItem');
+    expect(created.args).toMatchObject({
+      project_id: 'p1',
+      title: 'Write copy for the blog',
+      body_md: 'First draft',
+      status_id: 's2',
+      priority: 2,
+      assignee_actor_id: 'a1',
+      label_ids: ['l1'],
+      due_on: '2026-12-31',
+      confidential: true,
+    });
+    expect(created.args.item_id).not.toBe('i1');
+    wrapper.unmount();
+  });
+
   it('moves the item to another project and follows it there', async () => {
     const { wrapper, engine, router } = await mountApp({
       path: '/projects/WEB/items/i1',
@@ -918,6 +960,7 @@ describe('ItemView move to project', () => {
       'Copy reference',
       'Copy branch name',
       'Copy link',
+      'Duplicate…',
       'Archive item',
       'Delete item',
     ]);

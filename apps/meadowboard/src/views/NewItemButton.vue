@@ -24,7 +24,9 @@ import { statusName } from './status-name.ts';
 
 /**
  * With `parent`, the item is created as a sub-item of it. Without `project` (as in the phone
- * bar), the dialog asks for one, starting with the project on screen.
+ * bar), the dialog asks for one, starting with the project on screen. `startFrom` opens it as a
+ * copy of an item: its fields start with the item's values, and the copy also keeps the item's
+ * parent, release, dates and visibility, which the dialog doesn't show.
  */
 const props = defineProps<{ project?: Project; parent?: Item }>();
 defineSlots<{
@@ -112,6 +114,9 @@ const body = ref('');
 /** An estimate comes only from a template; empty for none. */
 const estimate = ref('');
 const estimateShown = ref(false);
+/** The item being copied, and what the copy keeps from it beyond the dialog's fields. */
+const copyOf = shallowRef<Item>();
+const kept = ref<Record<string, unknown>>({});
 const estimateScale = computed(() => shownProject.value?.estimate_scale);
 const estimateList = computed(() => estimateChoices(estimateScale.value));
 
@@ -221,6 +226,8 @@ function start() {
  * `status` when given, as from a board column.
  */
 function startWith(initialTitle: string, status?: string) {
+  copyOf.value = undefined;
+  kept.value = {};
   startProject();
   title.value = initialTitle.trim();
   body.value = '';
@@ -251,6 +258,32 @@ function startWith(initialTitle: string, status?: string) {
   open.value = true;
 }
 
+/** Opens the dialog as a copy of `source`, in its project. */
+function startFrom(source: Item) {
+  startWith(source.title);
+  copyOf.value = source;
+  body.value = typeof source.body_md === 'string' ? source.body_md.slice(0, MAX_BODY) : '';
+  priority.value = String(source.priority ?? 0);
+  if (statuses.value.some((s) => s.id === source.status_id)) statusId.value = source.status_id;
+  cycleId.value =
+    source.cycle_id && cycles.value.some((c) => c.id === source.cycle_id) ? source.cycle_id : '';
+  assigneeId.value = source.assignee_actor_id ?? '';
+  labelIds.value = (source.label_ids ?? []).filter((id) => labels.value.some((l) => l.id === id));
+  if (source.estimate != null && fitsScale(estimateScale.value, source.estimate)) {
+    estimate.value = String(source.estimate);
+    estimateShown.value = true;
+  }
+  kept.value = {
+    ...(source.parent_item_id ? { parent_item_id: source.parent_item_id } : {}),
+    ...(source.release_id ? { release_id: source.release_id } : {}),
+    ...(source.start_on ? { start_on: source.start_on } : {}),
+    ...(source.due_on ? { due_on: source.due_on } : {}),
+    // A copy of a confidential item stays confidential, so its text never shows more widely.
+    ...(source.confidential ? { confidential: true } : {}),
+    ...(source.embargo_until ? { embargo_until: source.embargo_until } : {}),
+  };
+}
+
 function validate(value: string): string | undefined {
   if (value.length === 0) return t('newItem.error.required');
   if (value.length > MAX_TITLE) return t('newItem.error.tooLong', { max: MAX_TITLE });
@@ -269,6 +302,7 @@ async function submit() {
     return;
   }
   await engine.mutate('createItem', {
+    ...(copyOf.value ? kept.value : {}),
     item_id: uuidv7(),
     project_id: projectId.value,
     title: value,
@@ -289,7 +323,7 @@ async function submit() {
   announce(t('newItem.created', { title: value }));
 }
 
-defineExpose({ start, startWith });
+defineExpose({ start, startWith, startFrom });
 </script>
 
 <template>
@@ -303,16 +337,19 @@ defineExpose({ start, startWith });
     v-if="open"
     v-model:open="open"
     :title="
-      parent
-        ? t('newItem.subItemTitle', { title: parent.title })
-        : shownProject && fixedProject
-          ? t('newItem.title', { project: shownProject.name })
-          : t('newItem.titleAnyProject')
+      copyOf
+        ? t('newItem.copyTitle', { title: copyOf.title })
+        : parent
+          ? t('newItem.subItemTitle', { title: parent.title })
+          : shownProject && fixedProject
+            ? t('newItem.title', { project: shownProject.name })
+            : t('newItem.titleAnyProject')
     "
     :close-label="t('newItem.close')"
   >
     <!-- Rendered only while open, so a closed dialog adds no fields to the page. -->
     <form v-if="open" :id="formId" ref="form" class="fields" novalidate @submit.prevent="submit">
+      <p v-if="copyOf" class="hint">{{ t('newItem.copyHint') }}</p>
       <div v-if="!fixedProject" class="field">
         <label :for="`${formId}-project`">{{ t('item.field.project') }}</label>
         <select

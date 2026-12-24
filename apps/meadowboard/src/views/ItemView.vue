@@ -34,6 +34,7 @@ import ItemDescription from './ItemDescription.vue';
 import PageCrumbs from './PageCrumbs.vue';
 import ItemHierarchy from './ItemHierarchy.vue';
 import MoveItemDialog from './MoveItemDialog.vue';
+import NewItemButton from './NewItemButton.vue';
 import { useActorGroups } from './actors.ts';
 import BlockedNote from './BlockedNote.vue';
 import { useOpenBlockers } from './blockers.ts';
@@ -202,6 +203,9 @@ const formatTime = (iso: string) =>
   i18n.d(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
 const since = (iso: string) => ago(iso, formattingLocale(i18n.locale.value));
 
+/** Opens the new item dialog as a copy of this item. */
+const duplicator = ref<{ startFrom: (source: Item) => void }>();
+
 /** The page's More menu: what you do with the item as a whole. */
 const moreItems = computed(() => [
   ...(item.value?.number != null
@@ -238,6 +242,7 @@ const moreItems = computed(() => [
               },
             ]
           : []),
+        { id: 'duplicate', label: t('item.duplicate.button'), icon: 'copy' as const },
         itemArchived.value
           ? { id: 'restore', label: t('item.restore.command'), icon: 'archive' as const }
           : { id: 'archive', label: t('item.archive.button'), icon: 'archive' as const },
@@ -249,6 +254,7 @@ async function onMore(choice: string) {
   if (choice === 'provenance')
     announce(t(toggleProvenanceLens() ? 'item.lens.on' : 'item.lens.off'));
   else if (choice === 'move') moving.value = true;
+  else if (choice === 'duplicate' && item.value) duplicator.value?.startFrom(item.value);
   else if (choice === 'archive') await archiveItem();
   else if (choice === 'restore') await restoreItem();
   else if (choice === 'delete') confirmingDelete.value = true;
@@ -296,6 +302,13 @@ if (!props.peek) {
     keys: { shown: 'Shift+M', aria: 'Shift+M', single: true },
     available: () => !archived.value && moveTargets.value.length > 0,
     run: () => void onMore('move'),
+  });
+  useCommand({
+    id: 'item.duplicate',
+    label: 'item.duplicate.button',
+    icon: 'copy',
+    available: () => !archived.value,
+    run: () => void onMore('duplicate'),
   });
   useCommand({
     id: 'item.archive',
@@ -682,6 +695,9 @@ function noteEditing(event: FocusEvent) {
       </template>
     </MbDialog>
     <MoveItemDialog v-if="!archived" v-model:open="moving" :item="item" :targets="moveTargets" />
+    <NewItemButton v-if="!archived && project" ref="duplicator" :project="project">
+      <template #trigger><span hidden /></template>
+    </NewItemButton>
   </div>
   <NotFoundView v-else />
 </template>
