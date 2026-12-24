@@ -158,6 +158,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         component: () => import('./views/InboxView.vue'),
       },
       {
+        path: '/items/:reference',
+        name: 'item-reference',
+        component: () => import('./views/ItemReference.vue'),
+        props: true,
+      },
+      {
         path: '/search',
         name: 'search',
         component: () => import('./views/SearchView.vue'),
