@@ -1,10 +1,4 @@
-import {
-  dateOnly,
-  dateTime,
-  projectKey,
-  type SourceItem,
-  type StatusCategory,
-} from './document.ts';
+import { categoryFromName, dateOnly, dateTime, projectKey, type SourceItem } from './document.ts';
 
 /**
  * Reads a Trello board export (Board menu → Print, export and share → Export as JSON). The
@@ -66,24 +60,13 @@ function createdAt(id: string): string | undefined {
     : undefined;
 }
 
-function category(name: string, index: number): StatusCategory {
-  const n = name.trim().toLowerCase();
-  if (/^(done|complete|completed|finished|shipped|released|closed)\b/.test(n)) return 'done';
-  if (/cancel|won.t|rejected|archive/.test(n)) return 'cancelled';
-  if (/review|qa|testing/.test(n)) return 'review';
-  if (/doing|progress|working|wip|started/.test(n)) return 'in_progress';
-  if (/backlog|ideas|icebox|someday|inbox/.test(n)) return 'backlog';
-  if (/^(to ?do|next|up next|ready|planned)\b/.test(n)) return 'todo';
-  return index === 0 ? 'backlog' : 'todo';
-}
-
 export function readTrello(board: TrelloBoard, options: { now: string; boardName: string }) {
   const name = board.name?.trim() || options.boardName;
   const key = projectKey(name) ?? projectKey(options.boardName) ?? 'BOARD';
   const lists = new Map(
     (board.lists ?? [])
       .toSorted((a, b) => (a.pos ?? 0) - (b.pos ?? 0))
-      .map((list, index) => [list.id, { ...list, category: category(list.name, index) }]),
+      .map((list, index) => [list.id, { ...list, category: categoryFromName(list.name, index) }]),
   );
   const labels = new Map((board.labels ?? []).map((l) => [l.id, l.name?.trim() ?? '']));
   const members = new Map(

@@ -102,7 +102,7 @@ describe('FirstRun', () => {
     );
     expect(panel.find('.empty-project button').exists()).toBe(true);
     expect(panel.get('.import a').text()).toBe(
-      'Or bring your work over from Linear, Jira or Trello.',
+      'Or bring your work over from Linear, Jira, Trello or Asana.',
     );
     expect(panel.get('.import a').attributes('href')).toBe('/export');
     wrapper.unmount();

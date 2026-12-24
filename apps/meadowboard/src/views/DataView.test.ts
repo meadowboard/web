@@ -316,6 +316,46 @@ describe('DataView', () => {
     wrapper.unmount();
   });
 
+  it('turns an Asana project into a Meadowboard export', async () => {
+    const calls = fakeServer();
+    const { wrapper } = await open();
+    const project = { gid: 'p', name: 'Launch plan' };
+    const exported = {
+      data: [
+        {
+          gid: '1',
+          name: 'Book the venue',
+          created_at: '2026-01-02T10:00:00.000Z',
+          completed: true,
+          memberships: [{ project, section: { gid: 's1', name: 'Planning' } }],
+          subtasks: [{ gid: '2', name: 'Compare prices', created_at: '2026-01-03T10:00:00.000Z' }],
+        },
+      ],
+    };
+    await chooseFile(
+      wrapper,
+      new File([JSON.stringify(exported)], 'export.json', { type: 'application/json' }),
+    );
+    await flush();
+    await flush();
+    const keys = wrapper.get('fieldset.keys');
+    expect(keys.get('legend').text()).toBe('Tasks from Asana');
+    expect(keys.text()).toContain('2 tasks in the project.');
+    await wrapper.findAll('main form')[1]!.trigger('submit');
+    await flush();
+    await poll();
+    const upload = calls.find((c) => c.path.startsWith('/v1/imports?'))!;
+    const document = JSON.parse(await (upload.raw as Blob).text());
+    expect(document.projects[0]).toMatchObject({ key: 'LAUNCHPLAN', name: 'Launch plan' });
+    const done = document.statuses.find(
+      (s: { name_key: string | null }) => s.name_key === 'status.done',
+    );
+    const [venue, prices] = document.items;
+    expect(venue).toMatchObject({ number: 1, title: 'Book the venue', status_id: done.id });
+    expect(prices).toMatchObject({ number: 2, parent_item_id: venue.id });
+    wrapper.unmount();
+  });
+
   it('sends a Meadowboard export as it is', async () => {
     const calls = fakeServer();
     const { wrapper } = await open();
