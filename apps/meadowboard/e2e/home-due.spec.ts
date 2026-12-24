@@ -86,6 +86,23 @@ test('keyboard only: For you lists what is due this week, overdue first', async 
   await expect(page.getByRole('heading', { level: 1, name: 'Review the copy' })).toBeVisible();
 });
 
+test('keyboard only: download my due dates for a calendar app', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
+  await fakeServer(page);
+  await page.goto('/');
+  const button = page.getByRole('button', { name: 'Download due dates for a calendar app' });
+  await button.focus();
+  const download = page.waitForEvent('download');
+  await page.keyboard.press('Enter');
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('my-due-dates.ics');
+  const text = Buffer.concat(await (await file.createReadStream()).toArray()).toString('utf8');
+  // Every month, not only this week.
+  expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(3);
+  expect(text).toContain('SUMMARY:WEB-3 Plan the spring launch\r\n');
+  await expect(page.getByRole('status')).toHaveText('Downloaded 3 due dates as a calendar file.');
+});
+
 for (const theme of THEMES) {
   test(`For you with items due has no axe violations (${theme.name})`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
