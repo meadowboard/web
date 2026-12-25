@@ -96,6 +96,37 @@ test('keyboard only: find a label with #, and open its project filtered to it', 
   await expect(page).toHaveURL(/\/projects\/WEB\?label=l3$/);
 });
 
+test('keyboard only: find a cycle by name and open the list filtered to it', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, [
+    ...SAMPLE_WORKSPACE,
+    {
+      kind: 'cycle',
+      record: {
+        id: 'c9',
+        project_id: 'p1',
+        name: 'Quokka sprint',
+        starts_on: '2026-12-14',
+        ends_on: '2026-12-27',
+        version: 1,
+      },
+    },
+  ]);
+  await page.goto('/search');
+  await page.getByRole('button', { name: 'Go to…' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Go to' });
+  await page.keyboard.type('quokka');
+  const option = dialog.getByRole('option', { name: /^Quokka sprint/ });
+  await expect(option).toContainText('Cycle · Website');
+  await expectNoAxeViolations(page);
+  while ((await option.getAttribute('aria-selected')) !== 'true')
+    await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\?cycle=c9$/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Quokka sprint' })).toBeVisible();
+});
+
 test('search all items from the palette', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);

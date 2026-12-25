@@ -16,9 +16,11 @@ import {
   compareRank,
   useRecords,
   type Actor,
+  type Cycle,
   type Item,
   type Label,
   type Project,
+  type Release,
   type Status,
 } from './workspace/index.ts';
 import { routeOfView, useRecent } from './recent.ts';
@@ -57,6 +59,8 @@ const items = useRecords<Item>('item');
 const statuses = useRecords<Status>('status');
 const actors = useRecords<Actor>('actor');
 const labels = useRecords<Label>('label');
+const cycles = useRecords<Cycle>('cycle');
+const releases = useRecords<Release>('release');
 
 /** Shown first while nothing is typed. */
 const recent = useRecent(5);
@@ -221,6 +225,58 @@ const labelTargets = computed<Target[]>(() => {
     }));
 });
 
+/**
+ * Cycles and releases of open projects, found by typing their name. A cycle leads to its
+ * project's list filtered to it, a release to the Releases page with focus on it.
+ */
+const planTargets = computed<Target[]>(() => {
+  if (!needle.value) return [];
+  const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
+  const projectById = new Map(
+    projects.value
+      .filter((project) => !project.archived_at)
+      .map((project) => [project.id, project]),
+  );
+  const found = [
+    ...cycles.value.map((cycle) => ({ kind: 'cycle' as const, record: cycle })),
+    ...releases.value.map((release) => ({ kind: 'release' as const, record: release })),
+  ].flatMap((entry) => {
+    const project = projectById.get(entry.record.project_id);
+    return project && matches(entry.record.name) ? [{ ...entry, project }] : [];
+  });
+  return found
+    .toSorted(
+      (a, b) =>
+        collator.compare(a.record.name, b.record.name) ||
+        collator.compare(a.project.name, b.project.name),
+    )
+    .map(({ kind, record, project }): Target =>
+      kind === 'cycle'
+        ? {
+            id: `cycle:${record.id}`,
+            label: record.name,
+            description: t('palette.kind.cycle', { project: project.name }),
+            to: {
+              name: 'project',
+              params: { projectKey: project.key },
+              query: { cycle: record.id },
+            },
+            glyph: { kind: 'icon', name: 'cycle' },
+          }
+        : {
+            id: `release:${record.id}`,
+            label: record.name,
+            description: t('palette.kind.release', { project: project.name }),
+            to: {
+              name: 'releases',
+              params: { projectKey: project.key },
+              query: { release: record.id },
+            },
+            glyph: { kind: 'icon', name: 'release' },
+          },
+    );
+});
+
 const pageTargets = computed<Target[]>(() => {
   const pages: Target[] = [
     { id: 'page:home', label: t('home.heading'), to: { name: 'home' } },
@@ -336,6 +392,7 @@ const found = computed<Target[]>(() => {
       return [
         ...grouped(itemTargets.value, t('palette.group.items')),
         ...grouped(projectTargets.value, t('palette.group.projects')),
+        ...grouped(planTargets.value, t('palette.group.plans')),
         ...grouped(actorTargets.value, t('palette.group.actors')),
         ...grouped(pageTargets.value, t('palette.group.pages')),
         ...grouped(commandTargets.value, t('palette.group.commands')),
