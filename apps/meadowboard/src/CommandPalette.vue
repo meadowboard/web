@@ -9,7 +9,7 @@ import {
   type IconName,
 } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { useRouter, type RouteLocationRaw } from 'vue-router';
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
 import { useI18n } from './i18n/index.ts';
 import { formattingLocale } from './i18n/locales.ts';
 import {
@@ -53,6 +53,7 @@ const MAX_ITEMS = 20;
 const i18n = useI18n();
 const { t } = i18n;
 const router = useRouter();
+const route = useRoute();
 
 const projects = useRecords<Project>('project');
 const items = useRecords<Item>('item');
@@ -277,6 +278,32 @@ const planTargets = computed<Target[]>(() => {
     );
 });
 
+/** Route names and labels of a project's own pages, as its More menu lists them. */
+const PROJECT_PAGES: [string, string][] = [
+  ['project-updates', 'project.updates'],
+  ['documents', 'project.documents'],
+  ['cycles', 'project.cycles'],
+  ['releases', 'project.releases'],
+  ['insights', 'project.insights'],
+  ['settings', 'views.settings'],
+];
+
+/** The pages of the project on screen, found by typing, as its More menu would open them. */
+const projectPageTargets = computed<Target[]>(() => {
+  const key = route.params.projectKey;
+  const project =
+    typeof key === 'string' && needle.value
+      ? projects.value.find((p) => p.key === key && !p.archived_at)
+      : undefined;
+  if (!project) return [];
+  return PROJECT_PAGES.map(([name, label]) => ({
+    id: `project-page:${name}`,
+    label: t(label),
+    description: t('palette.kind.projectPage', { project: project.name }),
+    to: { name, params: { projectKey: project.key } },
+  })).filter((page) => matches(page.label));
+});
+
 const pageTargets = computed<Target[]>(() => {
   const pages: Target[] = [
     { id: 'page:home', label: t('home.heading'), to: { name: 'home' } },
@@ -298,7 +325,7 @@ const pageTargets = computed<Target[]>(() => {
           glyph: { kind: 'icon', name: 'settings' } as const,
         }))
     : [];
-  return [...pages, ...settings];
+  return [...projectPageTargets.value, ...pages, ...settings];
 });
 
 const itemTargets = computed<Target[]>(() => {

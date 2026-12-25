@@ -127,6 +127,24 @@ test('keyboard only: find a cycle by name and open the list filtered to it', asy
   await expect(page.getByRole('heading', { level: 2, name: 'Quokka sprint' })).toBeVisible();
 });
 
+test("keyboard only: open the project's Releases page from the palette", async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, SAMPLE_WORKSPACE);
+  await page.goto('/projects/WEB');
+  await page.getByRole('button', { name: 'Go to…' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Go to' });
+  await expect(dialog.getByRole('combobox')).toBeFocused();
+  await page.keyboard.type('releases');
+  const option = dialog.getByRole('option', { name: /^Releases/ });
+  await expect(option).toContainText('Page · Website');
+  while ((await option.getAttribute('aria-selected')) !== 'true')
+    await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\/releases$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Releases' })).toBeVisible();
+});
+
 test('search all items from the palette', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, SAMPLE_WORKSPACE);
