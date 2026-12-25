@@ -104,6 +104,63 @@ describe('Project statuses', () => {
     wrapper.unmount();
   });
 
+  it('creates a status with an item limit, and refuses a limit out of range', async () => {
+    const { wrapper, engine } = await open();
+    await section(wrapper)
+      .findAll('button')
+      .find((b) => b.text() === 'New status')!
+      .trigger('click');
+    await flush();
+    const [name, limit] = wrapper.findAll('dialog[open] input');
+    await name!.setValue('Review');
+    await limit!.setValue('0');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(wrapper.get('dialog[open]').text()).toContain(
+      'Enter a whole number from 1 to 999, or leave it empty.',
+    );
+    expect(document.activeElement).toBe(limit!.element);
+    expect(engine.pendingMutations).toEqual([]);
+
+    await limit!.setValue(' 3 ');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'createStatus',
+      args: { project_id: 'p1', name: 'Review', category: 'todo', wip_limit: 3 },
+    });
+    expect(rows(wrapper).at(-1)).toBe('Review To do Limit 3 items');
+    wrapper.unmount();
+  });
+
+  it('changes and removes the item limit of a status', async () => {
+    const { wrapper, engine } = await open();
+    await choose(wrapper, 's3', 'Edit');
+    const limit = wrapper.findAll('dialog[open] input')[1]!;
+    expect((limit.element as HTMLInputElement).value).toBe('');
+    await limit.setValue('2');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[0]).toMatchObject({
+      name: 'updateStatus',
+      args: { status_id: 's3', fields: { wip_limit: 2 } },
+    });
+    expect(rows(wrapper)[2]).toBe('Doing In progress Limit 2 items');
+
+    await choose(wrapper, 's3', 'Edit');
+    const again = wrapper.findAll('dialog[open] input')[1]!;
+    expect((again.element as HTMLInputElement).value).toBe('2');
+    await again.setValue('');
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations[1]).toMatchObject({
+      name: 'updateStatus',
+      args: { status_id: 's3', fields: { wip_limit: null } },
+    });
+    expect(rows(wrapper)[2]).toBe('Doing In progress');
+    wrapper.unmount();
+  });
+
   it("renames a default status, and refuses to change the last status of a category's category", async () => {
     const { wrapper, engine } = await open();
     await choose(wrapper, 's4', 'Edit');

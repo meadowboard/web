@@ -55,6 +55,7 @@ export const statusEffects: Record<string, OptimisticEffect> = {
         name: trimmed(args.name),
         category: args.category,
         position: 0,
+        wip_limit: args.wip_limit ?? null,
         version: 1,
       },
       args.after_status_id,
@@ -68,6 +69,7 @@ export const statusEffects: Record<string, OptimisticEffect> = {
     const updated = { ...status };
     if ('name' in fields) updated.name = trimmed(fields.name);
     if ('category' in fields) updated.category = fields.category;
+    if ('wip_limit' in fields) updated.wip_limit = fields.wip_limit ?? null;
     if ('after_status_id' in fields) place(view, updated, fields.after_status_id);
     else putRecord(view, 'status', updated);
   },

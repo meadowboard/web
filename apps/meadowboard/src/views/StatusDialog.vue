@@ -16,10 +16,14 @@ const { t } = i18n;
 const engine = useEngine();
 
 const MAX_NAME = 100;
+/** The largest limit a status can have (specs/mutations/createStatus.md). */
+const MAX_LIMIT = 999;
 
 const name = ref('');
 const category = ref<StatusCategory>('todo');
+const limit = ref('');
 const nameError = ref<string>();
+const limitError = ref<string>();
 const categoryError = ref<string>();
 const form = ref<HTMLFormElement>();
 const formId = useId();
@@ -31,7 +35,9 @@ watch(open, (isOpen) => {
   if (!isOpen) return;
   name.value = currentName.value;
   category.value = props.status?.category ?? 'todo';
+  limit.value = props.status?.wip_limit != null ? String(props.status.wip_limit) : '';
   nameError.value = undefined;
+  limitError.value = undefined;
   categoryError.value = undefined;
 });
 
@@ -55,14 +61,27 @@ async function submit() {
     !props.statuses.some((s) => s.id !== props.status?.id && s.category === old)
       ? t('statusDialog.error.lastInCategory', { category: t(`statusCategory.${old}`) })
       : undefined;
-  if (nameError.value || categoryError.value) {
-    form.value?.querySelector<HTMLElement>(nameError.value ? 'input' : 'select')?.focus();
+  // An empty limit means no limit; otherwise a whole number from 1 to MAX_LIMIT.
+  const limitText = limit.value.trim();
+  const newLimit = limitText === '' ? null : Number(limitText);
+  limitError.value =
+    newLimit !== null && (!/^\d+$/.test(limitText) || newLimit < 1 || newLimit > MAX_LIMIT)
+      ? t('statusDialog.error.limit', { max: MAX_LIMIT })
+      : undefined;
+  if (nameError.value || categoryError.value || limitError.value) {
+    const invalid = nameError.value
+      ? 'input'
+      : categoryError.value
+        ? 'select'
+        : '[data-field="limit"]';
+    form.value?.querySelector<HTMLElement>(invalid)?.focus();
     return;
   }
   if (props.status) {
     const fields: Record<string, unknown> = {};
     if (newName !== currentName.value) fields.name = newName;
     if (category.value !== props.status.category) fields.category = category.value;
+    if (newLimit !== (props.status.wip_limit ?? null)) fields.wip_limit = newLimit;
     if (Object.keys(fields).length > 0) {
       await engine.mutate('updateStatus', { status_id: props.status.id, fields });
     }
@@ -73,6 +92,7 @@ async function submit() {
       project_id: props.project.id,
       name: newName,
       category: category.value,
+      ...(newLimit !== null ? { wip_limit: newLimit } : {}),
     });
     announce(t('statusDialog.created', { name: newName }));
   }
@@ -115,6 +135,17 @@ async function submit() {
         </select>
         <p v-if="categoryError" :id="`${categoryId}-error`" class="error">{{ categoryError }}</p>
       </div>
+      <MbTextField
+        v-model="limit"
+        data-field="limit"
+        :label="t('statusDialog.field.limit')"
+        :description="t('statusDialog.field.limitHelp')"
+        :error="limitError"
+        inputmode="numeric"
+        autocomplete="off"
+        autocapitalize="off"
+        enterkeyhint="done"
+      />
     </form>
     <template #actions>
       <MbButton variant="secondary" @click="open = false">{{ t('statusDialog.cancel') }}</MbButton>

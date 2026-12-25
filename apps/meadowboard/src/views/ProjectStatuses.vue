@@ -143,6 +143,12 @@ async function deleteStatus() {
           <span v-if="showCategory(status)" class="category">{{
             t(`statusCategory.${status.category}`)
           }}</span>
+          <template v-if="status.wip_limit != null">
+            {{ ' '
+            }}<span class="category">{{
+              t('settings.statuses.limit', { limit: status.wip_limit })
+            }}</span>
+          </template>
         </span>
         <MbMenuButton
           v-if="!readOnly"
