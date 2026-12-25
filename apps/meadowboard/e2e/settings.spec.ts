@@ -225,6 +225,36 @@ test('an archived project offers no changes on the board or item page', async ({
   await expectNoAxeViolations(page);
 });
 
+test('keyboard only: set and clear the item limit of a status', async ({ page }) => {
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Actions for In review' }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Edit the status In review' });
+  const limit = dialog.getByRole('textbox', { name: 'Item limit' });
+  await limit.focus();
+  await page.keyboard.type('1000');
+  await page.keyboard.press('Enter');
+  await expect(limit).toBeFocused();
+  await expect(dialog).toContainText('Enter a whole number from 1 to 999, or leave it empty.');
+  await expectNoAxeViolations(page);
+
+  await limit.fill('3');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('Saved the status In review.');
+  const row = page.getByRole('listitem').filter({ hasText: 'In review' });
+  await expect(row).toContainText('Limit 3 items');
+
+  await page.getByRole('button', { name: 'Actions for In review' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await expect(limit).toHaveValue('3');
+  await limit.fill('');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(row).not.toContainText('Limit');
+});
+
 test('keyboard only: reorder and delete statuses, and the board follows', async ({ page }) => {
   await openSettings(page);
   const actions = page.getByRole('button', { name: 'Actions for In review' });

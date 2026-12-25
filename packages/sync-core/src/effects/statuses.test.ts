@@ -63,10 +63,29 @@ describe('statusEffects', () => {
       name_key: null,
       name: 'Review',
       category: 'in_progress',
+      wip_limit: null,
       version: 1,
     });
     expect(order(tables, 'p2')).toEqual(['x']);
     expect(getRecord(tables, 'status', 'a')?.version).toBe(2);
+  });
+
+  it('createStatus sets the limit when given', () => {
+    const tables = view();
+    statusEffects.createStatus!(
+      tables,
+      { status_id: 'n', project_id: 'p1', name: 'Review', category: 'review', wip_limit: 3 },
+      context,
+    );
+    expect(getRecord(tables, 'status', 'n')?.wip_limit).toBe(3);
+  });
+
+  it('updateStatus sets and clears the limit', () => {
+    const tables = view();
+    statusEffects.updateStatus!(tables, { status_id: 'b', fields: { wip_limit: 4 } }, context);
+    expect(getRecord(tables, 'status', 'b')).toMatchObject({ wip_limit: 4, category: 'todo' });
+    statusEffects.updateStatus!(tables, { status_id: 'b', fields: { wip_limit: null } }, context);
+    expect(getRecord(tables, 'status', 'b')?.wip_limit).toBeNull();
   });
 
   it('createStatus keeps an existing status', () => {
