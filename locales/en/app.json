@@ -1006,6 +1006,7 @@
   "cycles.past": "Past",
   "cycles.burnUp": "Burn-up",
   "cycles.burnUpFor": "Burn-up chart for {name}",
+  "cycles.all": "All cycles",
   "settings.cycles.new": "New cycle",
   "settings.cycles.help": "Cycles are time boxes, such as two-week sprints. Put items in a cycle from the item page.",
   "settings.cycles.empty": "This project has no cycles yet.",

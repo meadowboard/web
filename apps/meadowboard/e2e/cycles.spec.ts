@@ -68,6 +68,25 @@ test("keyboard only: a cycle's Burn-up link opens Insights on that cycle", async
   await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
 });
 
+test('keyboard only: a cycle opens the list with what the cycle is above it', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/projects/WEB/cycles');
+  const link = page
+    .getByRole('region', { name: 'Current' })
+    .getByRole('link', { name: 'Sprint 2', exact: true });
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\?cycle=c2$/);
+  const summary = page.getByRole('region', { name: 'Sprint 2' });
+  await expect(summary.getByRole('heading', { level: 2, name: 'Sprint 2' })).toBeVisible();
+  await expect(summary.getByRole('link', { name: 'Burn-up chart for Sprint 2' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await summary.getByRole('link', { name: 'All cycles' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\/cycles$/);
+});
+
 for (const theme of THEMES) {
   test(`the Cycles page has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
