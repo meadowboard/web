@@ -6,10 +6,15 @@ import { useI18n } from '../i18n/index.ts';
 import { useEngine, type Cycle, type Project } from '../workspace/index.ts';
 import CycleDialog from './CycleDialog.vue';
 import { cycleDates, useProjectCycles } from './cycles.ts';
+import { localToday } from './releases.ts';
 import { useFavorites } from './favorites.ts';
 import { useProgress } from './progress.ts';
 
-const props = defineProps<{ project: Project; readOnly: boolean }>();
+/**
+ * A project's cycles. In settings it is one section; with `page` (the Cycles page) it is the
+ * page's content, grouped into current, upcoming and past cycles under the page's heading.
+ */
+const props = defineProps<{ project: Project; readOnly: boolean; page?: boolean }>();
 const i18n = useI18n();
 const { t } = i18n;
 const engine = useEngine();
@@ -23,6 +28,18 @@ function progressText(cycle: Cycle): string {
     ? t('settings.cycles.progress', { ...counts })
     : t('settings.cycles.progressEmpty');
 }
+const today = localToday();
+const groups = computed(() => {
+  if (!props.page) return [{ key: 'all', heading: '', list: cycles.value }];
+  const past = cycles.value.filter((c) => c.ends_on < today).toReversed();
+  const current = cycles.value.filter((c) => c.starts_on <= today && c.ends_on >= today);
+  const upcoming = cycles.value.filter((c) => c.starts_on > today);
+  return [
+    { key: 'current', heading: t('cycles.current'), list: current },
+    { key: 'upcoming', heading: t('cycles.upcoming'), list: upcoming },
+    { key: 'past', heading: t('cycles.past'), list: past },
+  ].filter((group) => group.list.length > 0);
+});
 const section = ref<HTMLElement>();
 const headingId = useId();
 const editing = ref(false);
@@ -72,60 +89,84 @@ async function deleteCycle() {
 </script>
 
 <template>
-  <section ref="section" class="cycles" :aria-labelledby="headingId">
-    <div class="section-head">
+  <component
+    :is="page ? 'div' : 'section'"
+    ref="section"
+    class="cycles"
+    :aria-labelledby="page ? undefined : headingId"
+  >
+    <div v-if="!page" class="section-head">
       <h2 :id="headingId">{{ t('settings.cycles.heading') }}</h2>
       <MbButton v-if="!readOnly" variant="secondary" data-cycle-new @click="startCreate">{{
         t('settings.cycles.new')
       }}</MbButton>
     </div>
-    <p class="help">{{ t('settings.cycles.help') }}</p>
+    <p v-if="!page" class="help">{{ t('settings.cycles.help') }}</p>
+    <div v-else class="intro">
+      <p class="help">{{ t('settings.cycles.help') }}</p>
+      <MbButton v-if="!readOnly" variant="highlight" data-cycle-new @click="startCreate">
+        <MbIcon name="plus" />
+        {{ t('settings.cycles.new') }}
+      </MbButton>
+    </div>
     <p v-if="cycles.length === 0" class="empty">{{ t('settings.cycles.empty') }}</p>
-    <ul v-else class="list">
-      <li v-for="cycle in cycles" :key="cycle.id" class="cycle">
-        <span class="summary">
-          <span class="name">
-            <RouterLink
-              :to="{
-                name: 'project',
-                params: { projectKey: project.key },
-                query: { cycle: cycle.id },
-              }"
-              :aria-describedby="`${headingId}-${cycle.id}-dates ${headingId}-${cycle.id}-progress`"
-              >{{ cycle.name }}</RouterLink
-            >{{ ' ' }}
-            <span :id="`${headingId}-${cycle.id}-dates`" class="dates">{{
-              cycleDates(i18n, cycle)
+    <component
+      :is="page ? 'section' : 'div'"
+      v-for="group in groups"
+      v-else
+      :key="group.key"
+      class="group"
+      :aria-labelledby="page ? `${headingId}-${group.key}` : undefined"
+    >
+      <h2 v-if="page" :id="`${headingId}-${group.key}`">{{ group.heading }}</h2>
+      <ul class="list">
+        <li v-for="cycle in group.list" :key="cycle.id" class="cycle" :data-cycle="cycle.id">
+          <span class="summary">
+            <span class="name">
+              <RouterLink
+                :to="{
+                  name: 'project',
+                  params: { projectKey: project.key },
+                  query: { cycle: cycle.id },
+                }"
+                :aria-describedby="`${headingId}-${cycle.id}-dates ${headingId}-${cycle.id}-progress`"
+                >{{ cycle.name }}</RouterLink
+              >{{ ' ' }}
+              <span :id="`${headingId}-${cycle.id}-dates`" class="dates">{{
+                cycleDates(i18n, cycle)
+              }}</span>
+            </span>
+            <span v-if="cycle.goal" class="goal">{{ cycle.goal }}</span>
+            <span :id="`${headingId}-${cycle.id}-progress`" class="progress">{{
+              progressText(cycle)
             }}</span>
           </span>
-          <span v-if="cycle.goal" class="goal">{{ cycle.goal }}</span>
-          <span :id="`${headingId}-${cycle.id}-progress`" class="progress">{{
-            progressText(cycle)
-          }}</span>
-        </span>
-        <MbIconButton
-          v-if="!project.archived_at"
-          icon="star"
-          size="sm"
-          :label="t('settings.cycles.favorite', { name: cycle.name })"
-          :pressed="favorites.isFavorite('cycle', cycle.id)"
-          @update:pressed="favorites.setFavorite('cycle', cycle.id, $event, cycle.name)"
-        />
-        <MbMenuButton
-          v-if="!readOnly"
-          :items="rowActions"
-          variant="quiet"
-          align="end"
-          data-cycle-actions
-          @select="(action: string) => act(cycle, action)"
-        >
-          <MbIcon name="more" />
-          <span class="mb-visually-hidden">{{
-            t('settings.cycles.actionsLabel', { name: cycle.name })
-          }}</span>
-        </MbMenuButton>
-      </li>
-    </ul>
+          <span class="actions">
+            <MbIconButton
+              v-if="!project.archived_at"
+              icon="star"
+              size="sm"
+              :label="t('settings.cycles.favorite', { name: cycle.name })"
+              :pressed="favorites.isFavorite('cycle', cycle.id)"
+              @update:pressed="favorites.setFavorite('cycle', cycle.id, $event, cycle.name)"
+            />
+            <MbMenuButton
+              v-if="!readOnly"
+              :items="rowActions"
+              variant="quiet"
+              align="end"
+              data-cycle-actions
+              @select="(action: string) => act(cycle, action)"
+            >
+              <MbIcon name="more" />
+              <span class="mb-visually-hidden">{{
+                t('settings.cycles.actionsLabel', { name: cycle.name })
+              }}</span>
+            </MbMenuButton>
+          </span>
+        </li>
+      </ul>
+    </component>
     <CycleDialog v-model:open="editing" :project="project" :cycle="editingCycle" />
     <MbDialog
       v-model:open="confirmingDelete"
@@ -140,7 +181,7 @@ async function deleteCycle() {
         <MbButton @click="deleteCycle">{{ t('settings.cycles.deleteConfirm') }}</MbButton>
       </template>
     </MbDialog>
-  </section>
+  </component>
 </template>
 
 <style scoped>
@@ -166,6 +207,23 @@ async function deleteCycle() {
 .help {
   max-inline-size: 40rem;
   margin-block: 0 var(--mb-space-3);
+}
+
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  margin-block-end: var(--mb-space-4);
+}
+
+.intro .help {
+  margin: 0;
+}
+
+.group + .group {
+  margin-block-start: var(--mb-space-5);
 }
 
 .list {
@@ -209,6 +267,12 @@ async function deleteCycle() {
   display: grid;
   gap: var(--mb-space-1);
   min-inline-size: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-1);
 }
 
 .progress {
