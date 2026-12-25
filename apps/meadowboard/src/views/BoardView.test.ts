@@ -122,6 +122,46 @@ describe('BoardView', () => {
     wrapper.unmount();
   });
 
+  it('shows item limits on columns, and warns when a move passes one', async () => {
+    const limited = records.map((r) =>
+      r.kind === 'status' && r.record.id !== 's3'
+        ? { ...r, record: { ...r.record, wip_limit: 1 } }
+        : r,
+    );
+    const { wrapper } = await mountApp({ path: '/projects/WEB/board', records: limited });
+    expect(columnsOf(wrapper).map((c) => c.heading)).toEqual([
+      'To do 2 items, over the limit of 1',
+      'Doing No items, limit 1',
+      'Done 1 item',
+    ]);
+    const counts = wrapper.findAll('section.column h2 .count');
+    expect(counts.map((c) => c.classes('over'))).toEqual([true, false, false]);
+
+    const live = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
+    const move = async (id: string) => {
+      const link = wrapper.get(`[data-item-id="${id}"] .card-title a`).element as HTMLElement;
+      link.focus();
+      link.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }),
+      );
+      await flush();
+    };
+    await move('i2');
+    await vi.waitFor(() => expect(live()).toBe('Moved Pick font to Doing.'));
+    expect(
+      columnsOf(wrapper)
+        .map((c) => c.heading)
+        .slice(0, 2),
+    ).toEqual(['To do 1 item, limit 1', 'Doing 1 item, limit 1']);
+    // A second item passes Doing's limit: the move still happens, with a warning.
+    await move('i1');
+    await vi.waitFor(() =>
+      expect(live()).toBe('Moved Write copy to Doing, which is now over its limit of 1.'),
+    );
+    expect(columnsOf(wrapper)[1]!.heading).toBe('Doing 2 items, over the limit of 1');
+    wrapper.unmount();
+  });
+
   it('moves a card with Alt and the arrow keys and keeps focus where it was', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB/board', records });
     const title = (id: string) =>

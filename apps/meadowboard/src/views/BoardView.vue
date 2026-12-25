@@ -125,6 +125,34 @@ function columnsOf(items: Item[]) {
   }));
 }
 
+/**
+ * How many items each status holds, by status id: every item of the project that is not
+ * archived, shown or not, as its item limit counts them (specs/data-model.md, Rules).
+ */
+const statusLoad = computed(() => {
+  const load = new Map<string, number>();
+  for (const item of projectItems.value)
+    load.set(item.status_id, (load.get(item.status_id) ?? 0) + 1);
+  return load;
+});
+const overLimit = (status: Status) =>
+  status.wip_limit != null && (statusLoad.value.get(status.id) ?? 0) > status.wip_limit;
+/** A column's count, with its status's item limit when it has one. */
+function columnCount(status: Status, count: number) {
+  if (status.wip_limit == null) return t('board.column.count', { count });
+  return t(overLimit(status) ? 'board.column.countOverLimit' : 'board.column.countLimit', {
+    count,
+    limit: status.wip_limit,
+  });
+}
+/** What to announce after moving `item` into `status`: a warning when that passes its limit. */
+function movedMessage(item: Item, status: Status | undefined) {
+  const name = status ? statusName(i18n, status) : '';
+  return status && overLimit(status)
+    ? t('board.movedOverLimit', { title: item.title, status: name, limit: status.wip_limit })
+    : t('board.moved', { title: item.title, status: name });
+}
+
 // Cards hidden by a filter are left out, so moving up or down is relative to what is shown.
 const shown = computed(() => projectItems.value.filter((item) => matches(item)));
 const columns = computed(() => columnsOf(shown.value));
@@ -500,9 +528,9 @@ async function move(item: Item, statusId: string, focus = focusMoveButton) {
     { item_id: item.id, status_id: statusId },
     typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
   );
-  announce(t('board.moved', { title: item.title, status: statusName(i18n, status) }));
   // The card is now in another column; keep focus on the same control there.
   await nextTick();
+  announce(movedMessage(item, status));
   focus(item);
 }
 
@@ -904,7 +932,7 @@ async function onDrop(id: string, drop: DropTarget, from: string) {
   announce(
     statusId === item.status_id
       ? t('board.reordered', { title: item.title, position, count: column.length + 1 })
-      : t('board.moved', { title: item.title, status: statusName(i18n, status) }),
+      : movedMessage(item, status),
   );
 }
 
@@ -1014,8 +1042,8 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                 tabindex="-1"
               >
                 <StatusGlyph :category="column.status.category" />{{ column.name }}
-                <span class="count">{{
-                  t('board.column.count', { count: column.items.length })
+                <span class="count" :class="{ over: overLimit(column.status) }">{{
+                  columnCount(column.status, column.items.length)
                 }}</span>
               </component>
               <div v-if="!isCollapsed(column.status.id)" class="column-actions">
@@ -1436,6 +1464,11 @@ const dropAtEnd = (groupId: string, statusId: string) =>
   padding-inline: var(--mb-space-2);
   font-size: var(--mb-font-size-sm);
   font-weight: 650;
+}
+
+.count.over {
+  color: var(--mb-color-danger);
+  font-weight: 600;
 }
 
 .count {
