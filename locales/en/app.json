@@ -1087,6 +1087,7 @@
   "palette.kind.project": "Project {key}",
   "palette.kind.label": "Label · {project}",
   "palette.kind.cycle": "Cycle · {project}",
+  "palette.kind.projectPage": "Page · {project}",
   "palette.kind.release": "Release · {project}",
   "palette.kind.list": "List · Project {key}",
   "palette.kind.board": "Board · Project {key}",

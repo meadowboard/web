@@ -242,6 +242,34 @@ describe('CommandPalette', () => {
     wrapper.unmount();
   });
 
+  it('finds the pages of the project on screen by typing, and opens one', async () => {
+    const { wrapper, router } = await mountApp({ records, path: '/projects/WEB' });
+    // From the page, as a key press there would come, so the list's own keys see an element.
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }),
+    );
+    await flush();
+    expect(options(wrapper)).not.toContain('Cycles Page · Website');
+    await wrapper.get('[role="combobox"]').setValue('cycl');
+    await flush();
+    expect(options(wrapper)).toContain('Cycles Page · Website');
+    await wrapper
+      .findAll('[role="option"]')
+      .find((o) => o.text().startsWith('Cycles'))!
+      .trigger('click');
+    await vi.waitUntil(() => router.currentRoute.value.name === 'cycles');
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB/cycles');
+    wrapper.unmount();
+  });
+
+  it('offers no project pages away from a project', async () => {
+    const { wrapper } = await openPalette();
+    await wrapper.get('[role="combobox"]').setValue('releases');
+    await flush();
+    expect(options(wrapper).some((o) => o.includes('Page · Website'))).toBe(false);
+    wrapper.unmount();
+  });
+
   it('shows the keys of each command, and runs it', async () => {
     const { wrapper } = await openPalette();
     const option = wrapper.findAll('[role="option"]')[2]!;
