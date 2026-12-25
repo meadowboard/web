@@ -276,6 +276,7 @@ describe('BoardView', () => {
     expect(wrapper.findAll('.top-bar [role="menuitem"]').map((item) => item.text())).toEqual([
       'Updates',
       'Documents',
+      'Cycles',
       'Releases',
       'Insights',
       'Settings',

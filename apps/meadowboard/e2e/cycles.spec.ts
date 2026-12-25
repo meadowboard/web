@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test';
+import {
+  expectNoAxeViolations,
+  openApp,
+  SAMPLE_WORKSPACE,
+  seedLocalData,
+  THEMES,
+  type SeedRecord,
+} from './fixtures.ts';
+
+/** The calendar day `offset` days from today, in the browser's time zone. */
+const day = (offset: number) => {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+const cycle = (id: string, name: string, start: number, end: number): SeedRecord => ({
+  kind: 'cycle',
+  record: { id, project_id: 'p1', name, starts_on: day(start), ends_on: day(end), version: 1 },
+});
+const WORKSPACE: SeedRecord[] = [
+  ...SAMPLE_WORKSPACE,
+  cycle('c1', 'Sprint 1', -16, -3),
+  cycle('c2', 'Sprint 2', -2, 11),
+  cycle('c3', 'Sprint 3', 12, 25),
+];
+
+test('keyboard only: open the Cycles page from the project menu and star a cycle', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/projects/WEB');
+  await page.getByRole('button', { name: 'More project actions' }).focus();
+  await page.keyboard.press('Enter');
+  const entry = page.getByRole('menuitem', { name: 'Cycles' });
+  while (!(await entry.evaluate((el) => el === document.activeElement)))
+    await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\/cycles$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Cycles' })).toBeVisible();
+  for (const [group, name] of [
+    ['Current', 'Sprint 2'],
+    ['Upcoming', 'Sprint 3'],
+    ['Past', 'Sprint 1'],
+  ]) {
+    await expect(
+      page.getByRole('region', { name: group }).getByRole('link', { name }),
+    ).toBeVisible();
+  }
+  const star = page.getByRole('button', { name: 'Favourite Sprint 2' });
+  await star.focus();
+  await page.keyboard.press('Enter');
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('status')).toHaveText('Added Sprint 2 to favourites.');
+});
+
+for (const theme of THEMES) {
+  test(`the Cycles page has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await openApp(page);
+    await seedLocalData(page, WORKSPACE);
+    await page.goto('/projects/WEB/cycles');
+    await expect(page.getByRole('heading', { level: 1, name: 'Cycles' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+}
