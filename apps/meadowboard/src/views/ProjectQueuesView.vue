@@ -20,6 +20,7 @@ import { useInbox } from './inbox.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import StatusGlyph from './StatusGlyph.vue';
+import { formatStatusAge, statusAge } from './status-age.ts';
 import { statusName } from './status-name.ts';
 
 /**
@@ -65,7 +66,17 @@ const now = ref(Date.now());
 const tick = setInterval(() => (now.value = Date.now()), 60_000);
 onBeforeUnmount(() => clearInterval(tick));
 
-const review = computed(() => inCategory('review'));
+/** Finished work to review, the longest waiting first. */
+const review = computed(() =>
+  inCategory('review').toSorted((a, b) => waitingSince(a) - waitingSince(b) || compareRank(a, b)),
+);
+const waitingSince = (item: Item) =>
+  Date.parse(item.status_changed_at ?? item.created_at ?? '') || Number.POSITIVE_INFINITY;
+/** For how long an item has waited in review, as the locale writes it. */
+function waited(item: Item): string | undefined {
+  const age = statusAge(item, now.value);
+  return age && t('queues.waiting', { age: formatStatusAge(i18n, age, 'long') });
+}
 /** Each review status with a limit, how full it is: a full one stops agents getting new work. */
 const reviewLimits = computed(() =>
   projectStatuses.value
@@ -160,6 +171,7 @@ const metCount = (item: Item) => (item.criteria ?? []).filter((c) => c.met).leng
           }}</span>
           <span class="reference" translate="no">{{ reference(item) }}</span>
           <RouterLink class="title" :to="itemLink(item)">{{ item.title }}</RouterLink>
+          <span v-if="waited(item)" class="where">{{ waited(item) }}</span>
           <span v-if="item.assignee_actor_id && actorById.get(item.assignee_actor_id)" class="who">
             <ActorAvatar :actor="actorById.get(item.assignee_actor_id)!" size="sm" />
             <span class="mb-visually-hidden">{{

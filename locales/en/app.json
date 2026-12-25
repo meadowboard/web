@@ -330,6 +330,7 @@
   "queues.reviewHelp": "Finished work waits here for a person to check it.",
   "queues.reviewRoom": "{status}: {count} of {limit}",
   "queues.reviewFull": "{status} is full, with {count} of {limit} items. Agents get no new work until some of it is reviewed.",
+  "queues.waiting": "Waiting {age}",
   "queues.answers": "Waiting for an answer",
   "queues.answersHelp": "Changes agents proposed, waiting for a person to approve or reject them.",
   "queues.shaping": "Being shaped",
