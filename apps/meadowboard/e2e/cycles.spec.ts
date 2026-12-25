@@ -46,7 +46,7 @@ test('keyboard only: open the Cycles page from the project menu and star a cycle
     ['Past', 'Sprint 1'],
   ]) {
     await expect(
-      page.getByRole('region', { name: group }).getByRole('link', { name }),
+      page.getByRole('region', { name: group }).getByRole('link', { name, exact: true }),
     ).toBeVisible();
   }
   const star = page.getByRole('button', { name: 'Favourite Sprint 2' });
@@ -54,6 +54,18 @@ test('keyboard only: open the Cycles page from the project menu and star a cycle
   await page.keyboard.press('Enter');
   await expect(star).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('status')).toHaveText('Added Sprint 2 to favourites.');
+});
+
+test("keyboard only: a cycle's Burn-up link opens Insights on that cycle", async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/projects/WEB/cycles');
+  const link = page.getByRole('link', { name: 'Burn-up chart for Sprint 2' });
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\/insights\?cycle=c2$/);
+  // Charts come from the server, which this test has none of; the unit tests cover the chart.
+  await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
 });
 
 for (const theme of THEMES) {

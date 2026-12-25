@@ -52,6 +52,10 @@ describe('CyclesView', () => {
     expect(wrapper.get('[data-cycle="c3"] .name a').attributes('href')).toBe(
       '/projects/WEB?cycle=c3',
     );
+    const chart = wrapper.get('[data-cycle="c3"] a.chart-link');
+    expect(chart.text()).toBe('Burn-up');
+    expect(chart.attributes('aria-label')).toBe('Burn-up chart for Sprint 3');
+    expect(chart.attributes('href')).toBe('/projects/WEB/insights?cycle=c3');
   });
 
   it('creates a cycle from the page', async () => {

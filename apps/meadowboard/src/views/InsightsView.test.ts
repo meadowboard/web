@@ -163,6 +163,25 @@ describe('InsightsView', () => {
     wrapper.unmount();
   });
 
+  it('starts on the cycle or release a link names, and ignores one it does not know', async () => {
+    const queries = fakeServer();
+    const cycle = await open('/projects/WEB/insights?cycle=c1');
+    expect((cycle.wrapper.get('select').element as HTMLSelectElement).value).toBe('cycle:c1');
+    expect(queries.at(-1)).toMatchObject({ from: '2026-11-23', to: '2026-12-06' });
+    cycle.wrapper.unmount();
+    const release = await open('/projects/WEB/insights?release=r1');
+    expect((release.wrapper.get('select').element as HTMLSelectElement).value).toBe('release:r1');
+    expect(queries.at(-1)?.filter.all).toContainEqual({
+      field: 'release',
+      op: 'in',
+      value: ['r1'],
+    });
+    release.wrapper.unmount();
+    const unknown = await open('/projects/WEB/insights?cycle=nope');
+    expect((unknown.wrapper.get('select').element as HTMLSelectElement).value).toBe('all');
+    unknown.wrapper.unmount();
+  });
+
   it('charts a cycle over its dates, and cycle time in hours', async () => {
     const queries = fakeServer();
     const { wrapper } = await open();
