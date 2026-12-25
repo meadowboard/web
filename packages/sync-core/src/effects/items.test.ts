@@ -130,6 +130,32 @@ describe('itemEffects', () => {
     expect(getRecord(tables, 'item', 'i1')?.label_ids).toEqual(['l1', 'large', 'l2']);
   });
 
+  it('setStatus, createItem and a move to another project set status_changed_at', () => {
+    const issued = {
+      actorId: 'me',
+      mutation: { issued_at: '2026-12-26T00:30:00.000Z' },
+    } as EffectContext;
+    const tables = view();
+    putRecord(tables, 'item', { ...base, status_changed_at: '2026-12-01T00:00:00Z' });
+    // The status it already has: nothing changes.
+    itemEffects.setStatus!(tables, { item_id: 'i1', status_id: base.status_id }, issued);
+    expect(getRecord(tables, 'item', 'i1')?.status_changed_at).toBe('2026-12-01T00:00:00Z');
+    itemEffects.setStatus!(tables, { item_id: 'i1', status_id: 's2' }, issued);
+    expect(getRecord(tables, 'item', 'i1')).toMatchObject({
+      status_id: 's2',
+      status_changed_at: '2026-12-26T00:30:00.000Z',
+      version: base.version,
+    });
+
+    itemEffects.createItem!(tables, { item_id: 'n1', project_id: 'p1', title: 'New' }, issued);
+    expect(getRecord(tables, 'item', 'n1')?.status_changed_at).toBe('2026-12-26T00:30:00.000Z');
+
+    putRecord(tables, 'status', { id: 'o1', project_id: 'p2', category: 'todo', position: 0 });
+    putRecord(tables, 'item', { ...base, id: 'i4', status_changed_at: '2026-12-01T00:00:00Z' });
+    itemEffects.moveItem!(tables, { item_id: 'i4', project_id: 'p2' }, issued);
+    expect(getRecord(tables, 'item', 'i4')?.status_changed_at).toBe('2026-12-26T00:30:00.000Z');
+  });
+
   it('archiveItem sets archived_at to the time the mutation was issued, once', () => {
     const issued = { actorId: 'me', mutation: { issued_at: '2026-12-17T00:10:00.000Z' } };
     const tables = view();

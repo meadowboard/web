@@ -70,6 +70,7 @@ import { formatDay } from './releases.ts';
 import { estimateText } from './estimates.ts';
 import { useRowDrag, type DropTarget } from './row-drag.ts';
 import { formattingLocale } from '../i18n/locales.ts';
+import { formatStatusAge, statusAge, useMinuteClock } from './status-age.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { statusName } from './status-name.ts';
 import CycleSummary from './CycleSummary.vue';
@@ -197,6 +198,7 @@ const PROPERTY_LABELS: Record<ListProperty, string> = {
   labels: 'items.column.labels',
   due_on: 'item.field.due',
   estimate: 'item.field.estimate',
+  status_changed_at: 'items.column.statusAge',
   assignee: 'items.column.assignee',
 };
 const todayOnDevice = () => {
@@ -217,6 +219,8 @@ const overdue = (item: Item) =>
 const dueKey = (item: Item) =>
   `items.row.${overdue(item) ? 'overdue' : 'due'}${item.recurrence ? 'Repeats' : ''}`;
 const numberFormat = computed(() => new Intl.NumberFormat(formattingLocale(i18n.locale.value)));
+/** For how long each card has been in its column, when cards show it. */
+const now = useMinuteClock();
 /** The project's estimate scale, so sizes read as S or M rather than 2 or 3. */
 const scale = computed(() => project.value?.estimate_scale);
 
@@ -1159,6 +1163,17 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                     </span>
                     <span v-else>{{ t('items.numberPending') }}</span>
                   </template>
+                  <span v-if="shows('status_changed_at') && statusAge(item, now)" class="age">
+                    <span aria-hidden="true">{{
+                      formatStatusAge(i18n, statusAge(item, now)!, 'narrow')
+                    }}</span>
+                    <span class="mb-visually-hidden">{{
+                      t('items.row.statusAge', {
+                        status: column.name,
+                        age: formatStatusAge(i18n, statusAge(item, now)!, 'long'),
+                      })
+                    }}</span>
+                  </span>
                   <span
                     v-if="
                       shows('assignee') &&
@@ -1702,6 +1717,11 @@ const dropAtEnd = (groupId: string, statusId: string) =>
 
 .id {
   font-family: var(--mb-font-mono);
+}
+
+.age {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Cards are drag handles: no text selection or touch callout while pressing them. */

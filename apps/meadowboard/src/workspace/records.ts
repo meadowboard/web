@@ -173,6 +173,8 @@ export interface Item extends LocalRecord {
   claim_expires_at?: string | null;
   created_at?: string;
   updated_at?: string;
+  /** When the item entered its current status; older data may not have it. */
+  status_changed_at?: string;
   created_by_actor_id?: string | null;
   /** Fractional index; compare as a byte string. */
   rank?: string;
