@@ -185,6 +185,63 @@ describe('CommandPalette', () => {
     wrapper.unmount();
   });
 
+  it('finds cycles and releases by name, and goes to them', async () => {
+    const cycle = (id: string, project_id: string, name: string) => ({
+      kind: 'cycle',
+      record: { id, project_id, name, starts_on: '2026-12-14', ends_on: '2026-12-27', version: 1 },
+    });
+    const release = (id: string, project_id: string, name: string) => ({
+      kind: 'release',
+      record: {
+        id,
+        project_id,
+        name,
+        starts_on: null,
+        target_on: null,
+        released_at: null,
+        version: 1,
+      },
+    });
+    const { wrapper, router } = await mountApp({
+      records: [
+        ...records,
+        cycle('c1', 'p1', 'Sprint 9'),
+        cycle('c2', 'p2', 'Sprint 9 old'),
+        release('r1', 'p1', 'Spring launch'),
+      ],
+      path: '/projects',
+    });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    await flush();
+    // Not listed on opening, where they would crowd out the rest.
+    expect(groupNames(wrapper)).not.toContain('Cycles and releases');
+    const field = wrapper.get('[role="combobox"]');
+    await field.setValue('spr');
+    await flush();
+    expect(groupNames(wrapper)).toContain('Cycles and releases');
+    // Archived projects' cycles are left out.
+    expect(options(wrapper)).toEqual(
+      expect.arrayContaining(['Spring launch Release · Website', 'Sprint 9 Cycle · Website']),
+    );
+    expect(options(wrapper).some((o) => o.startsWith('Sprint 9 old'))).toBe(false);
+    const option = wrapper.findAll('[role="option"]').find((o) => o.text().startsWith('Sprint 9'))!;
+    await option.trigger('click');
+    await vi.waitUntil(() => router.currentRoute.value.name === 'project');
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB?cycle=c1');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    await flush();
+    await wrapper.get('[role="combobox"]').setValue('launch');
+    await flush();
+    await wrapper
+      .findAll('[role="option"]')
+      .find((o) => o.text().startsWith('Spring launch'))!
+      .trigger('click');
+    await vi.waitUntil(() => router.currentRoute.value.name === 'releases');
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB/releases?release=r1');
+    wrapper.unmount();
+  });
+
   it('shows the keys of each command, and runs it', async () => {
     const { wrapper } = await openPalette();
     const option = wrapper.findAll('[role="option"]')[2]!;
