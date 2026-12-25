@@ -90,6 +90,36 @@ test('keyboard only: reorder a card within its column, and the order survives a 
   await expect(cards).toHaveText(['Set up the contact form', 'Pick the hero illustration']);
 });
 
+test('keyboard only: a column shows its item limit and a move past it is announced', async ({
+  page,
+}) => {
+  await openApp(page);
+  await seedLocalData(
+    page,
+    SAMPLE_WORKSPACE.map((r) =>
+      r.kind === 'status' && r.record.id === 's3'
+        ? { ...r, record: { ...r.record, wip_limit: 1 } }
+        : r,
+    ),
+  );
+  await page.goto('/projects/WEB/board');
+  await expect(column(page, 'In progress').getByRole('heading', { level: 2 })).toHaveText(
+    /^In progress\s*1 item, limit 1$/,
+  );
+
+  const title = page.getByRole('link', { name: 'Pick the hero illustration' });
+  await title.focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(title).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText(
+    'Moved Pick the hero illustration to In progress, which is now over its limit of 1.',
+  );
+  await expect(column(page, 'In progress').getByRole('heading', { level: 2 })).toHaveText(
+    /^In progress\s*2 items, over the limit of 1$/,
+  );
+  await expectNoAxeViolations(page);
+});
+
 test('keyboard only: move a card with Alt and the arrow keys from its title', async ({ page }) => {
   await openBoard(page);
   const title = page.getByRole('link', { name: 'Pick the hero illustration' });
