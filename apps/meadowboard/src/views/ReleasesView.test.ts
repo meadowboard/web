@@ -91,6 +91,9 @@ describe('ReleasesView', () => {
       .get('a');
     expect(link.text().replace(/\s+/g, ' ')).toBe('WEB 0.9');
     expect(link.attributes('href')).toBe('/projects/WEB/releases?release=r0');
+    const chart = wrapper.get('[data-release="r0"] a.chart-link');
+    expect(chart.attributes('aria-label')).toBe('Burn-up chart for 0.9');
+    expect(chart.attributes('href')).toBe('/projects/WEB/insights?release=r0');
     wrapper.unmount();
   });
 
@@ -250,7 +253,9 @@ describe('ReleasesView', () => {
     const { wrapper } = await open(undefined, '2026-12-01T00:00:00Z');
     expect(wrapper.findAll('.release').length).toBe(4);
     expect(wrapper.find('[data-release-new]').exists()).toBe(false);
-    expect(wrapper.find('.release .actions').exists()).toBe(false);
+    // Only the link to each release's chart is left.
+    expect(wrapper.find('.release .actions button').exists()).toBe(false);
+    expect(wrapper.findAll('.release .actions a').length).toBe(4);
     wrapper.unmount();
   });
 });

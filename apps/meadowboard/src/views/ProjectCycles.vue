@@ -142,6 +142,17 @@ async function deleteCycle() {
             }}</span>
           </span>
           <span class="actions">
+            <RouterLink
+              v-if="page"
+              class="chart-link"
+              :to="{
+                name: 'insights',
+                params: { projectKey: project.key },
+                query: { cycle: cycle.id },
+              }"
+              :aria-label="t('cycles.burnUpFor', { name: cycle.name })"
+              >{{ t('cycles.burnUp') }}</RouterLink
+            >
             <MbIconButton
               v-if="!project.archived_at"
               icon="star"
@@ -273,6 +284,11 @@ async function deleteCycle() {
   display: flex;
   align-items: center;
   gap: var(--mb-space-1);
+}
+
+.chart-link {
+  margin-inline-end: var(--mb-space-2);
+  font-size: var(--mb-font-size-sm);
 }
 
 .progress {

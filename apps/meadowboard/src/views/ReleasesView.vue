@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { announce, MbButton, MbDialog, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Project, type Release } from '../workspace/index.ts';
@@ -197,30 +197,48 @@ const groups = computed(() => [
                 }}</span>
               </div>
             </div>
-            <div v-if="!archived" class="actions">
-              <MbIconButton
-                icon="star"
-                size="sm"
-                :label="t('releases.favorite', { name: release.name })"
-                :pressed="favorites.isFavorite('release', release.id)"
-                @update:pressed="favorites.setFavorite('release', release.id, $event, release.name)"
-              />
-
-              <MbButton v-if="!release.released_at" variant="secondary" @click="startShip(release)">
-                {{ t('releases.ship') }}
-                <span class="mb-visually-hidden">{{ release.name }}</span>
-              </MbButton>
-              <MbMenuButton
-                :items="menuItems(release)"
-                variant="quiet"
-                align="end"
-                @select="(action: string) => onMenu(release, action)"
+            <div class="actions">
+              <RouterLink
+                class="chart-link"
+                :to="{
+                  name: 'insights',
+                  params: { projectKey: project.key },
+                  query: { release: release.id },
+                }"
+                :aria-label="t('releases.burnUpFor', { name: release.name })"
+                >{{ t('releases.burnUp') }}</RouterLink
               >
-                <MbIcon name="more" />
-                <span class="mb-visually-hidden">{{
-                  t('releases.more', { name: release.name })
-                }}</span>
-              </MbMenuButton>
+              <template v-if="!archived">
+                <MbIconButton
+                  icon="star"
+                  size="sm"
+                  :label="t('releases.favorite', { name: release.name })"
+                  :pressed="favorites.isFavorite('release', release.id)"
+                  @update:pressed="
+                    favorites.setFavorite('release', release.id, $event, release.name)
+                  "
+                />
+
+                <MbButton
+                  v-if="!release.released_at"
+                  variant="secondary"
+                  @click="startShip(release)"
+                >
+                  {{ t('releases.ship') }}
+                  <span class="mb-visually-hidden">{{ release.name }}</span>
+                </MbButton>
+                <MbMenuButton
+                  :items="menuItems(release)"
+                  variant="quiet"
+                  align="end"
+                  @select="(action: string) => onMenu(release, action)"
+                >
+                  <MbIcon name="more" />
+                  <span class="mb-visually-hidden">{{
+                    t('releases.more', { name: release.name })
+                  }}</span>
+                </MbMenuButton>
+              </template>
             </div>
           </li>
         </ul>
@@ -382,5 +400,9 @@ progress::-moz-progress-bar {
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-2);
+}
+
+.chart-link {
+  font-size: var(--mb-font-size-sm);
 }
 </style>

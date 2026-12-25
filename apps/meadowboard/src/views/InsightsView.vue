@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PageCrumbs from './PageCrumbs.vue';
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import {
   addDays,
@@ -52,8 +53,20 @@ const CHARTS = ['burn_up', 'cumulative_flow', 'cycle_time', 'flow'] as const;
 const HOURS_CHARTS: readonly string[] = ['cycle_time', 'flow'];
 const PERIODS = [2, 4, 12] as const;
 const chart = ref<(typeof CHARTS)[number]>('burn_up');
-/** `all`, `cycle:<id>` or `release:<id>`. */
-const scope = ref('all');
+/**
+ * `all`, `cycle:<id>` or `release:<id>`. A link can start the page on one cycle or release with
+ * `?cycle=<id>` or `?release=<id>`, as the Cycles and Releases pages do.
+ */
+const route = useRoute();
+function initialScope(): string {
+  const { cycle, release } = route.query;
+  if (typeof cycle === 'string' && cycles.value.some((c) => c.id === cycle))
+    return `cycle:${cycle}`;
+  if (typeof release === 'string' && releaseList.value.some((r) => r.id === release))
+    return `release:${release}`;
+  return 'all';
+}
+const scope = ref(initialScope());
 const weeks = ref<(typeof PERIODS)[number]>(4);
 /** Count items, or sum their estimates. Cycle time and flow always count items. */
 const MEASURES = ['count', 'estimate'] as const;
