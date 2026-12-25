@@ -72,6 +72,7 @@ import { useRowDrag, type DropTarget } from './row-drag.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { statusName } from './status-name.ts';
+import CycleSummary from './CycleSummary.vue';
 import EmptyState from './EmptyState.vue';
 import ViewBar from './ViewBar.vue';
 import FieldValue from '../fields/FieldValue.vue';
@@ -946,6 +947,7 @@ const dropAtEnd = (groupId: string, statusId: string) =>
         />
       </template>
     </ProjectHeader>
+    <CycleSummary :project="project" />
     <p v-if="columns.length === 0" class="empty">{{ t('board.empty') }}</p>
     <div
       v-if="columns.length > 0"

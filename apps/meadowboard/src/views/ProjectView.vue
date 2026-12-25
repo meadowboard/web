@@ -18,6 +18,7 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import CycleSummary from './CycleSummary.vue';
 import EmptyState from './EmptyState.vue';
 import { useProjectCycles } from './cycles.ts';
 import ItemList from './ItemList.vue';
@@ -816,6 +817,7 @@ useCommand({
         />
       </template>
     </ProjectHeader>
+    <CycleSummary :project="project" />
     <EmptyState v-if="projectItems.length === 0" blades="one" :heading="t('items.emptyHeading')">
       {{ t('items.emptyBody') }}
       <template #actions>
