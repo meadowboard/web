@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbIcon, MbMenuButton } from '@meadowboard/ui';
-import { computed, nextTick, ref, useId } from 'vue';
+import { announce, MbButton, MbDialog, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
+import { computed, nextTick, ref, useId, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useEngine, useRecords, type Project, type Release } from '../workspace/index.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
+import { useFavorites } from './favorites.ts';
 import { useProgress } from './progress.ts';
 import ReleaseDialog from './ReleaseDialog.vue';
 import { formatDay, formatShipped, isOverdue, localToday, useProjectReleases } from './releases.ts';
@@ -24,6 +26,28 @@ const archived = computed(() => Boolean(project.value?.archived_at));
 const releases = useProjectReleases(() => project.value?.id);
 const progress = useProgress((item) => item.release_id);
 const today = localToday();
+const favorites = useFavorites();
+
+// A link to one release (as from a favourite) brings it into view and puts focus on its name,
+// once the release is on the page.
+const route = useRoute();
+let focused = false;
+watch(
+  () => releases.value.unreleased.length + releases.value.released.length,
+  async () => {
+    const wanted = route.query.release;
+    if (focused || typeof wanted !== 'string') return;
+    await nextTick();
+    const heading = page.value?.querySelector<HTMLElement>(
+      `[data-release="${CSS.escape(wanted)}"] h3`,
+    );
+    if (!heading || focused) return;
+    focused = true;
+    heading.scrollIntoView({ block: 'center' });
+    heading.focus();
+  },
+  { immediate: true, flush: 'post' },
+);
 
 usePageTitle(() =>
   project.value ? t('releases.pageTitle', { project: project.value.name }) : t('notFound.heading'),
@@ -174,6 +198,14 @@ const groups = computed(() => [
               </div>
             </div>
             <div v-if="!archived" class="actions">
+              <MbIconButton
+                icon="star"
+                size="sm"
+                :label="t('releases.favorite', { name: release.name })"
+                :pressed="favorites.isFavorite('release', release.id)"
+                @update:pressed="favorites.setFavorite('release', release.id, $event, release.name)"
+              />
+
               <MbButton v-if="!release.released_at" variant="secondary" @click="startShip(release)">
                 {{ t('releases.ship') }}
                 <span class="mb-visually-hidden">{{ release.name }}</span>

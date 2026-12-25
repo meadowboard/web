@@ -74,6 +74,30 @@ async function choose(wrapper: Wrapper, name: string, action: string) {
 }
 
 describe('ProjectCycles', () => {
+  it('adds a cycle to favourites, which the sidebar links to the list filtered by it', async () => {
+    const { wrapper, engine } = await open();
+    const star = section(wrapper)
+      .findAll('li')
+      .find((li) => li.text().includes('Sprint 2'))!
+      .get('button[aria-pressed]');
+    expect(star.attributes('aria-pressed')).toBe('false');
+    await star.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'setFavorites',
+      args: { favorites: [{ kind: 'cycle', id: 'c2' }] },
+    });
+    expect(star.attributes('aria-pressed')).toBe('true');
+    const favourites = wrapper
+      .get('header nav[aria-label="Main"]')
+      .findAll('section')
+      .find((s) => s.get('h2').text() === 'Favourites')!;
+    const link = favourites.get('a');
+    expect(link.text().replace(/\s+/g, ' ')).toBe('WEB Sprint 2');
+    expect(link.attributes('href')).toBe('/projects/WEB?cycle=c2');
+    wrapper.unmount();
+  });
+
   it("lists the project's cycles by start date with their date range", async () => {
     const { wrapper } = await open();
     expect(section(wrapper).get('h2').text()).toBe('Cycles');

@@ -39,7 +39,9 @@ import { useWorkspaceName } from './workspace-name.ts';
 import {
   useEngine,
   useRecords,
+  type Cycle,
   type Project,
+  type Release,
   type SavedView,
   type Team,
 } from './workspace/index.ts';
@@ -231,16 +233,23 @@ const projects = computed(() => {
     .toSorted((a, b) => collator.compare(a.name, b.name));
 });
 
-// Favourites in the person's own order: projects, teams and saved views they can see.
+// Favourites in the person's own order: projects, teams, saved views, cycles and releases they
+// can see.
 const { list: favoriteList, setFavorite, swap } = useFavorites();
 const savedViews = useRecords<SavedView>('view');
+const allCycles = useRecords<Cycle>('cycle');
+const allReleases = useRecords<Release>('release');
 /** Move up, Move down and Remove, in each favourite's menu: reordering without dragging. */
 const favoriteName = (entry: FavoriteEntry) =>
   entry.kind === 'project'
     ? entry.project.name
     : entry.kind === 'team'
       ? entry.team.name
-      : entry.view.name;
+      : entry.kind === 'view'
+        ? entry.view.name
+        : entry.kind === 'cycle'
+          ? entry.cycle.name
+          : entry.release.name;
 function favoriteMenu(index: number): MenuItem[] {
   return [
     { id: 'up', label: t('favorites.moveUp'), icon: 'arrow-up', disabled: index === 0 },
@@ -275,7 +284,9 @@ async function onFavoriteMenu(index: number, action: string) {
 type FavoriteEntry =
   | { kind: 'project'; id: string; project: Project }
   | { kind: 'team'; id: string; team: Team }
-  | { kind: 'view'; id: string; view: SavedView; project: Project };
+  | { kind: 'view'; id: string; view: SavedView; project: Project }
+  | { kind: 'cycle'; id: string; cycle: Cycle; project: Project }
+  | { kind: 'release'; id: string; release: Release; project: Project };
 const favorites = computed(() =>
   favoriteList.value.flatMap((favorite): FavoriteEntry[] => {
     if (favorite.kind === 'project') {
@@ -293,6 +304,16 @@ const favorites = computed(() =>
           ? projects.value.find((p) => p.id === view.scope.id)
           : undefined;
       return view && project ? [{ kind: 'view', id: view.id, view, project }] : [];
+    }
+    if (favorite.kind === 'cycle') {
+      const cycle = allCycles.value.find((c) => c.id === favorite.id);
+      const project = cycle && projects.value.find((p) => p.id === cycle.project_id);
+      return cycle && project ? [{ kind: 'cycle', id: cycle.id, cycle, project }] : [];
+    }
+    if (favorite.kind === 'release') {
+      const release = allReleases.value.find((r) => r.id === favorite.id);
+      const project = release && projects.value.find((p) => p.id === release.project_id);
+      return release && project ? [{ kind: 'release', id: release.id, release, project }] : [];
     }
     return [];
   }),
@@ -506,6 +527,37 @@ router.afterEach(async (to, from, failure) => {
                   }}</span>
                   <MbIcon v-else name="team" />
                   <span class="project-name" translate="no">{{ favorite.team.name }}</span>
+                </RouterLink>
+                <RouterLink
+                  v-else-if="favorite.kind === 'cycle'"
+                  :to="{
+                    name: 'project',
+                    params: { projectKey: favorite.project.key },
+                    query: { cycle: favorite.cycle.id },
+                  }"
+                  :class="{
+                    'is-current':
+                      currentProject === favorite.project.key &&
+                      route.query.cycle === favorite.cycle.id,
+                  }"
+                >
+                  <MbIcon name="cycle" />
+                  <span class="project-key" translate="no">{{ favorite.project.key }}</span>
+                  {{ ' ' }}
+                  <span class="project-name" translate="no">{{ favorite.cycle.name }}</span>
+                </RouterLink>
+                <RouterLink
+                  v-else-if="favorite.kind === 'release'"
+                  :to="{
+                    name: 'releases',
+                    params: { projectKey: favorite.project.key },
+                    query: { release: favorite.release.id },
+                  }"
+                >
+                  <MbIcon name="release" />
+                  <span class="project-key" translate="no">{{ favorite.project.key }}</span>
+                  {{ ' ' }}
+                  <span class="project-name" translate="no">{{ favorite.release.name }}</span>
                 </RouterLink>
                 <RouterLink
                   v-else
