@@ -73,6 +73,18 @@ describe('demoSnapshot', () => {
     expect(snapshot.item_links.filter((link) => link.kind === 'blocks').length).toBeGreaterThan(0);
   });
 
+  it('has items that entered their status between creation and their last change', () => {
+    const ages = new Set<number>();
+    for (const item of snapshot.items) {
+      const changed = Date.parse(item.status_changed_at as string);
+      expect(changed).toBeGreaterThanOrEqual(Date.parse(item.created_at as string));
+      expect(changed).toBeLessThanOrEqual(Date.parse(item.updated_at as string));
+      ages.add(Math.floor((TODAY.getTime() - changed) / 86_400_000));
+    }
+    // The board shows a range of ages, not one.
+    expect(ages.size).toBeGreaterThan(2);
+  });
+
   it('puts nothing in the future', () => {
     for (const row of [...snapshot.items, ...snapshot.comments])
       expect(Date.parse(row.created_at as string)).toBeLessThanOrEqual(TODAY.getTime());
