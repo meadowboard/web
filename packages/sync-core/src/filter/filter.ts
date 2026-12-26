@@ -38,6 +38,8 @@ export interface FilterableItem {
   estimate: number | null;
   created_at: string;
   updated_at: string;
+  /** When the item entered its status; data written before it was recorded has none. */
+  status_changed_at?: string | null;
   confidential: boolean;
   /** Custom field values by namespace and key; `field:<key>` reads `workspace`. */
   custom_fields?: Record<string, Record<string, unknown> | undefined> | null;
@@ -109,6 +111,7 @@ const FIELDS: Record<string, FieldSpec> = {
   estimate: { ops: ['eq', 'lt', 'lte', 'gt', 'gte', 'is_set', 'is_not_set'], kind: 'estimate' },
   created_at: { ops: ['before', 'after'], kind: 'instant' },
   updated_at: { ops: ['before', 'after'], kind: 'instant' },
+  status_changed_at: { ops: ['before', 'after'], kind: 'instant' },
   confidential: { ops: ['eq'], kind: 'bool' },
 };
 
@@ -387,6 +390,8 @@ function matchesCondition(c: FilterCondition, item: FilterableItem, ctx: FilterC
     case 'created_at':
     case 'updated_at':
       return compare(Date.parse(item[c.field]), c);
+    case 'status_changed_at':
+      return compare(Date.parse(statusChangedAt(item)), c);
     case 'confidential':
       return item.confidential === c.value;
   }
@@ -448,6 +453,7 @@ export type BuiltInOrderField =
   | 'estimate'
   | 'created_at'
   | 'updated_at'
+  | 'status_changed_at'
   | 'number';
 
 /**
@@ -469,8 +475,12 @@ const ORDER_FIELDS = [
   'estimate',
   'created_at',
   'updated_at',
+  'status_changed_at',
   'number',
 ];
+
+/** When the item entered its status, or its creation when that wasn't recorded. */
+const statusChangedAt = (item: FilterableItem) => item.status_changed_at ?? item.created_at;
 
 /** Reports whether an order is valid. */
 export function isFilterOrder(o: unknown): o is FilterOrder {
@@ -489,6 +499,8 @@ function sortValue(it: FilterableItem, field: BuiltInOrderField): string | numbe
     case 'created_at':
     case 'updated_at':
       return Date.parse(it[field]);
+    case 'status_changed_at':
+      return Date.parse(statusChangedAt(it));
     case 'rank':
       return it.rank;
     default:
