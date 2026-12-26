@@ -26,6 +26,8 @@ export interface InsightSeries {
   measure?: 'count' | 'estimate';
   items: number;
   points: InsightPoint[];
+  /** The values over the whole range, as if it were one bucket; servers before it leave it out. */
+  summary?: Record<string, number | null>;
 }
 
 /** The series, or the problem's reason key (`problem.unreachable` without a server). */

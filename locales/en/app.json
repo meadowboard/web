@@ -1968,6 +1968,8 @@
   "insights.aging.empty": "Nothing is in progress or in review.",
   "insights.aging.noStatuses": "This project has no in-progress or review statuses.",
   "insights.aging.item": "Item",
+  "insights.aging.finishedWithin": "85% of the work finished in this period took {age} or less.",
+  "insights.aging.finishedWithinLabel": "85% finished within {age}",
   "insights.summary.aging": "{count, plural, one {# item} other {# items}} under way. {item} has been in {status} the longest, for {age}.",
   "insights.days": "{value, number} d",
   "insights.items": "Items",

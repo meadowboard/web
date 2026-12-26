@@ -64,7 +64,8 @@ function series(chart: string, interval: string) {
               p85_hours: day % 3 === 0 ? null : 30 + 2 * day,
             },
   }));
-  return { chart, interval, measure: 'count', time_zone: 'UTC', items: 14, points };
+  const summary = chart === 'cycle_time' ? { completed: 18, p50_hours: 30, p85_hours: 240 } : {};
+  return { chart, interval, measure: 'count', time_zone: 'UTC', items: 14, points, summary };
 }
 
 async function fakeServer(page: Page, snapshot: object = SNAPSHOT) {
@@ -232,13 +233,16 @@ test('keyboard only: aging work shows what has waited longest, and links to it',
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Aging work' })).toBeChecked();
   await expect(chart(page, 'Aging work')).toHaveAccessibleName(
-    'Aging work 3 items under way. WEB-2 has been in In review the longest, for 12 days.',
+    'Aging work 3 items under way. WEB-2 has been in In review the longest, for 12 days. 85% of the work finished in this period took 10 days or less.',
+  );
+  await expect(chart(page, 'Aging work').locator('.reach text')).toHaveText(
+    '85% finished within 10 days',
   );
   const dots = chart(page, 'Aging work').locator('circle.dot');
   await expect(dots).toHaveCount(3);
-  // Work as it is now needs no history from the server, and no period.
-  expect(queries.map((q) => q.chart)).not.toContain('aging');
-  await expect(page.getByRole('combobox', { name: 'Period' })).toHaveCount(0);
+  // The items come from this device; the server only says how long finished work took.
+  await expect.poll(() => queries.at(-1)?.chart).toBe('cycle_time');
+  await expect(page.getByRole('combobox', { name: 'Count' })).toHaveCount(0);
   await expectNoAxeViolations(page);
 
   // Hovering a dot names the item.
@@ -267,13 +271,16 @@ test('keyboard only: aging work shows what has waited longest, and links to it',
 for (const theme of THEMES) {
   test(`insights have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
-    await fakeServer(page);
+    await fakeServer(page, AGING_SNAPSHOT);
     await page.goto('/projects/WEB/insights');
     await expect(chart(page, 'Burn-up')).toBeVisible();
     await page.getByText('Show as a table').click();
     await expectNoAxeViolations(page);
     await page.getByRole('radio', { name: 'Cumulative flow' }).check();
     await expect(chart(page, 'Cumulative flow')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('radio', { name: 'Aging work' }).check();
+    await expect(chart(page, 'Aging work').locator('.reach')).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }

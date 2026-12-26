@@ -111,6 +111,9 @@ function fakeServer(options: { reject?: string; empty?: boolean; review?: number
           time_zone: 'UTC',
           items: 6,
           points,
+          ...(query.chart === 'cycle_time'
+            ? { summary: { completed: 2, p50_hours: 40, p85_hours: 120 } }
+            : {}),
         }),
         { headers: { 'content-type': 'application/json' } },
       );
@@ -375,7 +378,7 @@ describe('InsightsView', () => {
     wrapper.unmount();
   });
 
-  it('charts aging work from the items on this device, with no server request', async () => {
+  it('charts aging work from the items on this device, with finished work as a reference', async () => {
     const queries = fakeServer();
     const day = 86_400_000;
     const ago = (days: number) => new Date(Date.now() - days * day - 60_000).toISOString();
@@ -418,13 +421,16 @@ describe('InsightsView', () => {
     const { wrapper } = mounted;
     await wrapper.get('input[value="aging"]').setValue(true);
     await flush();
-    expect(queries).toHaveLength(1);
+    // The items come from this device; the server only says how long finished work took.
+    expect(queries.at(-1)).toMatchObject({ chart: 'cycle_time', interval: 'week' });
     expect(wrapper.get('.chart h2').text()).toBe('Aging work');
-    // Only the items scope stays: the period and measure don't apply to work as it is now.
-    expect(wrapper.findAll('.controls select')).toHaveLength(1);
-    expect(wrapper.get('.summary').text()).toBe(
+    // Items and period stay; the measure doesn't apply.
+    expect(wrapper.findAll('.controls select')).toHaveLength(2);
+    expect(wrapper.findAll('.summary').map((p) => p.text())).toEqual([
       '2 items under way. WEB-2 has been in In review the longest, for 9 days.',
-    );
+      '85% of the work finished in this period took 5 days or less.',
+    ]);
+    expect(wrapper.get('.reach text').text()).toBe('85% finished within 5 days');
     const svg = wrapper.get('svg[role="img"]');
     expect(svg.findAll('circle.dot')).toHaveLength(2);
     expect(svg.findAll('text.column-label').map((label) => label.text())).toEqual([
