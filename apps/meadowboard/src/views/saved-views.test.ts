@@ -103,13 +103,13 @@ describe('list grouping in saved views', () => {
 
 describe('table columns in saved views', () => {
   it('shows every column but the hidden ones, and never none', () => {
-    expect(tableColumnsFromQuery({})).toHaveLength(11);
+    expect(tableColumnsFromQuery({})).toHaveLength(12);
     expect(tableColumnsFromQuery({ hide: 'labels,nope' })).not.toContain('labels');
     expect(
       tableColumnsFromQuery({
-        hide: 'key,status,priority,assignee,labels,cycle,release,start_on,due_on,estimate,updated_at',
+        hide: 'key,status,priority,assignee,labels,cycle,release,start_on,due_on,estimate,updated_at,status_changed_at',
       }),
-    ).toHaveLength(11);
+    ).toHaveLength(12);
   });
 
   it('saves the shown columns of a table, and no properties for a timeline', () => {
@@ -131,14 +131,16 @@ describe('table columns in saved views', () => {
         'due_on',
         'estimate',
       ]),
-    ).toBe('updated_at');
+    ).toBe('updated_at,status_changed_at');
     expect(hideFromColumns([])).toBe('');
     // A view created without properties gets the server's default ones: every column shows.
     expect(hideFromColumns(['key', 'status', 'priority', 'assignee'])).toBe('');
     expect(
       viewLocation(view({ layout: 'table', properties: ['status', 'priority'] }), project).query
         .hide,
-    ).toBe('key,assignee,labels,cycle,release,start_on,due_on,estimate,updated_at');
+    ).toBe(
+      'key,assignee,labels,cycle,release,start_on,due_on,estimate,updated_at,status_changed_at',
+    );
     expect(
       viewLocation(view({ layout: 'table', properties: [] }), project).query.hide,
     ).toBeUndefined();
@@ -224,6 +226,7 @@ describe('custom field properties in saved views', () => {
       'due_on',
       'estimate',
       'updated_at',
+      'status_changed_at',
       'field:a',
     ]);
     expect(

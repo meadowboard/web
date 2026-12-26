@@ -142,6 +142,7 @@ const COLUMNS: { key: TableSortColumn | 'labels'; label: string; property?: Tabl
   { key: 'due', label: 'item.field.due', property: 'due_on' },
   { key: 'estimate', label: 'item.field.estimate', property: 'estimate' },
   { key: 'updated', label: 'table.column.updated', property: 'updated_at' },
+  { key: 'changed', label: 'items.column.changed', property: 'status_changed_at' },
 ];
 
 // The columns shown live in the URL (`hide` lists the hidden ones) and in saved views.
@@ -228,6 +229,8 @@ function cellText(item: Item, column: (typeof COLUMNS)[number]['key']): string {
       return item.estimate != null ? estimateText(i18n, scale.value, item.estimate) : '';
     case 'updated':
       return item.updated_at ?? '';
+    case 'changed':
+      return statusChangedAt(item) ?? '';
     default:
       return '';
   }
@@ -321,6 +324,8 @@ function formatUpdated(at: string | undefined): string {
   const time = at ? Date.parse(at) : Number.NaN;
   return Number.isNaN(time) ? '' : updatedFormat.value.format(time);
 }
+/** When the item entered its status; an item never moved counts from its creation. */
+const statusChangedAt = (item: Item) => item.status_changed_at ?? item.created_at;
 /** The project's estimate scale, so sizes read as S or M rather than 2 or 3. */
 const scale = computed(() => project.value?.estimate_scale);
 
@@ -707,6 +712,11 @@ function onRowKey(event: KeyboardEvent) {
               <td v-if="shows('updated_at')" class="col-updated">
                 <time v-if="item.updated_at" :datetime="item.updated_at">{{
                   formatUpdated(item.updated_at)
+                }}</time>
+              </td>
+              <td v-if="shows('status_changed_at')" class="col-changed">
+                <time v-if="statusChangedAt(item)" :datetime="statusChangedAt(item)">{{
+                  formatUpdated(statusChangedAt(item))
                 }}</time>
               </td>
               <td v-for="field in fieldColumns" :key="field.id" class="col-field">

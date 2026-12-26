@@ -40,6 +40,23 @@ describe('table sort', () => {
     expect(formatTableSort(undefined)).toBe('');
   });
 
+  it('orders by when items entered their status, counting unmoved items from creation', () => {
+    const items = [
+      item('a', 'a', {
+        created_at: '2026-12-01T09:00:00Z',
+        status_changed_at: '2026-12-20T09:00:00Z',
+      }),
+      item('b', 'b', { created_at: '2026-12-10T09:00:00Z' }),
+      item('c', 'c', { created_at: '2026-12-01T09:00:00Z' }),
+    ];
+    expect(ids(sortItems(items, { column: 'changed', descending: false }, context))).toEqual([
+      'c',
+      'b',
+      'a',
+    ]);
+    expect(parseTableSort('-changed')).toEqual({ column: 'changed', descending: true });
+  });
+
   it('cycles a column through ascending, descending and the manual order', () => {
     const asc = nextTableSort(undefined, 'title');
     expect(asc).toEqual({ column: 'title', descending: false });

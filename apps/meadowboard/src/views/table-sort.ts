@@ -21,6 +21,7 @@ export const TABLE_SORT_COLUMNS = [
   'due',
   'estimate',
   'updated',
+  'changed',
 ] as const;
 /** A built-in column, or a custom field's column by its property (`field:<key>`). */
 export type TableSortColumn = (typeof TABLE_SORT_COLUMNS)[number] | FieldProperty;
@@ -97,6 +98,9 @@ function key(
       return item.estimate ?? undefined;
     case 'updated':
       return item.updated_at ?? undefined;
+    case 'changed':
+      // An item never moved has been in its status since it was created.
+      return item.status_changed_at ?? item.created_at ?? undefined;
   }
 }
 
