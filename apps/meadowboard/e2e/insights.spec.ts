@@ -67,7 +67,7 @@ function series(chart: string, interval: string) {
   return { chart, interval, measure: 'count', time_zone: 'UTC', items: 14, points };
 }
 
-async function fakeServer(page: Page) {
+async function fakeServer(page: Page, snapshot: object = SNAPSHOT) {
   const queries: { chart: string; filter: unknown }[] = [];
   const json = (body: unknown) => ({
     status: 200,
@@ -79,7 +79,7 @@ async function fakeServer(page: Page) {
     if (path === '/v1/me') return route.fulfill(json(ME));
     if (path === '/v1/projects')
       return route.fulfill(json({ projects: PROJECTS, next_cursor: null }));
-    if (path === '/v1/sync/snapshot') return route.fulfill(json(SNAPSHOT));
+    if (path === '/v1/sync/snapshot') return route.fulfill(json(snapshot));
     if (path === '/v1/insights/series') {
       const query = route.request().postDataJSON() as {
         chart: string;
@@ -180,6 +180,88 @@ test("keyboard only: open a team's insights from its page", async ({ page }) => 
     filter: { all: [{ field: 'team', op: 'in', value: ['t1'] }] },
   });
   await expectNoAxeViolations(page);
+});
+
+const DAY = 86_400_000;
+const ago = (days: number) => new Date(Date.now() - days * DAY - 60_000).toISOString();
+/** A project with work at different stages, some of it long in its status. */
+const AGING_SNAPSHOT = {
+  ...SNAPSHOT,
+  statuses: [
+    ['s1', 'todo', 0],
+    ['s2', 'in_progress', 1],
+    ['s3', 'review', 2],
+    ['s4', 'done', 3],
+  ].map(([id, category, position]) => ({
+    id,
+    project_id: 'p1',
+    name_key: `status.${String(category)}`,
+    name: null,
+    category,
+    position,
+    version: 1,
+  })),
+  items: [
+    ['i1', 1, 'Write the landing page copy', 's2', 1],
+    ['i2', 2, 'Pick the hero illustration', 's3', 12],
+    ['i3', 3, 'Set up the contact form', 's2', 4],
+    ['i4', 4, 'Register the domain', 's4', 30],
+    ['i5', 5, 'Draft the privacy notice', 's1', 20],
+  ].map(([id, number, title, status_id, days], index) => ({
+    id,
+    project_id: 'p1',
+    number,
+    title,
+    status_id,
+    rank: `a${String(index)}`,
+    priority: 0,
+    label_ids: [],
+    created_at: ago(40),
+    status_changed_at: ago(Number(days)),
+    version: 1,
+  })),
+};
+
+test('keyboard only: aging work shows what has waited longest, and links to it', async ({
+  page,
+}) => {
+  const queries = await fakeServer(page, AGING_SNAPSHOT);
+  await page.goto('/projects/WEB/insights');
+  await expect(chart(page, 'Burn-up')).toBeVisible();
+  await page.getByRole('radio', { name: 'Burn-up' }).focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Aging work' })).toBeChecked();
+  await expect(chart(page, 'Aging work')).toHaveAccessibleName(
+    'Aging work 3 items under way. WEB-2 has been in In review the longest, for 12 days.',
+  );
+  const dots = chart(page, 'Aging work').locator('circle.dot');
+  await expect(dots).toHaveCount(3);
+  // Work as it is now needs no history from the server, and no period.
+  expect(queries.map((q) => q.chart)).not.toContain('aging');
+  await expect(page.getByRole('combobox', { name: 'Period' })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+
+  // Hovering a dot names the item.
+  const box = await dots.first().boundingBox();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page.locator('.tooltip')).toContainText('Pick the hero illustration');
+  await page.screenshot({ path: test.info().outputPath('aging.png') });
+
+  await page.getByText('Show as a table').focus();
+  await page.keyboard.press('Enter');
+  const table = page.getByRole('table');
+  await expect(table.getByRole('row')).toHaveCount(4);
+  await expect(table.getByRole('rowheader')).toHaveText([
+    'WEB-2 Pick the hero illustration',
+    'WEB-3 Set up the contact form',
+    'WEB-1 Write the landing page copy',
+  ]);
+  await expectNoAxeViolations(page);
+  await table.getByRole('link', { name: 'WEB-2 Pick the hero illustration' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pick the hero illustration' }),
+  ).toBeVisible();
 });
 
 for (const theme of THEMES) {

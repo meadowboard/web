@@ -14,7 +14,17 @@ import {
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
-import { useRecords, type Cycle, type Project, type Team } from '../workspace/index.ts';
+import {
+  useRecords,
+  type Cycle,
+  type Item,
+  type Project,
+  type Status,
+  type Team,
+} from '../workspace/index.ts';
+import { agingColumns, agingPoints } from './aging.ts';
+import AgingWorkChart from './AgingWorkChart.vue';
+import { useMinuteClock } from './status-age.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { formatDay, localToday, useProjectReleases } from './releases.ts';
@@ -48,7 +58,9 @@ usePageTitle(() => {
   return name ? t('insights.pageTitle', { project: name }) : t('notFound.heading');
 });
 
-const CHARTS = ['burn_up', 'cumulative_flow', 'cycle_time', 'flow'] as const;
+const CHARTS = ['burn_up', 'cumulative_flow', 'cycle_time', 'flow', 'aging'] as const;
+/** Charts of the work as it is now, worked out on this device rather than by the server. */
+const NOW_CHARTS: readonly string[] = ['aging'];
 /** Charts of durations in hours, which always count items. */
 const HOURS_CHARTS: readonly string[] = ['cycle_time', 'flow'];
 const PERIODS = [2, 4, 12] as const;
@@ -80,6 +92,7 @@ const scopedCycle = computed(() =>
 );
 
 const query = computed(() => {
+  if (NOW_CHARTS.includes(chart.value)) return undefined;
   const conditions: unknown[] = [];
   if (project.value) conditions.push({ field: 'project', op: 'in', value: [project.value.id] });
   else if (team.value) conditions.push({ field: 'team', op: 'in', value: [team.value.id] });
@@ -102,6 +115,28 @@ const query = computed(() => {
     today,
   };
 });
+
+// Aging work in progress, from the items on this device.
+const allItems = useRecords<Item>('item');
+const allStatuses = useRecords<Status>('status');
+const scopeProjects = computed(() =>
+  project.value
+    ? [project.value]
+    : projects.value.filter((p) => team.value && p.team_id === team.value.id && !p.archived_at),
+);
+const projectsById = computed(() => new Map(scopeProjects.value.map((p) => [p.id, p])));
+const agingColumnList = computed(() => agingColumns(allStatuses.value, scopeProjects.value));
+const now = useMinuteClock();
+const agingItems = computed(() => {
+  const [kind, scopeId] = scope.value.split(':');
+  return allItems.value.filter(
+    (item) =>
+      projectsById.value.has(item.project_id) &&
+      (kind === 'cycle' ? item.cycle_id === scopeId : true) &&
+      (kind === 'release' ? item.release_id === scopeId : true),
+  );
+});
+const aging = computed(() => agingPoints(agingItems.value, agingColumnList.value, now.value));
 
 const series = ref<InsightSeries>();
 const problem = ref<string>();
@@ -132,7 +167,7 @@ watch(query, load, { immediate: true, deep: true });
  * The series of each chart. Burn-up and cycle time draw two lines, the first being the one the
  * chart is about. Cumulative flow stacks its five stages, done at the bottom.
  */
-const LINES: Record<(typeof CHARTS)[number], { key: string; label: string }[]> = {
+const LINES: Record<InsightChart, { key: string; label: string }[]> = {
   cumulative_flow: [
     { key: 'done', label: 'insights.series.done' },
     { key: 'review', label: 'insights.series.review' },
@@ -447,7 +482,7 @@ const tableDateHeading = computed(() =>
             </optgroup>
           </select>
         </div>
-        <div v-if="!HOURS_CHARTS.includes(chart)" class="field">
+        <div v-if="!HOURS_CHARTS.includes(chart) && !NOW_CHARTS.includes(chart)" class="field">
           <label :for="`${id}-measure`">{{ t('insights.measure') }}</label>
           <select :id="`${id}-measure`" v-model="measure">
             <option v-for="name in MEASURES" :key="name" :value="name">
@@ -455,7 +490,8 @@ const tableDateHeading = computed(() =>
             </option>
           </select>
         </div>
-        <div v-if="!scopedCycle" class="field">
+        <template v-if="NOW_CHARTS.includes(chart)" />
+        <div v-else-if="!scopedCycle" class="field">
           <label :for="`${id}-period`">{{ t('insights.period') }}</label>
           <select :id="`${id}-period`" v-model.number="weeks">
             <option v-for="n in PERIODS" :key="n" :value="n">
@@ -473,9 +509,21 @@ const tableDateHeading = computed(() =>
         </p>
       </div>
 
-      <section class="chart" :aria-labelledby="`${id}-title`" :aria-busy="loading">
+      <section
+        class="chart"
+        :aria-labelledby="`${id}-title`"
+        :aria-busy="!NOW_CHARTS.includes(chart) && loading"
+      >
         <h2 :id="`${id}-title`">{{ t(`insights.chart.${chart}`) }}</h2>
-        <p v-if="problem" class="problem" role="alert">{{ t(problem) }}</p>
+        <AgingWorkChart
+          v-if="chart === 'aging'"
+          :points="aging"
+          :columns="agingColumnList"
+          :projects="projectsById"
+          :now="now"
+          :title-id="`${id}-title`"
+        />
+        <p v-else-if="problem" class="problem" role="alert">{{ t(problem) }}</p>
         <p v-else-if="!series" class="help">{{ t('insights.loading') }}</p>
         <template v-else>
           <p :id="`${id}-summary`" class="summary" aria-live="polite">{{ summary }}</p>

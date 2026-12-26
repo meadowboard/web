@@ -375,6 +375,72 @@ describe('InsightsView', () => {
     wrapper.unmount();
   });
 
+  it('charts aging work from the items on this device, with no server request', async () => {
+    const queries = fakeServer();
+    const day = 86_400_000;
+    const ago = (days: number) => new Date(Date.now() - days * day - 60_000).toISOString();
+    const mounted = await mountApp({
+      path: '/projects/WEB/insights',
+      records: [
+        ...RECORDS,
+        ...[
+          ['s1', 'status.todo', 'todo', 0],
+          ['s2', 'status.in_progress', 'in_progress', 1],
+          ['s3', 'status.review', 'review', 2],
+          ['s4', 'status.done', 'done', 3],
+        ].map(([id, name_key, category, position]) => ({
+          kind: 'status',
+          record: { id, project_id: 'p1', name_key, name: null, category, position },
+        })),
+        ...[
+          ['i1', 1, 's2', ago(2)],
+          ['i2', 2, 's3', ago(9)],
+          ['i3', 3, 's1', ago(30)],
+          ['i4', 4, 's4', ago(40)],
+        ].map(([id, number, status_id, status_changed_at]) => ({
+          kind: 'item',
+          record: {
+            id,
+            number,
+            project_id: 'p1',
+            status_id,
+            title: `Item ${String(number)}`,
+            created_at: ago(60),
+            status_changed_at,
+            archived_at: null,
+          },
+        })),
+      ] as never[],
+      account: { account: { host: 'acme.test', actorId: 'a1' }, signOut: async () => 'signed-out' },
+    });
+    await flush();
+    await flush();
+    const { wrapper } = mounted;
+    await wrapper.get('input[value="aging"]').setValue(true);
+    await flush();
+    expect(queries).toHaveLength(1);
+    expect(wrapper.get('.chart h2').text()).toBe('Aging work');
+    // Only the items scope stays: the period and measure don't apply to work as it is now.
+    expect(wrapper.findAll('.controls select')).toHaveLength(1);
+    expect(wrapper.get('.summary').text()).toBe(
+      '2 items under way. WEB-2 has been in In review the longest, for 9 days.',
+    );
+    const svg = wrapper.get('svg[role="img"]');
+    expect(svg.findAll('circle.dot')).toHaveLength(2);
+    expect(svg.findAll('text.column-label').map((label) => label.text())).toEqual([
+      'In progress',
+      'In review',
+    ]);
+    expect(
+      wrapper.findAll('tbody tr').map((row) => row.findAll('th, td').map((cell) => cell.text())),
+    ).toEqual([
+      ['WEB-2 Item 2', 'In review', '9 d9 days'],
+      ['WEB-1 Item 1', 'In progress', '2 d2 days'],
+    ]);
+    expect(wrapper.get('tbody a').attributes('href')).toBe('/projects/WEB/items/i2');
+    wrapper.unmount();
+  });
+
   it('needs a server', async () => {
     const { wrapper } = await mountApp({
       path: '/projects/WEB/insights',
