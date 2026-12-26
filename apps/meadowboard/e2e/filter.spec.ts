@@ -289,3 +289,42 @@ test('keyboard only: filter by a custom field, keeping it when switching to the 
   await page.getByRole('link', { name: 'Board' }).click();
   await expect(page).toHaveURL(/board.*f\.severity=o-high/);
 });
+
+test('keyboard only: filter by time in status, and keep it on the board', async ({ page }) => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  await openApp(page);
+  await seedLocalData(
+    page,
+    SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item'
+        ? {
+            ...row,
+            record: {
+              ...row.record,
+              status_changed_at: daysAgo(row.record.title === 'Set up the contact form' ? 20 : 2),
+            },
+          }
+        : row,
+    ),
+  );
+  await page.goto('/projects/WEB');
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+  await page.keyboard.press('f');
+  await chooseMenuItem(page, 'Time in status');
+  const filter = page.getByRole('combobox', { name: 'Time in status' });
+  await expect(filter).toBeFocused();
+  await filter.fill('14');
+  await expect(page.getByRole('option', { name: 'More than 14 days', exact: true })).toBeVisible();
+  await page.keyboard.press('Enter');
+  // Choosing the one value closes the picker and returns focus to the chip.
+  await expect(filterChip(page, 'Time in status')).toBeFocused();
+  await expect(filterChip(page, 'Time in status')).toHaveText(/More than 14 days/);
+  await expect(page).toHaveURL(/waiting=14/);
+  await expect(itemTitles(page)).toHaveText(['Set up the contact form']);
+  await expectNoAxeViolations(page);
+  await page.getByRole('link', { name: 'Board' }).click();
+  await expect(page).toHaveURL(/board.*waiting=14/);
+  await expect(filterChip(page, 'Time in status')).toHaveText(/More than 14 days/);
+  await expect(page.getByRole('link', { name: 'Set up the contact form' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Pick the hero illustration' })).toHaveCount(0);
+});

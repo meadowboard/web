@@ -181,6 +181,23 @@ describe('saved views', () => {
     expect(wrapper.find('.unsaved').exists()).toBe(false);
   });
 
+  it('opens a view filtered by time in status in the bar, unchanged', async () => {
+    const { wrapper, router } = await mountApp({
+      path: '/projects/WEB',
+      records: [
+        ...records,
+        view('v1', {
+          filter: { all: [{ field: 'status_changed_at', op: 'before', value: '@now-7d' }] },
+        }),
+      ],
+    });
+    await wrapper.findAll('nav.views a').at(-1)!.trigger('click');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ waiting: '7', view: 'v1' });
+    expect(wrapper.find('.chip[data-field="waiting"]').text()).toContain('More than 7 days');
+    expect(wrapper.find('.unsaved').exists()).toBe(false);
+  });
+
   it('describes a view, shows the description above its items, and clears it', async () => {
     const { wrapper, engine } = await mountApp({
       path: '/projects/WEB?status=s1&view=v1',

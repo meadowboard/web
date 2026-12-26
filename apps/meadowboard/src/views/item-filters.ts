@@ -9,6 +9,7 @@ import { useActorGroups } from './actors.ts';
 import { useProjectCycles } from './cycles.ts';
 import { useItemLabels } from './labels.ts';
 import { useViewFilter } from './saved-views.ts';
+import { useMinuteClock } from './status-age.ts';
 
 /** The cycle filter value for items in no cycle. */
 export const NO_CYCLE = 'none';
@@ -17,11 +18,11 @@ export const NO_CYCLE = 'none';
 export const UNASSIGNED = 'none';
 
 /** Fields that filter by a list of values, in the order the Filter menu offers them. */
-export const LIST_FIELDS = ['status', 'assignee', 'priority', 'label', 'cycle'] as const;
+export const LIST_FIELDS = ['status', 'assignee', 'priority', 'label', 'cycle', 'waiting'] as const;
 export type ListField = (typeof LIST_FIELDS)[number];
 
 /** The query parameters that the list and the board share when switching between them. */
-export const SHARED_FILTERS = ['q', 'cycle', 'label', 'priority', 'assignee'] as const;
+export const SHARED_FILTERS = ['q', 'cycle', 'label', 'priority', 'assignee', 'waiting'] as const;
 
 /** A custom field's filter: `field:<key>`, kept in the URL as `f.<key>`. */
 export type FieldFilter = `field:${string}`;
@@ -54,13 +55,34 @@ export function fieldValueMatches(field: Field, value: unknown, wanted: readonly
   return ids.some((id) => wanted.includes(id));
 }
 
+/**
+ * The time in status filter's choices, in days: items that have been in their status for longer.
+ * One is chosen at a time; with several in the URL, the shortest applies.
+ */
+export const WAITING_OPTIONS = ['1', '3', '7', '14', '30'] as const;
+
+/** Whether an item has been in its status for longer than any of `days`, at `now`. */
+export function waitedLongerThan(
+  item: Pick<Item, 'status_changed_at' | 'created_at'>,
+  days: readonly string[],
+  now: number,
+): boolean {
+  // Items synced before the server recorded the time count from their creation.
+  const since = Date.parse(item.status_changed_at ?? item.created_at ?? '');
+  if (Number.isNaN(since)) return false;
+  return days.some((d) => {
+    const n = Number(d);
+    return Number.isInteger(n) && n > 0 && since < now - n * 86_400_000;
+  });
+}
+
 /** Priorities in the order the filter offers them: most urgent first, "no priority" last. */
 export const PRIORITY_OPTIONS = ['1', '2', '3', '4', '0'] as const;
 
 /**
  * The filters of a project's items. They live in the URL, so a filtered view can be bookmarked
  * and shared: `q` is the title text, and `status`, `assignee`, `priority`, `label` and `cycle`
- * each hold a comma-separated list of ids. An item matches a list when it has any of its values.
+ * each hold a comma-separated list of ids; `waiting` holds a number of days. An item matches a list when it has any of its values.
  * The status filter only applies where `withStatus` is set (the list); the board shows every
  * status as a column.
  */
@@ -127,6 +149,7 @@ export function useItemFilters(
   const { groups: assigneeGroups, byId: actorById } = useActorGroups();
   // A saved view whose filter the bar cannot show still filters by it.
   const viewMatches = useViewFilter(project);
+  const now = useMinuteClock();
 
   /** Whether the item matches the title text (or its exact id) and every list filter. */
   function matches(item: Item): boolean {
@@ -152,7 +175,9 @@ export function useItemFilters(
               ? (item.label_ids ?? []).some((id) => wanted.includes(id))
               : field === 'cycle'
                 ? wanted.includes(item.cycle_id ?? NO_CYCLE)
-                : wanted.includes(item.assignee_actor_id ?? UNASSIGNED);
+                : field === 'waiting'
+                  ? waitedLongerThan(item, wanted, now.value)
+                  : wanted.includes(item.assignee_actor_id ?? UNASSIGNED);
       if (!ok) return false;
     }
     const locale = i18n.locale.value;

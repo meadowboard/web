@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { Field } from '../connection/config.ts';
-import { fieldValueMatches, filterParam, isFieldParam } from './item-filters.ts';
+import { fieldValueMatches, filterParam, isFieldParam, waitedLongerThan } from './item-filters.ts';
 
 const field = (type: Field['type']): Field => ({
   id: 'f',
@@ -37,5 +37,19 @@ describe('custom field filters', () => {
     ['checkbox', false, ['true'], false],
   ] as const)('%s %j in %j: %s', (type, value, wanted, expected) => {
     expect(fieldValueMatches(field(type), value, wanted)).toBe(expected);
+  });
+});
+
+describe('waitedLongerThan', () => {
+  const now = Date.parse('2026-12-26T09:00:00Z');
+  it('compares when the item entered its status, or else its creation, with the days', () => {
+    const moved = { status_changed_at: '2026-12-20T09:00:00Z', created_at: '2026-11-01T09:00:00Z' };
+    expect(waitedLongerThan(moved, ['3'], now)).toBe(true);
+    expect(waitedLongerThan(moved, ['7'], now)).toBe(false);
+    // With several in the URL, the shortest applies.
+    expect(waitedLongerThan(moved, ['7', '3'], now)).toBe(true);
+    expect(waitedLongerThan({ created_at: '2026-12-01T09:00:00Z' }, ['14'], now)).toBe(true);
+    expect(waitedLongerThan({}, ['1'], now)).toBe(false);
+    expect(waitedLongerThan(moved, ['soon', '0'], now)).toBe(false);
   });
 });
