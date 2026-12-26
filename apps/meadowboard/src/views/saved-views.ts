@@ -149,6 +149,7 @@ export const LIST_PROPERTIES = [
   'labels',
   'due_on',
   'estimate',
+  'status_changed_at',
   'assignee',
 ] as const;
 export type ListProperty = (typeof LIST_PROPERTIES)[number];

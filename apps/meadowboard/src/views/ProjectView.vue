@@ -161,6 +161,7 @@ const PROPERTY_LABELS: Record<ListProperty, string> = {
   labels: 'items.column.labels',
   due_on: 'item.field.due',
   estimate: 'item.field.estimate',
+  status_changed_at: 'items.column.statusAge',
   assignee: 'items.column.assignee',
 };
 

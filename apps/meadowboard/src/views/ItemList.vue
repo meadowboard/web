@@ -31,6 +31,7 @@ import FieldValue from '../fields/FieldValue.vue';
 import { workspaceValue } from '../fields/item-fields.ts';
 import { formatDay } from './releases.ts';
 import { estimateText } from './estimates.ts';
+import { formatStatusAge, statusAge, useMinuteClock } from './status-age.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
 
 /**
@@ -174,6 +175,8 @@ const dueKey = (item: Item) =>
   `items.row.${overdue(item) ? 'overdue' : 'due'}${item.recurrence ? 'Repeats' : ''}`;
 /** The project's estimate scale, so sizes read as S or M rather than 2 or 3. */
 const scale = computed(() => props.project.estimate_scale);
+/** For how long each item has been in its status, when rows show it. */
+const now = useMinuteClock();
 
 const groups = computed<Group[]>(() => {
   const by = props.groupBy;
@@ -759,6 +762,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
                 t('items.row.estimateText', { estimate: estimateText(i18n, scale, item.estimate) })
               }}</span>
             </span>
+            <span v-if="shows('status_changed_at') && statusAge(item, now)" class="age">
+              <span aria-hidden="true">{{
+                formatStatusAge(i18n, statusAge(item, now)!, 'narrow')
+              }}</span>
+              <span class="mb-visually-hidden">{{
+                t('items.row.statusAge', {
+                  status: statusName(i18n, statusOf(item)),
+                  age: formatStatusAge(i18n, statusAge(item, now)!, 'long'),
+                })
+              }}</span>
+            </span>
             <FieldValue
               v-for="field in shownFields"
               :key="field.id"
@@ -933,6 +947,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   padding-inline: var(--mb-page-gutter, var(--mb-space-3));
   color: var(--mb-color-text-subtle);
   font-size: var(--mb-font-size-sm);
+}
+
+.age {
+  color: var(--mb-color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .group-count {

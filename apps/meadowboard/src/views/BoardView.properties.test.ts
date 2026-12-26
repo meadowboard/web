@@ -82,6 +82,40 @@ describe('board card properties', () => {
     wrapper.unmount();
   });
 
+  it('shows for how long a card has been in its column, when asked', async () => {
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+    const aged = (status_changed_at: string | undefined, created_at?: string) =>
+      records.map((r) =>
+        r.kind === 'item' ? { ...r, record: { ...r.record, status_changed_at, created_at } } : r,
+      );
+    const path = '/projects/WEB/board?show=key,status_changed_at';
+    const age = (wrapper: Wrapper) => [
+      card(wrapper).get('.age [aria-hidden="true"]').text(),
+      card(wrapper).get('.age .mb-visually-hidden').text(),
+    ];
+
+    let { wrapper } = await mountApp({ path, records: aged(ago(3 * 86_400_000 + 3_600_000)) });
+    expect(age(wrapper)).toEqual(['3d', '3 days in To do']);
+    wrapper.unmount();
+
+    ({ wrapper } = await mountApp({ path, records: aged(ago(5 * 3_600_000 + 60_000)) }));
+    expect(age(wrapper)).toEqual(['5h', '5 hours in To do']);
+    wrapper.unmount();
+
+    // Data synced before the server recorded the time counts from the item's creation.
+    ({ wrapper } = await mountApp({ path, records: aged(undefined, ago(90_000)) }));
+    expect(age(wrapper)).toEqual(['1m', '1 minute in To do']);
+    wrapper.unmount();
+
+    // Off by default.
+    ({ wrapper } = await mountApp({
+      path: '/projects/WEB/board',
+      records: aged(ago(3 * 86_400_000)),
+    }));
+    expect(card(wrapper).find('.age').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('turns card properties on and off from the Display menu', async () => {
     const { wrapper, router } = await mountApp({ path: '/projects/WEB/board', records });
     await wrapper.get('.display-menu button').trigger('click');
@@ -89,7 +123,15 @@ describe('board card properties', () => {
     const labels = wrapper
       .findAll('.display-menu [role="menuitemcheckbox"]')
       .map((i) => i.get('.mb-menu-button__label').text());
-    expect(labels).toEqual(['Priority', 'ID', 'Labels', 'Due', 'Estimate', 'Assignee']);
+    expect(labels).toEqual([
+      'Priority',
+      'ID',
+      'Labels',
+      'Due',
+      'Estimate',
+      'Time in status',
+      'Assignee',
+    ]);
     await wrapper
       .findAll('.display-menu [role="menuitemcheckbox"]')
       .find((i) => i.text().includes('Labels'))!

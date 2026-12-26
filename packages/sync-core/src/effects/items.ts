@@ -95,7 +95,7 @@ const byRank = (a: LocalRecord, b: LocalRecord) => {
 const has = (args: Record<string, unknown>, key: string) => key in args;
 
 export const itemEffects: Record<string, OptimisticEffect> = {
-  createItem(view, args) {
+  createItem(view, args, { mutation }) {
     if (getRecord(view, 'item', String(args.item_id))) return;
     putRecord(view, 'item', {
       id: String(args.item_id),
@@ -117,6 +117,7 @@ export const itemEffects: Record<string, OptimisticEffect> = {
       confidential: args.confidential ?? false,
       embargo_until: args.embargo_until ?? null,
       custom_fields: {},
+      status_changed_at: mutation.issued_at,
       version: 1,
     });
   },
@@ -130,7 +131,7 @@ export const itemEffects: Record<string, OptimisticEffect> = {
     }
   },
 
-  moveItem(view, args) {
+  moveItem(view, args, { mutation }) {
     const item = getRecord(view, 'item', String(args.item_id));
     if (!item) return;
     const target = has(args, 'project_id') ? args.project_id : item.project_id;
@@ -166,6 +167,7 @@ export const itemEffects: Record<string, OptimisticEffect> = {
       rank,
       number: null,
       status_id: statusInCategory(view, target, category) ?? defaultStatus(view, target) ?? null,
+      status_changed_at: mutation.issued_at,
       label_ids: [],
       cycle_id: null,
       release_id: null,
@@ -178,7 +180,13 @@ export const itemEffects: Record<string, OptimisticEffect> = {
     }
   },
 
-  setStatus: (view, args) => updateItem(view, args, () => ({ status_id: args.status_id })),
+  // The item enters the new status now; setting the status it has changes nothing.
+  setStatus: (view, args, { mutation }) =>
+    updateItem(view, args, (item) =>
+      item.status_id === args.status_id
+        ? {}
+        : { status_id: args.status_id, status_changed_at: mutation.issued_at },
+    ),
 
   assign: (view, args) =>
     updateItem(view, args, () => ({ assignee_actor_id: args.assignee_actor_id })),

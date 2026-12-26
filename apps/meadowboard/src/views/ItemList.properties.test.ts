@@ -72,6 +72,22 @@ describe('item list row properties', () => {
     wrapper.unmount();
   });
 
+  it('shows for how long an item has been in its status, when asked', async () => {
+    const since = new Date(Date.now() - 2 * 86_400_000 - 60_000).toISOString();
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?show=key,status_changed_at',
+      records: records.map((r) =>
+        r.kind === 'item' && r.record.id === 'i1'
+          ? { ...r, record: { ...r.record, status_changed_at: since } }
+          : r,
+      ),
+    });
+    const copy = row(wrapper, 'Write copy');
+    expect(copy.get('.age [aria-hidden="true"]').text()).toBe('2d');
+    expect(copy.get('.age .mb-visually-hidden').text()).toBe('2 days in To do');
+    wrapper.unmount();
+  });
+
   it('shows estimates on the project scale, such as t-shirt sizes', async () => {
     const { wrapper } = await mountApp({
       path: '/projects/WEB?show=estimate',

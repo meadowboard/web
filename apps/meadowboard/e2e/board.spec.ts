@@ -120,6 +120,35 @@ test('keyboard only: a column shows its item limit and a move past it is announc
   await expectNoAxeViolations(page);
 });
 
+test('keyboard only: cards show for how long they have been in their column, and a move resets it', async ({
+  page,
+}) => {
+  await openApp(page);
+  const since = new Date(Date.now() - 4 * 86_400_000 - 60_000).toISOString();
+  await seedLocalData(
+    page,
+    SAMPLE_WORKSPACE.map((r) =>
+      r.kind === 'item' && r.record.id === 'i2'
+        ? { ...r, record: { ...r.record, status_changed_at: since } }
+        : r,
+    ),
+  );
+  await page.goto('/projects/WEB/board');
+  await page.getByRole('button', { name: 'Display' }).focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Time in status', 'menuitemcheckbox');
+  const card = page.getByRole('listitem').filter({
+    has: page.getByRole('heading', { level: 3, name: 'Pick the hero illustration' }),
+  });
+  await expect(card).toContainText('4 days in To do');
+  await expectNoAxeViolations(page);
+
+  const title = page.getByRole('link', { name: 'Pick the hero illustration' });
+  await title.focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(card).toContainText('1 minute in In progress');
+});
+
 test('keyboard only: move a card with Alt and the arrow keys from its title', async ({ page }) => {
   await openBoard(page);
   const title = page.getByRole('link', { name: 'Pick the hero illustration' });
