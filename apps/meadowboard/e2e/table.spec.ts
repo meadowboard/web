@@ -51,6 +51,37 @@ test('keyboard only: sort the table by a column, then back to the manual order',
   await expect(page.getByRole('columnheader', { name: 'Title' })).not.toHaveAttribute('aria-sort');
 });
 
+test('keyboard only: sort the table by when items entered their status', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(
+    page,
+    SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item'
+        ? {
+            ...row,
+            record: {
+              ...row.record,
+              status_changed_at:
+                row.record.title === 'Set up the contact form'
+                  ? '2026-11-02T09:00:00Z'
+                  : '2026-12-20T09:00:00Z',
+            },
+          }
+        : row,
+    ),
+  );
+  await page.goto('/projects/WEB/table');
+  const header = page.getByRole('columnheader', { name: 'Status changed' });
+  await expect(header).toBeVisible();
+  await header.getByRole('button').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Sorted by Status changed, ascending.');
+  await expect(header).toHaveAttribute('aria-sort', 'ascending');
+  await expect(page).toHaveURL(/sort=changed/);
+  await expect(titles(page).first()).toHaveText('Set up the contact form');
+  await expectNoAxeViolations(page);
+});
+
 test('keyboard only: the wide table scrolls in its own focusable region', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 });
   await openTable(page);
@@ -153,7 +184,7 @@ test('keyboard only: download the table as CSV', async ({ page }) => {
     .trim()
     .split('\r\n');
   expect(header).toBe(
-    'ID,Title,Status,Priority,Assignee,Labels,Cycle,Release,Start,Due,Estimate,Updated',
+    'ID,Title,Status,Priority,Assignee,Labels,Cycle,Release,Start,Due,Estimate,Updated,Status changed',
   );
   expect(rows).toHaveLength(await titles(page).count());
   await expect(page.getByRole('status')).toHaveText(/^Downloaded \d+ items as CSV\.$/);

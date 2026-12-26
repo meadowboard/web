@@ -107,6 +107,7 @@ export const TABLE_PROPERTIES = [
   'due_on',
   'estimate',
   'updated_at',
+  'status_changed_at',
 ] as const;
 export type TableProperty = (typeof TABLE_PROPERTIES)[number];
 

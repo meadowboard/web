@@ -90,6 +90,7 @@ describe('TableView', () => {
       'Due',
       'Estimate',
       'Updated',
+      'Status changed',
     ]);
     expect(rowTitles(wrapper)).toEqual(['Ship it', 'Write copy']);
     const cells = wrapper
@@ -107,6 +108,7 @@ describe('TableView', () => {
       'Dec 1, 2026',
       'Dec 4, 2026',
       '3',
+      '',
       '',
     ]);
     wrapper.unmount();
@@ -182,7 +184,7 @@ describe('TableView', () => {
       downloaded = this.download;
     });
     const { wrapper } = await mountApp({
-      path: '/projects/WEB/table?hide=release,updated_at,start_on',
+      path: '/projects/WEB/table?hide=release,updated_at,start_on,status_changed_at',
       records: records.map((r) =>
         r.record.id === 'i2' ? { ...r, record: { ...r.record, title: '=cmd|calc' } } : r,
       ),
@@ -215,7 +217,7 @@ describe('TableView', () => {
 
   it('keeps the last shown column and the title', async () => {
     const hideAllBut =
-      'key,status,priority,assignee,labels,cycle,release,start_on,due_on,updated_at';
+      'key,status,priority,assignee,labels,cycle,release,start_on,due_on,updated_at,status_changed_at';
     const { wrapper } = await mountApp({
       path: `/projects/WEB/table?hide=${hideAllBut}`,
       records,
