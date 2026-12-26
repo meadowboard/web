@@ -202,6 +202,43 @@ test('keyboard only: order the list by priority and back to the manual order', a
   await expectNoAxeViolations(page);
 });
 
+test('keyboard only: order the list by when items entered their status', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(
+    page,
+    SAMPLE_WORKSPACE.map((row) =>
+      row.kind === 'item'
+        ? {
+            ...row,
+            record: {
+              ...row.record,
+              status_changed_at:
+                row.record.title === 'Set up the contact form'
+                  ? '2026-11-02T09:00:00Z'
+                  : '2026-12-20T09:00:00Z',
+            },
+          }
+        : row,
+    ),
+  );
+  await page.goto('/projects/WEB');
+  await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
+  const display = page.getByRole('button', { name: 'Display' });
+  await display.focus();
+  await page.keyboard.press('Enter');
+  await chooseMenuItem(page, 'Status changed', 'menuitemradio');
+  await expect(display).toBeFocused();
+  await expect(page).toHaveURL(/sort=changed/);
+  // Within To do, the contact form has waited longest, so it comes first.
+  await expect(itemTitles(page)).toHaveText([
+    'Draft the privacy notice',
+    'Set up the contact form',
+    'Pick the hero illustration',
+    'Write the landing page copy',
+  ]);
+  await expectNoAxeViolations(page);
+});
+
 test('keyboard only: the list shows assignees and orders by them', async ({ page }) => {
   await openApp(page);
   await seedLocalData(

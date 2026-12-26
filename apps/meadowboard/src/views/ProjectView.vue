@@ -122,7 +122,7 @@ const blockersOf = useOpenBlockers();
 // Sorting also lives in the URL: `sort=priority` ascending, `sort=-priority` descending.
 // Without it, items keep their manual order (rank), as on the board. Sorting applies within
 // each status group.
-const SORT_COLUMNS = ['id', 'title', 'assignee', 'priority'] as const;
+const SORT_COLUMNS = ['id', 'title', 'assignee', 'priority', 'changed'] as const;
 type SortColumn = (typeof SORT_COLUMNS)[number];
 const sort = computed(() => {
   // The Backlog is the plan, so it is always in the manual order.
@@ -284,8 +284,13 @@ function compareBy(column: SortColumn, a: Item, b: Item): number {
     }
     case 'priority':
       return priorityOrder(a) - priorityOrder(b);
+    case 'changed':
+      // When the item entered its status; an item never moved counts from its creation.
+      return Date.parse(statusChangedAt(a)) - Date.parse(statusChangedAt(b));
   }
 }
+
+const statusChangedAt = (item: Item) => item.status_changed_at ?? item.created_at ?? '';
 
 const filtered = computed(() => {
   const matching = items.value.filter((item) => matches(item));

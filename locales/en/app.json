@@ -475,6 +475,7 @@
   "items.column.labels": "Labels",
   "items.column.assignee": "Assignee",
   "items.column.statusAge": "Time in status",
+  "items.column.changed": "Status changed",
   "board.card.assignee": "Assigned to {name}",
   "item.field.labels": "Labels",
   "item.labelAdded": "Added label {label}.",
