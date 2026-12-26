@@ -536,7 +536,12 @@ export function demoSnapshot(today: Date): Snapshot {
       const number = index + 1;
       const id = uid(`f${p.n}`, number);
       itemIds.set(`${p.n}-${number}`, id);
-      const created = hoursAgo((spec.age ?? 7) * 24);
+      const ageHours = (spec.age ?? 7) * 24;
+      const created = hoursAgo(ageHours);
+      const updatedHours = Math.min(ageHours, index * 5 + 2);
+      // Items entered their status between creation and the last change, so cards show a range
+      // of ages, from half a day to a few days.
+      const statusHours = Math.min(ageHours, Math.max(updatedHours, (((index * 13) % 9) + 1) * 12));
       // Items in a cycle are planned inside it, so the timeline has something to show.
       const cycleStart =
         spec.cycle === undefined ? undefined : addDays(monday, spec.cycle * 14 - 7);
@@ -559,7 +564,8 @@ export function demoSnapshot(today: Date): Snapshot {
         estimate: startOn ? 1 + ((index * 2) % 8) : null,
         rank: `a${String(index).padStart(3, '0')}`,
         created_at: created,
-        updated_at: hoursAgo(Math.min((spec.age ?? 7) * 24, index * 5 + 2)),
+        updated_at: hoursAgo(updatedHours),
+        status_changed_at: hoursAgo(statusHours),
         created_by_actor_id: actor(1 + (index % 5)),
         criteria: (spec.criteria ?? []).map(([text, met], c) => ({
           id: uid(`g${p.n}`, number * 100 + c + 1),
