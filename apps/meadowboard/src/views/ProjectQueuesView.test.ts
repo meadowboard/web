@@ -156,6 +156,28 @@ describe('Project queues', () => {
     wrapper.unmount();
   });
 
+  it('lists review the longest waiting first, with how long each has waited', async () => {
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/queues',
+      actorId: 'me',
+      records: [
+        project('relay'),
+        ...BASE,
+        item('i1', 1, 'Recent', 's4', { status_changed_at: '2026-12-21T09:30:00Z' }),
+        item('i2', 2, 'Old', 's4', { status_changed_at: '2026-12-18T11:00:00Z' }),
+        // Synced before the time was recorded: counts from creation.
+        item('i3', 3, 'Unknown', 's4', { created_at: '2026-12-20T12:00:00Z' }),
+      ],
+    });
+    const rows = wrapper.findAll('section[aria-labelledby="queues-review"] li');
+    expect(rows.map((r) => [r.get('a').text(), r.get('.where').text()])).toEqual([
+      ['Old', 'Waiting 3 days'],
+      ['Unknown', 'Waiting 1 day'],
+      ['Recent', 'Waiting 2 hours'],
+    ]);
+    wrapper.unmount();
+  });
+
   it('shows one empty state when nothing waits for people', async () => {
     const { wrapper } = await mountApp({
       path: '/projects/WEB/queues',
