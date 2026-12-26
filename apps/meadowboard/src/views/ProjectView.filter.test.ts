@@ -177,7 +177,44 @@ describe('list filters', () => {
       'Status',
       'Assignee',
       'Priority',
+      'Time in status',
     ]);
+    wrapper.unmount();
+  });
+
+  it('filters by time in status, counting unmoved items from creation', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-26T09:00:00Z'), toFake: ['Date'] });
+    const dated = records.map((r) =>
+      r.kind === 'item'
+        ? {
+            ...r,
+            record: {
+              ...r.record,
+              created_at: {
+                i1: '2026-12-01T09:00:00Z',
+                i2: '2026-12-24T09:00:00Z',
+                i3: '2026-12-01T09:00:00Z',
+              }[r.record.id as 'i1'],
+              status_changed_at: r.record.id === 'i3' ? '2026-12-25T09:00:00Z' : undefined,
+            },
+          }
+        : r,
+    );
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: dated });
+    await addFilter(wrapper, 'Time in status');
+    expect(pickerOptions(wrapper, 'waiting')).toEqual([
+      'More than 1 day',
+      'More than 3 days',
+      'More than 7 days',
+      'More than 14 days',
+      'More than 30 days',
+    ]);
+    await pick(wrapper, 'waiting', 'More than 7 days');
+    expect(router.currentRoute.value.query).toEqual({ waiting: '7' });
+    // Write copy has waited since 1 December; Pick font is new and Write tests just moved.
+    expect(titles(wrapper)).toEqual(['Write copy']);
+    expect(chip(wrapper, 'waiting').text()).toContain('More than 7 days');
+    vi.useRealTimers();
     wrapper.unmount();
   });
 

@@ -26,6 +26,7 @@ import {
   PRIORITY_OPTIONS,
   UNASSIGNED,
   useItemFilters,
+  WAITING_OPTIONS,
   type FilterField,
   type ListField,
 } from './item-filters.ts';
@@ -86,6 +87,7 @@ const FIELD_ICONS: Record<ListField | 'q', MenuItem['icon']> = {
   priority: 'arrow-up',
   label: 'label',
   cycle: 'cycle',
+  waiting: 'clock',
 };
 const FIELD_TYPE_ICONS: Record<string, MenuItem['icon']> = {
   select: 'label',
@@ -157,6 +159,10 @@ const options = computed<Record<ListField, PickerOption[]>>(() => {
         description: cycleDates(i18n, cycle),
       })),
     ],
+    waiting: WAITING_OPTIONS.map((days) => ({
+      id: days,
+      label: t('items.filter.waitingLonger', { days: Number(days) }),
+    })),
   };
 });
 
@@ -239,14 +245,22 @@ function settle(field: FilterField | 'q') {
   pending.value = next;
 }
 
+/** The URL update of the last pick, which a closing picker waits for. */
+let picking: Promise<unknown> = Promise.resolve();
+
 /** Keeps the chip while its picker is open, even when its last value is taken off. */
 function onPick(field: FilterField, next: string | string[] | null) {
   const list = Array.isArray(next) ? next : next === null ? [] : [next];
   if (list.length === 0) pending.value = new Set(pending.value).add(field);
-  void setValues(field, list);
+  picking = setValues(field, list);
 }
 
-function onPickerClose(field: FilterField) {
+/**
+ * A single choice closes its picker before the URL has its value: the chip stays until it does,
+ * so it isn't drawn again and the focus the picker returned to it stays there.
+ */
+async function onPickerClose(field: FilterField) {
+  await picking;
   settle(field);
 }
 
@@ -464,10 +478,10 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
             :ref="(picker) => (pickers[field] = picker as never)"
             class="chip-body"
             variant="quiet"
-            multiple
+            :multiple="field !== 'waiting'"
             :label="fieldName(field)"
             :options="optionsOf(field)"
-            :model-value="values(field)"
+            :model-value="field === 'waiting' ? (values(field)[0] ?? null) : values(field)"
             :filter-placeholder="t('items.filter.find')"
             :empty-text="t('items.filter.noMatches')"
             :selected-text="(count: number) => t('items.filter.selected', { count })"

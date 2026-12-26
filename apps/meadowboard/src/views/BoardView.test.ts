@@ -402,6 +402,7 @@ describe('BoardView filters', () => {
       'Assignee',
       'Priority',
       'Cycle',
+      'Time in status',
       'Clear filters',
     ]);
     await wrapper

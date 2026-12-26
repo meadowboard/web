@@ -101,6 +101,27 @@ describe('list grouping in saved views', () => {
   });
 });
 
+describe('time in status in saved views', () => {
+  it("saves the bar's time in status as a relative filter and reads it back", () => {
+    expect(filterFromQuery({ waiting: '7' })).toEqual({
+      all: [{ field: 'status_changed_at', op: 'before', value: '@now-7d' }],
+    });
+    expect(filterFromQuery({ waiting: 'soon' })).toEqual({ all: [] });
+    expect(
+      queryFromFilter({ all: [{ field: 'status_changed_at', op: 'before', value: '@now-14d' }] }),
+    ).toEqual({ waiting: '14' });
+    // Other conditions on the field are for apps and agents; the bar can't show them.
+    expect(
+      queryFromFilter({ all: [{ field: 'status_changed_at', op: 'after', value: '@now-14d' }] }),
+    ).toBeUndefined();
+    expect(
+      queryFromFilter({
+        all: [{ field: 'status_changed_at', op: 'before', value: '2026-12-01T00:00:00Z' }],
+      }),
+    ).toBeUndefined();
+  });
+});
+
 describe('table columns in saved views', () => {
   it('shows every column but the hidden ones, and never none', () => {
     expect(tableColumnsFromQuery({})).toHaveLength(11);

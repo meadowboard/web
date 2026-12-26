@@ -234,7 +234,8 @@ export function layoutOfRoute(name: unknown): ViewLayout {
 interface Condition {
   field: string;
   op: string;
-  value: (string | number | boolean | null)[];
+  /** A list for the bar's list fields, one relative instant for the time in status. */
+  value: (string | number | boolean | null)[] | string;
 }
 
 const first = (query: LocationQuery, name: string) => {
@@ -273,6 +274,13 @@ export function filterFromQuery(
       op: 'in',
       value: cycle.map((id) => (id === NO_CYCLE ? null : id)),
     });
+  }
+  // Time in status: longer than N days, as a relative instant so the view stays current.
+  const waiting = list(query, 'waiting')
+    .map(Number)
+    .filter((days) => Number.isInteger(days) && days >= 1 && days <= 3650);
+  if (waiting.length > 0) {
+    all.push({ field: 'status_changed_at', op: 'before', value: `@now-${Math.min(...waiting)}d` });
   }
   // Custom fields, in URL order: `f.<key>`. Checkbox values are `true`/`false`; others are ids,
   // with `none` for no value. The field's type decides the operator, so it is passed in.
@@ -328,6 +336,12 @@ export function queryFromFilter(filter: unknown): Record<string, string> | undef
       const values = fieldParamValues(op, value);
       if (values === undefined || param in query) return undefined;
       query[param] = values.join(',');
+      continue;
+    }
+    if (field === 'status_changed_at') {
+      const days = op === 'before' && typeof value === 'string' && /^@now-(\d+)d$/.exec(value);
+      if (!days || 'waiting' in query) return undefined;
+      query.waiting = days[1]!;
       continue;
     }
     const bar = typeof field === 'string' ? fields[field] : undefined;
@@ -425,7 +439,9 @@ function canonical(filter: { all: Condition[] }): string {
     filter.all
       .map((c) => ({
         ...c,
-        value: [...c.value].sort((a, b) => String(a).localeCompare(String(b))),
+        value: Array.isArray(c.value)
+          ? c.value.toSorted((a, b) => String(a).localeCompare(String(b)))
+          : c.value,
       }))
       .sort((a, b) => a.field.localeCompare(b.field)),
   );

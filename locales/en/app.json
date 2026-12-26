@@ -547,6 +547,8 @@
   "items.filter.field.priority": "Priority",
   "items.filter.field.label": "Label",
   "items.filter.field.cycle": "Cycle",
+  "items.filter.field.waiting": "Time in status",
+  "items.filter.waitingLonger": "More than {days, plural, one {# day} other {# days}}",
   "items.filter.count.status": "{count, plural, one {# status} other {# statuses}}",
   "items.filter.count.assignee": "{count, plural, one {# assignee} other {# assignees}}",
   "items.filter.count.priority": "{count, plural, one {# priority} other {# priorities}}",
