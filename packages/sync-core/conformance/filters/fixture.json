@@ -108,6 +108,7 @@
       "estimate": 3,
       "created_at": "2026-11-01T10:00:00Z",
       "updated_at": "2026-12-03T10:00:00Z",
+      "status_changed_at": "2026-12-02T10:00:00Z",
       "confidential": false,
       "custom_fields": {
         "workspace": {
@@ -143,6 +144,7 @@
       "estimate": 5,
       "created_at": "2026-11-20T10:00:00Z",
       "updated_at": "2026-12-04T09:00:00Z",
+      "status_changed_at": "2026-11-25T10:00:00Z",
       "confidential": false,
       "custom_fields": {
         "workspace": {
@@ -177,6 +179,7 @@
       "estimate": null,
       "created_at": "2026-11-27T10:00:00Z",
       "updated_at": "2026-11-28T10:00:00Z",
+      "status_changed_at": "2026-11-28T10:00:00Z",
       "confidential": true,
       "custom_fields": {
         "workspace": {
@@ -204,6 +207,7 @@
       "estimate": 0,
       "created_at": "2026-12-01T10:00:00Z",
       "updated_at": "2026-12-01T10:00:00Z",
+      "status_changed_at": "2026-12-01T10:00:00Z",
       "confidential": false,
       "custom_fields": {
         "workspace": {
@@ -233,6 +237,7 @@
       "estimate": 8,
       "created_at": "2026-10-01T10:00:00Z",
       "updated_at": "2026-11-01T10:00:00Z",
+      "status_changed_at": "2026-10-15T10:00:00Z",
       "confidential": false,
       "custom_fields": {
         "workspace": {
@@ -263,6 +268,7 @@
       "estimate": 2,
       "created_at": "2026-12-04T11:00:00Z",
       "updated_at": "2026-12-04T11:30:00Z",
+      "status_changed_at": "2026-12-04T11:15:00Z",
       "confidential": false,
       "custom_fields": {
         "workspace": {
