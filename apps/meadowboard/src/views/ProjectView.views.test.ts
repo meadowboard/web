@@ -103,6 +103,11 @@ describe('filters and views', () => {
     expect(orderFromQuery({ sort: '-due' })).toEqual({ field: 'due_on', direction: 'desc' });
     expect(orderFromQuery({ sort: 'title' })).toEqual({ field: 'rank', direction: 'asc' });
     expect(sortFromOrder({ field: 'priority', direction: 'asc' })).toBe('priority');
+    expect(orderFromQuery({ sort: '-changed' })).toEqual({
+      field: 'status_changed_at',
+      direction: 'desc',
+    });
+    expect(sortFromOrder({ field: 'status_changed_at', direction: 'asc' })).toBe('changed');
     expect(sortFromOrder({ field: 'created_at', direction: 'asc' })).toBe('');
   });
 });
@@ -223,6 +228,32 @@ describe('saved views', () => {
     expect(wrapper.text()).toContain(
       'This view also has conditions that only an app or agent can change.',
     );
+  });
+
+  it('applies a view filter on when items entered their status', async () => {
+    const dated = records.map((r) =>
+      r.kind === 'item'
+        ? {
+            ...r,
+            record: {
+              ...r.record,
+              created_at: '2026-12-01T09:00:00Z',
+              status_changed_at: r.record.id === 'i1' ? '2026-12-20T09:00:00Z' : null,
+            },
+          }
+        : r,
+    );
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB?view=v2',
+      records: [
+        ...dated,
+        view('v2', {
+          filter: { field: 'status_changed_at', op: 'before', value: '2026-12-10T00:00:00Z' },
+        }),
+      ],
+    });
+    // Write copy entered its status on 20 December; the others count from 1 December.
+    expect(titles(wrapper)).toEqual(['Pick font', 'Write tests']);
   });
 
   it('deletes the open view and keeps its filters', async () => {

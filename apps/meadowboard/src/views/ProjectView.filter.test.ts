@@ -203,7 +203,7 @@ describe('list filters', () => {
         ]),
     ).toEqual([
       ['Group by', ['By status', 'By assignee', 'By priority']],
-      ['Order by', ['Manual order', 'ID', 'Title', 'Assignee', 'Priority']],
+      ['Order by', ['Manual order', 'ID', 'Title', 'Assignee', 'Priority', 'Status changed']],
       ['Direction', ['Ascending', 'Descending']],
       [
         'Show',
@@ -223,6 +223,31 @@ describe('list filters', () => {
 
     await display(wrapper, 'Manual order');
     expect(router.currentRoute.value.query).toEqual({});
+    expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
+    wrapper.unmount();
+  });
+
+  it('orders by when items entered their status, counting unmoved items from creation', async () => {
+    const dated = records.map((r) =>
+      r.kind === 'item'
+        ? {
+            ...r,
+            record: {
+              ...r.record,
+              created_at: '2026-12-01T09:00:00Z',
+              status_changed_at: { i1: '2026-12-05T09:00:00Z', i2: null, i3: null }[
+                r.record.id as 'i1'
+              ],
+            },
+          }
+        : r,
+    );
+    const { wrapper, router } = await mountApp({ path: '/projects/WEB', records: dated });
+    await display(wrapper, 'Status changed');
+    expect(router.currentRoute.value.query).toEqual({ sort: 'changed' });
+    // Pick font has been in its status since it was created, so it comes first.
+    expect(titles(wrapper)).toEqual(['Pick font', 'Write copy', 'Write tests']);
+    await display(wrapper, 'Descending');
     expect(titles(wrapper)).toEqual(['Write copy', 'Pick font', 'Write tests']);
     wrapper.unmount();
   });

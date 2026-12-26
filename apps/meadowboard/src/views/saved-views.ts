@@ -370,6 +370,7 @@ const SORT_ORDERS: Record<string, string> = {
   due: 'due_on',
   estimate: 'estimate',
   updated: 'updated_at',
+  changed: 'status_changed_at',
 };
 
 /** The URL's `sort` as a view order; a sort that an order cannot hold is the manual order. */
@@ -576,6 +577,7 @@ export function useViewFilter(project: MaybeRefOrGetter<Project | undefined>) {
         estimate: item.estimate ?? null,
         created_at: item.created_at ?? '',
         updated_at: item.updated_at ?? '',
+        status_changed_at: item.status_changed_at ?? null,
         confidential: Boolean((item as { confidential?: boolean }).confidential),
         custom_fields: (item.custom_fields ?? null) as never,
       },
