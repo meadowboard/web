@@ -447,6 +447,33 @@ describe('InsightsView', () => {
     wrapper.unmount();
   });
 
+  it('downloads the table as CSV, unrounded, with hours named in the heading', async () => {
+    fakeServer();
+    let blob: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      blob = b as Blob;
+      return 'blob:insights';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let downloaded = '';
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloaded = this.download;
+    });
+    const { wrapper } = await open();
+    await wrapper.get('input[value="cycle_time"]').setValue(true);
+    await flush();
+    await wrapper.get('button.download').trigger('click');
+    expect(downloaded).toBe('WEB-cycle-time.csv');
+    expect((await blob!.text()).trim().split(/\r?\n/u)).toEqual([
+      'Day,Median (hours),85th percentile (hours),Finished items',
+      '2026-12-01,,,0',
+      '2026-12-02,20.5,30,2',
+    ]);
+    wrapper.unmount();
+  });
+
   it('needs a server', async () => {
     const { wrapper } = await mountApp({
       path: '/projects/WEB/insights',

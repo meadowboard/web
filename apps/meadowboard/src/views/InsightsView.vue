@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageCrumbs from './PageCrumbs.vue';
+import { announce, MbButton } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
@@ -22,6 +23,7 @@ import {
   type Status,
   type Team,
 } from '../workspace/index.ts';
+import { toCsv } from '../transfer/csv.ts';
 import { agingColumns, agingPoints } from './aging.ts';
 import AgingWorkChart from './AgingWorkChart.vue';
 import { useMinuteClock } from './status-age.ts';
@@ -429,6 +431,52 @@ const tooltipStyle = computed(() => {
     : { insetInlineStart: `${left + 8}px` };
 });
 
+/** The table's value columns after the day: the lines, then the chart's counts. */
+const tableColumns = computed(() => [
+  ...lines.value,
+  ...(shownChart.value === 'cycle_time'
+    ? [{ key: 'completed', label: 'insights.series.finished' }]
+    : shownChart.value === 'cumulative_flow'
+      ? [{ key: 'cancelled', label: 'insights.series.cancelled' }]
+      : shownChart.value === 'flow'
+        ? FLOW_COUNTS
+        : []),
+]);
+
+/**
+ * Downloads the table as CSV, with the values unrounded and days in ISO 8601, for a spreadsheet.
+ * Columns in hours say so in their heading, since the cells hold bare numbers.
+ */
+function downloadCsv() {
+  const chartName = series.value?.chart;
+  if (!chartName || points.value.length === 0) return;
+  const hours = (key: string) => key.endsWith('_hours');
+  const header = [
+    tableDateHeading.value,
+    ...tableColumns.value.map((column) =>
+      hours(column.key)
+        ? t('insights.csv.hoursColumn', { column: t(column.label) })
+        : t(column.label),
+    ),
+  ];
+  const body = points.value.map((point) => [
+    point.date,
+    ...tableColumns.value.map((column) => {
+      const value = point.values[column.key];
+      return value === null || value === undefined ? '' : String(value);
+    }),
+  ]);
+  const url = URL.createObjectURL(
+    new Blob([toCsv([header, ...body])], { type: 'text/csv;charset=utf-8' }),
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${project.value?.key ?? team.value?.key ?? 'insights'}-${chartName.replaceAll('_', '-')}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  announce(t('insights.csv.done', { count: points.value.length }));
+}
+
 const tableDateHeading = computed(() =>
   t(series.value?.interval === 'week' ? 'insights.table.week' : 'insights.table.day'),
 );
@@ -675,6 +723,9 @@ const tableDateHeading = computed(() =>
                 </tr>
               </tbody>
             </table>
+            <MbButton class="download" variant="secondary" size="sm" @click="downloadCsv">
+              {{ t('table.download.csv') }}
+            </MbButton>
           </details>
         </template>
       </section>
@@ -866,6 +917,10 @@ h1 {
 
 .tooltip-date {
   font-weight: 600;
+}
+
+.download {
+  margin-block-start: var(--mb-space-3);
 }
 
 details {
