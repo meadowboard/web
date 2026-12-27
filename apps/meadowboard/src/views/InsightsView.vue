@@ -92,7 +92,6 @@ const scopedCycle = computed(() =>
 );
 
 const query = computed(() => {
-  if (NOW_CHARTS.includes(chart.value)) return undefined;
   const conditions: unknown[] = [];
   if (project.value) conditions.push({ field: 'project', op: 'in', value: [project.value.id] });
   else if (team.value) conditions.push({ field: 'team', op: 'in', value: [team.value.id] });
@@ -104,13 +103,15 @@ const query = computed(() => {
   const from = cycle ? cycle.starts_on : addDays(today, -7 * weeks.value + 1);
   const to = cycle ? cycle.ends_on : today;
   const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+  // Aging work draws how long finished work took as a reference, from cycle time's summary.
+  const aging = chart.value === 'aging';
   return {
-    chart: chart.value as InsightChart,
+    chart: aging ? ('cycle_time' as const) : (chart.value as InsightChart),
     filter: { all: conditions },
     from,
     to,
-    interval: days > 60 ? ('week' as const) : ('day' as const),
-    measure: HOURS_CHARTS.includes(chart.value) ? ('count' as const) : measure.value,
+    interval: aging || days > 60 ? ('week' as const) : ('day' as const),
+    measure: aging || HOURS_CHARTS.includes(chart.value) ? ('count' as const) : measure.value,
     time_zone: viewerTimeZone(),
     today,
   };
@@ -137,6 +138,11 @@ const agingItems = computed(() => {
   );
 });
 const aging = computed(() => agingPoints(agingItems.value, agingColumnList.value, now.value));
+/** The time within which 85% of the work finished in the period was done, in hours. */
+const finishedWithin = computed(() => {
+  const hours = series.value?.chart === 'cycle_time' ? series.value.summary?.p85_hours : undefined;
+  return typeof hours === 'number' && hours > 0 ? hours : undefined;
+});
 
 const series = ref<InsightSeries>();
 const problem = ref<string>();
@@ -490,8 +496,7 @@ const tableDateHeading = computed(() =>
             </option>
           </select>
         </div>
-        <template v-if="NOW_CHARTS.includes(chart)" />
-        <div v-else-if="!scopedCycle" class="field">
+        <div v-if="!scopedCycle" class="field">
           <label :for="`${id}-period`">{{ t('insights.period') }}</label>
           <select :id="`${id}-period`" v-model.number="weeks">
             <option v-for="n in PERIODS" :key="n" :value="n">
@@ -509,11 +514,7 @@ const tableDateHeading = computed(() =>
         </p>
       </div>
 
-      <section
-        class="chart"
-        :aria-labelledby="`${id}-title`"
-        :aria-busy="!NOW_CHARTS.includes(chart) && loading"
-      >
+      <section class="chart" :aria-labelledby="`${id}-title`" :aria-busy="loading">
         <h2 :id="`${id}-title`">{{ t(`insights.chart.${chart}`) }}</h2>
         <AgingWorkChart
           v-if="chart === 'aging'"
@@ -521,6 +522,7 @@ const tableDateHeading = computed(() =>
           :columns="agingColumnList"
           :projects="projectsById"
           :now="now"
+          :finished-within="finishedWithin"
           :title-id="`${id}-title`"
         />
         <p v-else-if="problem" class="problem" role="alert">{{ t(problem) }}</p>

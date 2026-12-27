@@ -19,6 +19,8 @@ const props = defineProps<{
   columns: readonly AgingColumn[];
   projects: ReadonlyMap<string, Project>;
   now: number;
+  /** The time within which 85% of the recently finished work was done, in hours. */
+  finishedWithin?: number;
   /** The id of the chart's heading, which names the picture together with its summary. */
   titleId: string;
 }>();
@@ -41,6 +43,22 @@ const age = (item: Item) => {
   return value ? formatStatusAge(i18n, value, 'long') : '';
 };
 
+/** A length of time in hours, as whole days, or whole hours under a day. */
+const duration = (hours: number) =>
+  formatStatusAge(
+    i18n,
+    hours >= 24
+      ? { value: Math.round(hours / 24), unit: 'day' }
+      : { value: Math.max(1, Math.round(hours)), unit: 'hour' },
+    'long',
+  );
+const finishedNote = computed(() =>
+  props.finishedWithin
+    ? t('insights.aging.finishedWithin', { age: duration(props.finishedWithin) })
+    : '',
+);
+const reachDays = computed(() => (props.finishedWithin ? props.finishedWithin / 24 : undefined));
+
 const summary = computed(() => {
   const oldest = props.points[0];
   if (!oldest) return t('insights.aging.empty');
@@ -51,6 +69,8 @@ const summary = computed(() => {
     age: age(oldest.item),
   });
 });
+
+const showNote = computed(() => !!finishedNote.value && props.points.length > 0);
 
 // Geometry, at the frame's real width so text keeps its size.
 const frame = ref<HTMLElement>();
@@ -69,7 +89,9 @@ watch(frame, (element) => {
 });
 onBeforeUnmount(() => observer?.disconnect());
 
-const ticks = computed(() => niceTicks(Math.max(1, ...props.points.map((p) => p.days))));
+const ticks = computed(() =>
+  niceTicks(Math.max(1, reachDays.value ?? 0, ...props.points.map((p) => p.days))),
+);
 const yMax = computed(() => ticks.value.at(-1) ?? 1);
 const plotWidth = computed(() => width.value - PAD.start - PAD.end);
 const plotHeight = HEIGHT - PAD.top - PAD.bottom;
@@ -134,13 +156,16 @@ const tooltipStyle = computed(() => {
 <template>
   <div class="aging">
     <p class="help">{{ t('insights.aging.help') }}</p>
-    <p :id="`${id}-summary`" class="summary" aria-live="polite">{{ summary }}</p>
+    <div aria-live="polite">
+      <p :id="`${id}-summary`" class="summary">{{ summary }}</p>
+      <p v-if="showNote" :id="`${id}-note`" class="summary">{{ finishedNote }}</p>
+    </div>
     <p v-if="columns.length === 0" class="help">{{ t('insights.aging.noStatuses') }}</p>
     <template v-else-if="points.length > 0">
       <div ref="frame" class="frame">
         <svg
           role="img"
-          :aria-labelledby="`${titleId} ${id}-summary`"
+          :aria-labelledby="`${titleId} ${id}-summary${showNote ? ` ${id}-note` : ''}`"
           :width="width"
           :height="HEIGHT"
           :viewBox="`0 0 ${width} ${HEIGHT}`"
@@ -175,6 +200,12 @@ const tooltipStyle = computed(() => {
               text-anchor="middle"
             >
               {{ columnName(column) }}
+            </text>
+          </g>
+          <g v-if="reachDays !== undefined" class="reach">
+            <line :x1="PAD.start" :x2="width - PAD.end" :y1="y(reachDays)" :y2="y(reachDays)" />
+            <text :x="width - PAD.end" :y="y(reachDays) - 6" text-anchor="end">
+              {{ t('insights.aging.finishedWithinLabel', { age: duration(finishedWithin!) }) }}
             </text>
           </g>
           <circle
@@ -288,6 +319,17 @@ const tooltipStyle = computed(() => {
 
 /* One series in the accent colour; each dot keeps a 2px surface ring so overlapping dots stay
    apart. */
+.reach line {
+  stroke: var(--mb-color-text-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.reach text {
+  fill: var(--mb-color-text-muted);
+  font-size: 11px;
+}
+
 .dot {
   fill: var(--mb-color-accent);
   stroke: var(--mb-color-surface);
@@ -360,6 +402,14 @@ tbody a {
 }
 
 @media (forced-colors: active) {
+  .reach line {
+    stroke: CanvasText;
+  }
+
+  .reach text {
+    fill: CanvasText;
+  }
+
   .dot {
     fill: CanvasText;
     stroke: Canvas;
