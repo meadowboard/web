@@ -142,6 +142,13 @@ test('keyboard only: open insights, switch to cycle time and chart a cycle', asy
     'Finished items',
   ]);
   await expect(table.getByRole('row')).toHaveCount(15);
+
+  // The table downloads as CSV from the keyboard.
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download as CSV' }).focus();
+  await page.keyboard.press('Enter');
+  expect((await download).suggestedFilename()).toBe('WEB-cycle-time.csv');
+  await expect(page.getByText('Downloaded 14 rows as CSV.')).toBeAttached();
 });
 
 test('burn-up can sum estimates instead of counting items', async ({ page }) => {

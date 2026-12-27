@@ -2010,6 +2010,8 @@
   "insights.hours": "{value, number} h",
   "insights.noValue": "None",
   "insights.table": "Show as a table",
+  "insights.csv.hoursColumn": "{column} (hours)",
+  "insights.csv.done": "{count, plural, one {Downloaded # row as CSV.} other {Downloaded # rows as CSV.}}",
   "insights.table.day": "Day",
   "insights.table.week": "Week starting",
   "similar.heading": "Similar items",
