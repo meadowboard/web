@@ -23,9 +23,9 @@ import {
   type Status,
   type Team,
 } from '../workspace/index.ts';
-import { toCsv } from '../transfer/csv.ts';
 import { agingColumns, agingPoints } from './aging.ts';
 import AgingWorkChart from './AgingWorkChart.vue';
+import { downloadCsv as saveCsv } from './download.ts';
 import { useMinuteClock } from './status-age.ts';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
@@ -431,6 +431,9 @@ const tooltipStyle = computed(() => {
     : { insetInlineStart: `${left + 8}px` };
 });
 
+/** Downloaded files start with the project's or team's key. */
+const filePrefix = computed(() => project.value?.key ?? team.value?.key ?? 'insights');
+
 /** The table's value columns after the day: the lines, then the chart's counts. */
 const tableColumns = computed(() => [
   ...lines.value,
@@ -466,14 +469,7 @@ function downloadCsv() {
       return value === null || value === undefined ? '' : String(value);
     }),
   ]);
-  const url = URL.createObjectURL(
-    new Blob([toCsv([header, ...body])], { type: 'text/csv;charset=utf-8' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${project.value?.key ?? team.value?.key ?? 'insights'}-${chartName.replaceAll('_', '-')}.csv`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveCsv(`${filePrefix.value}-${chartName.replaceAll('_', '-')}.csv`, [header, ...body]);
   announce(t('insights.csv.done', { count: points.value.length }));
 }
 
@@ -571,6 +567,7 @@ const tableDateHeading = computed(() =>
           :projects="projectsById"
           :now="now"
           :finished-within="finishedWithin"
+          :file-name="`${filePrefix}-aging-work.csv`"
           :title-id="`${id}-title`"
         />
         <p v-else-if="problem" class="problem" role="alert">{{ t(problem) }}</p>

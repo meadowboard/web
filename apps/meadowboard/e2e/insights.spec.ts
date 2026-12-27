@@ -268,6 +268,10 @@ test('keyboard only: aging work shows what has waited longest, and links to it',
     'WEB-1 Write the landing page copy',
   ]);
   await expectNoAxeViolations(page);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download as CSV' }).focus();
+  await page.keyboard.press('Enter');
+  expect((await download).suggestedFilename()).toBe('WEB-aging-work.csv');
   await table.getByRole('link', { name: 'WEB-2 Pick the hero illustration' }).focus();
   await page.keyboard.press('Enter');
   await expect(

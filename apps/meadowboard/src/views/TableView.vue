@@ -60,7 +60,7 @@ import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import FieldValue from '../fields/FieldValue.vue';
 import { valueInWords, workspaceValue, type FieldValue as Value } from '../fields/item-fields.ts';
 import type { Field } from '../connection/config.ts';
-import { toCsv } from '../transfer/csv.ts';
+import { downloadCsv as saveCsv } from './download.ts';
 
 /**
  * A project's items as a table: one row per item and one column per property, sortable by
@@ -262,14 +262,7 @@ function downloadCsv() {
     ...columns.value.map((column) => cellText(item, column.key)),
     ...fieldColumns.value.map((field) => fieldText(field, workspaceValue(item, field.key))),
   ]);
-  const url = URL.createObjectURL(
-    new Blob([toCsv([header, ...body])], { type: 'text/csv;charset=utf-8' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${project.value.key}.csv`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveCsv(`${project.value.key}.csv`, [header, ...body]);
   announce(t('table.download.done', { count: rows.value.length }));
 }
 async function onDisplay(choice: string) {
