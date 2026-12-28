@@ -105,17 +105,28 @@ function initialScope(): string {
   return 'all';
 }
 const scope = ref(initialScope());
+/** Count items, or sum their estimates. Cycle time and flow always count items. */
+const MEASURES = ['count', 'estimate'] as const;
+// A link can also set the period (`?weeks=12`) and the measure (`?measure=estimate`).
+const weeks = ref<(typeof PERIODS)[number]>(
+  PERIODS.find((n) => String(n) === route.query.weeks) ?? 4,
+);
+const measure = ref<(typeof MEASURES)[number]>(
+  MEASURES.find((name) => name === route.query.measure) ?? 'count',
+);
 /**
- * The address follows the chart and the items picked, so it can be shared, bookmarked or reopened
- * where it was left. Burn-up of all items is the default and adds nothing.
+ * The address follows what is picked, so it can be shared, bookmarked or reopened where it was
+ * left. The defaults (burn-up of all items over four weeks, counting items) add nothing.
  */
 const router = useRouter();
-watch([chart, scope], ([name, picked]) => {
+watch([chart, scope, weeks, measure], ([name, picked, period, by]) => {
   const [kind, scopeId] = picked.split(':');
   const wanted = {
     chart: name === 'burn_up' ? undefined : name,
     cycle: kind === 'cycle' ? scopeId : undefined,
     release: kind === 'release' ? scopeId : undefined,
+    weeks: period === 4 ? undefined : String(period),
+    measure: by === 'count' ? undefined : by,
   };
   if (
     (Object.keys(wanted) as (keyof typeof wanted)[]).every(
@@ -125,10 +136,6 @@ watch([chart, scope], ([name, picked]) => {
     return;
   void router.replace({ query: { ...route.query, ...wanted } });
 });
-const weeks = ref<(typeof PERIODS)[number]>(4);
-/** Count items, or sum their estimates. Cycle time and flow always count items. */
-const MEASURES = ['count', 'estimate'] as const;
-const measure = ref<(typeof MEASURES)[number]>('count');
 const today = localToday();
 
 const scopedCycle = computed(() =>
