@@ -640,6 +640,27 @@ describe('InsightsView', () => {
     wrapper.unmount();
   });
 
+  it('keeps the period and the measure in the address, and starts on them', async () => {
+    const queries = fakeServer();
+    const { wrapper, router } = await open();
+    const [, measure, period] = wrapper.findAll('.controls select');
+    await measure!.setValue('estimate');
+    await period!.setValue('12');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ measure: 'estimate', weeks: '12' });
+    wrapper.unmount();
+
+    const linked = await open('/projects/WEB/insights?weeks=2&measure=estimate');
+    expect(queries.at(-1)).toMatchObject({ measure: 'estimate' });
+    expect(Date.parse(queries.at(-1)!.to) - Date.parse(queries.at(-1)!.from)).toBe(13 * 86_400_000);
+    linked.wrapper.unmount();
+    // Values it doesn't offer fall back to the defaults.
+    const odd = await open('/projects/WEB/insights?weeks=5&measure=hours');
+    expect(queries.at(-1)).toMatchObject({ measure: 'count' });
+    expect(Date.parse(queries.at(-1)!.to) - Date.parse(queries.at(-1)!.from)).toBe(27 * 86_400_000);
+    odd.wrapper.unmount();
+  });
+
   it('needs a server', async () => {
     const { wrapper } = await mountApp({
       path: '/projects/WEB/insights',
