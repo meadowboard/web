@@ -27,6 +27,8 @@ import { agingColumns, agingPoints } from './aging.ts';
 import AgingWorkChart from './AgingWorkChart.vue';
 import { downloadCsv as saveCsv } from './download.ts';
 import { useMinuteClock } from './status-age.ts';
+import { velocityPoints } from './velocity.ts';
+import VelocityChart from './VelocityChart.vue';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { formatDay, localToday, useProjectReleases } from './releases.ts';
@@ -60,13 +62,16 @@ usePageTitle(() => {
   return name ? t('insights.pageTitle', { project: name }) : t('notFound.heading');
 });
 
-const CHARTS = ['burn_up', 'cumulative_flow', 'cycle_time', 'flow', 'aging'] as const;
-/** Charts of the work as it is now, worked out on this device rather than by the server. */
-const NOW_CHARTS: readonly string[] = ['aging'];
+/** Aging work and velocity are worked out on this device from the work as it is now. */
+const CHARTS = ['burn_up', 'cumulative_flow', 'cycle_time', 'flow', 'aging', 'velocity'] as const;
 /** Charts of durations in hours, which always count items. */
 const HOURS_CHARTS: readonly string[] = ['cycle_time', 'flow'];
 const PERIODS = [2, 4, 12] as const;
 const chart = ref<(typeof CHARTS)[number]>('burn_up');
+/** Velocity compares a project's cycles, so it is offered only for a project that has some. */
+const chartNames = computed(() =>
+  CHARTS.filter((name) => name !== 'velocity' || cycles.value.length > 0),
+);
 /**
  * `all`, `cycle:<id>` or `release:<id>`. A link can start the page on one cycle or release with
  * `?cycle=<id>` or `?release=<id>`, as the Cycles and Releases pages do.
@@ -94,6 +99,8 @@ const scopedCycle = computed(() =>
 );
 
 const query = computed(() => {
+  // Velocity is worked out on this device and asks the server for nothing.
+  if (chart.value === 'velocity') return undefined;
   const conditions: unknown[] = [];
   if (project.value) conditions.push({ field: 'project', op: 'in', value: [project.value.id] });
   else if (team.value) conditions.push({ field: 'team', op: 'in', value: [team.value.id] });
@@ -140,6 +147,18 @@ const agingItems = computed(() => {
   );
 });
 const aging = computed(() => agingPoints(agingItems.value, agingColumnList.value, now.value));
+const velocity = computed(() =>
+  project.value
+    ? velocityPoints(
+        cycleRecords.value,
+        allItems.value,
+        allStatuses.value,
+        project.value.id,
+        measure.value,
+        today,
+      )
+    : [],
+);
 /** The time within which 85% of the work finished in the period was done, in hours. */
 const finishedWithin = computed(() => {
   const hours = series.value?.chart === 'cycle_time' ? series.value.summary?.p85_hours : undefined;
@@ -501,12 +520,12 @@ const tableDateHeading = computed(() =>
       <div class="controls">
         <fieldset class="charts">
           <legend>{{ t('insights.chart') }}</legend>
-          <label v-for="name in CHARTS" :key="name" class="choice">
+          <label v-for="name in chartNames" :key="name" class="choice">
             <input v-model="chart" type="radio" :name="`${id}-chart`" :value="name" />
             <span>{{ t(`insights.chart.${name}`) }}</span>
           </label>
         </fieldset>
-        <div v-if="project" class="field">
+        <div v-if="project && chart !== 'velocity'" class="field">
           <label :for="`${id}-scope`">{{ t('insights.items') }}</label>
           <select :id="`${id}-scope`" v-model="scope">
             <option value="all">{{ t('insights.items.all') }}</option>
@@ -532,7 +551,7 @@ const tableDateHeading = computed(() =>
             </optgroup>
           </select>
         </div>
-        <div v-if="!HOURS_CHARTS.includes(chart) && !NOW_CHARTS.includes(chart)" class="field">
+        <div v-if="!HOURS_CHARTS.includes(chart) && chart !== 'aging'" class="field">
           <label :for="`${id}-measure`">{{ t('insights.measure') }}</label>
           <select :id="`${id}-measure`" v-model="measure">
             <option v-for="name in MEASURES" :key="name" :value="name">
@@ -540,7 +559,7 @@ const tableDateHeading = computed(() =>
             </option>
           </select>
         </div>
-        <div v-if="!scopedCycle" class="field">
+        <div v-if="chart !== 'velocity' && !scopedCycle" class="field">
           <label :for="`${id}-period`">{{ t('insights.period') }}</label>
           <select :id="`${id}-period`" v-model.number="weeks">
             <option v-for="n in PERIODS" :key="n" :value="n">
@@ -548,7 +567,7 @@ const tableDateHeading = computed(() =>
             </option>
           </select>
         </div>
-        <p v-else class="help period-note">
+        <p v-else-if="scopedCycle && chart !== 'velocity'" class="help period-note">
           {{
             t('insights.period.cycle', {
               from: formatDay(i18n, scopedCycle.starts_on),
@@ -568,6 +587,13 @@ const tableDateHeading = computed(() =>
           :now="now"
           :finished-within="finishedWithin"
           :file-name="`${filePrefix}-aging-work.csv`"
+          :title-id="`${id}-title`"
+        />
+        <VelocityChart
+          v-else-if="chart === 'velocity'"
+          :points="velocity"
+          :measure="measure"
+          :file-name="`${filePrefix}-velocity.csv`"
           :title-id="`${id}-title`"
         />
         <p v-else-if="problem" class="problem" role="alert">{{ t(problem) }}</p>
