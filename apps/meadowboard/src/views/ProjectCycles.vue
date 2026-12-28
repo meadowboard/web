@@ -3,15 +3,8 @@ import { announce, MbButton, MbDialog, MbIcon, MbIconButton, MbMenuButton } from
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
-import {
-  useEngine,
-  useRecords,
-  type Cycle,
-  type Item,
-  type Project,
-  type Status,
-} from '../workspace/index.ts';
-import { offerUndo } from '../undo.ts';
+import { useEngine, type Cycle, type Project } from '../workspace/index.ts';
+import { useCarryOver } from './carry-over.ts';
 import CycleDialog from './CycleDialog.vue';
 import { cycleDates, useProjectCycles } from './cycles.ts';
 import { localToday } from './releases.ts';
@@ -67,23 +60,7 @@ function startCreate() {
   editing.value = true;
 }
 
-/** The cycle that starts next after `cycle`, which unfinished work moves on to. */
-function nextCycle(cycle: Cycle): Cycle | undefined {
-  return cycles.value.find((c) => c.starts_on > cycle.starts_on);
-}
-const items = useRecords<Item>('item');
-const statuses = useRecords<Status>('status');
-/** The items of a cycle that are neither done nor cancelled. */
-function openItems(cycle: Cycle): Item[] {
-  const closed = new Set(
-    statuses.value
-      .filter((s) => s.category === 'done' || s.category === 'cancelled')
-      .map((s) => s.id),
-  );
-  return items.value.filter(
-    (item) => item.cycle_id === cycle.id && !item.archived_at && !closed.has(item.status_id),
-  );
-}
+const { nextCycle, carryOver } = useCarryOver(() => props.project.id, t);
 
 function rowActions(cycle: Cycle) {
   const next = nextCycle(cycle);
@@ -95,43 +72,6 @@ function rowActions(cycle: Cycle) {
       : []),
     { id: 'delete', label: t('settings.cycles.delete'), icon: 'trash' as const, danger: true },
   ];
-}
-
-/**
- * Moves a cycle's unfinished items on to the next cycle, as teams do when a cycle ends, with one
- * Undo for all of them.
- */
-async function carryOver(cycle: Cycle) {
-  const next = nextCycle(cycle);
-  if (!next) return;
-  const moving = openItems(cycle);
-  const move = async (cycleId: string) => {
-    for (const item of moving) {
-      const confirmed = engine.getConfirmed('item', item.id);
-      await engine.mutate(
-        'updateItemFields',
-        { item_id: item.id, fields: { cycle_id: cycleId } },
-        typeof confirmed?.version === 'number' ? { base: { item_version: confirmed.version } } : {},
-      );
-    }
-  };
-  const message = t('settings.cycles.carriedOver', { count: moving.length, name: next.name });
-  const offer = () =>
-    offerUndo(t, message, {
-      undo: async () => {
-        for (const item of moving)
-          await engine.mutate('updateItemFields', {
-            item_id: item.id,
-            fields: { cycle_id: cycle.id },
-          });
-      },
-      redo: async () => {
-        await move(next.id);
-        offer();
-      },
-    });
-  await move(next.id);
-  offer();
 }
 
 function act(cycle: Cycle, action: string) {

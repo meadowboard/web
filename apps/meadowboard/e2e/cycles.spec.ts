@@ -138,6 +138,36 @@ test("keyboard only: move a past cycle's open items on to the next cycle", async
   await expectNoAxeViolations(page);
 });
 
+test("keyboard only: an ended cycle's summary moves its open items on", async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, [
+    ...WORKSPACE,
+    {
+      kind: 'item',
+      record: {
+        id: 'i10',
+        project_id: 'p1',
+        number: null,
+        title: 'Left over',
+        status_id: 's2',
+        cycle_id: 'c1',
+        rank: 'i10',
+        priority: 0,
+        label_ids: [],
+        version: 1,
+      },
+    },
+  ]);
+  await page.goto('/projects/WEB?cycle=c1');
+  const move = page.getByRole('button', { name: 'Move 1 open item to Sprint 2' });
+  await move.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Moved 1 open item to Sprint 2.')).toBeVisible();
+  await expect(move).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Sprint 1' })).toBeFocused();
+  await expectNoAxeViolations(page);
+});
+
 for (const theme of THEMES) {
   test(`the Cycles page has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);

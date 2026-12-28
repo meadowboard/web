@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue';
+import { MbButton } from '@meadowboard/ui';
+import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import {
@@ -9,6 +10,7 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
+import { useCarryOver } from './carry-over.ts';
 import { cycleDates } from './cycles.ts';
 import { useProgress } from './progress.ts';
 import { localToday } from './releases.ts';
@@ -18,7 +20,8 @@ import { averageVelocity, plannedWork, velocityPoints } from './velocity.ts';
  * While a list or board shows one cycle (`?cycle=<id>`), what the cycle is: its name, dates,
  * goal and progress, with links to its burn-up chart and to all of the project's cycles. While
  * the cycle is still to come or running, it also compares the work planned in it with what recent
- * cycles finished, to help plan it.
+ * cycles finished, to help plan it. Once the cycle has ended, it offers to move its open items on
+ * to the next cycle.
  */
 const props = defineProps<{ project: Project }>();
 const i18n = useI18n();
@@ -67,18 +70,39 @@ const planText = computed(() => {
     average: average.value,
   });
 });
+
+const { nextCycle, openItems, carryOver } = useCarryOver(() => props.project.id, t);
+/** The carry-over button's label, once the cycle has ended with open items and a next cycle. */
+const carryText = computed(() => {
+  const current = cycle.value;
+  if (!current || current.ends_on >= today || props.project.archived_at) return '';
+  const next = nextCycle(current);
+  const open = openItems(current).length;
+  return next && open > 0 ? t('settings.cycles.carryOver', { count: open, name: next.name }) : '';
+});
+const heading = ref<HTMLElement>();
+/** Moves the open items; the button goes away, so focus moves to the cycle's heading. */
+async function carry() {
+  if (!cycle.value) return;
+  await carryOver(cycle.value);
+  await nextTick();
+  heading.value?.focus();
+}
 </script>
 
 <template>
   <section v-if="cycle" class="cycle-summary" :aria-labelledby="`${id}-name`">
     <div class="text">
-      <h2 :id="`${id}-name`" translate="no">{{ cycle.name }}</h2>
+      <h2 :id="`${id}-name`" ref="heading" tabindex="-1" translate="no">{{ cycle.name }}</h2>
       <p class="meta">
         <span>{{ cycleDates(i18n, cycle) }}</span>
         <span>{{ progressText }}</span>
       </p>
       <p v-if="cycle.goal" class="goal">{{ cycle.goal }}</p>
       <p v-if="planText" class="plan">{{ planText }}</p>
+      <p v-if="carryText" class="carry">
+        <MbButton size="sm" @click="carry">{{ carryText }}</MbButton>
+      </p>
     </div>
     <p class="links">
       <RouterLink
@@ -137,7 +161,8 @@ h2 {
   white-space: pre-line;
 }
 
-.plan {
+.plan,
+.carry {
   margin: var(--mb-space-2) 0 0;
   font-size: var(--mb-font-size-sm);
 }
