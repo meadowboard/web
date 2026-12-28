@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { announce, MbButton } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { niceTicks } from '../connection/insights.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import type { Item, Project } from '../workspace/index.ts';
 import type { AgingColumn, AgingPoint } from './aging.ts';
+import { downloadCsv } from './download.ts';
 import { formatStatusAge, statusAge } from './status-age.ts';
 import { statusName } from './status-name.ts';
 
@@ -21,6 +23,8 @@ const props = defineProps<{
   now: number;
   /** The time within which 85% of the recently finished work was done, in hours. */
   finishedWithin?: number;
+  /** The name of the downloaded CSV file. */
+  fileName: string;
   /** The id of the chart's heading, which names the picture together with its summary. */
   titleId: string;
 }>();
@@ -58,6 +62,29 @@ const finishedNote = computed(() =>
     : '',
 );
 const reachDays = computed(() => (props.finishedWithin ? props.finishedWithin / 24 : undefined));
+
+/**
+ * Downloads the table as CSV: unrounded days and the instant each item entered its status, for a
+ * spreadsheet.
+ */
+function download() {
+  const header = [
+    t('insights.aging.reference'),
+    t('insights.aging.item'),
+    t('item.field.status'),
+    t('insights.aging.daysColumn'),
+    t('insights.aging.since'),
+  ];
+  const rows = props.points.map((point) => [
+    reference(point.item),
+    point.item.title,
+    columnName(props.columns[point.column]!),
+    String(Math.round(point.days * 100) / 100),
+    point.item.status_changed_at ?? point.item.created_at ?? '',
+  ]);
+  downloadCsv(props.fileName, [header, ...rows]);
+  announce(t('insights.csv.done', { count: rows.length }));
+}
 
 const summary = computed(() => {
   const oldest = props.points[0];
@@ -264,6 +291,9 @@ const tooltipStyle = computed(() => {
             </tr>
           </tbody>
         </table>
+        <MbButton class="download" variant="secondary" size="sm" @click="download">
+          {{ t('table.download.csv') }}
+        </MbButton>
       </details>
     </template>
   </div>
@@ -358,6 +388,10 @@ const tooltipStyle = computed(() => {
 
 .tooltip-title {
   font-weight: 600;
+}
+
+.download {
+  margin-block-start: var(--mb-space-3);
 }
 
 details {

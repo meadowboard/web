@@ -474,6 +474,63 @@ describe('InsightsView', () => {
     wrapper.unmount();
   });
 
+  it('downloads the aging work table as CSV', async () => {
+    fakeServer();
+    let blob: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      blob = b as Blob;
+      return 'blob:aging';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let downloaded = '';
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloaded = this.download;
+    });
+    const since = '2026-12-01T10:00:00.000Z';
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/insights',
+      records: [
+        ...RECORDS,
+        {
+          kind: 'status',
+          record: {
+            id: 's2',
+            project_id: 'p1',
+            name_key: 'status.in_progress',
+            name: null,
+            category: 'in_progress',
+            position: 1,
+          },
+        },
+        {
+          kind: 'item',
+          record: {
+            id: 'i1',
+            number: 1,
+            project_id: 'p1',
+            status_id: 's2',
+            title: 'Item 1',
+            created_at: since,
+            status_changed_at: since,
+            archived_at: null,
+          },
+        },
+      ] as never[],
+      account: { account: { host: 'acme.test', actorId: 'a1' }, signOut: async () => 'signed-out' },
+    });
+    await flush();
+    await wrapper.get('input[value="aging"]').setValue(true);
+    await flush();
+    await wrapper.get('button.download').trigger('click');
+    expect(downloaded).toBe('WEB-aging-work.csv');
+    const [header, row] = (await blob!.text()).trim().split(/\r?\n/u);
+    expect(header).toBe('Reference,Item,Status,Days in status,In status since');
+    expect(row).toMatch(/^WEB-1,Item 1,In progress,\d+(\.\d+)?,2026-12-01T10:00:00.000Z$/u);
+    wrapper.unmount();
+  });
+
   it('needs a server', async () => {
     const { wrapper } = await mountApp({
       path: '/projects/WEB/insights',
