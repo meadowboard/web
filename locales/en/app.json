@@ -1027,6 +1027,8 @@
   "settings.cycles.empty": "This project has no cycles yet.",
   "settings.cycles.edit": "Edit",
   "settings.cycles.delete": "Delete",
+  "settings.cycles.carryOver": "{count, plural, one {Move # open item to {name}} other {Move # open items to {name}}}",
+  "settings.cycles.carriedOver": "{count, plural, one {Moved # open item to {name}.} other {Moved # open items to {name}.}}",
   "settings.cycles.actionsLabel": "Actions for {name}",
   "settings.cycles.deleted": "Deleted cycle {name}.",
   "settings.cycles.deleteTitle": "Delete cycle “{name}”?",
