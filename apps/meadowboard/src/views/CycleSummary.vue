@@ -2,13 +2,23 @@
 import { computed, useId } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
-import { useRecords, type Cycle, type Project } from '../workspace/index.ts';
+import {
+  useRecords,
+  type Cycle,
+  type Item,
+  type Project,
+  type Status,
+} from '../workspace/index.ts';
 import { cycleDates } from './cycles.ts';
 import { useProgress } from './progress.ts';
+import { localToday } from './releases.ts';
+import { averageVelocity, plannedWork, velocityPoints } from './velocity.ts';
 
 /**
  * While a list or board shows one cycle (`?cycle=<id>`), what the cycle is: its name, dates,
- * goal and progress, with links to its burn-up chart and to all of the project's cycles.
+ * goal and progress, with links to its burn-up chart and to all of the project's cycles. While
+ * the cycle is still to come or running, it also compares the work planned in it with what recent
+ * cycles finished, to help plan it.
  */
 const props = defineProps<{ project: Project }>();
 const i18n = useI18n();
@@ -30,6 +40,33 @@ const progressText = computed(() => {
     ? t('settings.cycles.progress', { ...counts })
     : t('settings.cycles.progressEmpty');
 });
+
+const items = useRecords<Item>('item');
+const statuses = useRecords<Status>('status');
+const today = localToday();
+/** Projects that estimate their work plan in estimate points; others in items. */
+const measure = computed(() =>
+  props.project.features?.includes('estimates') ? ('estimate' as const) : ('count' as const),
+);
+const planText = computed(() => {
+  const current = cycle.value;
+  if (!current || current.ends_on < today) return '';
+  const average = averageVelocity(
+    velocityPoints(
+      cycles.value,
+      items.value,
+      statuses.value,
+      props.project.id,
+      measure.value,
+      today,
+    ),
+  );
+  if (!average) return '';
+  return t(measure.value === 'estimate' ? 'cycles.planHint.estimate' : 'cycles.planHint', {
+    planned: plannedWork(items.value, statuses.value, current.id, measure.value),
+    average: average.value,
+  });
+});
 </script>
 
 <template>
@@ -41,12 +78,22 @@ const progressText = computed(() => {
         <span>{{ progressText }}</span>
       </p>
       <p v-if="cycle.goal" class="goal">{{ cycle.goal }}</p>
+      <p v-if="planText" class="plan">{{ planText }}</p>
     </div>
     <p class="links">
       <RouterLink
         :to="{ name: 'insights', params: { projectKey: project.key }, query: { cycle: cycle.id } }"
         :aria-label="t('cycles.burnUpFor', { name: cycle.name })"
         >{{ t('cycles.burnUp') }}</RouterLink
+      >
+      <RouterLink
+        v-if="planText"
+        :to="{
+          name: 'insights',
+          params: { projectKey: project.key },
+          query: { chart: 'velocity' },
+        }"
+        >{{ t('cycles.velocity') }}</RouterLink
       >
       <RouterLink :to="{ name: 'cycles', params: { projectKey: project.key } }">{{
         t('cycles.all')
@@ -88,6 +135,11 @@ h2 {
   max-inline-size: 40rem;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.plan {
+  margin: var(--mb-space-2) 0 0;
+  font-size: var(--mb-font-size-sm);
 }
 
 .links {
