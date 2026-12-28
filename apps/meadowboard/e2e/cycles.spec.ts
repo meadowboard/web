@@ -102,6 +102,42 @@ test('keyboard only: a cycle opens the list with what the cycle is above it', as
   await expect(page).toHaveURL(/\/projects\/WEB\/cycles$/);
 });
 
+test("keyboard only: move a past cycle's open items on to the next cycle", async ({ page }) => {
+  const planned = (id: string, title: string, status_id: string): SeedRecord => ({
+    kind: 'item',
+    record: {
+      id,
+      project_id: 'p1',
+      number: null,
+      title,
+      status_id,
+      cycle_id: 'c1',
+      rank: id,
+      priority: 0,
+      label_ids: [],
+      version: 1,
+    },
+  });
+  await openApp(page);
+  await seedLocalData(page, [
+    ...WORKSPACE,
+    planned('i10', 'Left over', 's2'),
+    planned('i11', 'Also left over', 's3'),
+    planned('i12', 'Finished', 's4'),
+  ]);
+  await page.goto('/projects/WEB/cycles');
+  await page.getByRole('button', { name: 'Actions for Sprint 1' }).focus();
+  await page.keyboard.press('Enter');
+  const action = page.getByRole('menuitem', { name: 'Move 2 open items to Sprint 2' });
+  while (!(await action.evaluate((el) => el === document.activeElement)))
+    await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Moved 2 open items to Sprint 2.')).toBeVisible();
+  const past = page.getByRole('region', { name: 'Past' });
+  await expect(past.getByText('Nothing open, 1 done')).toBeVisible();
+  await expectNoAxeViolations(page);
+});
+
 for (const theme of THEMES) {
   test(`the Cycles page has no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);

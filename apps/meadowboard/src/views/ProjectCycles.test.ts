@@ -40,10 +40,10 @@ const items = [
 
 type Wrapper = Awaited<ReturnType<typeof mountApp>>['wrapper'];
 
-const open = (archived_at: string | null = null, records = cycles) =>
+const open = (archived_at: string | null = null, records: unknown[] = cycles) =>
   mountApp({
     path: '/projects/WEB/settings',
-    records: [project(archived_at), ...records, ...items],
+    records: [project(archived_at), ...(records as never[]), ...items],
   });
 
 const section = (wrapper: Wrapper) => wrapper.get('section.cycles');
@@ -267,6 +267,56 @@ describe('ProjectCycles', () => {
       args: { cycle_id: created.args.cycle_id, fields: { goal: '' } },
     });
     expect(section(wrapper).find('.goal').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("moves a cycle's open items on to the next cycle, with Undo", async () => {
+    const statuses = [
+      ['s1', 'todo'],
+      ['s2', 'done'],
+      ['s3', 'cancelled'],
+    ].map(([id, category], position) => ({
+      kind: 'status',
+      record: {
+        id,
+        project_id: 'p1',
+        name_key: `status.${category}`,
+        name: null,
+        category,
+        position,
+      },
+    }));
+    const more = [
+      ['i2', 's1', 'c1', 2],
+      ['i3', 's2', 'c1', 1],
+      ['i4', 's3', 'c1', 1],
+    ].map(([id, status_id, cycle_id, version]) => ({
+      kind: 'item',
+      record: { id, project_id: 'p1', title: id, status_id, cycle_id, version },
+    }));
+    const { wrapper, engine } = await open(null, [...cycles, ...statuses, ...more]);
+    // The last cycle has nowhere to move its work to.
+    await clickButton(wrapper, 'Actions for Sprint 2');
+    expect(wrapper.findAll('[role="menuitem"]').map((i) => i.text())).toEqual(['Edit', 'Delete']);
+    await wrapper.trigger('keydown', { key: 'Escape' });
+
+    await choose(wrapper, 'Sprint 1', 'Move 2 open items to Sprint 2');
+    await flush();
+    // Done and cancelled items stay where they were finished.
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      ['updateItemFields', { item_id: 'i2', fields: { cycle_id: 'c2' } }, { item_version: 2 }],
+      ['updateItemFields', { item_id: 'i1', fields: { cycle_id: 'c2' } }, { item_version: 4 }],
+    ]);
+    expect(engine.get('item', 'i3')).toMatchObject({ cycle_id: 'c1' });
+    expect(document.body.textContent).toContain('Moved 2 open items to Sprint 2.');
+
+    [...document.querySelectorAll('button')]
+      .filter((b) => b.textContent?.trim().startsWith('Undo'))
+      .at(-1)!
+      .click();
+    await flush();
+    expect(engine.get('item', 'i1')).toMatchObject({ cycle_id: 'c1' });
+    expect(engine.get('item', 'i2')).toMatchObject({ cycle_id: 'c1' });
     wrapper.unmount();
   });
 
