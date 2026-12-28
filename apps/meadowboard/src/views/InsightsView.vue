@@ -2,7 +2,7 @@
 import PageCrumbs from './PageCrumbs.vue';
 import { announce, MbButton } from '@meadowboard/ui';
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import {
   addDays,
@@ -105,6 +105,26 @@ function initialScope(): string {
   return 'all';
 }
 const scope = ref(initialScope());
+/**
+ * The address follows the chart and the items picked, so it can be shared, bookmarked or reopened
+ * where it was left. Burn-up of all items is the default and adds nothing.
+ */
+const router = useRouter();
+watch([chart, scope], ([name, picked]) => {
+  const [kind, scopeId] = picked.split(':');
+  const wanted = {
+    chart: name === 'burn_up' ? undefined : name,
+    cycle: kind === 'cycle' ? scopeId : undefined,
+    release: kind === 'release' ? scopeId : undefined,
+  };
+  if (
+    (Object.keys(wanted) as (keyof typeof wanted)[]).every(
+      (key) => route.query[key] === wanted[key],
+    )
+  )
+    return;
+  void router.replace({ query: { ...route.query, ...wanted } });
+});
 const weeks = ref<(typeof PERIODS)[number]>(4);
 /** Count items, or sum their estimates. Cycle time and flow always count items. */
 const MEASURES = ['count', 'estimate'] as const;

@@ -621,6 +621,25 @@ describe('InsightsView', () => {
     team.wrapper.unmount();
   });
 
+  it('keeps the chart and the items picked in the address', async () => {
+    fakeServer();
+    const { wrapper, router } = await open();
+    await wrapper.get('input[value="cycle_time"]').setValue(true);
+    await flush();
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB/insights?chart=cycle_time');
+    await wrapper.get('.controls select').setValue('cycle:c1');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ chart: 'cycle_time', cycle: 'c1' });
+    await wrapper.get('.controls select').setValue('release:r1');
+    await flush();
+    expect(router.currentRoute.value.query).toEqual({ chart: 'cycle_time', release: 'r1' });
+    await wrapper.get('input[value="burn_up"]').setValue(true);
+    await wrapper.get('.controls select').setValue('all');
+    await flush();
+    expect(router.currentRoute.value.fullPath).toBe('/projects/WEB/insights');
+    wrapper.unmount();
+  });
+
   it('needs a server', async () => {
     const { wrapper } = await mountApp({
       path: '/projects/WEB/insights',
