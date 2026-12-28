@@ -374,6 +374,7 @@ describe('InsightsView', () => {
     });
     // Count and period only: cycles and releases belong to projects.
     expect(wrapper.findAll('select')).toHaveLength(2);
+    expect(wrapper.find('input[value="velocity"]').exists()).toBe(false);
     expect(wrapper.get('.summary').text()).toBe('3 of 6 items done.');
     wrapper.unmount();
   });
@@ -528,6 +529,84 @@ describe('InsightsView', () => {
     const [header, row] = (await blob!.text()).trim().split(/\r?\n/u);
     expect(header).toBe('Reference,Item,Status,Days in status,In status since');
     expect(row).toMatch(/^WEB-1,Item 1,In progress,\d+(\.\d+)?,2026-12-01T10:00:00.000Z$/u);
+    wrapper.unmount();
+  });
+
+  it('charts the velocity of the cycles from the items on this device', async () => {
+    const queries = fakeServer();
+    let blob: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      blob = b as Blob;
+      return 'blob:velocity';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let downloaded = '';
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloaded = this.download;
+    });
+    const { wrapper } = await mountApp({
+      path: '/projects/WEB/insights',
+      records: [
+        ...RECORDS,
+        ...[
+          ['s1', 'status.todo', 'todo', 0],
+          ['s4', 'status.done', 'done', 3],
+          ['s5', 'status.cancelled', 'cancelled', 4],
+        ].map(([id, name_key, category, position]) => ({
+          kind: 'status',
+          record: { id, project_id: 'p1', name_key, name: null, category, position },
+        })),
+        ...[
+          ['i1', 's4', 3],
+          ['i2', 's4', 5],
+          ['i3', 's1', 2],
+          ['i4', 's5', 8],
+        ].map(([id, status_id, estimate]) => ({
+          kind: 'item',
+          record: {
+            id,
+            project_id: 'p1',
+            cycle_id: 'c1',
+            status_id,
+            estimate,
+            title: String(id),
+            archived_at: null,
+          },
+        })),
+      ] as never[],
+      account: { account: { host: 'acme.test', actorId: 'a1' }, signOut: async () => 'signed-out' },
+    });
+    await flush();
+    await flush();
+    const asked = queries.length;
+    await wrapper.get('input[value="velocity"]').setValue(true);
+    await flush();
+    // Worked out on this device: nothing more is asked of the server.
+    expect(queries).toHaveLength(asked);
+    expect(wrapper.get('.chart h2').text()).toBe('Velocity');
+    // Only the measure applies: velocity always compares the recent cycles.
+    expect(wrapper.findAll('.controls select')).toHaveLength(1);
+    expect(wrapper.get('.summary').text()).toBe('In the last ended cycle, 2 items were done.');
+    const svg = wrapper.get('svg[role="img"]');
+    expect(svg.findAll('rect[data-bar]')).toHaveLength(2);
+    expect(svg.get('text.cycle-label').text()).toBe('Cycle 7');
+    expect(
+      wrapper.findAll('tbody tr').map((row) => row.findAll('th, td').map((cell) => cell.text())),
+    ).toEqual([['Cycle 7', 'Nov 23\u2009–\u2009Dec 6, 2026', '3', '2']]);
+
+    await wrapper.get('.controls select').setValue('estimate');
+    await flush();
+    expect(wrapper.get('.summary').text()).toBe(
+      'In the last ended cycle, 8 estimate points were done.',
+    );
+    await wrapper.get('button.download').trigger('click');
+    expect(downloaded).toBe('WEB-velocity.csv');
+    expect((await blob!.text()).trim().split(/\r?\n/u)).toEqual([
+      'Cycle,Starts,Ends,Planned,Completed',
+      'Cycle 7,2026-11-23,2026-12-06,10,8',
+    ]);
     wrapper.unmount();
   });
 

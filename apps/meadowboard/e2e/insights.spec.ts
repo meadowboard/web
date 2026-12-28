@@ -279,6 +279,85 @@ test('keyboard only: aging work shows what has waited longest, and links to it',
   ).toBeVisible();
 });
 
+const day = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
+/** Two ended cycles and a running one, with work planned and done in each. */
+const VELOCITY_SNAPSHOT = {
+  ...AGING_SNAPSHOT,
+  cycles: [
+    ['c1', 'Cycle 1', -42, -29],
+    ['c2', 'Cycle 2', -28, -15],
+    ['c3', 'Cycle 3', -14, 0],
+  ].map(([id, name, start, end]) => ({
+    id,
+    project_id: 'p1',
+    name,
+    starts_on: day(Number(start)),
+    ends_on: day(Number(end)),
+    version: 1,
+  })),
+  items: [
+    ['c1', 's4'],
+    ['c1', 's4'],
+    ['c1', 's4'],
+    ['c1', 's2'],
+    ['c2', 's4'],
+    ['c2', 's1'],
+    ['c3', 's4'],
+    ['c3', 's2'],
+    ['c3', 's1'],
+  ].map(([cycle_id, status_id], index) => ({
+    id: `v${String(index)}`,
+    project_id: 'p1',
+    number: index + 1,
+    title: `Task ${String(index + 1)}`,
+    status_id,
+    cycle_id,
+    rank: `a${String(index)}`,
+    priority: 0,
+    label_ids: [],
+    created_at: ago(50),
+    status_changed_at: ago(5),
+    version: 1,
+  })),
+};
+
+test('keyboard only: velocity compares the recent cycles', async ({ page }) => {
+  const queries = await fakeServer(page, VELOCITY_SNAPSHOT);
+  await page.goto('/projects/WEB/insights');
+  await expect(chart(page, 'Burn-up')).toBeVisible();
+  await page.getByRole('radio', { name: 'Burn-up' }).focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Velocity' })).toBeChecked();
+  const asked = queries.length;
+  await expect(chart(page, 'Velocity')).toHaveAccessibleName(
+    'Velocity Over the last 2 ended cycles, 2 items were done per cycle on average.',
+  );
+  await expect(chart(page, 'Velocity').locator('rect[data-bar]')).toHaveCount(6);
+  await expect(chart(page, 'Velocity').locator('.average text')).toHaveText('Average 2');
+  // Only the measure applies.
+  await expect(page.getByRole('combobox', { name: 'Items' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Period' })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await page.screenshot({ path: test.info().outputPath('velocity.png') });
+
+  await page.getByText('Show as a table').focus();
+  await page.keyboard.press('Enter');
+  const table = page.getByRole('table');
+  await expect(table.getByRole('rowheader')).toHaveText([
+    'Cycle 1',
+    'Cycle 2',
+    'Cycle 3 (running)',
+  ]);
+  await expect(table.getByRole('row').nth(1).getByRole('cell')).toHaveText([/\S/u, '4', '3']);
+  await expectNoAxeViolations(page);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download as CSV' }).focus();
+  await page.keyboard.press('Enter');
+  expect((await download).suggestedFilename()).toBe('WEB-velocity.csv');
+  // Worked out on this device: the server is asked nothing more.
+  expect(queries).toHaveLength(asked);
+});
+
 for (const theme of THEMES) {
   test(`insights have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
@@ -292,6 +371,16 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
     await page.getByRole('radio', { name: 'Aging work' }).check();
     await expect(chart(page, 'Aging work').locator('.reach')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test(`velocity has no axe violations (${theme.name})`, async ({ page }) => {
+    await page.emulateMedia(theme.media);
+    await fakeServer(page, VELOCITY_SNAPSHOT);
+    await page.goto('/projects/WEB/insights');
+    await page.getByRole('radio', { name: 'Velocity' }).check();
+    await expect(chart(page, 'Velocity').locator('.average')).toBeVisible();
+    await page.getByText('Show as a table').click();
     await expectNoAxeViolations(page);
   });
 }
