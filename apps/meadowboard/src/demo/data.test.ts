@@ -59,11 +59,12 @@ describe('demoSnapshot', () => {
     expect(actors).toContain(DEMO_ACTOR_ID);
   });
 
-  it('has a cycle in progress today, one before and one after', () => {
+  it('has a cycle in progress today, three before and one after', () => {
     const today = TODAY.toISOString().slice(0, 10);
     const cycles = snapshot.cycles as unknown as { starts_on: string; ends_on: string }[];
     expect(cycles.filter((c) => c.starts_on <= today && today <= c.ends_on)).toHaveLength(1);
-    expect(cycles.filter((c) => c.ends_on < today)).toHaveLength(1);
+    // Three ended cycles, so velocity has an average to show.
+    expect(cycles.filter((c) => c.ends_on < today)).toHaveLength(3);
     expect(cycles.filter((c) => c.starts_on > today)).toHaveLength(1);
   });
 
