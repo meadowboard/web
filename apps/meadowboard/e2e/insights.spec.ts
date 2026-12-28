@@ -328,6 +328,9 @@ test('keyboard only: velocity compares the recent cycles', async ({ page }) => {
   await page.getByRole('radio', { name: 'Burn-up' }).focus();
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Velocity' })).toBeChecked();
+  // The address follows the chart, and focus stays on the choice.
+  await expect(page).toHaveURL(/\/projects\/WEB\/insights\?chart=velocity$/);
+  await expect(page.getByRole('radio', { name: 'Velocity' })).toBeFocused();
   const asked = queries.length;
   await expect(chart(page, 'Velocity')).toHaveAccessibleName(
     'Velocity Over the last 2 ended cycles, 2 items were done per cycle on average.',
