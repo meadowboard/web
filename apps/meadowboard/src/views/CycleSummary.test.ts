@@ -1,6 +1,7 @@
 import { enableAutoUnmount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { mountApp } from '../test-utils.ts';
+import { localToday } from './releases.ts';
 
 enableAutoUnmount(afterEach);
 
@@ -87,6 +88,62 @@ describe('CycleSummary', () => {
   it('shows on the board too', async () => {
     const { wrapper } = await mountApp({ path: '/projects/WEB/board?cycle=c2', records: RECORDS });
     expect(wrapper.get('section.cycle-summary h2').text()).toBe('Sprint 10');
+  });
+
+  it('compares the work planned in a coming cycle with what recent cycles finished', async () => {
+    const day = (offset: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      return localToday(date);
+    };
+    const cycle = (id: string, name: string, start: number, end: number) => ({
+      kind: 'cycle',
+      record: { id, project_id: 'p1', name, starts_on: day(start), ends_on: day(end), version: 1 },
+    });
+    const item = (id: string, status_id: string, cycle_id: string, estimate: number) => ({
+      kind: 'item',
+      record: { id, project_id: 'p1', title: id, status_id, cycle_id, estimate, rank: id },
+    });
+    const records = (features: string[]) => [
+      {
+        kind: 'project',
+        record: { id: 'p1', key: 'WEB', name: 'Website', archived_at: null, features },
+      },
+      ...RECORDS.filter((r) => r.kind === 'status'),
+      cycle('past1', 'Sprint 1', -28, -15),
+      cycle('past2', 'Sprint 2', -14, -1),
+      cycle('next', 'Sprint 3', 0, 13),
+      item('a', 's2', 'past1', 3),
+      item('b', 's2', 'past1', 2),
+      item('c', 's2', 'past2', 5),
+      item('d', 's1', 'past2', 1),
+      item('e', 's1', 'next', 8),
+      item('f', 's1', 'next', 1),
+      item('g', 's1', 'next', 2),
+    ];
+    const counted = await mountApp({ path: '/projects/WEB?cycle=next', records: records([]) });
+    const summary = counted.wrapper.get('section.cycle-summary');
+    expect(summary.get('.plan').text()).toBe(
+      '3 items planned. Recent cycles finished 1.5 items on average.',
+    );
+    expect(summary.findAll('a').map((a) => [a.text(), a.attributes('href')])).toContainEqual([
+      'Velocity',
+      '/projects/WEB/insights?chart=velocity',
+    ]);
+    counted.wrapper.unmount();
+
+    const estimated = await mountApp({
+      path: '/projects/WEB?cycle=next',
+      records: records(['cycles', 'estimates']),
+    });
+    expect(estimated.wrapper.get('section.cycle-summary .plan').text()).toBe(
+      '11 estimate points planned. Recent cycles finished 5 points on average.',
+    );
+    estimated.wrapper.unmount();
+
+    // An ended cycle needs no planning.
+    const ended = await mountApp({ path: '/projects/WEB?cycle=past2', records: records([]) });
+    expect(ended.wrapper.find('section.cycle-summary .plan').exists()).toBe(false);
   });
 
   it('stays away without exactly one known cycle', async () => {

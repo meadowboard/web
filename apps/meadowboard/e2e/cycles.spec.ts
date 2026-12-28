@@ -91,6 +91,11 @@ test('keyboard only: a cycle opens the list with what the cycle is above it', as
   const summary = page.getByRole('region', { name: 'Sprint 2' });
   await expect(summary.getByRole('heading', { level: 2, name: 'Sprint 2' })).toBeVisible();
   await expect(summary.getByRole('link', { name: 'Burn-up chart for Sprint 2' })).toBeVisible();
+  // A running cycle is compared with what the ended one finished.
+  await expect(
+    summary.getByText(/planned\. Recent cycles finished .* on average\.$/u),
+  ).toBeVisible();
+  await expect(summary.getByRole('link', { name: 'Velocity', exact: true })).toBeVisible();
   await expectNoAxeViolations(page);
   await summary.getByRole('link', { name: 'All cycles' }).focus();
   await page.keyboard.press('Enter');

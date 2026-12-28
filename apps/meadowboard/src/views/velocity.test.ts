@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { Cycle, Item, Status } from '../workspace/index.ts';
-import { averageVelocity, velocityPoints } from './velocity.ts';
+import { averageVelocity, plannedWork, velocityPoints } from './velocity.ts';
 
 const status = (id: string, category: string) => ({ id, category }) as unknown as Status;
 const cycle = (id: string, starts_on: string, ends_on: string, project_id = 'p1') =>
@@ -63,5 +63,14 @@ describe('averageVelocity', () => {
     const points = velocityPoints(CYCLES, ITEMS, STATUSES, 'p1', 'count', '2026-11-20');
     expect(points.map((p) => p.cycle.id)).toEqual(['c1']);
     expect(averageVelocity(points)).toBeUndefined();
+  });
+});
+
+describe('plannedWork', () => {
+  it('counts or sums the items of one cycle, leaving out cancelled ones', () => {
+    expect(plannedWork(ITEMS, STATUSES, 'c1', 'count')).toBe(3);
+    expect(plannedWork(ITEMS, STATUSES, 'c1', 'estimate')).toBe(10);
+    expect(plannedWork(ITEMS, STATUSES, 'next', 'count')).toBe(1);
+    expect(plannedWork(ITEMS, STATUSES, 'empty', 'count')).toBe(0);
   });
 });

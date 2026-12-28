@@ -51,6 +51,19 @@ export function velocityPoints(
   return [...points.values()];
 }
 
+/** The work planned in one cycle: its items other than cancelled ones, counted or summed. */
+export function plannedWork(
+  items: readonly Item[],
+  statuses: readonly Status[],
+  cycleId: string,
+  measure: 'count' | 'estimate',
+): number {
+  const cancelled = new Set(statuses.filter((s) => s.category === 'cancelled').map((s) => s.id));
+  return items
+    .filter((item) => item.cycle_id === cycleId && !cancelled.has(item.status_id))
+    .reduce((sum, item) => sum + (measure === 'estimate' ? (item.estimate ?? 0) : 1), 0);
+}
+
 /** The work finished per cycle, on average, over the last three cycles that have ended. */
 export function averageVelocity(
   points: readonly VelocityPoint[],
