@@ -358,6 +358,13 @@ test('keyboard only: velocity compares the recent cycles', async ({ page }) => {
   expect(queries).toHaveLength(asked);
 });
 
+test('a link can open Insights on the velocity chart', async ({ page }) => {
+  await fakeServer(page, VELOCITY_SNAPSHOT);
+  await page.goto('/projects/WEB/insights?chart=velocity');
+  await expect(page.getByRole('radio', { name: 'Velocity' })).toBeChecked();
+  await expect(chart(page, 'Velocity')).toBeVisible();
+});
+
 for (const theme of THEMES) {
   test(`insights have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);

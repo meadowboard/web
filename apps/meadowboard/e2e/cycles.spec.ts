@@ -68,6 +68,16 @@ test("keyboard only: a cycle's Burn-up link opens Insights on that cycle", async
   await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
 });
 
+test('keyboard only: the Velocity link opens Insights on the velocity chart', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, WORKSPACE);
+  await page.goto('/projects/WEB/cycles');
+  await page.getByRole('link', { name: 'Velocity', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/projects\/WEB\/insights\?chart=velocity$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
+});
+
 test('keyboard only: a cycle opens the list with what the cycle is above it', async ({ page }) => {
   await openApp(page);
   await seedLocalData(page, WORKSPACE);
