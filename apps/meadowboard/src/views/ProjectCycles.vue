@@ -40,6 +40,8 @@ const groups = computed(() => {
     { key: 'past', heading: t('cycles.past'), list: past },
   ].filter((group) => group.list.length > 0);
 });
+/** Velocity compares cycles that have started, so it is linked once one has. */
+const hasStarted = computed(() => cycles.value.some((c) => c.starts_on <= today));
 const section = ref<HTMLElement>();
 const headingId = useId();
 const editing = ref(false);
@@ -104,10 +106,22 @@ async function deleteCycle() {
     <p v-if="!page" class="help">{{ t('settings.cycles.help') }}</p>
     <div v-else class="intro">
       <p class="help">{{ t('settings.cycles.help') }}</p>
-      <MbButton v-if="!readOnly" variant="highlight" data-cycle-new @click="startCreate">
-        <MbIcon name="plus" />
-        {{ t('settings.cycles.new') }}
-      </MbButton>
+      <span class="intro-actions">
+        <RouterLink
+          v-if="hasStarted"
+          class="velocity-link"
+          :to="{
+            name: 'insights',
+            params: { projectKey: project.key },
+            query: { chart: 'velocity' },
+          }"
+          >{{ t('cycles.velocity') }}</RouterLink
+        >
+        <MbButton v-if="!readOnly" variant="highlight" data-cycle-new @click="startCreate">
+          <MbIcon name="plus" />
+          {{ t('settings.cycles.new') }}
+        </MbButton>
+      </span>
     </div>
     <p v-if="cycles.length === 0" class="empty">{{ t('settings.cycles.empty') }}</p>
     <component
@@ -231,6 +245,19 @@ async function deleteCycle() {
 
 .intro .help {
   margin: 0;
+}
+
+.intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-4);
+}
+
+.velocity-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
 }
 
 .group + .group {

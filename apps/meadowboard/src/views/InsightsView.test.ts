@@ -610,6 +610,17 @@ describe('InsightsView', () => {
     wrapper.unmount();
   });
 
+  it('starts on the chart a link names, and ignores one it does not offer', async () => {
+    fakeServer();
+    const { wrapper } = await open('/projects/WEB/insights?chart=velocity');
+    expect(wrapper.get<HTMLInputElement>('input[value="velocity"]').element.checked).toBe(true);
+    expect(wrapper.get('.chart h2').text()).toBe('Velocity');
+    wrapper.unmount();
+    const team = await open('/teams/DES/insights?chart=velocity');
+    expect(team.wrapper.get<HTMLInputElement>('input[value="burn_up"]').element.checked).toBe(true);
+    team.wrapper.unmount();
+  });
+
   it('needs a server', async () => {
     const { wrapper } = await mountApp({
       path: '/projects/WEB/insights',

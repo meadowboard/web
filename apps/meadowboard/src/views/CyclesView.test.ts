@@ -56,6 +56,14 @@ describe('CyclesView', () => {
     expect(chart.text()).toBe('Burn-up');
     expect(chart.attributes('aria-label')).toBe('Burn-up chart for Sprint 3');
     expect(chart.attributes('href')).toBe('/projects/WEB/insights?cycle=c3');
+    const velocity = wrapper.get('a.velocity-link');
+    expect(velocity.text()).toBe('Velocity');
+    expect(velocity.attributes('href')).toBe('/projects/WEB/insights?chart=velocity');
+  });
+
+  it('links to velocity only once a cycle has started', async () => {
+    const { wrapper } = await open([cycle('c4', 'Sprint 4', 12, 25)]);
+    expect(wrapper.find('a.velocity-link').exists()).toBe(false);
   });
 
   it('creates a cycle from the page', async () => {

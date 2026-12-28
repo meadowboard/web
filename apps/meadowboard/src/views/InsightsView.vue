@@ -67,16 +67,35 @@ const CHARTS = ['burn_up', 'cumulative_flow', 'cycle_time', 'flow', 'aging', 've
 /** Charts of durations in hours, which always count items. */
 const HOURS_CHARTS: readonly string[] = ['cycle_time', 'flow'];
 const PERIODS = [2, 4, 12] as const;
-const chart = ref<(typeof CHARTS)[number]>('burn_up');
 /** Velocity compares a project's cycles, so it is offered only for a project that has some. */
 const chartNames = computed(() =>
   CHARTS.filter((name) => name !== 'velocity' || cycles.value.length > 0),
 );
+const route = useRoute();
+const chart = ref<(typeof CHARTS)[number]>('burn_up');
+/**
+ * A link can start the page on a chart with `?chart=<name>`, as the Cycles page does. Velocity is
+ * offered only once the project's cycles have loaded, so wait for it, unless a chart is picked
+ * first.
+ */
+const linkedChart = CHARTS.find((name) => name === route.query.chart);
+let followLink = linkedChart !== undefined;
+watch(
+  chartNames,
+  (names) => {
+    if (!followLink || !linkedChart || !names.includes(linkedChart)) return;
+    chart.value = linkedChart;
+    followLink = false;
+  },
+  { immediate: true },
+);
+watch(chart, (name) => {
+  if (name !== linkedChart) followLink = false;
+});
 /**
  * `all`, `cycle:<id>` or `release:<id>`. A link can start the page on one cycle or release with
  * `?cycle=<id>` or `?release=<id>`, as the Cycles and Releases pages do.
  */
-const route = useRoute();
 function initialScope(): string {
   const { cycle, release } = route.query;
   if (typeof cycle === 'string' && cycles.value.some((c) => c.id === cycle))
