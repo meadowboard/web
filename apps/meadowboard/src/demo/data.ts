@@ -65,8 +65,8 @@ interface ItemSpec {
   priority?: number;
   assignee?: number;
   labels?: string[];
-  /** -1 previous cycle, 0 current, 1 next; unset for no cycle. */
-  cycle?: -1 | 0 | 1;
+  /** Cycles before the current one (-3 to -1), the current one (0) or the next (1); unset for no cycle. */
+  cycle?: -3 | -2 | -1 | 0 | 1;
   body?: string;
   /** Item numbers in the same project that this item blocks. */
   blocks?: number[];
@@ -281,6 +281,77 @@ const PROJECTS: ProjectSpec[] = [
         assignee: 2,
         labels: ['Feature'],
         age: 15,
+      },
+      {
+        title: 'Export notes as Markdown',
+        status: 'done',
+        priority: 3,
+        assignee: 1,
+        labels: ['Feature'],
+        cycle: -3,
+        age: 52,
+      },
+      {
+        title: 'Crash when a photo is larger than 20 MB',
+        status: 'done',
+        priority: 1,
+        assignee: 2,
+        labels: ['Bug'],
+        cycle: -3,
+        age: 53,
+      },
+      {
+        title: 'Dark mode for the map view',
+        status: 'done',
+        priority: 3,
+        assignee: 3,
+        labels: ['Design'],
+        cycle: -3,
+        age: 55,
+      },
+      {
+        title: 'Search finds words inside attachments',
+        status: 'done',
+        priority: 2,
+        assignee: 1,
+        labels: ['Feature'],
+        cycle: -2,
+        age: 38,
+      },
+      {
+        title: 'Faster start-up on older phones',
+        status: 'done',
+        priority: 2,
+        assignee: 2,
+        labels: ['Performance'],
+        cycle: -2,
+        age: 39,
+      },
+      {
+        title: 'VoiceOver reads the note list in order',
+        status: 'done',
+        priority: 2,
+        assignee: 4,
+        labels: ['Accessibility'],
+        cycle: -2,
+        age: 40,
+      },
+      {
+        title: 'Pin a note to the top of the list',
+        status: 'done',
+        priority: 4,
+        assignee: 3,
+        labels: ['Feature'],
+        cycle: -2,
+        age: 41,
+      },
+      {
+        title: 'Share a note as a PDF',
+        status: 'cancelled',
+        priority: 4,
+        labels: ['Feature'],
+        cycle: -2,
+        age: 42,
       },
     ],
   },
@@ -517,8 +588,10 @@ export function demoSnapshot(today: Date): Snapshot {
 
     const cycleIds = new Map<number, string>();
     if (p.cycles) {
-      for (const offset of [-1, 0, 1]) {
-        const id = uid(`e${p.n}`, offset + 2);
+      // Three ended sprints give velocity an average to show. The older two were added later, so
+      // their ids come after the others', so the existing sprints keep theirs.
+      for (const offset of [-3, -2, -1, 0, 1]) {
+        const id = uid(`e${p.n}`, offset >= -1 ? offset + 2 : 10 - offset);
         const start = addDays(monday, offset * 14 - 7);
         cycleIds.set(offset, id);
         cycles.push({
