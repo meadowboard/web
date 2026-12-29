@@ -153,6 +153,65 @@ describe('ProjectUpdatesView', () => {
     wrapper.unmount();
   });
 
+  it('drafts an update from the work since the last one', async () => {
+    const status = (id: string, category: string, position: number) => ({
+      kind: 'status',
+      record: {
+        id,
+        project_id: 'p1',
+        name_key: `status.${category}`,
+        name: null,
+        category,
+        position,
+      },
+    });
+    const item = (id: string, number: number, status_id: string, status_changed_at: string) => ({
+      kind: 'item',
+      record: {
+        id,
+        project_id: 'p1',
+        number,
+        title: `Item ${number}`,
+        status_id,
+        status_changed_at,
+        rank: id,
+        version: 1,
+      },
+    });
+    fakeServer({
+      pages: {
+        first: {
+          updates: [update('u1', 'a2', 'on_track', 'Started.', '2026-12-10T10:00:00Z')],
+          next_cursor: null,
+        },
+      },
+    });
+    const { wrapper } = await open({
+      records: [
+        ...RECORDS,
+        status('s1', 'todo', 0),
+        status('s2', 'in_progress', 1),
+        status('s3', 'done', 2),
+        // Finished before the last update, so already reported.
+        item('i1', 1, 's3', '2026-12-09T10:00:00Z'),
+        item('i2', 2, 's3', '2026-12-12T10:00:00Z'),
+        item('i3', 3, 's2', '2026-12-11T10:00:00Z'),
+        item('i4', 4, 's1', '2026-12-11T10:00:00Z'),
+      ],
+    });
+    await wrapper.get('[data-update-body]').setValue('Good week.');
+    await wrapper.get('[data-update-draft]').trigger('click');
+    await flush();
+    expect((wrapper.get('[data-update-body]').element as HTMLTextAreaElement).value).toBe(
+      'Good week.\n\n### Finished\n\n- WEB-2 Item 2\n\n### Under way\n\n- WEB-3 Item 3',
+    );
+    expect(document.activeElement).toBe(wrapper.get('[data-update-body]').element);
+    await vi.waitFor(() =>
+      expect(liveText()).toBe('Added a draft from recent work. Edit it before you post.'),
+    );
+    wrapper.unmount();
+  });
+
   it('asks for text before posting and explains a failed post', async () => {
     const calls = fakeServer({ reject: 'project.archived' });
     const { wrapper } = await open();
