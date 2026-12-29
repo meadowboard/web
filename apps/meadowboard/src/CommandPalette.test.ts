@@ -90,6 +90,23 @@ describe('CommandPalette', () => {
     wrapper.unmount();
   });
 
+  it('finds an actor of a kind it does not know by name, without naming a kind', async () => {
+    const { wrapper } = await mountApp({
+      records: [
+        ...records,
+        { kind: 'actor', record: { id: 'a1', kind: 'agent', display_name: 'Robin bot' } },
+        { kind: 'actor', record: { id: 'a2', kind: 'future_kind', display_name: 'Robin' } },
+      ],
+      path: '/projects',
+    });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    await flush();
+    await wrapper.get('[role="combobox"]').setValue('robin');
+    await flush();
+    expect(options(wrapper).slice(0, 2)).toEqual(['Robin', 'Robin bot Agent']);
+    wrapper.unmount();
+  });
+
   it('puts an exact ID match first, then other matches, then a full search', async () => {
     const { wrapper } = await openPalette();
     await wrapper.get('[role="combobox"]').setValue('web-2');

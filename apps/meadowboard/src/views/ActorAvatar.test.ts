@@ -12,10 +12,17 @@ describe('ActorAvatar', () => {
     ['human', 'circle'],
     ['agent', 'rect'],
     ['app', 'path'],
+    ['future_kind', 'circle'],
   ])('draws a %s as a %s', (kind, shape) => {
     const wrapper = avatar({ actor: { kind, display_name: 'Mara Lindqvist' } });
     expect(wrapper.find(`svg.shape > ${shape}`).exists()).toBe(true);
     expect(wrapper.attributes('aria-hidden')).toBe('true');
+  });
+
+  it('marks a kind it does not know as none of the others', () => {
+    const wrapper = avatar({ actor: { kind: 'future_kind', display_name: 'Robin' } });
+    expect(wrapper.classes()).toContain('avatar--unknown');
+    expect(wrapper.attributes('data-initials')).toBe('R');
   });
 
   it('shows up to two initials, from an attribute so they never join surrounding text', () => {

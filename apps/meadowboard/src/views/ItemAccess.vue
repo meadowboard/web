@@ -8,6 +8,7 @@ import {
 } from '../connection/item-access.ts';
 import { useI18n } from '../i18n/index.ts';
 import { useRecords, type Actor, type Item } from '../workspace/index.ts';
+import { isKnownKind } from './actors.ts';
 
 /**
  * Who was given access to a confidential or embargoed item, with a way to give more people
@@ -51,7 +52,7 @@ const candidates = computed(() => {
   const taken = new Set((entries.value ?? []).map((e) => e.id));
   if (props.item.assignee_actor_id) taken.add(props.item.assignee_actor_id);
   return actors.value
-    .filter((actor) => !taken.has(actor.id))
+    .filter((actor) => isKnownKind(actor.kind) && !taken.has(actor.id))
     .toSorted((a, b) => collator.value.compare(a.display_name, b.display_name));
 });
 const adding = ref('');
@@ -116,7 +117,7 @@ async function revoke(entry: ItemAccessEntry) {
         <li v-for="entry in sorted" :key="entry.id" class="entry">
           <span class="name">
             {{ entry.display_name }}
-            <span v-if="entry.kind !== 'human'" class="kind">{{
+            <span v-if="entry.kind !== 'human' && isKnownKind(entry.kind)" class="kind">{{
               t(`item.access.kind.${entry.kind}`)
             }}</span>
           </span>

@@ -18,6 +18,7 @@ import {
   type Status,
 } from '../workspace/index.ts';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
+import { isKnownKind } from './actors.ts';
 import MarkedText from './MarkedText.vue';
 import PeekPanel from './PeekPanel.vue';
 import { peekWidthCss, usePeek } from './peek.ts';
@@ -404,8 +405,10 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
             >
               <span class="title"><MarkedText :text="actor.display_name" :needle="needle" /></span>
             </RouterLink>
-            {{ ' ' }}
-            <span class="context">{{ t(`team.kind.${actor.kind}`) }}</span>
+            <template v-if="isKnownKind(actor.kind)">
+              {{ ' ' }}
+              <span class="context">{{ t(`team.kind.${actor.kind}`) }}</span>
+            </template>
           </li>
         </ul>
       </section>

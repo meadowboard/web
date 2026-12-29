@@ -13,7 +13,7 @@ import {
   type Project,
   type Status,
 } from '../workspace/index.ts';
-import { useActorGroups } from './actors.ts';
+import { isKnownKind, useActorGroups } from './actors.ts';
 import { useInbox } from './inbox.ts';
 import NotFoundView from './NotFoundView.vue';
 import { statusName } from './status-name.ts';
@@ -123,8 +123,10 @@ const finishedCount = computed(() =>
     />
     <h1 tabindex="-1">{{ actor.display_name }}</h1>
     <p class="summary">
-      <span class="kind">{{ t(`team.kind.${actor.kind}`) }}</span>
-      {{ ' ' }}
+      <template v-if="isKnownKind(actor.kind)">
+        <span class="kind">{{ t(`team.kind.${actor.kind}`) }}</span>
+        {{ ' ' }}
+      </template>
       <span>{{ t('team.work', { open: openCount, done: finishedCount }) }}</span>
     </p>
     <section v-if="agent" class="agent" :aria-labelledby="`${id}-agent`">

@@ -27,6 +27,7 @@ import {
 import { routeOfView, useRecent } from './recent.ts';
 import { availableCommands, findCommand, selectionSize, type Command } from './commands.ts';
 import { singleKeyShortcuts } from './shortcuts/state.ts';
+import { isKnownKind } from './views/actors.ts';
 import ActorAvatar from './views/ActorAvatar.vue';
 import StatusGlyph from './views/StatusGlyph.vue';
 import { useMediaQuery } from './views/peek.ts';
@@ -194,7 +195,7 @@ const actorTargets = computed<Target[]>(() => {
     .map((actor) => ({
       id: `actor:${actor.id}`,
       label: actor.display_name,
-      description: t(`team.kind.${actor.kind}`),
+      description: isKnownKind(actor.kind) ? t(`team.kind.${actor.kind}`) : undefined,
       to: { name: 'actor', params: { actorId: actor.id } },
       glyph: { kind: 'actor', actor },
     }));
