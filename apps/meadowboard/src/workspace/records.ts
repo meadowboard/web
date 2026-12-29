@@ -251,7 +251,10 @@ export interface Attachment extends LocalRecord {
 /** A person, agent or app in the workspace. */
 export interface Actor extends LocalRecord {
   kind: 'human' | 'agent' | 'app';
+  /** For someone whose data was erased, `useRecords` gives a translated placeholder. */
   display_name: string;
+  /** Present and true when the person's data was erased (`specs/erasure.md`). */
+  erased?: boolean;
 }
 
 /** An inbox entry (the Notification schema). Its text is built from `reason` and `event`. */

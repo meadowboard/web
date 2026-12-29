@@ -98,7 +98,7 @@ const cycleChoices = computed(() => entities(project.value?.cycles));
 const releaseChoices = computed(() => entities(project.value?.releases));
 const actorChoices = computed<Choice[]>(() =>
   actors.value
-    .filter((a) => a.kind === 'human' || a.kind === 'agent')
+    .filter((a) => (a.kind === 'human' && !a.erased) || a.kind === 'agent')
     .map((a) => ({ value: a.id, label: a.display_name }))
     .sort((a, b) => a.label.localeCompare(b.label, i18n.locale.value)),
 );

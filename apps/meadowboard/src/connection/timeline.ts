@@ -8,6 +8,8 @@ export interface TimelineEvent {
   actor: { id: string; kind: string };
   on_behalf_of?: { id: string; kind: string };
   imported?: boolean;
+  /** When the event's text was erased (`specs/erasure.md`). */
+  erased_at?: string;
   payload: Record<string, unknown>;
 }
 

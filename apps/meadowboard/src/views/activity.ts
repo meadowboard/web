@@ -194,6 +194,8 @@ export function activityLines(event: TimelineEvent, names: ActivityNames): Activ
       return [{ key: 'commentEdited', params: {} }];
     case 'comment.deleted':
       return [{ key: 'commentDeleted', params: {} }];
+    case 'comment.erased':
+      return [{ key: 'commentErased', params: {} }];
     case 'attachment.added': {
       const name = str((payload.attachment as Record<string, unknown> | undefined)?.name);
       return [

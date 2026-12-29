@@ -52,7 +52,7 @@ const candidates = computed(() => {
   const taken = new Set((entries.value ?? []).map((e) => e.id));
   if (props.item.assignee_actor_id) taken.add(props.item.assignee_actor_id);
   return actors.value
-    .filter((actor) => isKnownKind(actor.kind) && !taken.has(actor.id))
+    .filter((actor) => isKnownKind(actor.kind) && !actor.erased && !taken.has(actor.id))
     .toSorted((a, b) => collator.value.compare(a.display_name, b.display_name));
 });
 const adding = ref('');

@@ -190,7 +190,7 @@ const projectTargets = computed<Target[]>(() => {
 const actorTargets = computed<Target[]>(() => {
   const collator = new Intl.Collator(formattingLocale(i18n.locale.value));
   return actors.value
-    .filter((actor) => matches(actor.display_name))
+    .filter((actor) => !actor.erased && matches(actor.display_name))
     .toSorted((a, b) => collator.compare(a.display_name, b.display_name))
     .map((actor) => ({
       id: `actor:${actor.id}`,

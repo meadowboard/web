@@ -147,6 +147,7 @@ describe('activityLines', () => {
       { key: 'link.relatesUnknown', params: {} },
     ]);
     expect(lines('comment.created')).toEqual([{ key: 'commented', params: {} }]);
+    expect(lines('comment.erased')).toEqual([{ key: 'commentErased', params: {} }]);
     expect(lines('attachment.added', { attachment: { name: 'spec.pdf' } })).toEqual([
       { key: 'attached', params: { name: 'spec.pdf' } },
     ]);

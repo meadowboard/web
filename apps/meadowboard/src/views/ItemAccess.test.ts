@@ -8,6 +8,8 @@ const actors = [
   { id: 'a4', kind: 'human', display_name: 'Petr' },
   // A kind only a newer server knows: never offered.
   { id: 'a5', kind: 'future_kind', display_name: 'Robin' },
+  // Someone whose data was erased: never offered either.
+  { id: 'a6', kind: 'human', display_name: 'Erased person', erased: true },
 ];
 
 const records = (fields: Record<string, unknown> = { confidential: true }) => [

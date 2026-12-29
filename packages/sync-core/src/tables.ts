@@ -388,6 +388,10 @@ export function applyEvent(tables: Tables, event: SyncEvent): Touched {
         reviewed_at: event.occurred_at,
       }));
       break;
+    case 'actor.erased':
+      // The person's name leaves the device: nothing of the old record is kept.
+      update(kind, id, () => ({ ...(payload.actor as LocalRecord), id }));
+      break;
     case 'comment.reaction_added':
       update(kind, id, (r) => ({
         ...r,
