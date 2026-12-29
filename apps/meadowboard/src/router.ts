@@ -222,6 +222,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         component: () => import('./views/GeneralView.vue'),
       },
       {
+        path: '/erasure',
+        name: 'erasure',
+        component: () => import('./views/ErasureView.vue'),
+      },
+      {
         path: '/members',
         name: 'members',
         component: () => import('./views/MembersView.vue'),

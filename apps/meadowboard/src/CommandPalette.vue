@@ -46,6 +46,7 @@ const SETTINGS_PAGES: [string, string][] = [
   ['models', 'models.heading'],
   ['signInProviders', 'sso.heading'],
   ['export', 'transfer.heading'],
+  ['erasure', 'erasure.heading'],
   ['preferences', 'preferences.heading'],
 ];
 
