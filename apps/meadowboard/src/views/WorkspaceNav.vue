@@ -47,7 +47,10 @@ const GROUPS: { id: string; label: string; pages: Page[] }[] = [
   {
     id: 'data',
     label: 'workspace.group.data',
-    pages: [{ name: 'export', label: 'transfer.heading' }],
+    pages: [
+      { name: 'export', label: 'transfer.heading' },
+      { name: 'erasure', label: 'erasure.heading' },
+    ],
   },
 ];
 

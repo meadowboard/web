@@ -222,6 +222,7 @@ const WORKSPACE_PAGES = new Set([
   'models',
   'signInProviders',
   'export',
+  'erasure',
 ]);
 const inWorkspace = computed(() => WORKSPACE_PAGES.has(String(route.name)));
 
