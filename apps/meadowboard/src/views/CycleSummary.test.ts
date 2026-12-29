@@ -1,6 +1,6 @@
 import { enableAutoUnmount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
-import { mountApp } from '../test-utils.ts';
+import { flush, mountApp } from '../test-utils.ts';
 import { localToday } from './releases.ts';
 
 enableAutoUnmount(afterEach);
@@ -144,6 +144,60 @@ describe('CycleSummary', () => {
     // An ended cycle needs no planning.
     const ended = await mountApp({ path: '/projects/WEB?cycle=past2', records: records([]) });
     expect(ended.wrapper.find('section.cycle-summary .plan').exists()).toBe(false);
+  });
+
+  it("offers to move an ended cycle's open items on to the next cycle", async () => {
+    const day = (offset: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      return localToday(date);
+    };
+    const cycle = (id: string, name: string, start: number, end: number) => ({
+      kind: 'cycle',
+      record: { id, project_id: 'p1', name, starts_on: day(start), ends_on: day(end), version: 1 },
+    });
+    const item = (id: string, status_id: string, cycle_id: string) => ({
+      kind: 'item',
+      record: { id, project_id: 'p1', title: id, status_id, cycle_id, rank: id, version: 3 },
+    });
+    const records = (archived_at: string | null) => [
+      { kind: 'project', record: { id: 'p1', key: 'WEB', name: 'Website', archived_at } },
+      ...RECORDS.filter((r) => r.kind === 'status'),
+      cycle('past', 'Sprint 1', -14, -1),
+      cycle('now', 'Sprint 2', 0, 13),
+      item('a', 's1', 'past'),
+      item('b', 's2', 'past'),
+      item('c', 's1', 'now'),
+    ];
+
+    // A running cycle, and the last one, have nothing to move.
+    const running = await mountApp({ path: '/projects/WEB?cycle=now', records: records(null) });
+    expect(running.wrapper.find('section.cycle-summary .carry').exists()).toBe(false);
+    running.wrapper.unmount();
+    // Nor does an archived project, which can't be changed.
+    const archived = await mountApp({
+      path: '/projects/WEB?cycle=past',
+      records: records('2026-12-01T00:00:00Z'),
+    });
+    expect(archived.wrapper.find('section.cycle-summary .carry').exists()).toBe(false);
+    archived.wrapper.unmount();
+
+    const { wrapper, engine } = await mountApp({
+      path: '/projects/WEB?cycle=past',
+      records: records(null),
+    });
+    const button = wrapper.get('section.cycle-summary .carry button');
+    expect(button.text()).toBe('Move 1 open item to Sprint 2');
+    await button.trigger('click');
+    await flush();
+    expect(engine.pendingMutations.map((m) => [m.name, m.args, m.base])).toEqual([
+      ['updateItemFields', { item_id: 'a', fields: { cycle_id: 'now' } }, { item_version: 3 }],
+    ]);
+    expect(document.body.textContent).toContain('Moved 1 open item to Sprint 2.');
+    // The button is gone, so focus moves to the cycle's heading.
+    expect(wrapper.find('section.cycle-summary .carry').exists()).toBe(false);
+    expect(document.activeElement).toBe(wrapper.get('section.cycle-summary h2').element);
+    wrapper.unmount();
   });
 
   it('stays away without exactly one known cycle', async () => {
