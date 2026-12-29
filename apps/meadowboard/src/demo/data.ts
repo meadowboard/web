@@ -353,6 +353,16 @@ const PROJECTS: ProjectSpec[] = [
         cycle: -2,
         age: 42,
       },
+      // Left over when the last sprint ended, so the cycle can offer to move it on.
+      {
+        title: 'Offline search across note attachments',
+        status: 'doing',
+        priority: 2,
+        assignee: 3,
+        labels: ['Feature'],
+        cycle: -1,
+        age: 20,
+      },
     ],
   },
   {

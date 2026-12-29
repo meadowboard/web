@@ -68,6 +68,24 @@ describe('demoSnapshot', () => {
     expect(cycles.filter((c) => c.starts_on > today)).toHaveLength(1);
   });
 
+  it('leaves work open in the last ended cycle, so it can be moved on', () => {
+    const today = TODAY.toISOString().slice(0, 10);
+    const cycles = snapshot.cycles as unknown as { id: string; ends_on: string }[];
+    const last = cycles
+      .filter((c) => c.ends_on < today)
+      .toSorted((a, b) => b.ends_on.localeCompare(a.ends_on))[0]!;
+    const open = new Set(
+      (snapshot.statuses as unknown as { id: string; category: string }[])
+        .filter((s) => s.category !== 'done' && s.category !== 'cancelled')
+        .map((s) => s.id),
+    );
+    expect(
+      snapshot.items.some(
+        (item) => item.cycle_id === last.id && open.has(item.status_id as string),
+      ),
+    ).toBe(true);
+  });
+
   it('has assigned, unassigned and blocked items', () => {
     expect(snapshot.items.some((item) => item.assignee_actor_id)).toBe(true);
     expect(snapshot.items.some((item) => !item.assignee_actor_id)).toBe(true);
