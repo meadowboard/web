@@ -18,6 +18,8 @@ import { useOpenChanges } from './changes/open-changes.ts';
 import { useAccount } from './connection/account.ts';
 import { loadMessages, useI18n } from './i18n/index.ts';
 import { preferredLocale, syncPreferences, usePreferences } from './preferences.ts';
+import RunningTimer from './timer/RunningTimer.vue';
+import { useTimerSync } from './timer/timer.ts';
 import { trackRecent } from './recent.ts';
 import { useFavorites } from './views/favorites.ts';
 import { useInbox } from './views/inbox.ts';
@@ -191,6 +193,7 @@ const route = useRoute();
 // Members live on the server only, so the page is offered only when signed in to one.
 const account = useAccount();
 trackRecent(route);
+useTimerSync();
 const { unread } = useInbox();
 // An installed app shows the unread Inbox count on its icon, where the system supports it.
 showCountOnAppIcon(unread);
@@ -453,6 +456,7 @@ router.afterEach(async (to, from, failure) => {
           </MbButton>
         </template>
       </NewItemButton>
+      <RunningTimer v-if="account" />
       <KeyboardShortcuts />
       <!-- On a phone the navigation moves into the drawer. -->
       <Teleport defer :to="`#${navId}-drawer`" :disabled="!phone">

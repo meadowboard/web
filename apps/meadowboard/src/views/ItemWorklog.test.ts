@@ -53,13 +53,21 @@ type Call = {
 };
 
 function fakeServer(
-  options: { role?: string; reject?: string; more?: boolean; unreachable?: boolean } = {},
+  options: {
+    role?: string;
+    reject?: string;
+    more?: boolean;
+    unreachable?: boolean;
+    assistant?: boolean;
+  } = {},
 ) {
   const calls: Call[] = [];
   let entries = [
     worklog('w1', ME, 90, '2026-12-18', 'Pairing on the fix'),
     worklog('w2', 'a2', 30, '2026-12-17'),
   ];
+  if (options.assistant)
+    entries.unshift({ ...worklog('w0', 'a2', 20, '2026-12-19'), spent_by_actor_id: ME } as never);
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
       status,
@@ -145,6 +153,12 @@ describe('time logged on an item', () => {
     expect(rows[0]?.textContent).toContain('Pairing on the fix');
     expect(rows[1]?.textContent).toContain('30 min');
     expect(rows[1]?.textContent).toContain('Ada');
+  });
+
+  it('shows whose time it is when an assistant logged it', async () => {
+    fakeServer({ assistant: true });
+    await open();
+    expect(entries()[0]?.textContent).toContain('Jana, Dec 19, 2026, logged by Ada');
   });
 
   it('offers delete only on your own entries to a member', async () => {

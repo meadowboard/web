@@ -6,7 +6,9 @@ import { useMe } from '../connection/me.ts';
 import { deleteWorklog, logWork, readWorklogs, type Worklog } from '../connection/worklogs.ts';
 import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
-import { useRecords, type Actor } from '../workspace/index.ts';
+import ItemTimer from '../timer/ItemTimer.vue';
+import { useTimer } from '../timer/timer.ts';
+import { useRecords, useServerEvents, type Actor } from '../workspace/index.ts';
 import { formatMinutes } from './durations.ts';
 import { formatDay, localToday } from './releases.ts';
 
@@ -78,6 +80,26 @@ watch(
   { immediate: true },
 );
 
+// Time logged elsewhere (the timer, another device, an assistant) shows up here too, unless the
+// person has opened more than the first page, which reading it again would close.
+const reload = () => {
+  if (account && loaded.value && worklogs.value.length <= 50) void load(props.itemId);
+};
+useServerEvents('worklog.', reload);
+const { logged } = useTimer();
+watch(logged, (change) => {
+  if (change?.itemId === props.itemId) reload();
+});
+
+/** Whose time an entry is, the day, and who logged it when that was someone else. */
+function entryText(worklog: Worklog) {
+  const spentBy = worklog.spent_by_actor_id ?? worklog.actor_id;
+  const day = formatDay(i18n, worklog.spent_on);
+  return spentBy === worklog.actor_id
+    ? t('worklog.entry', { name: actorName(spentBy), day })
+    : t('worklog.entryBy', { name: actorName(spentBy), day, by: actorName(worklog.actor_id) });
+}
+
 async function openForm() {
   formOpen.value = true;
   hours.value = minutes.value = note.value = '';
@@ -127,6 +149,8 @@ async function submit() {
 
 // Deleting: the person who logged it, the one it was logged for, or an owner or admin.
 const isAdmin = computed(() => me.value?.role === 'owner' || me.value?.role === 'admin');
+/** Guests can't log time (specs/mutations/logWork.md). */
+const canLog = computed(() => !props.readOnly && me.value?.role !== 'guest');
 const canDelete = (worklog: Worklog) =>
   !props.readOnly &&
   (worklog.actor_id === account?.account.actorId ||
@@ -159,12 +183,7 @@ async function remove(worklog: Worklog) {
       <li v-for="worklog in worklogs" :key="worklog.id" :data-worklog="worklog.id">
         <span class="entry-main">
           <span class="minutes">{{ duration(worklog.minutes) }}</span>
-          <span class="who">{{
-            t('worklog.entry', {
-              name: actorName(worklog.actor_id),
-              day: formatDay(i18n, worklog.spent_on),
-            })
-          }}</span>
+          <span class="who">{{ entryText(worklog) }}</span>
         </span>
         <span v-if="worklog.note" class="note">{{ worklog.note }}</span>
         <MbButton
@@ -187,17 +206,20 @@ async function remove(worklog: Worklog) {
       t('worklog.more')
     }}</MbButton>
     <p v-if="problem && !formOpen" class="problem" role="alert">{{ problem }}</p>
-    <template v-if="!readOnly">
-      <MbButton
-        :id="`${id}-toggle`"
-        variant="secondary"
-        size="sm"
-        :aria-expanded="formOpen"
-        :aria-controls="`${id}-form`"
-        data-worklog-toggle
-        @click="formOpen ? (formOpen = false) : openForm()"
-        >{{ t('worklog.log') }}</MbButton
-      >
+    <template v-if="canLog">
+      <div class="log-actions">
+        <ItemTimer :item-id="itemId" />
+        <MbButton
+          :id="`${id}-toggle`"
+          variant="quiet"
+          size="sm"
+          :aria-expanded="formOpen"
+          :aria-controls="`${id}-form`"
+          data-worklog-toggle
+          @click="formOpen ? (formOpen = false) : openForm()"
+          >{{ t('worklog.log') }}</MbButton
+        >
+      </div>
       <form v-show="formOpen" :id="`${id}-form`" class="form" novalidate @submit.prevent="submit">
         <fieldset class="duration">
           <legend>{{ t('worklog.duration') }}</legend>
@@ -331,6 +353,14 @@ h3 {
 
 .delete {
   margin-inline-start: auto;
+}
+
+.log-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+  align-self: stretch;
 }
 
 .form {
