@@ -20,6 +20,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         component: () => import('./views/ProjectsView.vue'),
       },
       {
+        path: '/timesheet',
+        name: 'timesheet',
+        component: () => import('./views/TimesheetView.vue'),
+      },
+      {
         path: '/projects/:projectKey',
         name: 'project',
         component: () => import('./views/ProjectView.vue'),

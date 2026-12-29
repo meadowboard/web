@@ -10,6 +10,7 @@ import {
 } from '@meadowboard/ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
+import { useTimer } from './timer/timer.ts';
 import { useI18n } from './i18n/index.ts';
 import { formattingLocale } from './i18n/locales.ts';
 import {
@@ -304,6 +305,7 @@ const projectPageTargets = computed<Target[]>(() => {
   })).filter((page) => matches(page.label));
 });
 
+const { supported: tracksTime } = useTimer();
 const pageTargets = computed<Target[]>(() => {
   const pages: Target[] = [
     { id: 'page:home', label: t('home.heading'), to: { name: 'home' } },
@@ -312,6 +314,9 @@ const pageTargets = computed<Target[]>(() => {
     { id: 'page:teams', label: t('teams.heading'), to: { name: 'teams' } },
     { id: 'page:team', label: t('team.heading'), to: { name: 'team' } },
     { id: 'page:search', label: t('search.heading'), to: { name: 'search' } },
+    ...(tracksTime.value
+      ? [{ id: 'page:timesheet', label: t('timesheet.heading'), to: { name: 'timesheet' } }]
+      : []),
   ]
     .filter((page) => matches(page.label))
     .map((page) => ({ ...page, description: t('palette.kind.page') }));
