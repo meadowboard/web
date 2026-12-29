@@ -157,6 +157,31 @@ test('the page never scrolls sideways', async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+for (const width of [320, 360, 390, 430]) {
+  for (const period of ['week', 'month']) {
+    test(`every column of a ${period} is in view on a ${width}px phone`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.clock.setFixedTime(new Date('2026-12-18T12:00:00Z'));
+      await fakeServer(page);
+      await page.goto(`/timesheet?day=2026-12-18&person=everyone&period=${period}`);
+      const headings = page.getByRole('table').getByRole('columnheader');
+      // The names' heading, the week's days or the month's weeks, and the total.
+      await expect(headings).toHaveCount(period === 'week' ? 9 : 7);
+      const boxes = await headings.evaluateAll((cells) =>
+        cells.slice(1).map((cell) => {
+          const { left, right } = cell.getBoundingClientRect();
+          return { left, right };
+        }),
+      );
+      boxes.forEach((box, index) => {
+        expect(box.left).toBeGreaterThanOrEqual(boxes[index - 1]?.right ?? 0);
+        expect(box.right).toBeLessThanOrEqual(width);
+      });
+      await expect(page.getByRole('table').getByRole('rowheader', { name: 'Petr' })).toBeVisible();
+    });
+  }
+}
+
 for (const theme of THEMES) {
   for (const locale of LOCALES) {
     test(`the timesheet has no axe violations (${theme.name}, ${locale})`, async ({ page }) => {
