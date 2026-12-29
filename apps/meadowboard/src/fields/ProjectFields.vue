@@ -29,7 +29,6 @@ const canEdit = computed(
 <template>
   <section class="project-fields" aria-labelledby="settings-fields">
     <h2 id="settings-fields">{{ t('fields.heading') }}</h2>
-    <p class="intro">{{ t('fields.project.intro', { project: project.name }) }}</p>
 
     <template v-if="workspaceFields.length > 0">
       <div class="sub-head">
@@ -61,11 +60,6 @@ const canEdit = computed(
 .project-fields h3 {
   margin-block: var(--mb-space-4) var(--mb-space-2);
   font-size: var(--mb-font-size-sm);
-}
-
-.intro {
-  max-inline-size: 44rem;
-  color: var(--mb-color-text-muted);
 }
 
 .sub-head {

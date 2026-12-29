@@ -149,11 +149,8 @@ const exactly = (iso: string) =>
 <template>
   <div v-if="project">
     <ProjectHeader :project="project" :page="t('documents.heading')" />
-    <div class="intro">
-      <p class="help">{{ t('documents.help') }}</p>
-      <MbButton v-if="canWrite" data-new-document @click="creating = true">{{
-        t('documents.new')
-      }}</MbButton>
+    <div v-if="canWrite" class="tools">
+      <MbButton data-new-document @click="creating = true">{{ t('documents.new') }}</MbButton>
     </div>
     <p v-if="archived" class="note">{{ t('documents.archivedNote') }}</p>
 
@@ -224,20 +221,8 @@ const exactly = (iso: string) =>
 </template>
 
 <style scoped>
-.intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mb-space-3);
-  max-inline-size: 48rem;
+.tools {
   margin-block-end: var(--mb-space-4);
-}
-
-.help {
-  max-inline-size: 60ch;
-  margin: 0;
-  color: var(--mb-color-text-muted);
 }
 
 .note {

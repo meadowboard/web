@@ -22,6 +22,7 @@ import {
   type EditableSettings,
 } from './general-settings.ts';
 import SettingsLayout from './SettingsLayout.vue';
+import PageHeading from './PageHeading.vue';
 
 /**
  * Workspace-wide settings: the language of emails, notifications and setup names, the time zone
@@ -105,8 +106,7 @@ async function save() {
 
 <template>
   <SettingsLayout :show-nav="Boolean(account)">
-    <h1 tabindex="-1">{{ t('general.heading') }}</h1>
-    <p class="intro">{{ t('general.intro') }}</p>
+    <PageHeading :heading="t('general.heading')" />
     <p v-if="!account" class="hint">{{ t('general.noServer') }}</p>
     <p v-else-if="failed" class="hint">{{ t('general.loadFailed') }}</p>
     <p v-else-if="!draft" class="hint" aria-busy="true">{{ t('general.loading') }}</p>
@@ -197,12 +197,6 @@ async function save() {
 </template>
 
 <style scoped>
-.intro {
-  max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-6);
-  color: var(--mb-color-text-muted);
-}
-
 form {
   max-inline-size: 44rem;
 }

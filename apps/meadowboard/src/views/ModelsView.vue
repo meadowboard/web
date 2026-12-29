@@ -16,6 +16,7 @@ import {
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import SettingsLayout from './SettingsLayout.vue';
+import PageHeading from './PageHeading.vue';
 
 const { t, d, n } = useI18n();
 const id = useId();
@@ -193,8 +194,7 @@ async function remove() {
 
 <template>
   <SettingsLayout :show-nav="Boolean(account)">
-    <h1 tabindex="-1">{{ t('models.heading') }}</h1>
-    <p class="intro">{{ t('models.intro') }}</p>
+    <PageHeading :heading="t('models.heading')" :help="t('models.intro')" />
 
     <p v-if="!account" class="hint">{{ t('models.noServer') }}</p>
     <p v-else-if="loadProblem === 'forbidden'" class="hint">{{ t('models.forbidden') }}</p>
@@ -362,12 +362,6 @@ async function remove() {
 </template>
 
 <style scoped>
-.intro {
-  max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-6);
-  color: var(--mb-color-text-muted);
-}
-
 section {
   max-inline-size: 48rem;
 }

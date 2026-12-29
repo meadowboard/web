@@ -172,7 +172,7 @@ describe('ModelsView', () => {
     const { wrapper } = await open();
     expect(wrapper.text()).toContain('Only owners and admins');
     expect(wrapper.text()).not.toContain('Not set up.');
-    expect(wrapper.find('main button').exists()).toBe(false);
+    expect(wrapper.find('main button:not(.mb-help-tip__button)').exists()).toBe(false);
     wrapper.unmount();
   });
 });

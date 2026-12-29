@@ -180,14 +180,19 @@ test('each rule reads as a sentence, and a failing one says why', async ({ page 
   await expect(failing).toContainText('1 hour ago');
 });
 
-test('the introduction sits apart from the heading, as on other settings pages', async ({
-  page,
-}) => {
+test('keyboard only: the help button beside the heading explains the page', async ({ page }) => {
   await fakeServer(page);
   await openAutomations(page);
-  const heading = await page.getByRole('heading', { level: 1, name: 'Automations' }).boundingBox();
-  const intro = await page.locator('.intro').boundingBox();
-  expect((intro?.y ?? 0) - ((heading?.y ?? 0) + (heading?.height ?? 0))).toBeGreaterThanOrEqual(8);
+  const help = page.getByRole('button', { name: 'About Automations' });
+  await help.focus();
+  await page.keyboard.press('Enter');
+  await expect(help).toHaveAttribute('aria-expanded', 'true');
+  const text = page.getByRole('main').getByText(/never changes confidential items/);
+  await expect(text).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(text).toHaveCount(0);
+  await expect(help).toBeFocused();
 });
 
 test('keyboard only: open a custom condition and narrow to a project', async ({ page }) => {

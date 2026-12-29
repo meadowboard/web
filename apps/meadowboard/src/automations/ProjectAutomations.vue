@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MbHelpTip } from '@meadowboard/ui';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
 import type { Project } from '../workspace/index.ts';
@@ -11,22 +12,15 @@ const { t } = useI18n();
 
 <template>
   <section class="project-automations" aria-labelledby="settings-automations">
-    <h2 id="settings-automations">{{ t('automations.heading') }}</h2>
-    <p class="intro">{{ t('automations.intro') }}</p>
+    <div class="with-help">
+      <h2 id="settings-automations">{{ t('automations.heading') }}</h2>
+      <MbHelpTip
+        :label="t('help.about', { topic: t('automations.heading') })"
+        :text="t('automations.intro')"
+      />
+    </div>
     <RouterLink :to="{ name: 'automations', query: { project: project.key } }">{{
       t('settings.automations.link', { project: project.name })
     }}</RouterLink>
   </section>
 </template>
-
-<style scoped>
-.project-automations h2 {
-  margin-block: 0 var(--mb-space-3);
-}
-
-.intro {
-  max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-3);
-  color: var(--mb-color-text-muted);
-}
-</style>

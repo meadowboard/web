@@ -16,6 +16,7 @@ import {
 import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import SettingsLayout from './SettingsLayout.vue';
+import PageHeading from './PageHeading.vue';
 
 const { t, d, locale } = useI18n();
 const id = useId();
@@ -175,8 +176,7 @@ const membersHeading = ref<HTMLElement>();
 
 <template>
   <SettingsLayout :show-nav="Boolean(account)">
-    <h1 tabindex="-1">{{ t('members.heading') }}</h1>
-    <p class="intro">{{ t('members.intro') }}</p>
+    <PageHeading :heading="t('members.heading')" />
 
     <p v-if="!account" class="hint">{{ t('members.noServer') }}</p>
     <template v-else>
@@ -321,12 +321,6 @@ const membersHeading = ref<HTMLElement>();
 </template>
 
 <style scoped>
-.intro {
-  max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-6);
-  color: var(--mb-color-text-muted);
-}
-
 section {
   max-inline-size: 48rem;
 }

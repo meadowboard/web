@@ -8,6 +8,7 @@ import {
   MbDiffList,
   type DiffListLabels,
   type DiffSection,
+  MbHelpTip,
   MbIcon,
   MbIconButton,
   MbKbd,
@@ -404,6 +405,14 @@ function saveRename() {
           </svg>
           <span class="mb-visually-hidden">Card options</span>
         </MbMenuButton>
+      </div>
+      <div id="help-tip" class="row">
+        <h3>Help tip</h3>
+        <MbHelpTip
+          label="About teams"
+          text="Members of a team see all of its projects, private ones included."
+        />
+        <MbButton variant="secondary">Next control</MbButton>
       </div>
     </section>
 

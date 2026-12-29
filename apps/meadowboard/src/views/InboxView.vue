@@ -36,6 +36,7 @@ import ProposalChanges from './ProposalChanges.vue';
 import ProposalRationale from './ProposalRationale.vue';
 import RejectProposalDialog from './RejectProposalDialog.vue';
 import { decision, markRead, markUnread, snoozeUntil, useInbox } from './inbox.ts';
+import PageHeading from './PageHeading.vue';
 
 const i18n = useI18n();
 const weekStart = computed(() => firstDayOfWeek(formattingLocale(i18n.locale.value)));
@@ -741,8 +742,7 @@ function selectAllShown() {
 </script>
 
 <template>
-  <h1 tabindex="-1">{{ t('inbox.heading') }}</h1>
-  <p class="intro">{{ t('inbox.intro') }}</p>
+  <PageHeading :heading="t('inbox.heading')" />
   <p v-if="!account" class="muted">{{ t('inbox.noServer') }}</p>
 
   <template v-else>
@@ -1099,13 +1099,8 @@ function selectAllShown() {
 </template>
 
 <style scoped>
-.intro,
 .muted {
   color: var(--mb-color-text-muted);
-}
-
-.intro {
-  margin-block: 0 var(--mb-space-6);
 }
 
 section {

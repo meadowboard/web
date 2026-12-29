@@ -31,6 +31,7 @@ import { isJira, readJira } from '../transfer/jira.ts';
 import { isLinear, readLinear } from '../transfer/linear.ts';
 import { isTrello, readTrello } from '../transfer/trello.ts';
 import { isAsana, readAsana } from '../transfer/asana.ts';
+import PageHeading from './PageHeading.vue';
 
 const { t, d, list, locale } = useI18n();
 const id = useId();
@@ -314,8 +315,7 @@ async function runImport(dryRun: boolean) {
 
 <template>
   <SettingsLayout :show-nav="Boolean(account)">
-    <h1 tabindex="-1">{{ t('transfer.heading') }}</h1>
-    <p class="intro">{{ t('transfer.intro') }}</p>
+    <PageHeading :heading="t('transfer.heading')" />
 
     <p v-if="!account" class="hint">{{ t('transfer.noServer') }}</p>
     <template v-else>
@@ -512,12 +512,6 @@ async function runImport(dryRun: boolean) {
 </template>
 
 <style scoped>
-.intro {
-  max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-6);
-  color: var(--mb-color-text-muted);
-}
-
 section {
   max-inline-size: 48rem;
 }

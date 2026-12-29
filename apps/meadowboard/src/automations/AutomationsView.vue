@@ -26,6 +26,7 @@ import AutomationDialog from './AutomationDialog.vue';
 import { describeAutomation, failedActionName } from './automation-words.ts';
 import type { Named, WordsContext } from './words-context.ts';
 import EmptyState from '../views/EmptyState.vue';
+import PageHeading from '../views/PageHeading.vue';
 
 /**
  * The workspace's automations, grouped by scope, each said as one sentence. Owners and admins
@@ -269,13 +270,11 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
 <template>
   <NotFoundView v-if="me?.role === 'guest'" />
   <SettingsLayout v-else :show-nav="Boolean(account)">
-    <div class="heading">
-      <h1 tabindex="-1">{{ t('automations.heading') }}</h1>
+    <PageHeading :heading="t('automations.heading')" :help="t('automations.intro')">
       <MbButton v-if="canEdit && config" variant="primary" @click="newAutomation">{{
         t('automations.new')
       }}</MbButton>
-    </div>
-    <p class="intro">{{ t('automations.intro') }}</p>
+    </PageHeading>
     <p v-if="onlyProject" class="scope-link">
       <RouterLink :to="{ name: 'automations' }">{{ t('automations.scope.all') }}</RouterLink>
     </p>
@@ -405,25 +404,6 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
 </template>
 
 <style scoped>
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mb-space-2) var(--mb-space-3);
-  max-inline-size: 48rem;
-}
-
-.heading h1 {
-  margin: 0;
-}
-
-.intro {
-  max-inline-size: 44rem;
-  margin-block: var(--mb-space-2) var(--mb-space-6);
-  color: var(--mb-color-text-muted);
-}
-
 .hint {
   color: var(--mb-color-text-muted);
 }

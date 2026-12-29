@@ -6,6 +6,7 @@ import { usePageTitle } from '../page-title.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { useActorGroups } from './actors.ts';
 import { useProgress } from './progress.ts';
+import PageHeading from './PageHeading.vue';
 
 const { t } = useI18n();
 const id = useId();
@@ -21,8 +22,7 @@ function workText(actorId: string): string {
 </script>
 
 <template>
-  <h1 tabindex="-1">{{ t('team.heading') }}</h1>
-  <p class="intro">{{ t('team.intro') }}</p>
+  <PageHeading :heading="t('team.heading')" />
   <p v-if="groups.every((group) => group.actors.length === 0)" class="empty">
     {{ t('team.empty') }}
   </p>
@@ -50,7 +50,6 @@ function workText(actorId: string): string {
 </template>
 
 <style scoped>
-.intro,
 .empty {
   margin-block: 0 var(--mb-space-4);
   color: var(--mb-color-text-muted);

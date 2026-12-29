@@ -131,3 +131,19 @@ html:has(.top-bar):has(.group-header) {
 tr[data-rejected] > :first-child {
   background-image: var(--mb-rejected-bar);
 }
+
+/* A section heading with its help button beside it. */
+.with-help {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  margin-block-end: var(--mb-space-3);
+}
+
+.with-help > :is(h2, h3) {
+  margin: 0;
+}
+
+.section-head > .with-help {
+  margin-block-end: 0;
+}
