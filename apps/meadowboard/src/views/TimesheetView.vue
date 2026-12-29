@@ -196,11 +196,19 @@ const allRows = computed(() => sheet.value?.rows ?? []);
 const clock = (minutes: number) => clockMinutes(minutes, format.value);
 const dayFormat = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(format.value, { ...options, timeZone: 'UTC' });
-function columnText(column: TimesheetColumn): string {
+/** A column's heading: short to look at, since the page's heading has the month, and in full. */
+function columnText(column: TimesheetColumn): { short: string; full: string } {
   const from = Date.parse(column.from);
+  const to = Date.parse(column.to);
   return period.value === 'week'
-    ? dayFormat({ weekday: 'short', day: 'numeric' }).format(from)
-    : dayFormat({ month: 'short', day: 'numeric' }).formatRange(from, Date.parse(column.to));
+    ? {
+        short: dayFormat({ weekday: 'short', day: 'numeric' }).format(from),
+        full: dayFormat({ weekday: 'long', month: 'long', day: 'numeric' }).format(from),
+      }
+    : {
+        short: dayFormat({ day: 'numeric' }).formatRange(from, to),
+        full: dayFormat({ month: 'long', day: 'numeric' }).formatRange(from, to),
+      };
 }
 const holdsToday = (column: TimesheetColumn) => today >= column.from && today <= column.to;
 
@@ -372,62 +380,90 @@ async function download(kind: string) {
         :aria-labelledby="scrolls ? `${id}-range` : undefined"
         :tabindex="scrolls ? 0 : undefined"
       >
-        <table :aria-labelledby="`${id}-range`" :aria-busy="loading">
-          <thead>
-            <tr>
-              <th scope="col" class="name">{{ t('timesheet.project') }}</th>
+        <!-- The roles stay when the phone layout below stops displaying it as a table. -->
+        <table
+          role="table"
+          :style="{ '--columns': columns.length + 1 }"
+          :aria-labelledby="`${id}-range`"
+          :aria-busy="loading"
+        >
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col" class="name">{{ t('timesheet.project') }}</th>
               <th
+                role="columnheader"
                 v-for="column in columns"
                 :key="column.from"
                 scope="col"
                 :class="{ today: holdsToday(column) }"
                 :aria-current="holdsToday(column) ? 'date' : undefined"
               >
-                {{ columnText(column) }}
+                <span aria-hidden="true">{{ columnText(column).short }}</span>
+                <span class="mb-visually-hidden">{{ columnText(column).full }}</span>
               </th>
-              <th scope="col" class="total">{{ t('timesheet.total') }}</th>
+              <th role="columnheader" scope="col" class="total">{{ t('timesheet.total') }}</th>
             </tr>
           </thead>
-          <tbody v-for="entry in people" :key="entry.actorId">
-            <tr v-if="grouped" class="person">
-              <th scope="rowgroup" class="name" translate="no">{{ entry.name }}</th>
-              <td v-for="(minutes, index) in columnMinutes(entry.rows, columns)" :key="index">
+          <tbody role="rowgroup" v-for="entry in people" :key="entry.actorId">
+            <tr role="row" v-if="grouped" class="person">
+              <th role="rowheader" scope="rowgroup" class="name" translate="no">
+                {{ entry.name }}
+              </th>
+              <td
+                role="cell"
+                v-for="(minutes, index) in columnMinutes(entry.rows, columns)"
+                :key="index"
+              >
                 <template v-if="minutes > 0">
                   <span aria-hidden="true">{{ clock(minutes) }}</span>
                   <span class="mb-visually-hidden">{{ duration(minutes) }}</span>
                 </template>
               </td>
-              <td class="total">
+              <td role="cell" class="total">
                 <span aria-hidden="true">{{ clock(entry.total) }}</span>
                 <span class="mb-visually-hidden">{{ duration(entry.total) }}</span>
               </td>
             </tr>
-            <tr v-for="row in entry.rows" :key="row.project_id">
-              <th scope="row" class="name" :class="{ nested: grouped }" translate="no">
+            <tr role="row" v-for="row in entry.rows" :key="row.project_id">
+              <th
+                role="rowheader"
+                scope="row"
+                class="name"
+                :class="{ nested: grouped }"
+                translate="no"
+              >
                 {{ projectName(row.project_id) }}
               </th>
-              <td v-for="(minutes, index) in columnMinutes([row], columns)" :key="index">
+              <td
+                role="cell"
+                v-for="(minutes, index) in columnMinutes([row], columns)"
+                :key="index"
+              >
                 <template v-if="minutes > 0">
                   <span aria-hidden="true">{{ clock(minutes) }}</span>
                   <span class="mb-visually-hidden">{{ duration(minutes) }}</span>
                 </template>
               </td>
-              <td class="total">
+              <td role="cell" class="total">
                 <span aria-hidden="true">{{ clock(row.total_minutes) }}</span>
                 <span class="mb-visually-hidden">{{ duration(row.total_minutes) }}</span>
               </td>
             </tr>
           </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row" class="name">{{ t('timesheet.total') }}</th>
-              <td v-for="(minutes, index) in columnMinutes(allRows, columns)" :key="index">
+          <tfoot role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row" class="name">{{ t('timesheet.total') }}</th>
+              <td
+                role="cell"
+                v-for="(minutes, index) in columnMinutes(allRows, columns)"
+                :key="index"
+              >
                 <template v-if="minutes > 0">
                   <span aria-hidden="true">{{ clock(minutes) }}</span>
                   <span class="mb-visually-hidden">{{ duration(minutes) }}</span>
                 </template>
               </td>
-              <td class="total" data-timesheet-total>
+              <td role="cell" class="total" data-timesheet-total>
                 <span aria-hidden="true">{{ clock(sheet.total_minutes) }}</span>
                 <span class="mb-visually-hidden">{{ duration(sheet.total_minutes) }}</span>
               </td>
@@ -673,9 +709,63 @@ tfoot > tr > * {
 }
 
 @media (width < 40rem) {
+  /*
+   * Every column fits a phone: each row puts its name on a line of its own, above its numbers.
+   * All rows share the table's columns, which widen, and then scroll, only for very long times.
+   */
+  table {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(min-content, 1fr));
+    font-size: 0.875rem;
+  }
+
+  thead,
+  tbody,
+  tfoot,
+  tr {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  th,
+  td {
+    padding-inline: 0.125rem;
+  }
+
+  thead th {
+    white-space: normal;
+    font-size: 0.75rem;
+  }
+
+  .name,
+  .total {
+    position: static;
+  }
+
   .name {
-    min-inline-size: 7rem;
-    max-inline-size: 7.5rem;
+    grid-column: 1 / -1;
+    max-inline-size: none;
+    padding-block-end: 0;
+    border-block-end: 0;
+  }
+
+  td {
+    padding-block-start: 0.125rem;
+  }
+
+  /* Names head their own lines, so their column needs no heading to look at. */
+  thead .name {
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    clip-path: inset(50%);
+  }
+
+  .nested {
+    padding-inline-start: var(--mb-space-3);
   }
 
   .field {
