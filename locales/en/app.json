@@ -1318,6 +1318,7 @@
   "agents.mcp.prompt.review_cycle": "Says what a cycle finished and what it didn't, compared with recent cycles, and offers to move the unfinished work on.",
   "agents.mcp.prompt.write_project_update": "Drafts a project update from what was finished, what is stuck and what is due, and posts it once you approve.",
   "agents.mcp.prompt.work_next_item": "Takes the project's next ready item, works on it and hands it over for review with evidence.",
+  "agents.mcp.prompt.write_release_notes": "Drafts release notes from the work a release finished, for the people who use the project, and saves them on the release once you approve.",
   "agents.noServer": "Agents are managed on the server. Sign in to a workspace to see them.",
   "agents.loadFailed": "Agents couldn't be loaded. Check your connection and reload the page.",
   "agents.register": "Register an agent",
