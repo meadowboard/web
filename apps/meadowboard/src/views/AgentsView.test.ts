@@ -140,6 +140,31 @@ describe('AgentsView', () => {
     wrapper.unmount();
   });
 
+  it('shows the MCP server address to copy and the prompts it offers', async () => {
+    fakeServer();
+    const writeText = vi.fn(async () => {});
+    vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText } as never);
+    const { wrapper } = await open();
+    const section = wrapper.get('section.mcp');
+    expect(section.get('h2').text()).toBe('Connect an AI assistant');
+    const address = `${location.origin}/mcp`;
+    expect(section.get('[data-mcp-address]').text()).toBe(address);
+    expect(section.findAll('.prompts dt').map((dt) => dt.text())).toEqual([
+      'setup_workspace',
+      'review_stuck_work',
+      'plan_cycle',
+      'review_cycle',
+      'write_project_update',
+      'work_next_item',
+    ]);
+    // Every prompt has its description from the catalogue.
+    for (const dd of section.findAll('.prompts dd')) expect(dd.text()).not.toMatch(/^agents\./);
+    await section.get('button[aria-label="Copy the MCP server address"]').trigger('click');
+    await flush();
+    expect(writeText).toHaveBeenCalledWith(address);
+    wrapper.unmount();
+  });
+
   it('links an agent with proposals waiting to the review queue filtered to it', async () => {
     fakeServer();
     const proposal = (id: string, status = 'open') => ({

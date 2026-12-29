@@ -130,6 +130,22 @@ export async function createCredentials(
 /** The token endpoint agents use with these credentials, on this workspace's host. */
 export const tokenEndpoint = (): string => `${location.origin}/oauth/token`;
 
+/** The address of this workspace's MCP server, which MCP clients such as AI assistants add. */
+export const mcpEndpoint = (): string => `${location.origin}/mcp`;
+
+/**
+ * The prompts the MCP server offers (specs/mcp.md, Prompts), in the order it lists them. Most
+ * MCP clients show them as commands.
+ */
+export const MCP_PROMPTS = [
+  'setup_workspace',
+  'review_stuck_work',
+  'plan_cycle',
+  'review_cycle',
+  'write_project_update',
+  'work_next_item',
+] as const;
+
 /** What an agent did over a window (GET /v1/agents/{id}/stats); counts only what the caller sees. */
 export interface AgentStats {
   agent_id: string;
