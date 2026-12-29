@@ -10,6 +10,8 @@ import {
   type InjectionKey,
 } from 'vue';
 import { dependOn } from '../depend-on';
+import { useI18n } from '../i18n/index.ts';
+import type { Actor } from './records.ts';
 
 export interface Workspace {
   readonly engine: SyncEngine;
@@ -49,13 +51,25 @@ export function useEngine(): SyncEngine {
   return useState().engine;
 }
 
-/** All local records of a kind, recomputed whenever the local data changes. */
+/**
+ * All local records of a kind, recomputed whenever the local data changes. Actors whose data was
+ * erased get a placeholder name in the UI language, so no page has to look out for them.
+ */
 export function useRecords<T extends LocalRecord = LocalRecord>(kind: string): ComputedRef<T[]> {
   const { engine, revision } = useState();
-  return computed(() => {
+  const records = computed(() => {
     dependOn(revision.value);
     return engine.list(kind) as T[];
   });
+  if (kind !== 'actor') return records;
+  const i18n = useI18n();
+  return computed(() =>
+    (records.value as unknown as Actor[]).some((actor) => actor.erased)
+      ? records.value.map((actor) =>
+          actor.erased ? { ...actor, display_name: i18n.t('actor.erased') } : actor,
+        )
+      : records.value,
+  );
 }
 
 /**

@@ -140,6 +140,7 @@ const lines = computed(() =>
       text: t(`activity.line.${line.key}`, { actor: who(event), ...line.params }),
       at: event.occurred_at,
       imported: Boolean(event.imported),
+      erased: Boolean(event.erased_at),
       who: who(event),
       by: `${event.actor.id}|${delegated ? event.on_behalf_of!.id : ''}`,
       change: event.type === 'item.updated',
@@ -209,6 +210,7 @@ const full = (at: string) => fullTime(i18n, at);
           <span class="meta">
             <time :datetime="entry.at" :title="full(entry.at)">{{ ago(entry.at) }}</time>
             <span v-if="entry.imported" class="imported">{{ t('activity.imported') }}</span>
+            <span v-if="entry.erased" class="imported">{{ t('activity.erased') }}</span>
           </span>
         </div>
       </li>

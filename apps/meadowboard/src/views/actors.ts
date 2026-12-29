@@ -13,7 +13,10 @@ export const ACTOR_KINDS = ['human', 'agent', 'app'] as const;
 export const isKnownKind = (kind: string): kind is Actor['kind'] =>
   (ACTOR_KINDS as readonly string[]).includes(kind);
 
-/** All actors, grouped by kind (people, agents, apps) and sorted by name in the UI locale. */
+/**
+ * All actors, and the ones to pick from: grouped by kind (people, agents, apps), sorted by name in
+ * the UI locale, without the people whose data was erased.
+ */
 export function useActorGroups() {
   const i18n = useI18n();
   const actors = useRecords<Actor>('actor');
@@ -22,7 +25,7 @@ export function useActorGroups() {
     return ACTOR_KINDS.map((kind) => ({
       kind,
       actors: actors.value
-        .filter((actor) => actor.kind === kind)
+        .filter((actor) => actor.kind === kind && !actor.erased)
         .toSorted((a, b) => collator.compare(a.display_name, b.display_name)),
     }));
   });

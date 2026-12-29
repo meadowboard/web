@@ -137,7 +137,10 @@ const peopleResults = computed(() => {
   const locale = i18n.locale.value;
   const collator = new Intl.Collator(formattingLocale(locale));
   return actors.value
-    .filter((actor) => actor.display_name.toLocaleLowerCase(locale).includes(needle.value))
+    .filter(
+      (actor) =>
+        !actor.erased && actor.display_name.toLocaleLowerCase(locale).includes(needle.value),
+    )
     .toSorted((a, b) => collator.compare(a.display_name, b.display_name));
 });
 

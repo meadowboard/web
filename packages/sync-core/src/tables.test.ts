@@ -56,6 +56,30 @@ describe('applyEvent', () => {
     expect(getRecord(tables, 'item', 'i1')).toMatchObject({ title: 'Uno', project_id: 'p1' });
   });
 
+  it('replaces an actor whose data was erased, and adds none', () => {
+    const tables = seeded();
+    putRecord(tables, 'actor', { id: 'a1', kind: 'human', display_name: 'Ada', note: 'old' });
+    const erase = (id: string) =>
+      applyEvent(
+        tables,
+        event({
+          seq: 1,
+          type: 'actor.erased',
+          subject: { kind: 'actor', id },
+          payload: { actor: { id, kind: 'human', display_name: 'Erased person', erased: true } },
+        }),
+      );
+    expect(erase('a1').put).toEqual([{ kind: 'actor', id: 'a1' }]);
+    expect(getRecord(tables, 'actor', 'a1')).toEqual({
+      id: 'a1',
+      kind: 'human',
+      display_name: 'Erased person',
+      erased: true,
+    });
+    expect(erase('a2').put).toEqual([]);
+    expect(getRecord(tables, 'actor', 'a2')).toBeUndefined();
+  });
+
   it('keeps reactions and the resolved state of comments in step with events', () => {
     const tables = seeded();
     const on = (seq: number, type: string, payload: Record<string, unknown>) =>

@@ -58,7 +58,7 @@ const actors = useRecords<Actor>('actor');
 const candidates = computed(() => {
   const taken = new Set((members.value ?? []).map((m) => m.id));
   return actors.value
-    .filter((actor) => isKnownKind(actor.kind) && !taken.has(actor.id))
+    .filter((actor) => isKnownKind(actor.kind) && !actor.erased && !taken.has(actor.id))
     .toSorted((a, b) => collator.value.compare(a.display_name, b.display_name));
 });
 const adding = ref('');

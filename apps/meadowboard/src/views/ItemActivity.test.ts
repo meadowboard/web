@@ -13,6 +13,10 @@ const records = [
     record: { id, project_id: 'p1', name_key, name: null, category, position },
   })),
   { kind: 'actor', record: { id: 'a1', kind: 'human', display_name: 'Jana' } },
+  {
+    kind: 'actor',
+    record: { id: 'a3', kind: 'human', display_name: 'Gelöschte Person', erased: true },
+  },
   { kind: 'actor', record: { id: 'a2', kind: 'agent', display_name: 'Triage bot' } },
   {
     kind: 'item',
@@ -55,7 +59,15 @@ function fakeServer(options: { offline?: boolean } = {}) {
       if (path.startsWith('/v1/items/i1/events')) {
         return path.includes('cursor=c2')
           ? json({
-              events: [ev('e3', 'item.created', { item: {} })],
+              events: [
+                ev('e3', 'item.created', { item: {} }),
+                ev(
+                  'e4',
+                  'comment.created',
+                  { comment: { body_md: '' } },
+                  { actor: { id: 'a3', kind: 'human' }, erased_at: '2026-12-02T10:00:00Z' },
+                ),
+              ],
               next_cursor: null,
             })
           : json({
@@ -118,7 +130,10 @@ describe('ItemActivity', () => {
     await section(wrapper).get('button').trigger('click');
     await flush();
     await flush();
-    expect(texts().at(-1)).toBe('Jana created the item');
+    expect(texts().at(-2)).toBe('Jana created the item');
+    // The person's data and the comment's text were erased: a translated name, and a note.
+    expect(texts().at(-1)).toBe('Erased person commented');
+    expect(section(wrapper).findAll('.entry').at(-1)!.text()).toContain('Text erased');
     expect(section(wrapper).find('button').exists()).toBe(false);
     wrapper.unmount();
   });
