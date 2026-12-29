@@ -8,6 +8,7 @@ import { singleKeyShortcuts } from '../shortcuts/state.ts';
 import { isApple } from '../undo.ts';
 import { useEngine, useRecords } from '../workspace/index.ts';
 import type { Actor, Comment } from '../workspace/index.ts';
+import { isKnownKind } from './actors.ts';
 import { commentDraft, keepCommentDraft } from './comment-drafts.ts';
 import { useShortcutScope } from './shortcut-scope.ts';
 
@@ -74,7 +75,10 @@ function toggleThread(comment: Comment) {
 function author(comment: Comment): { name: string; kind?: string } {
   const actor = comment.author_actor_id ? actorById.value.get(comment.author_actor_id) : undefined;
   if (!actor) return { name: t('comments.you') };
-  return { name: actor.display_name, kind: actor.kind === 'human' ? undefined : actor.kind };
+  return {
+    name: actor.display_name,
+    kind: actor.kind !== 'human' && isKnownKind(actor.kind) ? actor.kind : undefined,
+  };
 }
 
 // What was typed and not sent is kept on this device per item, so leaving the page keeps it.

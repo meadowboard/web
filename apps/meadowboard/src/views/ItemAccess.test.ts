@@ -6,6 +6,8 @@ const actors = [
   { id: 'a2', kind: 'human', display_name: 'Ada' },
   { id: 'a3', kind: 'agent', display_name: 'Triage bot' },
   { id: 'a4', kind: 'human', display_name: 'Petr' },
+  // A kind only a newer server knows: never offered.
+  { id: 'a5', kind: 'future_kind', display_name: 'Robin' },
 ];
 
 const records = (fields: Record<string, unknown> = { confidential: true }) => [

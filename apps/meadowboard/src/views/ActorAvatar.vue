@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from '../i18n/index.ts';
 import type { Actor } from '../workspace/index.ts';
+import { isKnownKind } from './actors.ts';
 
 const props = withDefaults(
   defineProps<{
@@ -16,7 +17,8 @@ const { locale } = useI18n();
 
 /**
  * Up to two initials from a name, which is user data, not interface text. The shape tells the
- * kind of actor apart (person: circle, agent: rounded square, app: hexagon), so colour is never
+ * kind of actor apart (person: circle, agent: rounded square, app: hexagon, a kind this client
+ * doesn't know: an outlined circle), so colour is never
  * the only cue, and it survives forced colours as an outline. The initials are drawn from an
  * attribute, so they never join the text of a link or row that contains the avatar; callers
  * name the actor (and any principal) in text.
@@ -32,20 +34,21 @@ function initialsOf(name: string): string {
 }
 
 const initials = computed(() => (props.size === 'xs' ? '' : initialsOf(props.actor.display_name)));
+const kind = computed(() => (isKnownKind(props.actor.kind) ? props.actor.kind : 'unknown'));
 const title = computed(() => props.actor.display_name);
 </script>
 
 <template>
   <span
-    :class="['avatar', `avatar--${actor.kind}`, `avatar--${size}`]"
+    :class="['avatar', `avatar--${kind}`, `avatar--${size}`]"
     :data-initials="initials"
     :title="title"
     aria-hidden="true"
   >
     <svg class="shape" viewBox="0 0 16 16" focusable="false">
-      <circle v-if="actor.kind === 'human'" cx="8" cy="8" r="7.5" />
-      <rect v-else-if="actor.kind === 'agent'" x="0.5" y="0.5" width="15" height="15" rx="4.5" />
-      <path v-else d="M8 0.6 14.6 4.3V11.7L8 15.4 1.4 11.7V4.3Z" />
+      <rect v-if="kind === 'agent'" x="0.5" y="0.5" width="15" height="15" rx="4.5" />
+      <path v-else-if="kind === 'app'" d="M8 0.6 14.6 4.3V11.7L8 15.4 1.4 11.7V4.3Z" />
+      <circle v-else cx="8" cy="8" r="7.5" />
     </svg>
     <span v-if="principal" class="principal" :data-initials="initialsOf(principal.display_name)" />
   </span>
@@ -122,6 +125,16 @@ const title = computed(() => props.actor.display_name);
   fill: var(--mb-color-app);
   stroke: var(--mb-color-app);
   stroke-linejoin: round;
+}
+
+.avatar--unknown {
+  color: var(--mb-color-text-muted);
+}
+
+.avatar--unknown .shape > * {
+  fill: var(--mb-color-bg);
+  stroke: var(--mb-color-text-muted);
+  stroke-width: 1;
 }
 
 /* The principal: a person's circle at half size on the bottom inline-end corner. */

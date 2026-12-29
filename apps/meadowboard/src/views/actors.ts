@@ -5,6 +5,14 @@ import { type Actor, useRecords } from '../workspace/index.ts';
 
 export const ACTOR_KINDS = ['human', 'agent', 'app'] as const;
 
+/**
+ * Whether this client knows the kind of an actor. A newer server may send others
+ * (`specs/api-conventions.md`): they are shown by name alone, without a kind, and are left out of
+ * the lists people are picked from.
+ */
+export const isKnownKind = (kind: string): kind is Actor['kind'] =>
+  (ACTOR_KINDS as readonly string[]).includes(kind);
+
 /** All actors, grouped by kind (people, agents, apps) and sorted by name in the UI locale. */
 export function useActorGroups() {
   const i18n = useI18n();

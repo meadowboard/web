@@ -9,6 +9,7 @@ import {
 } from '../connection/project-members.ts';
 import { useI18n } from '../i18n/index.ts';
 import { useEngine, useRecords, type Actor, type Project } from '../workspace/index.ts';
+import { isKnownKind } from './actors.ts';
 
 const props = defineProps<{ project: Project; readOnly?: boolean }>();
 const { t, locale } = useI18n();
@@ -57,7 +58,7 @@ const actors = useRecords<Actor>('actor');
 const candidates = computed(() => {
   const taken = new Set((members.value ?? []).map((m) => m.id));
   return actors.value
-    .filter((actor) => !taken.has(actor.id))
+    .filter((actor) => isKnownKind(actor.kind) && !taken.has(actor.id))
     .toSorted((a, b) => collator.value.compare(a.display_name, b.display_name));
 });
 const adding = ref('');
@@ -146,7 +147,7 @@ async function remove(member: ProjectMember) {
           <li v-for="member in sortedMembers" :key="member.id" class="member">
             <span class="name">
               {{ member.display_name }}
-              <span v-if="member.kind !== 'human'" class="kind">{{
+              <span v-if="member.kind !== 'human' && isKnownKind(member.kind)" class="kind">{{
                 t(`settings.access.kind.${member.kind}`)
               }}</span>
             </span>
