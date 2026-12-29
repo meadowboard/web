@@ -19,7 +19,7 @@ import { useAccount } from './connection/account.ts';
 import { loadMessages, useI18n } from './i18n/index.ts';
 import { preferredLocale, syncPreferences, usePreferences } from './preferences.ts';
 import RunningTimer from './timer/RunningTimer.vue';
-import { useTimerSync } from './timer/timer.ts';
+import { useTimer, useTimerSync } from './timer/timer.ts';
 import { trackRecent } from './recent.ts';
 import { useFavorites } from './views/favorites.ts';
 import { useInbox } from './views/inbox.ts';
@@ -194,6 +194,8 @@ const route = useRoute();
 const account = useAccount();
 trackRecent(route);
 useTimerSync();
+// Servers with timers have timesheets too; the link stays away from the others, and from guests.
+const { supported: tracksTime } = useTimer();
 const { unread } = useInbox();
 // An installed app shows the unread Inbox count on its icon, where the system supports it.
 showCountOnAppIcon(unread);
@@ -677,6 +679,12 @@ router.afterEach(async (to, from, failure) => {
                 <RouterLink :to="{ name: 'views' }">
                   <MbIcon name="views" />
                   {{ t('viewsPage.heading') }}
+                </RouterLink>
+              </li>
+              <li v-if="tracksTime">
+                <RouterLink :to="{ name: 'timesheet' }">
+                  <MbIcon name="clock" />
+                  {{ t('timesheet.heading') }}
                 </RouterLink>
               </li>
               <li>
