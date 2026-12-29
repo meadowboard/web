@@ -71,6 +71,15 @@ async function clickButton(wrapper: Wrapper, name: string) {
   await flush();
 }
 
+/** Opens the More menu of a release and picks an action. */
+async function choose(wrapper: Wrapper, name: string, action: string) {
+  await clickButton(wrapper, `More actions for ${name}`);
+  const entry = wrapper.findAll('[role="menuitem"]').find((i) => i.text() === action);
+  if (!entry) throw new Error(`No menu item ${action}`);
+  await entry.trigger('click');
+  await flush();
+}
+
 const liveText = () => document.querySelector('[data-mb-live="polite"]')?.textContent;
 
 describe('ReleasesView', () => {
@@ -172,6 +181,69 @@ describe('ReleasesView', () => {
     });
     expect(names(wrapper, 'Unreleased')).toEqual(['2.0']);
     await vi.waitFor(() => expect(liveText()).toBe('Created release 2.0.'));
+    wrapper.unmount();
+  });
+
+  it('drafts notes from the finished items and saves them, then shows them on the release', async () => {
+    const done = (id: string, title: string, number: number, at: string) => ({
+      kind: 'item',
+      record: {
+        ...item(id, 'r1', 's2').record,
+        title,
+        number,
+        status_changed_at: at,
+      },
+    });
+    const { wrapper, engine } = await open([
+      ...RELEASES,
+      item('i1', 'r1', 's1'),
+      done('i2', 'Dark mode', 2, '2026-12-03T10:00:00Z'),
+      done('i4', 'Faster search', 4, '2026-12-01T10:00:00Z'),
+      item('i5', 'r1', 's3'),
+    ]);
+    expect(wrapper.find('[data-release="r1"] details').exists()).toBe(false);
+    await choose(wrapper, '1.0', 'Edit');
+    const notes = wrapper.get<HTMLTextAreaElement>('dialog[open] textarea');
+    await notes.setValue('Our first release.');
+    await clickButton(wrapper, 'Draft from finished items');
+    // Finished items only, oldest first, after what was already written.
+    expect(notes.element.value).toBe(
+      'Our first release.\n\n- Faster search (WEB-4)\n- Dark mode (WEB-2)',
+    );
+    expect(document.activeElement).toBe(notes.element);
+    await vi.waitFor(() =>
+      expect(liveText()).toBe('Added a draft from the finished items. Edit it before you save.'),
+    );
+    await wrapper.get('dialog[open] form').trigger('submit');
+    await flush();
+    expect(engine.pendingMutations.at(-1)).toMatchObject({
+      name: 'updateRelease',
+      args: {
+        release_id: 'r1',
+        fields: {
+          description_md: 'Our first release.\n\n- Faster search (WEB-4)\n- Dark mode (WEB-2)',
+        },
+      },
+    });
+    const shown = wrapper.get('[data-release="r1"] details');
+    expect(shown.get('summary').text()).toBe('Release notes 1.0');
+    expect(shown.findAll('li').map((li) => li.text())).toEqual([
+      'Faster search (WEB-4)',
+      'Dark mode (WEB-2)',
+    ]);
+    wrapper.unmount();
+  });
+
+  it('says when a release has nothing finished to draft notes from', async () => {
+    const { wrapper } = await open();
+    await choose(wrapper, '1.1', 'Edit');
+    await clickButton(wrapper, 'Draft from finished items');
+    expect(wrapper.get<HTMLTextAreaElement>('dialog[open] textarea').element.value).toBe('');
+    await vi.waitFor(() =>
+      expect(liveText()).toBe(
+        'No item of this release is finished yet, so there is nothing to draft from.',
+      ),
+    );
     wrapper.unmount();
   });
 
