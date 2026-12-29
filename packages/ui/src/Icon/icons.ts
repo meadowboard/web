@@ -151,6 +151,9 @@ export const ICONS = {
     { d: 'M5.5 7V5a2.5 2.5 0 0 1 5 0v2' },
   ],
   history: [{ d: 'M2.5 8a5.5 5.5 0 1 0 1.6-3.9' }, { d: 'M2.5 2.5v3h3M8 5v3l2 1.5' }],
+  // Start and stop something that runs, such as a timer.
+  play: [{ d: 'M5 3v10l8-5Z' }],
+  stop: [{ d: 'M4.5 3.5h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z' }],
   clock: [{ d: 'M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z' }, { d: 'M8 4.5V8l2.5 1.5' }],
 } satisfies Record<string, IconStroke[]>;
 

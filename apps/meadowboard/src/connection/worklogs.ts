@@ -8,6 +8,8 @@ export interface Worklog {
   item_id: string;
   actor_id: string;
   on_behalf_of_actor_id: string | null;
+  /** Whose time it is: the actor, or the person they work for. Older servers leave it out. */
+  spent_by_actor_id?: string;
   minutes: number;
   spent_on: string;
   note: string;
