@@ -141,6 +141,20 @@ test('the sidebar leads to agents', async ({ page }) => {
   await expect(page.getByText('Sorts new bug reports')).toBeVisible();
 });
 
+test('keyboard only: copy the MCP server address', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await fakeServer(page);
+  await openAgents(page);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Connect an AI assistant' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Copy the MCP server address' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toContainText('Copied the MCP server address.');
+  const origin = new URL(page.url()).origin;
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/mcp`);
+});
+
 test('keyboard only: register an agent and copy its secret', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { mutations, secrets } = await fakeServer(page);

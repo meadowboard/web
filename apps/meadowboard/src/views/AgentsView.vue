@@ -9,6 +9,8 @@ import {
   createCredentials,
   DEFAULT_SCOPES,
   listAgents,
+  MCP_PROMPTS,
+  mcpEndpoint,
   setAgentEnabled,
   setAgentPaused,
   tokenEndpoint,
@@ -375,6 +377,34 @@ async function setPaused(agent: Agent, paused: boolean) {
     <template v-else>
       <p v-if="loadFailed" class="problem">{{ t('agents.loadFailed') }}</p>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
+
+      <section class="mcp" :aria-labelledby="`${id}-mcp`">
+        <h2 :id="`${id}-mcp`">{{ t('agents.mcp.heading') }}</h2>
+        <p class="hint">{{ t('agents.mcp.body') }}</p>
+        <dl class="mcp-address">
+          <dt>{{ t('agents.mcp.address') }}</dt>
+          <dd>
+            <code translate="no" data-mcp-address>{{ mcpEndpoint() }}</code>
+            <MbButton
+              variant="quiet"
+              size="sm"
+              :aria-label="t('agents.mcp.copyLabel')"
+              @click="copy(mcpEndpoint(), t('agents.mcp.address'))"
+              >{{ t('agents.credentials.copy') }}</MbButton
+            >
+          </dd>
+        </dl>
+        <h3 :id="`${id}-prompts`">{{ t('agents.mcp.prompts') }}</h3>
+        <p class="hint">{{ t('agents.mcp.promptsHint') }}</p>
+        <dl class="prompts" :aria-labelledby="`${id}-prompts`">
+          <div v-for="prompt in MCP_PROMPTS" :key="prompt">
+            <dt>
+              <code translate="no">{{ prompt }}</code>
+            </dt>
+            <dd>{{ t(`agents.mcp.prompt.${prompt}`) }}</dd>
+          </div>
+        </dl>
+      </section>
 
       <section v-if="canRegister" :aria-labelledby="`${id}-register`">
         <h2 :id="`${id}-register`">{{ t('agents.register') }}</h2>
@@ -755,6 +785,45 @@ h2 {
   border-radius: var(--mb-radius-pill);
   font-size: var(--mb-font-size-xs);
   font-weight: 500;
+}
+
+.mcp-address,
+.prompts {
+  display: grid;
+  gap: var(--mb-space-3);
+  margin: 0 0 var(--mb-space-4);
+  max-inline-size: 48rem;
+}
+
+.mcp-address dt,
+.prompts dt {
+  font-weight: 600;
+}
+
+.mcp-address dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+  margin: 0;
+}
+
+.prompts dd {
+  margin: var(--mb-space-1) 0 0;
+}
+
+.mcp-address code,
+.prompts code {
+  padding: var(--mb-space-1) var(--mb-space-2);
+  border-radius: var(--mb-radius-sm);
+  background: var(--mb-color-sunken);
+  font-size: var(--mb-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.mcp h3 {
+  margin-block: var(--mb-space-4) var(--mb-space-1);
+  font-size: var(--mb-font-size-md);
 }
 
 .credentials {
