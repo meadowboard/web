@@ -15,12 +15,19 @@ import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 import { usePageTitle } from '../page-title.ts';
-import { useRecords, type Actor, type Project } from '../workspace/index.ts';
+import {
+  useRecords,
+  type Actor,
+  type Item,
+  type Project,
+  type Status,
+} from '../workspace/index.ts';
 import EmptyState from './EmptyState.vue';
 import HealthBadge from './HealthBadge.vue';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import ProjectLinks from './ProjectLinks.vue';
+import { draftUpdate } from './update-draft.ts';
 
 /**
  * A project's updates: short posts on how it is going, each with a health. The newest one is
@@ -136,6 +143,31 @@ async function post() {
   await loadFirst(project.value.id);
 }
 
+// A draft from the project's items since the last update, or the last two weeks.
+const items = useRecords<Item>('item');
+const statuses = useRecords<Status>('status');
+const TWO_WEEKS = 14 * 24 * 3_600_000;
+async function draft() {
+  if (!project.value) return;
+  const last = updates.value[0]?.created_at;
+  const text = draftUpdate({
+    t,
+    project: project.value,
+    items: items.value,
+    statuses: statuses.value,
+    since: last ? Date.parse(last) : Date.now() - TWO_WEEKS,
+  });
+  if (!text) {
+    announce(t('updates.draft.nothing'));
+    return;
+  }
+  body.value = body.value.trim() ? `${body.value.trimEnd()}\n\n${text}` : text;
+  bodyError.value = undefined;
+  announce(t('updates.draft.filled'));
+  await nextTick();
+  bodyField.value?.focus();
+}
+
 // Deleting: the author, or a workspace owner or admin.
 const isAdmin = computed(() => me.value?.role === 'owner' || me.value?.role === 'admin');
 const canDelete = (update: ProjectUpdate) =>
@@ -207,7 +239,17 @@ const exactly = (iso: string) =>
         <p v-if="bodyError" :id="`${id}-body-error`" class="error">{{ bodyError }}</p>
       </div>
       <p v-if="postProblem" class="problem" role="alert">{{ postProblem }}</p>
-      <MbButton type="submit" :disabled="posting">{{ t('updates.post') }}</MbButton>
+      <p class="actions">
+        <MbButton type="submit" :disabled="posting">{{ t('updates.post') }}</MbButton>
+        <MbButton
+          variant="secondary"
+          :aria-describedby="`${id}-draft-help`"
+          data-update-draft
+          @click="draft"
+          >{{ t('updates.draft') }}</MbButton
+        >
+      </p>
+      <p :id="`${id}-draft-help`" class="hint">{{ t('updates.draft.help') }}</p>
     </form>
 
     <section class="updates" :aria-labelledby="`${id}-list`" :aria-busy="load === 'loading'">
@@ -309,6 +351,14 @@ const exactly = (iso: string) =>
   border: 1px solid var(--mb-color-hairline);
   border-radius: var(--mb-radius-md);
   background-color: var(--mb-color-raised);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+  margin: 0;
 }
 
 .healths {

@@ -11,7 +11,26 @@ const PROJECTS = [
 const SNAPSHOT = {
   seq: 1,
   projects: PROJECTS,
-  statuses: [],
+  statuses: [
+    {
+      id: 's1',
+      project_id: 'p1',
+      name_key: 'status.in_progress',
+      name: null,
+      category: 'in_progress',
+      position: 0,
+      version: 1,
+    },
+    {
+      id: 's2',
+      project_id: 'p1',
+      name_key: 'status.done',
+      name: null,
+      category: 'done',
+      position: 1,
+      version: 1,
+    },
+  ],
   labels: [],
   cycles: [],
   releases: [],
@@ -19,7 +38,20 @@ const SNAPSHOT = {
   views: [],
   favorites: [],
   preferences: {},
-  items: [],
+  items: [
+    {
+      id: 'i1',
+      project_id: 'p1',
+      number: 4,
+      title: 'Write the pricing copy',
+      status_id: 's1',
+      status_changed_at: '2026-12-02T10:00:00Z',
+      rank: 'a',
+      priority: 0,
+      label_ids: [],
+      version: 1,
+    },
+  ],
   item_links: [],
   comments: [],
   attachments: [],
@@ -119,6 +151,22 @@ test('keyboard only: post an update with a health, then delete it', async ({ pag
   await expect(page.getByRole('status')).toHaveText('Deleted the update.');
   await expect(page.locator('article h3')).toHaveText(['On track by Petr']);
   await expect(page.getByRole('heading', { level: 2, name: 'Earlier updates' })).toBeFocused();
+});
+
+test('keyboard only: draft an update from recent work', async ({ page }) => {
+  await fakeServer(page);
+  await page.goto('/projects/WEB/updates');
+  await expect(page.getByRole('heading', { level: 3, name: 'On track by Petr' })).toBeVisible();
+  const draft = page.getByRole('button', { name: 'Draft from recent work' });
+  await draft.focus();
+  await page.keyboard.press('Enter');
+  const body = page.getByRole('textbox', { name: 'What happened, and what comes next?' });
+  await expect(body).toBeFocused();
+  await expect(body).toHaveValue('### Under way\n\n- WEB-4 Write the pricing copy');
+  await expect(page.getByRole('status')).toHaveText(
+    'Added a draft from recent work. Edit it before you post.',
+  );
+  await expectNoAxeViolations(page);
 });
 
 test("the project list shows the newest update's health", async ({ page }) => {
