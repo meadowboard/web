@@ -29,6 +29,8 @@ const SNAPSHOT = {
 /** A fake server whose sync stream refuses every connection until `recover()`. */
 async function brokenStream(page: Page) {
   let healthy = false;
+  let connect = () => {};
+  const connected = new Promise<void>((resolve) => (connect = resolve));
   const json = (status: number, body: unknown) => ({
     status,
     contentType: status >= 400 ? 'application/problem+json' : 'application/json',
@@ -48,8 +50,11 @@ async function brokenStream(page: Page) {
       return;
     }
     ws.send(JSON.stringify({ type: 'ready', head_seq: 1, heartbeat_seconds: 30 }));
+    connect();
   });
   return {
+    /** Resolves once the sync stream is live. */
+    connected,
     recover() {
       healthy = true;
     },
@@ -68,7 +73,8 @@ test('says when syncing keeps failing, and Retry reconnects from the keyboard', 
   const retry = syncState(page).getByRole('button', { name: 'Retry' });
   await retry.focus();
   await page.keyboard.press('Enter');
-  await expect(syncState(page)).toHaveText('Up to date');
+  // Everything saved is the normal case, so nothing is shown.
+  await expect(syncState(page)).toHaveCount(0);
 });
 
 test('keyboard only: list the changes waiting to sync', async ({ page }) => {
@@ -102,7 +108,8 @@ test('keyboard only: offline, the sync state says when it last synced', async ({
   await page.goto('/projects');
   await expect(page.getByRole('main').getByRole('link', { name: /Website/ })).toBeVisible();
   // Offline only has a "last synced" time once the app has synced.
-  await expect(syncState(page)).toHaveText('Up to date');
+  await server.connected;
+  await expect(syncState(page)).toHaveCount(0);
   await context.setOffline(true);
   const offline = syncState(page).getByRole('button', { name: 'Offline' });
   await expect(offline).toHaveAttribute('aria-expanded', 'false');
@@ -113,7 +120,7 @@ test('keyboard only: offline, the sync state says when it last synced', async ({
   await expect(syncState(page).getByRole('button', { name: 'Sync now' })).toHaveCount(0);
   await expectNoAxeViolations(page);
   await context.setOffline(false);
-  await expect(syncState(page)).toHaveText('Up to date');
+  await expect(syncState(page)).toHaveCount(0);
   await expect(page.getByRole('status')).toHaveText('Back online. All changes saved.');
 });
 

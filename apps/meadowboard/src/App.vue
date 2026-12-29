@@ -163,7 +163,23 @@ const PAGES_WITH_MAIN_ACTION = new Set([
   'projects',
   'teams',
   'initiatives',
+  'cycles',
   'releases',
+  'project-updates',
+  'documents',
+  'document',
+  'inbox',
+  'item',
+  'settings',
+  'general',
+  'members',
+  'automations',
+  'fields',
+  'agents',
+  'apps',
+  'models',
+  'signInProviders',
+  'export',
   'change-set',
   'setup',
   'playbook',
@@ -418,7 +434,7 @@ router.afterEach(async (to, from, failure) => {
         <span v-if="openChanges.waiting.value > 0" class="drawer-dot" aria-hidden="true"></span>
       </span>
       <div class="shell-top">
-        <div class="identity">
+        <div class="identity" :class="{ 'is-named': workspaceName }">
           <span class="brand" translate="no">
             <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" width="26" height="26">
               <path class="blade" d="M4 29V20Q4 14 10 14V29Z" />
@@ -739,7 +755,7 @@ router.afterEach(async (to, from, failure) => {
       <ErrorBoundary><RouterView /></ErrorBoundary>
       <MbToastRegion :label="t('toast.region')" :close-label="t('toast.close')" />
     </main>
-    <!-- The phone bar: the three main destinations and New item, an action drawn as a lime circle. -->
+    <!-- The phone bar: the three main destinations and New item, filled while it is the page's main action. -->
     <nav v-if="phone" ref="bottomBar" :aria-label="t('nav.main')" class="bottom-bar">
       <ul>
         <li>
@@ -769,7 +785,12 @@ router.afterEach(async (to, from, failure) => {
         <li>
           <NewItemButton ref="newItem" :project="projectOnScreen">
             <template #trigger="{ start }">
-              <button type="button" class="bottom-new" @click="start">
+              <button
+                type="button"
+                class="bottom-new"
+                :class="{ 'is-main': newItemVariant === 'highlight' }"
+                @click="start"
+              >
                 <span class="bottom-new-circle"><MbIcon name="plus" /></span>
                 <span class="bottom-label">{{ t('newItem.button') }}</span>
               </button>
@@ -1237,7 +1258,7 @@ router.afterEach(async (to, from, failure) => {
     margin-inline-start: auto;
   }
 
-  /* Ctrl K means little on a phone, and the wordmark needs the room. */
+  /* Ctrl K means little on a phone, and the name needs the room. */
   .app-header :deep(.palette-button kbd) {
     display: none;
   }
@@ -1308,8 +1329,43 @@ router.afterEach(async (to, from, failure) => {
       max(var(--mb-space-2), env(safe-area-inset-right));
   }
 
+  /* One line: the mark, then the workspace's name, or the wordmark until it has one. */
   .identity {
     flex: 1 1 0;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .is-named .brand {
+    flex: none;
+    padding-inline-end: 0;
+  }
+
+  .is-named .brand > span {
+    display: none;
+  }
+
+  .workspace-name {
+    color: var(--mb-color-text);
+  }
+
+  /* Search has its own place in the bottom bar, so here the button is only its icon. */
+  .app-header :deep(.palette-button) {
+    position: relative;
+    justify-content: center;
+    inline-size: var(--mb-control-md);
+    padding: 0;
+    border-color: transparent;
+    background-color: transparent;
+    box-shadow: none;
+  }
+
+  /* The words still name the button, but take no room and never widen the page. */
+  .app-header :deep(.palette-button > span) {
+    position: absolute;
+    inset-inline-end: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* Waiting changes, being offline and a new version stay in view, on a line of their own. */
@@ -1430,7 +1486,7 @@ router.afterEach(async (to, from, failure) => {
   background-color: var(--mb-color-pressed);
 }
 
-/* New item is an action, not a destination: a lime circle with a plus, its label beneath. */
+/* New item is an action, not a destination. */
 .bottom-new {
   display: flex;
   flex-direction: column;
@@ -1458,18 +1514,21 @@ router.afterEach(async (to, from, failure) => {
 .bottom-new-circle {
   display: inline-grid;
   place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
-  margin-block-start: -0.875rem;
-  border-radius: 50%;
+  inline-size: 3rem;
+  block-size: 1.5rem;
+  /* The pill is taller than the other icons; this keeps the labels on one line. */
+  margin-block: -0.125rem;
+  border-radius: var(--mb-radius-pill);
+}
+
+/* Filled while it is the page's one main action; plain where the page has its own. */
+.bottom-new.is-main .bottom-new-circle {
   background-color: var(--mb-color-highlight);
-  box-shadow:
-    inset 0 0 0 1px var(--mb-color-highlight-edge),
-    0 0 0 0.25rem var(--mb-color-bg);
+  box-shadow: inset 0 0 0 1px var(--mb-color-highlight-edge);
   color: var(--mb-color-on-highlight);
 }
 
-.bottom-new:active .bottom-new-circle {
+.bottom-new.is-main:active .bottom-new-circle {
   background-color: var(--mb-color-highlight-hover);
 }
 

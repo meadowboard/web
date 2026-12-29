@@ -155,12 +155,12 @@ test('the Documents crumb leads back to the list', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/projects/WEB/docs/0193f000-0000-7000-8000-000000000001');
   const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
-  await expect(crumbs.getByRole('listitem')).toHaveText([
-    'Projects',
-    'Website',
-    'Documents',
-    'Launch plan',
-  ]);
+  await expect(crumbs.getByRole('listitem')).toHaveText(
+    // A phone shows the last two.
+    page.viewportSize()!.width < 640
+      ? ['Documents', 'Launch plan']
+      : ['Projects', 'Website', 'Documents', 'Launch plan'],
+  );
   await crumbs.getByRole('link', { name: 'Documents' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
 });

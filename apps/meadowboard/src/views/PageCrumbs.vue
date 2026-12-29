@@ -83,4 +83,12 @@ const { t } = useI18n();
 
   color: var(--mb-color-text-subtle);
 }
+
+/* On a phone only the page above and this one, so the breadcrumb stays on one line. */
+@media (width < 40rem) {
+  .page-crumbs li:nth-last-child(n + 3),
+  .page-crumbs li:nth-last-child(2) .separator {
+    display: none;
+  }
+}
 </style>

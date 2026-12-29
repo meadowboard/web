@@ -93,23 +93,13 @@ watch(hasDetails, (now) => {
   if (!now) open.value = false;
 });
 
-// Only a signed-in device syncs; a local workspace has nothing to be up to date with.
-const upToDate = computed(
-  () =>
-    signedIn &&
-    sync.live.value &&
-    online.value &&
-    pending.value === 0 &&
-    refusals.value.length === 0 &&
-    !memoryOnly.value,
-);
+// Empty while everything is saved: that is the normal case, so nothing is shown for it.
 const text = computed(() => {
   if (!online.value) return t('app.sync.offline', { count: pending.value });
   if (failing.value) return t('app.sync.failing', { count: pending.value });
   if (pending.value > 0) return t('app.sync.pending', { count: pending.value });
   if (refusals.value.length > 0) return t('app.sync.refused', { count: refusals.value.length });
   if (memoryOnly.value) return t(signedIn ? 'app.sync.onlineOnly' : 'app.sync.notKept');
-  if (upToDate.value) return t('app.sync.upToDate');
   return '';
 });
 
@@ -166,11 +156,7 @@ onBeforeUnmount(clearPersistent);
 </script>
 
 <template>
-  <div
-    v-if="text"
-    class="sync-state"
-    :class="{ offline: !online || memoryOnly, failing, 'up-to-date': upToDate }"
-  >
+  <div v-if="text" class="sync-state" :class="{ offline: !online || memoryOnly, failing }">
     <button
       v-if="hasDetails"
       type="button"
@@ -326,10 +312,6 @@ button.summary:focus-visible {
 
 .failing {
   color: var(--mb-color-danger);
-}
-
-.up-to-date .dot {
-  background-color: var(--mb-color-status-fill);
 }
 
 .failing .dot {

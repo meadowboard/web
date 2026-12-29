@@ -138,7 +138,7 @@ describe('Sync state', () => {
     vi.unstubAllGlobals();
   });
 
-  it('says Up to date on a signed-in device while the stream is live', async () => {
+  it('shows nothing on a signed-in device while everything is saved', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('{}', { status: 404 })),
@@ -148,12 +148,6 @@ describe('Sync state', () => {
       account: { account: { host: 'acme.test', actorId: 'me' }, signOut: async () => 'signed-out' },
     });
     reportSyncStatus('online');
-    await flush();
-    const state = wrapper.get('header .sync-state');
-    expect(state.text()).toBe('Up to date');
-    expect(state.classes()).toContain('up-to-date');
-    reportSyncStatus('offline');
-    reportSyncStatus('connecting');
     await flush();
     expect(wrapper.find('header .sync-state').exists()).toBe(false);
     wrapper.unmount();

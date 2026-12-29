@@ -50,7 +50,7 @@ async function toggle(next: boolean) {
 <template>
   <div v-if="following !== undefined" class="follow">
     <MbButton
-      variant="secondary"
+      variant="quiet"
       size="sm"
       :pressed="following"
       :aria-describedby="`${id}-help`"
