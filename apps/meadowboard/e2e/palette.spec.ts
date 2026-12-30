@@ -35,7 +35,7 @@ test('keyboard only: open with the shortcut, find an item by ID and go to it', a
 
   await page.keyboard.type('web-3');
   await expect(dialog.getByRole('option').first()).toHaveText(
-    /^WEB-3 Set up the contact form Website · /,
+    /^WEB-3 Set up the contact form Website, /,
   );
   await expect(dialog.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
@@ -118,7 +118,7 @@ test('keyboard only: find a cycle by name and open the list filtered to it', asy
   const dialog = page.getByRole('dialog', { name: 'Go to' });
   await page.keyboard.type('quokka');
   const option = dialog.getByRole('option', { name: /^Quokka sprint/ });
-  await expect(option).toContainText('Cycle · Website');
+  await expect(option).toContainText('Cycle in Website');
   await expectNoAxeViolations(page);
   while ((await option.getAttribute('aria-selected')) !== 'true')
     await page.keyboard.press('ArrowDown');
@@ -137,7 +137,7 @@ test("keyboard only: open the project's Releases page from the palette", async (
   await expect(dialog.getByRole('combobox')).toBeFocused();
   await page.keyboard.type('releases');
   const option = dialog.getByRole('option', { name: /^Releases/ });
-  await expect(option).toContainText('Page · Website');
+  await expect(option).toContainText('Page in Website');
   while ((await option.getAttribute('aria-selected')) !== 'true')
     await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');

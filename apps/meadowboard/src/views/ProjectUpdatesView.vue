@@ -320,7 +320,9 @@ const exactly = (iso: string) =>
         <MbButton variant="secondary" autofocus @click="deleting = undefined">{{
           t('updates.deleteCancel')
         }}</MbButton>
-        <MbButton @click="confirmDelete">{{ t('updates.deleteConfirm') }}</MbButton>
+        <MbButton variant="danger" @click="confirmDelete">{{
+          t('updates.deleteConfirm')
+        }}</MbButton>
       </template>
     </MbDialog>
   </div>

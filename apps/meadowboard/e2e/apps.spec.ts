@@ -167,14 +167,14 @@ test('keyboard only: check a manifest and install the app', async ({ page }) => 
   await page.keyboard.press('Enter');
   const name = page.getByRole('heading', { name: 'com.example.files' });
   await expect(name).toBeFocused();
-  await expect(page.getByText('By Example GmbH · version 1.2.0 · MIT')).toBeVisible();
+  await expect(page.getByText('By Example GmbH, version 1.2.0, MIT')).toBeVisible();
   await expect(
     page.getByText('Gives agents 2 tools: files__search_files and files__attach_file.'),
   ).toBeVisible();
 
   await page.getByRole('checkbox', { name: 'Add and remove attachments' }).focus();
   await page.keyboard.press('Space');
-  await page.getByRole('button', { name: 'Install', exact: true }).focus();
+  await page.getByRole('button', { name: 'Install app', exact: true }).focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Secrets for com.example.files' });
   await expect(dialog.getByText('mbcs_example')).toBeVisible();
@@ -197,7 +197,7 @@ test('keyboard only: apply an update and uninstall an app', async ({ page }) => 
     })
     .focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Version 2.0.0 · installed')).toBeVisible();
+  await expect(page.getByText('Version 2.0.0, installed')).toBeVisible();
   await expect(page.getByRole('status')).toContainText(
     'Updated org.example.notes to version 2.0.0.',
   );
@@ -275,7 +275,7 @@ for (const theme of THEMES) {
     await page.getByRole('button', { name: 'Check app' }).click();
     await expect(page.getByRole('heading', { name: 'com.example.files' })).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Install', exact: true }).click();
+    await page.getByRole('button', { name: 'Install app', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Done' }).click();

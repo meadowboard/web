@@ -127,7 +127,7 @@ async function reject(proposal: Proposal, reason: string) {
         <ProposalChanges :proposal="proposal" />
         <ProposalRationale v-if="proposal.rationale_md" :source="proposal.rationale_md" />
         <div v-if="!readOnly" class="actions">
-          <MbButton size="sm" data-approve @click="approve(proposal)">
+          <MbButton variant="secondary" size="sm" data-approve @click="approve(proposal)">
             {{ t('inbox.review.approve') }}
             <span class="mb-visually-hidden">{{ changeText(proposal) }}</span>
           </MbButton>

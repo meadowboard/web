@@ -139,7 +139,7 @@ describe('project templates', () => {
     await open();
     expect(names()).toEqual(['Bug report', 'Chore']);
     expect(section().querySelector('.template .details')?.textContent).toBe(
-      'Title starts as “Bug:” · 1 label',
+      'Title starts as “Bug:”, 1 label',
     );
   });
 

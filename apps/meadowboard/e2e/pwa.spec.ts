@@ -57,7 +57,7 @@ for (const theme of THEMES) {
     await expect(header).toContainText('1 change waiting to sync');
 
     await context.setOffline(true);
-    await expect(header).toContainText('Offline · 1 change kept on this device');
+    await expect(header).toContainText('Offline, 1 change kept on this device');
     await expect(page.getByRole('status')).toHaveText(
       "You're offline. Changes are kept on this device and sync when you're back online.",
     );

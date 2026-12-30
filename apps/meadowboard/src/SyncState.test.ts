@@ -110,7 +110,7 @@ describe('Sync state', () => {
     expect(wrapper.get('header .sync-state').text()).toBe('Offline');
     await engine.mutate('updateProject', { project_id: 'p1', fields: { name: 'Site' } });
     await flush();
-    expect(wrapper.get('header .sync-state').text()).toBe('Offline · 1 change kept on this device');
+    expect(wrapper.get('header .sync-state').text()).toBe('Offline, 1 change kept on this device');
     setOnline(true);
     await flush();
     expect(wrapper.get('header .sync-state').text()).toBe('1 change waiting to sync');
@@ -189,7 +189,7 @@ describe('Sync state', () => {
     await flush();
     const state = wrapper.get('header .sync-state');
     expect(state.classes()).toContain('failing');
-    expect(state.get('span:not(.dot)').text()).toBe("Couldn't sync · 1 change kept on this device");
+    expect(state.get('span:not(.dot)').text()).toBe("Couldn't sync, 1 change kept on this device");
     await state.get('button.retry').trigger('click');
     expect(retry).toHaveBeenCalledOnce();
     reportSyncStatus('connecting');

@@ -198,11 +198,12 @@ const TYPE_ICONS: Record<
     <div class="toolbar">
       <MbButton
         v-if="canEdit"
-        variant="secondary"
+        variant="highlight"
         :unavailable="full || !online"
         :aria-describedby="full || !online ? unavailableId : undefined"
         @click="create"
       >
+        <MbIcon name="plus" />
         {{ t('fields.new') }}
       </MbButton>
       <p v-if="canEdit && (full || !online)" :id="unavailableId" class="hint">
@@ -243,10 +244,11 @@ const TYPE_ICONS: Record<
           <span class="name">{{ field.name }}</span>
           <span class="key" translate="no">{{ field.key }}</span>
           <span class="meta">
-            {{ t(`fields.type.${field.type}`) }}
-            <template v-if="hasOptions(field.type)">
-              · {{ t('fields.optionCount', { count: field.options.length }) }}
-            </template>
+            <span>{{ t(`fields.type.${field.type}`) }}</span>
+            {{ ' ' }}
+            <span v-if="hasOptions(field.type)">{{
+              t('fields.optionCount', { count: field.options.length })
+            }}</span>
           </span>
           <MbMenuButton
             v-if="canChange"

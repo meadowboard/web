@@ -116,7 +116,7 @@ test('keyboard only: star a view on the Views page, then open it', async ({ page
   await saveFinishedView(page);
   await page.goto('/views');
   const section = page.getByRole('region', { name: 'WEB Website' });
-  await expect(section.getByRole('listitem')).toHaveText([/^Finished\s*List · only you/]);
+  await expect(section.getByRole('listitem')).toHaveText([/^Finished\s*List, only you/]);
   const star = section.getByRole('button', { name: 'Favourite Finished' });
   await star.focus();
   await page.keyboard.press('Space');

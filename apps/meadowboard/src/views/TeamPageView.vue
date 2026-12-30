@@ -267,7 +267,7 @@ async function deleteTeam() {
         <MbButton variant="secondary" autofocus @click="deleting = false">{{
           t('teamPage.deleteCancel')
         }}</MbButton>
-        <MbButton @click="deleteTeam">{{ t('teamPage.deleteConfirm') }}</MbButton>
+        <MbButton variant="danger" @click="deleteTeam">{{ t('teamPage.deleteConfirm') }}</MbButton>
       </template>
     </MbDialog>
   </div>

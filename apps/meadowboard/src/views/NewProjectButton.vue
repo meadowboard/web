@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbIcon, MbTextField } from '@meadowboard/ui';
 import { uuidv7 } from '@meadowboard/sync-core';
 import { ref, useId } from 'vue';
 import { useI18n } from '../i18n/index.ts';
@@ -65,7 +65,10 @@ async function submit() {
 </script>
 
 <template>
-  <MbButton variant="highlight" @click="start">{{ t('newProject.button') }}</MbButton>
+  <MbButton variant="highlight" @click="start">
+    <MbIcon name="plus" />
+    {{ t('newProject.button') }}
+  </MbButton>
   <MbDialog v-model:open="open" :title="t('newProject.title')" :close-label="t('newProject.close')">
     <form :id="formId" ref="form" class="fields" novalidate @submit.prevent="submit">
       <MbTextField

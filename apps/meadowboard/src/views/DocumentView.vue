@@ -304,7 +304,9 @@ const documentsLink = computed(() => ({
         <MbButton variant="secondary" autofocus @click="confirmingDelete = false">{{
           t('document.deleteCancel')
         }}</MbButton>
-        <MbButton @click="confirmDelete">{{ t('document.deleteConfirm') }}</MbButton>
+        <MbButton variant="danger" @click="confirmDelete">{{
+          t('document.deleteConfirm')
+        }}</MbButton>
       </template>
     </MbDialog>
   </div>

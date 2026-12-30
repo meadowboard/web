@@ -130,7 +130,7 @@ describe('ModelsView', () => {
   it('keeps a stored key unless told otherwise, and says why a test failed', async () => {
     const calls = fakeServer({ failTest: true });
     const { wrapper } = await open();
-    await wrapper.get('button[aria-label="Change Similar items"]').trigger('click');
+    await wrapper.get('button[aria-label="Change model for Similar items"]').trigger('click');
     await flush();
     const dialog = wrapper.get('dialog[open]');
     // A local model without a key: the box is ticked and no key field shows.
@@ -154,10 +154,10 @@ describe('ModelsView', () => {
   it('removes a model after confirming', async () => {
     const calls = fakeServer();
     const { wrapper } = await open();
-    await wrapper.get('button[aria-label="Remove Similar items"]').trigger('click');
+    await wrapper.get('button[aria-label="Remove model for Similar items"]').trigger('click');
     await flush();
     expect(wrapper.get('dialog[open]').text()).toContain('Remove the Similar items model?');
-    await dialogButton(wrapper, 'Remove').trigger('click');
+    await dialogButton(wrapper, 'Remove model').trigger('click');
     await flush();
     expect(calls.at(-1)).toMatchObject({
       path: '/v1/model-providers/embeddings',

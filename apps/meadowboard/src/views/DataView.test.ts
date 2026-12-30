@@ -184,7 +184,7 @@ describe('DataView', () => {
       'The file is fine. Importing adds: 1 project and 3 items.',
     );
 
-    expect(form.get('button[type="submit"]').text()).toBe('Import');
+    expect(form.get('button[type="submit"]').text()).toBe('Import file');
     await form.trigger('submit');
     await flush();
     await poll();

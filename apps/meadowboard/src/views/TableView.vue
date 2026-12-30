@@ -556,7 +556,9 @@ function onRowKey(event: KeyboardEvent) {
     <template v-else>
       <EmptyState v-if="rows.length === 0" blades="none" :heading="t('items.filter.none')">
         <template #actions>
-          <MbButton @click="viewBar?.clear()">{{ t('items.filter.clear') }}</MbButton>
+          <MbButton variant="secondary" @click="viewBar?.clear()">{{
+            t('items.filter.clear')
+          }}</MbButton>
         </template>
       </EmptyState>
       <!-- A wide table scrolls inside its own region, which keyboard users can focus to scroll. -->

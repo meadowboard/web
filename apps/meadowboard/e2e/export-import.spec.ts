@@ -140,7 +140,7 @@ test('keyboard only: export one project and get the download link', async ({ pag
   await page.keyboard.press('Space');
   await page.getByRole('checkbox', { name: 'Website' }).focus();
   await page.keyboard.press('Space');
-  await page.getByRole('button', { name: 'Start export' }).focus();
+  await page.getByRole('button', { name: 'Export data' }).focus();
   await page.keyboard.press('Enter');
   const link = page.getByRole('link', { name: 'Download the export' });
   await expect(link).toBeVisible();
@@ -160,7 +160,7 @@ test('keyboard only: check a file, then import it', async ({ page }) => {
   await expect(
     page.getByText('The file is fine. Importing adds: 1 project and 3 items.'),
   ).toBeVisible();
-  const start = page.getByRole('button', { name: 'Import', exact: true });
+  const start = page.getByRole('button', { name: 'Import file', exact: true });
   await start.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Imported: 1 project and 3 items.')).toBeVisible();
@@ -208,7 +208,7 @@ for (const theme of THEMES) {
     await openPage(page);
     await page.getByRole('radio', { name: 'Only some projects' }).check();
     await page.getByRole('checkbox', { name: 'Website' }).check();
-    await page.getByRole('button', { name: 'Start export' }).click();
+    await page.getByRole('button', { name: 'Export data' }).click();
     await expect(page.getByRole('link', { name: 'Download the export' })).toBeVisible();
     await page.getByLabel('File to import').setInputFiles(FILE);
     await page.getByRole('button', { name: 'Check file' }).click();

@@ -37,7 +37,7 @@ function when(automation: Automation, ctx: WordsContext): string {
     ? (ctx.field(changed.slice('field:'.length))?.name ?? ctx.t('automations.value.unknownField'))
     : (CHANGED_FIELDS as readonly string[]).includes(changed)
       ? ctx.t(`automations.changed.${changed}`)
-      : changed;
+      : ctx.t('automations.value.unknownField');
   return ctx.t('automations.when.changed', { field });
 }
 

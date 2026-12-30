@@ -269,7 +269,9 @@ const groups = computed(() => [
         <MbButton variant="secondary" autofocus @click="deleting = undefined">{{
           t('releases.deleteCancel')
         }}</MbButton>
-        <MbButton @click="deleteRelease">{{ t('releases.deleteConfirm') }}</MbButton>
+        <MbButton variant="danger" @click="deleteRelease">{{
+          t('releases.deleteConfirm')
+        }}</MbButton>
       </template>
     </MbDialog>
   </div>

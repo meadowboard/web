@@ -56,8 +56,8 @@ describe('TeamsView', () => {
     expect(document.title).toBe('Teams · Meadowboard');
     const rows = wrapper.findAll('[data-team]').map((r) => r.text().replace(/\s+/g, ' '));
     expect(rows).toEqual([expect.stringContaining('Support'), expect.stringContaining('Web')]);
-    expect(rows[0]).toContain('2 members · no projects');
-    expect(rows[1]).toContain('2 members · 2 projects');
+    expect(rows[0]).toContain('2 members, no projects');
+    expect(rows[1]).toContain('2 members, 2 projects');
     wrapper.unmount();
   });
 

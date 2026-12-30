@@ -190,7 +190,9 @@ async function deleteStatus() {
         <MbButton variant="secondary" @click="deleting = undefined">{{
           t('settings.statuses.deleteCancel')
         }}</MbButton>
-        <MbButton @click="deleteStatus">{{ t('settings.statuses.deleteConfirm') }}</MbButton>
+        <MbButton variant="danger" @click="deleteStatus">{{
+          t('settings.statuses.deleteConfirm')
+        }}</MbButton>
       </template>
     </MbDialog>
   </section>

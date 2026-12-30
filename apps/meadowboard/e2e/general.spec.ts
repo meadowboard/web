@@ -106,7 +106,7 @@ test('keyboard only: change the time zone and the first day of the week', async 
   await expect(page.getByLabel('First day of the week')).toBeFocused();
   await page.getByLabel('First day of the week').selectOption({ label: 'Sunday' });
   await page.keyboard.press('Tab');
-  const save = page.getByRole('button', { name: 'Save' });
+  const save = page.getByRole('button', { name: 'Save settings' });
   await expect(save).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-mb-live="polite"]')).toHaveText('Settings saved.');

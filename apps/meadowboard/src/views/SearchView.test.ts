@@ -41,8 +41,8 @@ describe('Search', () => {
   it('finds items by title across projects, grouped by project name', async () => {
     const { wrapper } = await mountApp({ path: '/search?q=landing', records });
     expect(results(wrapper)).toEqual([
-      'API-2 Document the landing endpoint API · To do',
-      'WEB-1 Write the landing page copy Website · To do',
+      'API-2 Document the landing endpoint API, To do',
+      'WEB-1 Write the landing page copy Website, To do',
     ]);
     expect(wrapper.get('.results a').attributes('href')).toBe('/projects/API/items/i3');
     expect(wrapper.get('.count').text()).toBe('2 items found');
@@ -51,7 +51,7 @@ describe('Search', () => {
 
   it('finds an item by its exact ID, and says when nothing matches', async () => {
     const { wrapper, router } = await mountApp({ path: '/search?q=web-2', records });
-    expect(results(wrapper)).toEqual(['WEB-2 Pick the hero illustration Website · To do']);
+    expect(results(wrapper)).toEqual(['WEB-2 Pick the hero illustration Website, To do']);
     await router.replace({ query: { q: 'nothing like this' } });
     await flush();
     expect(results(wrapper)).toEqual([]);
@@ -83,7 +83,7 @@ describe('Search', () => {
       'Recent searches',
       'Recently viewed',
     ]);
-    expect(results(wrapper)).toEqual(['API-2 Document the landing endpoint API · To do']);
+    expect(results(wrapper)).toEqual(['API-2 Document the landing endpoint API, To do']);
     wrapper.unmount();
   });
 
@@ -129,7 +129,7 @@ describe('Search', () => {
     expect(wrapper.findAll('main h2').map((h2) => h2.text())).toEqual(['Projects', 'Items']);
     expect(results(wrapper)).toEqual([
       'API API',
-      'WEB-2 Pick the hero illustration Website · To do',
+      'WEB-2 Pick the hero illustration Website, To do',
     ]);
     expect(wrapper.get('.count').text()).toBe('2 results');
     wrapper.unmount();

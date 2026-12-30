@@ -691,7 +691,7 @@ function noteEditing(event: FocusEvent) {
         <MbButton variant="secondary" autofocus @click="confirmingDelete = false">{{
           t('item.delete.cancel')
         }}</MbButton>
-        <MbButton @click="deleteItem">{{ t('item.delete.confirm') }}</MbButton>
+        <MbButton variant="danger" @click="deleteItem">{{ t('item.delete.confirm') }}</MbButton>
       </template>
     </MbDialog>
     <MoveItemDialog v-if="!archived" v-model:open="moving" :item="item" :targets="moveTargets" />
@@ -770,7 +770,7 @@ function noteEditing(event: FocusEvent) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mb-space-1) var(--mb-space-2);
+  gap: var(--mb-space-1) var(--mb-space-4);
   margin: 0;
   color: var(--mb-color-text-subtle);
   font-size: var(--mb-font-size-xs);
@@ -780,12 +780,6 @@ function noteEditing(event: FocusEvent) {
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-1);
-}
-
-/* A dot between the parts, drawn so it is not read aloud. */
-.byline-part::before {
-  content: '·' / '';
-  margin-inline-end: var(--mb-space-2);
 }
 
 .layout {

@@ -868,7 +868,7 @@ function selectAllShown() {
                   })
                 : t('inbox.review.by', { proposer: actorName(proposal.proposer_actor_id) })
             }}
-            · <time :datetime="proposal.created_at">{{ ago(proposal.created_at) }}</time>
+            {{ ' ' }}<time :datetime="proposal.created_at">{{ ago(proposal.created_at) }}</time>
           </p>
           <ProposalChanges
             :proposal="proposal"
@@ -917,6 +917,7 @@ function selectAllShown() {
           </p>
           <div class="actions">
             <MbButton
+              variant="secondary"
               data-approve
               :aria-keyshortcuts="singleKeyShortcuts ? 'Y' : undefined"
               :unavailable="fieldCounts(proposal)?.kept === 0"

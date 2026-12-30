@@ -1274,7 +1274,9 @@ const dropAtEnd = (groupId: string, statusId: string) =>
         :heading="t('items.filter.none')"
       >
         <template #actions>
-          <MbButton @click="viewBar?.clear()">{{ t('items.filter.clear') }}</MbButton>
+          <MbButton variant="secondary" @click="viewBar?.clear()">{{
+            t('items.filter.clear')
+          }}</MbButton>
         </template>
       </EmptyState>
     </div>

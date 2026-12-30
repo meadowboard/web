@@ -49,7 +49,7 @@ test('keyboard only: create a team, add a member and remove them', async ({ page
   await picker.focus();
   await picker.selectOption({ label: 'Triage bot' });
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Add member', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(members(page)).toHaveText([/Triage bot/]);
   await expect(page.getByRole('status')).toHaveText('Added Triage bot to Support desk.');

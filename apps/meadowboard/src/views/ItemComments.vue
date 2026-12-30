@@ -514,7 +514,9 @@ async function deleteComment() {
         <MbButton variant="secondary" autofocus @click="confirmingDelete = false">{{
           t('comments.delete.cancel')
         }}</MbButton>
-        <MbButton @click="deleteComment">{{ t('comments.delete.confirm') }}</MbButton>
+        <MbButton variant="danger" @click="deleteComment">{{
+          t('comments.delete.confirm')
+        }}</MbButton>
       </template>
     </MbDialog>
   </section>

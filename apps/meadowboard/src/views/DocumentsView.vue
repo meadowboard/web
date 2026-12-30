@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbTextField } from '@meadowboard/ui';
+import { announce, MbButton, MbDialog, MbIcon, MbTextField } from '@meadowboard/ui';
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
@@ -150,7 +150,10 @@ const exactly = (iso: string) =>
   <div v-if="project">
     <ProjectHeader :project="project" :page="t('documents.heading')" />
     <div v-if="canWrite" class="tools">
-      <MbButton data-new-document @click="creating = true">{{ t('documents.new') }}</MbButton>
+      <MbButton variant="highlight" data-new-document @click="creating = true">
+        <MbIcon name="plus" />
+        {{ t('documents.new') }}
+      </MbButton>
     </div>
     <p v-if="archived" class="note">{{ t('documents.archivedNote') }}</p>
 

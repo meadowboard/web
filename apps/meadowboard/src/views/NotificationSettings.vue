@@ -77,7 +77,7 @@ function deviceLabel(): string {
           : /Linux/.test(ua)
             ? 'Linux'
             : '';
-  return [browser, platform].filter(Boolean).join(' · ');
+  return [browser, platform].filter(Boolean).join(', ');
 }
 
 async function turnOn() {
