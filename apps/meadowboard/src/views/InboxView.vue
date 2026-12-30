@@ -37,6 +37,8 @@ import ProposalRationale from './ProposalRationale.vue';
 import RejectProposalDialog from './RejectProposalDialog.vue';
 import { decision, markRead, markUnread, snoozeUntil, useInbox } from './inbox.ts';
 import PageHeading from './PageHeading.vue';
+import ShowMore from './ShowMore.vue';
+import { useShowMore } from './show-more.ts';
 
 const i18n = useI18n();
 const weekStart = computed(() => firstDayOfWeek(formattingLocale(i18n.locale.value)));
@@ -518,9 +520,11 @@ const unreadOnly = computed({
     void router.replace({ query: { ...route.query, show: on ? 'unread' : undefined } });
   },
 });
-const rows = computed(() =>
+const matchingRows = computed(() =>
   unreadOnly.value ? allRows.value.filter((row) => row.unreadIds.length > 0) : allRows.value,
 );
+const { shown, next, more } = useShowMore(30);
+const rows = computed(() => shown(matchingRows.value));
 
 /** Turns the unread filter on or off and says what the list shows now. */
 function setUnreadOnly(on: boolean) {
@@ -1078,6 +1082,7 @@ function selectAllShown() {
           </div>
         </li>
       </ul>
+      <ShowMore :count="next(matchingRows)" @more="more()" />
     </section>
     <EditProposalDialog
       v-if="editing"

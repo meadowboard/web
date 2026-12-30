@@ -17,6 +17,8 @@ import LabelChips from './LabelChips.vue';
 import PendingMark from './PendingMark.vue';
 import PriorityMark from './PriorityMark.vue';
 import StatusGlyph from './StatusGlyph.vue';
+import ShowMore from './ShowMore.vue';
+import { useShowMore } from './show-more.ts';
 import { statusName } from './status-name.ts';
 import { laneKeys, laneName, lanesOf, NO_LANE } from './lanes.ts';
 import {
@@ -133,6 +135,7 @@ const id = useId();
 /** Done and cancelled work starts folded away, so the list opens on what is still to do. */
 const FOLDED = new Set(['done', 'cancelled']);
 const toggled = ref(new Set<string>());
+const { shown: capped, next: nextCount, more, reveal } = useShowMore(50);
 
 interface Group {
   key: string;
@@ -368,6 +371,8 @@ async function moveBy(item: Item, step: MoveStep, groupKey?: string) {
   const hadFocus = root.value?.contains(document.activeElement);
   await props.move(move);
   await nextTick();
+  revealItem(item.id);
+  await nextTick();
   if (hadFocus) titleOf(item.id)?.focus();
 }
 
@@ -391,6 +396,14 @@ function crossMove(group: Group | undefined, item: Item, step: MoveStep): ItemMo
   return { item, statusId: item.status_id, cycleId: next.cycle?.id ?? null, after };
 }
 
+/** Shows the item's row if its group's cap hides it, wherever it is listed. */
+function revealItem(id: string) {
+  for (const group of groups.value) {
+    const index = group.items.findIndex((i) => i.id === id);
+    if (index >= 0) reveal(index, group.key);
+  }
+}
+
 function titleOf(id: string) {
   return root.value?.querySelector<HTMLAnchorElement>(`li.row[data-item-id="${id}"] a.title`);
 }
@@ -410,7 +423,8 @@ function onDrop(id: string, drop: DropTarget, fromGroupKey: string) {
   const from = groups.value.find((g) => g.key === fromGroupKey);
   if (!item || !group || !props.move) return;
   if (group.cycle === undefined && group.lane === undefined && !group.status) return;
-  const others = group.items.filter((i) => i.id !== id);
+  // The end of a capped group is its last row shown.
+  const others = capped(group.items, group.key).filter((i) => i.id !== id);
   const index = drop.beforeId ? others.findIndex((i) => i.id === drop.beforeId) : others.length;
   const after = others[index - 1] ?? null;
   const sameGroup = group === from || (!from && group.items.some((i) => i.id === id));
@@ -451,7 +465,7 @@ function dropBefore(item: Item) {
 function dropAtEnd(group: { key: string; items: Item[] }, item: Item) {
   const target = drag.target.value;
   if (!target || target.groupKey !== group.key || target.beforeId !== null) return false;
-  const others = group.items.filter((i) => i.id !== drag.dragging.value?.id);
+  const others = capped(group.items, group.key).filter((i) => i.id !== drag.dragging.value?.id);
   return others.at(-1)?.id === item.id;
 }
 
@@ -681,7 +695,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
         :hidden="!isOpen(group.key, group.status)"
       >
         <li
-          v-for="item in group.items"
+          v-for="item in capped(group.items, group.key)"
           :key="item.id"
           class="row"
           :class="{
@@ -821,6 +835,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           </span>
         </li>
       </ul>
+      <ShowMore
+        class="list-more"
+        :count="isOpen(group.key, group.status) ? nextCount(group.items, group.key) : 0"
+        @more="more(group.key)"
+      />
     </section>
     <div
       v-if="drag.dragging.value && draggedItem"
@@ -955,6 +974,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 .group-dates {
   font-size: var(--mb-font-size-xs);
   font-weight: 400;
+}
+
+.list-more {
+  padding-inline: var(--mb-page-gutter, var(--mb-space-3));
 }
 
 .group-empty {

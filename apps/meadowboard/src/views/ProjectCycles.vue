@@ -18,6 +18,8 @@ import { cycleDates, useProjectCycles } from './cycles.ts';
 import { localToday } from './releases.ts';
 import { useFavorites } from './favorites.ts';
 import { useProgress } from './progress.ts';
+import ShowMore from './ShowMore.vue';
+import { useShowMore } from './show-more.ts';
 
 /**
  * A project's cycles. In settings it is one section; with `page` (the Cycles page) it is the
@@ -30,6 +32,7 @@ const engine = useEngine();
 
 const cycles = useProjectCycles(() => props.project.id);
 const favorites = useFavorites();
+const { shown, next, more } = useShowMore(10);
 const progress = useProgress((item) => item.cycle_id);
 function progressText(cycle: Cycle): string {
   const counts = progress.value.get(cycle.id);
@@ -157,7 +160,7 @@ async function deleteCycle() {
       <h2 v-if="page" :id="`${headingId}-${group.key}`">{{ group.heading }}</h2>
       <ul class="list">
         <li
-          v-for="cycle in group.list"
+          v-for="cycle in shown(group.list, group.key)"
           :key="cycle.id"
           class="cycle nav-row"
           :data-cycle="cycle.id"
@@ -219,6 +222,7 @@ async function deleteCycle() {
           </span>
         </li>
       </ul>
+      <ShowMore :count="next(group.list, group.key)" @more="more(group.key)" />
     </component>
     <CycleDialog v-model:open="editing" :project="project" :cycle="editingCycle" />
     <MbDialog

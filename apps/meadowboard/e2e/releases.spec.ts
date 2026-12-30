@@ -245,3 +245,30 @@ test('keyboard only: favourite a release and come back to it from the sidebar', 
   await expect(page).toHaveURL(/\/projects\/WEB\/releases\?release=r2$/);
   await expect(page.getByRole('heading', { level: 3, name: '1.1' })).toBeFocused();
 });
+
+test('keyboard only: show more of a long list of releases', async ({ page }) => {
+  await openApp(page);
+  await seedLocalData(page, [
+    ...SAMPLE_WORKSPACE,
+    ...Array.from({ length: 13 }, (_, n) =>
+      release(`old${n}`, `0.${n}`, {
+        released_at: `2026-0${n < 9 ? 1 : 2}-1${n % 9}T10:00:00Z`,
+      }),
+    ),
+  ]);
+  await page.goto('/projects/WEB/releases');
+  await expect(released(page)).toHaveCount(10);
+  const more = page.getByRole('button', { name: 'Show 3 more' });
+  await expectNoAxeViolations(page);
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(released(page)).toHaveCount(13);
+  await expect(more).toBeHidden();
+  await expect(released(page).nth(10)).toBeFocused();
+
+  // A link to a release past the cap still finds it.
+  const last = (await released(page).last().textContent())!;
+  const n = last.split('.')[1];
+  await page.goto(`/projects/WEB/releases?release=old${n}`);
+  await expect(page.getByRole('heading', { level: 3, name: last, exact: true })).toBeFocused();
+});

@@ -13,6 +13,8 @@ import ReleaseDialog from './ReleaseDialog.vue';
 import { formatDay, formatShipped, isOverdue, localToday, useProjectReleases } from './releases.ts';
 import ShipReleaseDialog from './ShipReleaseDialog.vue';
 import EmptyState from './EmptyState.vue';
+import ShowMore from './ShowMore.vue';
+import { useShowMore } from './show-more.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 
 const props = defineProps<{ projectKey: string }>();
@@ -28,6 +30,12 @@ const releases = useProjectReleases(() => project.value?.id);
 const progress = useProgress((item) => item.release_id);
 const today = localToday();
 const favorites = useFavorites();
+const { shown, next, more, reveal } = useShowMore(10);
+
+const groups = computed(() => [
+  { key: 'unreleased', heading: t('releases.unreleased'), list: releases.value.unreleased },
+  { key: 'released', heading: t('releases.released'), list: releases.value.released },
+]);
 
 // A link to one release (as from a favourite) brings it into view and puts focus on its name,
 // once the release is on the page.
@@ -38,6 +46,11 @@ watch(
   async () => {
     const wanted = route.query.release;
     if (focused || typeof wanted !== 'string') return;
+    for (const { key, list } of groups.value)
+      reveal(
+        list.findIndex((release) => release.id === wanted),
+        key,
+      );
     await nextTick();
     const heading = page.value?.querySelector<HTMLElement>(
       `[data-release="${CSS.escape(wanted)}"] h3`,
@@ -134,11 +147,6 @@ async function deleteRelease() {
   await nextTick();
   page.value?.querySelector<HTMLElement>('[data-release-new]')?.focus();
 }
-
-const groups = computed(() => [
-  { key: 'unreleased', heading: t('releases.unreleased'), list: releases.value.unreleased },
-  { key: 'released', heading: t('releases.released'), list: releases.value.released },
-]);
 </script>
 
 <template>
@@ -169,7 +177,7 @@ const groups = computed(() => [
         </h2>
         <ul class="list">
           <li
-            v-for="release in group.list"
+            v-for="release in shown(group.list, group.key)"
             :key="release.id"
             :data-release="release.id"
             class="release"
@@ -249,6 +257,7 @@ const groups = computed(() => [
             </div>
           </li>
         </ul>
+        <ShowMore :count="next(group.list, group.key)" @more="more(group.key)" />
       </section>
     </template>
     <ReleaseDialog v-model:open="editing" :project="project" :release="editingRelease" />
