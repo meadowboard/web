@@ -42,7 +42,11 @@ test('keyboard only: star the project, then open settings from More', async ({ p
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeFocused();
-  await expect(crumbs(page).getByRole('listitem')).toHaveText(['Projects', 'Website', 'Settings']);
+  // A phone shows only the page above and this one, so the breadcrumb stays on one line.
+  const phone = page.viewportSize()!.width < 640;
+  await expect(crumbs(page).getByRole('listitem')).toHaveText(
+    phone ? ['Website', 'Settings'] : ['Projects', 'Website', 'Settings'],
+  );
   await expectNoAxeViolations(page);
 });
 
@@ -81,6 +85,7 @@ test('a long breadcrumb wraps inside the top bar, so the actions stay on its fir
   await expect(page.getByRole('heading', { level: 1, name: 'Releases' })).toBeVisible();
   const trail = await crumbs(page).boundingBox();
   const more = await page.getByRole('button', { name: 'More project actions' }).boundingBox();
+  await expect(crumbs(page).getByRole('listitem')).toHaveText(['Field notes app', 'Releases']);
   // More sits beside the breadcrumb, not on a row of its own below it.
   expect(more?.y ?? Infinity).toBeLessThan((trail?.y ?? 0) + (trail?.height ?? 0));
 });

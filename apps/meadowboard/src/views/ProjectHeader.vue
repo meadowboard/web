@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { announce, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
-import { computed } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -93,6 +93,20 @@ async function onMore(id: string) {
     announce(t('project.linkNotCopied'));
   }
 }
+
+/** The tabs can scroll on a phone: the current one is brought into view, the page stays put. */
+const tabs = ref<HTMLElement>();
+function showCurrentTab() {
+  const list = tabs.value;
+  const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!list || !current) return;
+  const outer = list.getBoundingClientRect();
+  const inner = current.getBoundingClientRect();
+  if (inner.left < outer.left) list.scrollLeft += inner.left - outer.left;
+  else if (inner.right > outer.right) list.scrollLeft += inner.right - outer.right;
+}
+onMounted(showCurrentTab);
+watch(() => route.fullPath, showCurrentTab, { flush: 'post' });
 </script>
 
 <template>
@@ -135,7 +149,7 @@ async function onMore(id: string) {
   </div>
   <!-- The view tabs share a row with the page's own tools (filter, display, saved views). -->
   <div v-if="!page" class="view-row">
-    <nav :aria-label="t('views.label')" class="views">
+    <nav ref="tabs" :aria-label="t('views.label')" class="views">
       <ul>
         <li v-for="layout in layouts" :key="layout.route">
           <RouterLink
@@ -205,7 +219,13 @@ async function onMore(id: string) {
   min-inline-size: 0;
 }
 
-/* A starred project's star is filled, so the state shows in the shape too. */
+/* A starred project's star is filled: the shape says it, so it needs no ring or tint. */
+.top-bar :deep(.star[aria-pressed='true']) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
 .top-bar :deep(.star[aria-pressed='true'] .mb-icon) {
   fill: currentcolor;
 }
@@ -298,6 +318,8 @@ async function onMore(id: string) {
   max-inline-size: 100%;
   overflow-x: auto;
   scrollbar-width: none;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-surface);
 }
 
 .views ul {
@@ -307,8 +329,6 @@ async function onMore(id: string) {
   margin: 0;
   padding: var(--mb-space-1);
   list-style: none;
-  border-radius: var(--mb-radius-pill);
-  background-color: var(--mb-color-surface);
 }
 
 .views a {
@@ -353,6 +373,26 @@ async function onMore(id: string) {
  * On a phone, views other than the current one show only their icon; the name stays in the
  * link's accessible name, so it is still announced and found by voice control.
  */
+@media (width < 40rem) {
+  /* Only the page above and this one, so the breadcrumb stays on one line. */
+  .crumbs li:nth-last-child(n + 3),
+  .crumbs li:nth-last-child(2) .separator {
+    display: none;
+  }
+
+  /*
+   * The tabs scroll in what the tools leave, so both stay on one line. Filter chips need the
+   * whole width, so with them the tools take a line of their own.
+   */
+  .view-row:not(:has(.filters > *)) {
+    flex-wrap: nowrap;
+  }
+
+  .view-row:not(:has(.filters > *)) .views {
+    flex: 1 1 0;
+  }
+}
+
 @media (max-width: 30rem) {
   /*
    * On a phone the bar scrolls away with the page. Kept on top, it would cover half of the

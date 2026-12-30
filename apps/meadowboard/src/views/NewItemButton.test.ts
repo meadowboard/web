@@ -288,7 +288,7 @@ describe('New item', () => {
     wrapper.unmount();
   });
 
-  it.each(['/projects', '/teams', '/projects/WEB/releases'])(
+  it.each(['/projects', '/teams', '/projects/WEB/cycles', '/projects/WEB/releases'])(
     'steps down to secondary where the page has its own main action (%s)',
     async (path) => {
       const { wrapper } = await mountApp({ path, records });
