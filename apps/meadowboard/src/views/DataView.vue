@@ -31,6 +31,7 @@ import { isJira, readJira } from '../transfer/jira.ts';
 import { isLinear, readLinear } from '../transfer/linear.ts';
 import { isTrello, readTrello } from '../transfer/trello.ts';
 import { isAsana, readAsana } from '../transfer/asana.ts';
+import { isSpreadsheet, readSpreadsheet } from '../transfer/spreadsheet.ts';
 import PageHeading from './PageHeading.vue';
 
 const { t, d, list, locale } = useI18n();
@@ -193,7 +194,7 @@ function setKey(sourceKey: string, event: Event) {
 const TRELLO_MAX_BYTES = 100 * 1024 * 1024;
 
 type Read = {
-  source: 'linear' | 'jira' | 'trello' | 'asana';
+  source: 'linear' | 'jira' | 'trello' | 'asana' | 'spreadsheet';
   items: SourceItem[];
   skipped: number;
   statuses?: Record<string, { name: string; category: StatusCategory }[]>;
@@ -214,6 +215,11 @@ async function readSource(picked: File): Promise<Read | string | undefined> {
         }),
       };
     if (isJira(table)) return { source: 'jira', ...readJira(table, { now }) };
+    if (isSpreadsheet(table))
+      return {
+        source: 'spreadsheet',
+        ...readSpreadsheet(table, { now, projectName: picked.name.replace(/\.csv$/i, '') }),
+      };
     return 'transfer.import.csvUnknown';
   }
   if (picked.size > TRELLO_MAX_BYTES) return undefined;
