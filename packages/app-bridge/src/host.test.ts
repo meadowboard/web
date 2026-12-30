@@ -440,6 +440,13 @@ describe('BridgeHost', () => {
       expect(received).toEqual([]);
     });
 
+    it('closes a picker without a pick, as on Escape', async () => {
+      await dialog('attachment_source');
+      await request('dialog.close', {});
+      expect(calls.filter((c) => c.name === 'close').map((c) => c.args[0])).toEqual([undefined]);
+      expect(received).toEqual([]);
+    });
+
     it('validates attachment picks', async () => {
       await dialog('attachment_source');
       expect(

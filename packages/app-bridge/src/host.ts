@@ -321,6 +321,12 @@ export class BridgeHost {
         if (!DIALOG_SLOTS.has(this.context.slot)) throw new BridgeFailure('bridge.not_available');
         let result: unknown = params.result;
         if (this.context.slot === 'attachment_source') {
+          // Without a result, such as on Escape, the person picked nothing.
+          if (result === undefined) {
+            this.options.close(undefined);
+            this.destroy();
+            return NO_RESPONSE;
+          }
           result = parseAttachmentPick(result);
           if (!result) throw this.invalid();
         } else if (
