@@ -243,7 +243,7 @@ async function confirmDelete() {
     <p class="crumbs">
       <RouterLink :to="{ name: 'initiatives' }">{{ t('initiatives.heading') }}</RouterLink>
     </p>
-    <p v-if="load === 'unreachable'" class="problem">
+    <p v-if="load === 'unreachable'" :class="account ? 'problem' : 'signed-out'">
       {{ t(account ? 'initiatives.unreachable' : 'initiatives.signedOut') }}
     </p>
     <template v-if="initiative">
@@ -515,8 +515,7 @@ select:focus-visible {
 
 .problem {
   margin: 0;
-  padding-inline-start: var(--mb-space-2);
-  border-inline-start: 3px solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 
 .projects h2 {

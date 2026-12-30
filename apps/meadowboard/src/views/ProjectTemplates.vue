@@ -196,7 +196,7 @@ async function confirmDelete() {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-block-start: 1px solid var(--mb-color-border);
+  border-block-start: 1px solid var(--mb-color-hairline);
 }
 
 .template {
@@ -206,7 +206,7 @@ async function confirmDelete() {
   justify-content: space-between;
   gap: var(--mb-space-2) var(--mb-space-3);
   padding-block: var(--mb-space-2);
-  border-block-end: 1px solid var(--mb-color-border);
+  border-block-end: 1px solid var(--mb-color-hairline);
 }
 
 .summary {
@@ -228,7 +228,6 @@ async function confirmDelete() {
 
 .problem {
   margin: var(--mb-space-2) 0 0;
-  padding-inline-start: var(--mb-space-2);
-  border-inline-start: 3px solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 </style>

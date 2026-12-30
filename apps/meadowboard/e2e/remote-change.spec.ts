@@ -96,9 +96,7 @@ for (const theme of THEMES) {
   });
 }
 
-test('with reduced motion the row gets a bar on its start edge instead of a fade', async ({
-  page,
-}) => {
+test('with reduced motion the row keeps the fill instead of fading', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const fake = await server(page);
   await page.goto('/projects/WEB');

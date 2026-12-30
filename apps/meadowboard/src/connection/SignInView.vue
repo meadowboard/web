@@ -216,8 +216,7 @@ form {
   margin: 0;
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);
-  border-inline-start: 3px solid var(--mb-color-danger);
-  color: var(--mb-color-text);
+  color: var(--mb-color-danger);
 }
 
 .other-ways {

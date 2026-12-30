@@ -156,7 +156,7 @@ const exactly = (iso: string) =>
 
     <section class="documents" :aria-labelledby="`${id}-list`" :aria-busy="load === 'loading'">
       <h2 :id="`${id}-list`" class="mb-visually-hidden">{{ t('documents.listHeading') }}</h2>
-      <p v-if="load === 'unreachable'" class="problem">
+      <p v-if="load === 'unreachable'" :class="account ? 'problem' : 'signed-out'">
         {{ t(account ? 'documents.unreachable' : 'documents.signedOut') }}
       </p>
       <EmptyState
@@ -232,8 +232,7 @@ const exactly = (iso: string) =>
 
 .problem {
   margin-block: 0 var(--mb-space-3);
-  padding-inline-start: var(--mb-space-3);
-  border-inline-start: 3px solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 
 .documents {

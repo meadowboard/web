@@ -216,7 +216,7 @@ async function remove(attachment: Attachment) {
   justify-content: space-between;
   gap: var(--mb-space-2);
   padding-block: var(--mb-space-2);
-  border-block-end: 1px solid var(--mb-color-border);
+  border-block-end: 1px solid var(--mb-color-hairline);
 }
 
 .target {

@@ -365,8 +365,7 @@ watch(i18n.locale, (locale) => {
 <style scoped>
 .sign-out-error {
   margin: 0;
-  padding-inline-start: var(--mb-space-3);
-  border-inline-start: 3px solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 
 section {

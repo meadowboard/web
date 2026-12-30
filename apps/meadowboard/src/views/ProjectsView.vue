@@ -139,10 +139,15 @@ onMounted(async () => {
   if (answer) health.value = answer;
 });
 
+/** On track is the default, so the list names only the projects that are not. */
+function needsAttention(project: Project): boolean {
+  return (health.value.get(project.id) ?? 'on_track') !== 'on_track';
+}
+
 /** What describes a project's link: its health, its progress, its lead and when it last changed. */
 function describedBy(project: Project): string {
   return [
-    health.value.has(project.id) ? `${id}-${project.id}-health` : '',
+    needsAttention(project) ? `${id}-${project.id}-health` : '',
     `${id}-${project.id}`,
     leadOf(project) ? `${id}-${project.id}-lead` : '',
     lastActivity.value.has(project.id) ? `${id}-${project.id}-activity` : '',
@@ -256,7 +261,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           </RouterLink>
           <span class="project-progress-cell">
             <HealthBadge
-              v-if="health.has(project.id)"
+              v-if="needsAttention(project)"
               :id="`${id}-${project.id}-health`"
               :health="health.get(project.id)!"
             />
@@ -372,11 +377,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   .project-row:hover {
     background-color: var(--mb-color-hover);
   }
-}
-
-/* A starred project's star is filled, so the state shows in the shape too. */
-.project-row :deep(.star[aria-pressed='true'] .mb-icon) {
-  fill: currentcolor;
 }
 
 .project-link {

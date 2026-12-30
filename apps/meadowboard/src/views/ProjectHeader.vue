@@ -222,17 +222,6 @@ watch(() => route.fullPath, showCurrentTab, { flush: 'post' });
   min-inline-size: 0;
 }
 
-/* A starred project's star is filled: the shape says it, so it needs no ring or tint. */
-.top-bar :deep(.star[aria-pressed='true']) {
-  border-color: transparent;
-  background-color: transparent;
-  box-shadow: none;
-}
-
-.top-bar :deep(.star[aria-pressed='true'] .mb-icon) {
-  fill: currentcolor;
-}
-
 .crumbs ol {
   display: flex;
   flex-wrap: wrap;

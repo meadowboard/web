@@ -355,9 +355,7 @@ summary.line .meta {
 }
 
 .imported {
-  padding-inline: var(--mb-space-1);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-sm);
+  color: var(--mb-color-text-muted);
 }
 
 .more {

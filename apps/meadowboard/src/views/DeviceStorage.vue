@@ -99,8 +99,6 @@ async function keep() {
 }
 
 .refused {
-  padding-inline-start: var(--mb-space-3);
-  border-inline-start: 3px solid var(--mb-color-danger);
-  color: var(--mb-color-text);
+  color: var(--mb-color-danger);
 }
 </style>

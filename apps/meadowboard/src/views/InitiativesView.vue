@@ -63,9 +63,12 @@ const groups = computed(() =>
 const projectsOf = (initiative: Initiative) =>
   projects.value.filter((project) => initiative.project_ids.includes(project.id));
 
-const WORST_FIRST: ProjectHealth[] = ['off_track', 'at_risk', 'on_track'];
-/** How the initiative is going: the worst health among its projects' newest updates. */
-function worstHealth(initiative: Initiative): ProjectHealth | undefined {
+const WORST_FIRST: ProjectHealth[] = ['off_track', 'at_risk'];
+/**
+ * What needs attention: the worst health among its projects' newest updates. An initiative that
+ * is on track, the default, says nothing.
+ */
+function concern(initiative: Initiative): ProjectHealth | undefined {
   const healths = new Set(
     initiative.project_ids.map((projectId) => health.value.get(projectId)).filter(Boolean),
   );
@@ -88,7 +91,7 @@ async function onCreated(initiativeId: string) {
       {{ t('initiatives.new') }}
     </MbButton>
   </PageHeading>
-  <p v-if="load === 'unreachable'" class="problem">
+  <p v-if="load === 'unreachable'" :class="account ? 'problem' : 'signed-out'">
     {{ t(account ? 'initiatives.unreachable' : 'initiatives.signedOut') }}
   </p>
   <EmptyState
@@ -118,7 +121,7 @@ async function onCreated(initiativeId: string) {
           class="name"
           >{{ initiative.name }}</RouterLink
         >
-        <HealthBadge v-if="worstHealth(initiative)" :health="worstHealth(initiative)!" />
+        <HealthBadge v-if="concern(initiative)" :health="concern(initiative)!" />
         <span class="meta">
           <span>{{ t('initiatives.projects', { count: projectsOf(initiative).length }) }}</span>
           <span v-if="initiative.lead_actor_id && actorName(initiative.lead_actor_id)">{{
@@ -142,8 +145,7 @@ async function onCreated(initiativeId: string) {
 <style scoped>
 .problem {
   margin: 0;
-  padding-inline-start: var(--mb-space-2);
-  border-inline-start: 3px solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 
 .group {

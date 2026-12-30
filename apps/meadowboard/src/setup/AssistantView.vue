@@ -488,10 +488,6 @@ const assistantActor = computed(() => ({
   overflow-wrap: anywhere;
 }
 
-.message.assistant {
-  border-inline-start: 3px solid var(--mb-color-agent-line);
-}
-
 .meta {
   display: flex;
   align-items: center;
@@ -531,7 +527,6 @@ const assistantActor = computed(() => ({
 
 .failure {
   padding: var(--mb-space-3) var(--mb-space-4);
-  border-inline-start: 3px solid var(--mb-color-danger);
   border-radius: var(--mb-radius-sm);
   background: var(--mb-color-danger-surface);
 }

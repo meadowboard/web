@@ -759,8 +759,6 @@ function onRowKey(event: KeyboardEvent) {
 
 .scroller {
   overflow-x: auto;
-  border: 1px solid var(--mb-color-hairline);
-  border-radius: var(--mb-radius-lg);
 }
 
 .scroller:focus-visible {

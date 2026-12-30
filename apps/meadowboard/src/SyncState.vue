@@ -271,8 +271,7 @@ button.summary:focus-visible {
 }
 
 .refused li {
-  padding-inline-start: var(--mb-space-2);
-  border-inline-start: 0.1875rem solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 
 .last-synced {

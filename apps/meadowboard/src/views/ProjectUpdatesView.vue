@@ -253,7 +253,7 @@ const exactly = (iso: string) =>
 
     <section class="updates" :aria-labelledby="`${id}-list`" :aria-busy="load === 'loading'">
       <h2 :id="`${id}-list`" tabindex="-1">{{ t('updates.listHeading') }}</h2>
-      <p v-if="load === 'unreachable'" class="problem">
+      <p v-if="load === 'unreachable'" :class="account ? 'problem' : 'signed-out'">
         {{ t(account ? 'updates.unreachable' : 'updates.signedOut') }}
       </p>
       <p v-if="deleteProblem" class="problem" role="alert">{{ deleteProblem }}</p>
@@ -346,10 +346,6 @@ const exactly = (iso: string) =>
   gap: var(--mb-space-3);
   max-inline-size: 48rem;
   margin-block-end: var(--mb-space-6);
-  padding: var(--mb-space-4);
-  border: 1px solid var(--mb-color-hairline);
-  border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-raised);
 }
 
 .actions {
@@ -445,8 +441,7 @@ textarea[aria-invalid='true'] {
 
 .problem {
   margin-block: 0 var(--mb-space-3);
-  padding-inline-start: var(--mb-space-3);
-  border-inline-start: 3px solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 
 .updates {
@@ -497,9 +492,7 @@ article:focus-visible {
 }
 
 .current {
-  padding-inline: var(--mb-space-2);
-  border: 1px solid var(--mb-color-hairline);
-  border-radius: var(--mb-radius-pill);
+  color: var(--mb-color-text-muted);
   font-size: var(--mb-font-size-xs);
 }
 

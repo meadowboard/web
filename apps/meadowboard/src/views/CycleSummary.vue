@@ -134,9 +134,6 @@ async function carry() {
   justify-content: space-between;
   gap: var(--mb-space-2) var(--mb-space-4);
   margin-block-end: var(--mb-space-3);
-  padding: var(--mb-space-3);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
 }
 
 h2 {

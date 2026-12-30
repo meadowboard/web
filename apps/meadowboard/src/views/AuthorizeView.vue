@@ -341,8 +341,7 @@ legend {
 .field-error,
 .problem {
   margin-block: var(--mb-space-2) 0;
-  padding-inline-start: var(--mb-space-3);
-  border-inline-start: 3px solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 
 .actions {

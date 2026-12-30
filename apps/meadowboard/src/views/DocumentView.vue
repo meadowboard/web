@@ -224,7 +224,7 @@ const documentsLink = computed(() => ({
     <p v-if="load === 'loading'" class="loading" aria-live="polite">
       {{ t('document.loading') }}
     </p>
-    <p v-else-if="load === 'unreachable'" class="problem">
+    <p v-else-if="load === 'unreachable'" :class="account ? 'problem' : 'signed-out'">
       {{ t(account ? 'documents.unreachable' : 'documents.signedOut') }}
     </p>
     <template v-else-if="doc">
@@ -319,8 +319,7 @@ const documentsLink = computed(() => ({
 
 .problem {
   margin-block: 0 var(--mb-space-3);
-  padding-inline-start: var(--mb-space-3);
-  border-inline-start: 3px solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 
 .reading,

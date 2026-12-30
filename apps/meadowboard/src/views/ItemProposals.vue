@@ -148,11 +148,9 @@ async function reject(proposal: Proposal, reason: string) {
 </template>
 
 <style scoped>
-/* Dashed means proposed: the strip carries the agent colours and a dashed edge. */
 .item-proposals {
   margin-block: var(--mb-space-4);
   padding: var(--mb-space-3) var(--mb-space-4);
-  border: 1px dashed var(--mb-color-agent-line);
   border-radius: var(--mb-radius-md);
   background: var(--mb-color-agent-soft);
 }

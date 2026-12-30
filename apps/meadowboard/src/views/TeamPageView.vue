@@ -351,11 +351,6 @@ async function deleteTeam() {
   outline: none;
 }
 
-/* A starred team's star is filled, so the state shows in the shape too. */
-.head :deep(.star[aria-pressed='true'] .mb-icon) {
-  fill: currentcolor;
-}
-
 .crumbs {
   margin-block-end: var(--mb-space-2);
 }

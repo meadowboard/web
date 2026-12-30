@@ -58,9 +58,6 @@ async function save() {
 <style scoped>
 .name-workspace {
   margin-block: 0 var(--mb-space-6);
-  padding: var(--mb-space-4);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
 }
 
 .label {

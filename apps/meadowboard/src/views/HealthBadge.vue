@@ -3,8 +3,8 @@ import type { ProjectHealth } from '../connection/project-health.ts';
 import { useI18n } from '../i18n/index.ts';
 
 /**
- * A project's health, as an update says it. The words carry it; the mark's shape (filled,
- * hollow, square) and colour only repeat it.
+ * A project's health, as an update says it. The words carry it. Only a project that needs
+ * attention gets a mark: hollow for at risk, a red square for off track.
  */
 defineProps<{ health: ProjectHealth }>();
 const { t } = useI18n();
@@ -12,7 +12,7 @@ const { t } = useI18n();
 
 <template>
   <span :class="['health', `health--${health}`]">
-    <span class="health-mark" aria-hidden="true"></span>
+    <span v-if="health !== 'on_track'" class="health-mark" aria-hidden="true"></span>
     {{ t(`projects.health.${health}`) }}
   </span>
 </template>
@@ -37,11 +37,6 @@ const { t } = useI18n();
   border-radius: 50%;
 }
 
-.health--on_track .health-mark {
-  border-color: var(--mb-color-accent);
-  background-color: var(--mb-color-accent);
-}
-
 .health--off_track {
   color: var(--mb-color-danger);
 }
@@ -56,7 +51,6 @@ const { t } = useI18n();
     border-color: CanvasText;
   }
 
-  .health--on_track .health-mark,
   .health--off_track .health-mark {
     background-color: CanvasText;
   }

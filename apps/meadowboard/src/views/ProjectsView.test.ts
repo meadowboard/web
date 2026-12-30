@@ -318,11 +318,12 @@ describe('ProjectsView', () => {
         { kind: 'project', record: { id: 'p4', key: 'NEW', name: 'Zero', archived_at: null } },
       ],
     });
-    await vi.waitFor(() => expect(wrapper.findAll('main .health')).toHaveLength(3));
+    await vi.waitFor(() => expect(wrapper.findAll('main .health')).toHaveLength(2));
     const rows = wrapper.findAll('main .project-row');
     const healthOf = (name: string) =>
       rows.find((row) => row.get('.project-name').text() === name)!.find('.health');
-    expect(healthOf('API').text()).toBe('On track');
+    // On track is the default, so it is not repeated on the row.
+    expect(healthOf('API').exists()).toBe(false);
     expect(healthOf('Website').text()).toBe('At risk');
     expect(healthOf('Ops').text()).toBe('Off track');
     expect(healthOf('Zero').exists()).toBe(false);
