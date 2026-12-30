@@ -5,7 +5,7 @@ import { flush, mountApp } from '../test-utils.ts';
 const DEVICE = {
   id: 'd-phone',
   channel: 'web_push',
-  device_label: 'Firefox · Android',
+  device_label: 'Firefox, Android',
   created_at: '2026-11-20T08:00:00Z',
   last_used_at: null,
 };
@@ -40,7 +40,7 @@ function fakeServer(role?: string, email?: Record<string, boolean>) {
       if (path === '/v1/push-subscriptions' && method === 'GET')
         return json({ subscriptions: [DEVICE] });
       if (path === '/v1/push-subscriptions' && method === 'POST')
-        return json({ ...DEVICE, id: 'd-here', device_label: 'Chrome · Linux' }, 201);
+        return json({ ...DEVICE, id: 'd-here', device_label: 'Chrome, Linux' }, 201);
       if (path === '/v1/push/vapid-public-key') return json({ key: 'BAAA' });
       if (path === '/v1/mutations') return json({ status: 'applied', seq: 3 });
       if (method === 'DELETE') return new Response(null, { status: 204 });
@@ -185,14 +185,14 @@ describe('NotificationSettings', () => {
     const calls = fakeServer();
     const { wrapper, section } = await open();
     expect(section.text()).toContain("This browser can't show push notifications.");
-    expect(section.text()).toContain('Firefox · Android');
-    await section.get('button[aria-label="Remove Firefox · Android"]').trigger('click');
+    expect(section.text()).toContain('Firefox, Android');
+    await section.get('button[aria-label="Remove Firefox, Android"]').trigger('click');
     await flush();
     expect(calls.at(-1)).toMatchObject({
       path: '/v1/push-subscriptions/d-phone',
       method: 'DELETE',
     });
-    expect(section.text()).not.toContain('Firefox · Android');
+    expect(section.text()).not.toContain('Firefox, Android');
     wrapper.unmount();
   });
 
@@ -218,7 +218,7 @@ describe('NotificationSettings', () => {
       device_label: expect.any(String),
     });
     expect(section.text()).toContain('Push notifications are on for this device.');
-    expect(section.text()).toContain('Chrome · Linux This device');
+    expect(section.text()).toContain('Chrome, Linux This device');
 
     await section
       .findAll('button')

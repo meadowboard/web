@@ -271,9 +271,10 @@ const newScope = computed(() => onlyProject.value?.id ?? null);
   <NotFoundView v-if="me?.role === 'guest'" />
   <SettingsLayout v-else :show-nav="Boolean(account)">
     <PageHeading :heading="t('automations.heading')" :help="t('automations.intro')">
-      <MbButton v-if="canEdit && config" variant="primary" @click="newAutomation">{{
-        t('automations.new')
-      }}</MbButton>
+      <MbButton variant="highlight" v-if="canEdit && config" @click="newAutomation">
+        <MbIcon name="plus" />
+        {{ t('automations.new') }}
+      </MbButton>
     </PageHeading>
     <p v-if="onlyProject" class="scope-link">
       <RouterLink :to="{ name: 'automations' }">{{ t('automations.scope.all') }}</RouterLink>

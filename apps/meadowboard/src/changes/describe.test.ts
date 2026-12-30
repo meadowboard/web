@@ -155,7 +155,7 @@ group('describeChangeSet with a preview', () => {
   it('puts the workspace first, then new projects, then the others', () => {
     expect(described.sections.map((s) => s.label)).toEqual([
       'Workspace',
-      'Support desk · new project',
+      'Support desk (new project)',
       'Project Website',
     ]);
   });

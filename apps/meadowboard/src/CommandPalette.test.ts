@@ -66,7 +66,7 @@ describe('CommandPalette', () => {
       document.getElementById(group.attributes('aria-labelledby')!)?.textContent;
     expect(groups.map(name)).toEqual(['Recent', 'Commands', 'Pages', 'Projects']);
     expect(groups[0]!.findAll('[role="option"]').map((o) => o.text().replace(/\s+/g, ' '))).toEqual(
-      ['Website Board · Project WEB', 'WEB-2 Task 2 Website · To do'],
+      ['Website Board of project WEB', 'WEB-2 Task 2 Website, To do'],
     );
     wrapper.unmount();
   });
@@ -112,16 +112,16 @@ describe('CommandPalette', () => {
     await wrapper.get('[role="combobox"]').setValue('web-2');
     await flush();
     expect(options(wrapper)).toEqual([
-      'WEB-2 Task 2 Website · To do',
+      'WEB-2 Task 2 Website, To do',
       'Search all items for “web-2”',
     ]);
     expect(groupNames(wrapper)).toEqual(['Items']);
     await wrapper.get('[role="combobox"]').setValue('task');
     await flush();
     expect(options(wrapper)).toEqual([
-      'WEB-1 Task 1 Website · To do',
-      'WEB-2 Task 2 Website · To do',
-      'WEB-3 Task 3 Website · To do',
+      'WEB-1 Task 1 Website, To do',
+      'WEB-2 Task 2 Website, To do',
+      'WEB-3 Task 3 Website, To do',
       'Search all items for “task”',
     ]);
     expect(wrapper.find('.mb-combobox__status').text()).toBe('3 results');
@@ -192,10 +192,10 @@ describe('CommandPalette', () => {
     await field.setValue('#');
     await flush();
     // Labels of archived projects are left out.
-    expect(options(wrapper)).toEqual(['Bug Label · Website', 'Docs Label · Website']);
+    expect(options(wrapper)).toEqual(['Bug Label in Website', 'Docs Label in Website']);
     await field.setValue('#bu');
     await flush();
-    expect(options(wrapper)).toEqual(['Bug Label · Website']);
+    expect(options(wrapper)).toEqual(['Bug Label in Website']);
     await field.trigger('keydown', { key: 'Enter' });
     await vi.waitUntil(() => router.currentRoute.value.name === 'project');
     expect(router.currentRoute.value.fullPath).toBe('/projects/WEB?label=l1');
@@ -238,7 +238,7 @@ describe('CommandPalette', () => {
     expect(groupNames(wrapper)).toContain('Cycles and releases');
     // Archived projects' cycles are left out.
     expect(options(wrapper)).toEqual(
-      expect.arrayContaining(['Spring launch Release · Website', 'Sprint 9 Cycle · Website']),
+      expect.arrayContaining(['Spring launch Release in Website', 'Sprint 9 Cycle in Website']),
     );
     expect(options(wrapper).some((o) => o.startsWith('Sprint 9 old'))).toBe(false);
     const option = wrapper.findAll('[role="option"]').find((o) => o.text().startsWith('Sprint 9'))!;
@@ -266,10 +266,10 @@ describe('CommandPalette', () => {
       new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }),
     );
     await flush();
-    expect(options(wrapper)).not.toContain('Cycles Page · Website');
+    expect(options(wrapper)).not.toContain('Cycles Page in Website');
     await wrapper.get('[role="combobox"]').setValue('cycl');
     await flush();
-    expect(options(wrapper)).toContain('Cycles Page · Website');
+    expect(options(wrapper)).toContain('Cycles Page in Website');
     await wrapper
       .findAll('[role="option"]')
       .find((o) => o.text().startsWith('Cycles'))!
@@ -283,7 +283,7 @@ describe('CommandPalette', () => {
     const { wrapper } = await openPalette();
     await wrapper.get('[role="combobox"]').setValue('releases');
     await flush();
-    expect(options(wrapper).some((o) => o.includes('Page · Website'))).toBe(false);
+    expect(options(wrapper).some((o) => o.includes('Page in Website'))).toBe(false);
     wrapper.unmount();
   });
 

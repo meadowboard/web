@@ -195,7 +195,7 @@ describe('FirstRun', () => {
     ]);
     const { wrapper } = await open('/');
     expect(wrapper.get('[data-first-run] .continue').text()).toBe(
-      'Continue: Support desk setup · 3 changes',
+      'Continue: Support desk setup, 3 changes',
     );
     wrapper.unmount();
   });

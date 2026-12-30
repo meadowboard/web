@@ -163,7 +163,7 @@ describe('applying a change set', () => {
       name: 'applyChangeSet',
       args: { change_set_id: 'cs1', expected_config_version: 7 },
     });
-    expect(wrapper.get('.state').text()).toMatch(/^Applied by Jana · /);
+    expect(wrapper.get('.state').text()).toMatch(/^Applied by Jana, /);
     expect(document.activeElement).toBe(wrapper.get('.state').element);
     expect(wrapper.findAll('.decision button').map((b) => b.text())).toEqual(['Revert']);
     wrapper.unmount();

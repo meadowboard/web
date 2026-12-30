@@ -172,7 +172,7 @@ test('keyboard only: edit an initiative, add and remove projects, then delete it
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Launch in DACH');
   await page.getByRole('combobox', { name: 'Status' }).selectOption('Completed');
-  await page.getByRole('button', { name: 'Save' }).focus();
+  await page.getByRole('button', { name: 'Save initiative' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Launch in DACH' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Saved the initiative Launch in DACH.');

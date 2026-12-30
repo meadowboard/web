@@ -140,7 +140,7 @@ test('keyboard only: add a provider', async ({ page }) => {
 test('keyboard only: rename a provider keeping its secret, then remove it', async ({ page }) => {
   const writes = await fakeServer(page);
   await openPage(page);
-  await page.getByRole('button', { name: 'Change Staff login' }).focus();
+  await page.getByRole('button', { name: 'Change provider Staff login' }).focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Change the sign-in provider' });
   await expect(dialog.getByText('Leave empty to keep the stored secret.')).toBeVisible();
@@ -155,7 +155,7 @@ test('keyboard only: rename a provider keeping its secret, then remove it', asyn
     client_id: 'meadowboard',
   });
 
-  await page.getByRole('button', { name: 'Remove Staff' }).focus();
+  await page.getByRole('button', { name: 'Remove provider Staff' }).focus();
   await page.keyboard.press('Enter');
   const confirm = page.getByRole('dialog', { name: 'Remove Staff?' });
   await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -179,7 +179,7 @@ for (const theme of THEMES) {
     await fakeServer(page);
     await openPage(page);
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Change Staff login' }).click();
+    await page.getByRole('button', { name: 'Change provider Staff login' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expectNoAxeViolations(page);
   });

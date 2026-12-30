@@ -72,9 +72,9 @@ describe('ProjectFields', () => {
     const section = await open('member');
     expect(text(section.get('h2'))).toBe('Fields');
     expect(section.findAll('h3').map(text)).toEqual(['From the workspace', 'Only in Website']);
-    expect(section.findAll('.inherited li').map((li) => li.findAll('span').map(text))).toEqual([
-      ['Severity', 'severity', 'Single choice · 1 option'],
-    ]);
+    expect(
+      section.findAll('.inherited li').map((li) => li.findAll(':scope > span').map(text)),
+    ).toEqual([['Severity', 'severity', 'Single choice 1 option']]);
     expect(section.get('a').attributes('href')).toBe('/fields');
     const own = section.get('ul[aria-label="Project fields"]');
     expect(own.findAll('li').map((li) => text(li.get('.name')))).toEqual(['Customer']);

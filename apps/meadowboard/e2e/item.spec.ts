@@ -190,7 +190,7 @@ test('keyboard only: read and add comments', async ({ page }) => {
   await expect(field).toHaveAccessibleDescription('Write a comment first. Ctrl+Enter to send');
 
   await field.fill('Going with the second one.');
-  await comments.getByRole('button', { name: 'Comment' }).focus();
+  await comments.getByRole('button', { name: 'Add comment' }).focus();
   await page.keyboard.press('Enter');
   await expect(comments.getByRole('article')).toHaveCount(3);
   await expect(comments.getByRole('article').last()).toContainText('Going with the second one.');
@@ -218,7 +218,7 @@ test('keyboard only: edit and delete your own comment', async ({ page }) => {
   const comments = page.getByRole('region', { name: 'Comments' });
   await expect(comments.getByRole('button', { name: 'Edit' })).toHaveCount(0);
   await comments.getByRole('textbox', { name: 'Add a comment' }).fill('First tkae');
-  await comments.getByRole('button', { name: 'Comment' }).click();
+  await comments.getByRole('button', { name: 'Add comment' }).click();
   const mine = comments.getByRole('article').last();
 
   const edit = mine.getByRole('button', { name: 'Edit' });
@@ -232,7 +232,7 @@ test('keyboard only: edit and delete your own comment', async ({ page }) => {
   await page.keyboard.press('Enter');
   await field.fill('First take');
   await expectNoAxeViolations(page);
-  await mine.getByRole('button', { name: 'Save' }).focus();
+  await mine.getByRole('button', { name: 'Save comment' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Comment updated.');
   await expect(mine).toContainText('First take');
@@ -581,7 +581,7 @@ test('keyboard only: write, preview and save a Markdown description; comments re
   await comments
     .getByRole('textbox', { name: 'Add a comment' })
     .fill('See **the guide** at https://example.com/guide');
-  await comments.getByRole('button', { name: 'Comment' }).click();
+  await comments.getByRole('button', { name: 'Add comment' }).click();
   await expect(comments.locator('strong', { hasText: 'the guide' })).toBeVisible();
   await expect(comments.getByRole('link', { name: 'https://example.com/guide' })).toHaveAttribute(
     'href',

@@ -174,7 +174,7 @@ describe('ChangesView', () => {
     expect(wrapper.get('h1').text()).toBe('Changes');
     const rows = wrapper.findAll('.sets a');
     expect(rows.map((r) => r.get('.title').text())).toEqual(['Set up a support desk', 'Mine']);
-    expect(rows[0]!.get('.meta').text()).toBe('Setup agent for Petr · 2 changes · 5 minutes ago');
+    expect(rows[0]!.get('.meta').text()).toBe('Setup agent for Petr, 2 changes, 5 minutes ago');
     expect(rows[0]!.attributes('href')).toBe('/changes/cs1');
     expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('Waiting (2)');
     const link = wrapper.get('nav a[href="/changes"]');
@@ -233,7 +233,7 @@ describe('ChangeSetView', () => {
     const { wrapper } = await open('/changes/cs1');
     expect(wrapper.get('h1').text()).toBe('Set up a support desk');
     expect(wrapper.get('.status').text()).toBe('Waiting for review');
-    expect(wrapper.get('.byline').text()).toBe('Drafted by Setup agent for Petr · 5 minutes ago');
+    expect(wrapper.get('.byline').text()).toBe('Drafted by Setup agent for Petr, 5 minutes ago');
     expect(wrapper.get('.why').text()).toContain('one place');
     expect(wrapper.get('.summary').text()).toBe('Adds 1 label. Changes 1 workspace setting.');
     expect(wrapper.text()).toContain('Billing');

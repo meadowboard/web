@@ -76,8 +76,8 @@ describe('Team', () => {
     );
     expect(wrapper.get('details summary').text()).toBe('2 finished items');
     expect(wrapper.findAll('details li').map((li) => li.text().replace(/\s+/g, ' '))).toEqual([
-      'WEB-2 Ship it Website · Done',
-      'WEB-3 Old idea Website · Cancelled',
+      'WEB-2 Ship it Website, Done',
+      'WEB-3 Old idea Website, Cancelled',
     ]);
     wrapper.unmount();
   });

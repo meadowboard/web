@@ -126,7 +126,7 @@ describe('AgentsView', () => {
       'Release notes',
       'Triage bot',
     ]);
-    expect(rows[1]!.text()).toContain('Owner: Jana · Propose everything');
+    expect(rows[1]!.text()).toContain('Owner: Jana. Propose everything');
     expect(rows[1]!.text()).toContain('May: See items and Propose changes to items for review');
     expect(rows[0]!.text()).toContain("No credentials yet, so it can't sign in.");
     // A member manages only their own agents.
@@ -273,7 +273,7 @@ describe('AgentsView', () => {
     await wrapper
       .get('dialog[open]')
       .findAll('button')
-      .find((b) => b.text() === 'Disable')!
+      .find((b) => b.text() === 'Disable agent')!
       .trigger('click');
     await flush();
     expect(mutations(calls).at(-1)).toEqual(['disableAgent', { agent_id: 'g1' }]);
@@ -342,7 +342,7 @@ describe('AgentsView', () => {
         fields: { autonomy_level: 'auto_low_risk', granted_scopes: ['items:read'] },
       },
     ]);
-    expect(listRows(wrapper)[1]!.text()).toContain('Owner: Jana · Apply low-risk changes');
+    expect(listRows(wrapper)[1]!.text()).toContain('Owner: Jana. Apply low-risk changes');
     expect(wrapper.find('dialog[open]').exists()).toBe(false);
     wrapper.unmount();
   });

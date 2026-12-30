@@ -42,10 +42,11 @@ const canEdit = computed(
           <span class="name">{{ field.name }}</span>
           <span class="key" translate="no">{{ field.key }}</span>
           <span class="meta">
-            {{ t(`fields.type.${field.type}`) }}
-            <template v-if="hasOptions(field.type)">
-              · {{ t('fields.optionCount', { count: field.options.length }) }}
-            </template>
+            <span>{{ t(`fields.type.${field.type}`) }}</span>
+            {{ ' ' }}
+            <span v-if="hasOptions(field.type)">{{
+              t('fields.optionCount', { count: field.options.length })
+            }}</span>
           </span>
         </li>
       </ul>

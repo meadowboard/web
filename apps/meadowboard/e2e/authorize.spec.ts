@@ -123,7 +123,7 @@ test('keyboard only: untick a permission, pick an agent and allow', async ({ pag
   await expect(page.getByRole('textbox', { name: 'Name of the new agent' })).toBeHidden();
 
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Allow' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Allow access' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`${CALLBACK}\\?code=mbc_x$`));
   expect(decisions).toEqual([
@@ -162,7 +162,7 @@ for (const theme of THEMES) {
     // With the errors showing too.
     for (const box of await page.getByRole('checkbox').all()) await box.uncheck();
     await page.getByRole('textbox', { name: 'Name of the new agent' }).fill('');
-    await page.getByRole('button', { name: 'Allow' }).click();
+    await page.getByRole('button', { name: 'Allow access' }).click();
     await expect(page.getByText('Choose at least one thing it may do.')).toBeVisible();
     await expectNoAxeViolations(page);
   });

@@ -56,8 +56,8 @@ describe('SavedViewsView', () => {
     ]);
     const rows = sections[1]!.findAll('.view');
     expect(rows.map((r) => r.get('a').text())).toEqual(['Bugs', 'Open work']);
-    expect(rows[0]!.get('.meta').text()).toBe('List · only you');
-    expect(rows[1]!.get('.meta').text()).toBe('Board · shared');
+    expect(rows[0]!.get('.meta').text()).toBe('List, only you');
+    expect(rows[1]!.get('.meta').text()).toBe('Board, shared');
     expect(rows[1]!.get('a').attributes('href')).toBe('/projects/WEB/board?priority=1&view=v1');
     expect(wrapper.text()).not.toContain('Archived view');
     wrapper.unmount();

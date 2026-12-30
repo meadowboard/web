@@ -189,7 +189,7 @@ describe('MembersView', () => {
     expect(dialog.text()).toContain('Remove Ada?');
     await dialog
       .findAll('button')
-      .find((b) => b.text() === 'Remove')!
+      .find((b) => b.text() === 'Remove member')!
       .trigger('click');
     await flush();
     expect(mutations(calls).at(-1)).toEqual(['removeMember', { actor_id: 'a2' }]);

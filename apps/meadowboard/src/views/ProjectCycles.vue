@@ -231,7 +231,9 @@ async function deleteCycle() {
         <MbButton variant="secondary" autofocus @click="deleting = undefined">{{
           t('settings.cycles.deleteCancel')
         }}</MbButton>
-        <MbButton @click="deleteCycle">{{ t('settings.cycles.deleteConfirm') }}</MbButton>
+        <MbButton variant="danger" @click="deleteCycle">{{
+          t('settings.cycles.deleteConfirm')
+        }}</MbButton>
       </template>
     </MbDialog>
   </component>

@@ -373,7 +373,9 @@ async function deleteLabel() {
         <MbButton variant="secondary" autofocus @click="deleting = undefined">{{
           t('settings.labels.deleteCancel')
         }}</MbButton>
-        <MbButton @click="deleteLabel">{{ t('settings.labels.deleteConfirm') }}</MbButton>
+        <MbButton variant="danger" @click="deleteLabel">{{
+          t('settings.labels.deleteConfirm')
+        }}</MbButton>
       </template>
     </MbDialog>
   </template>

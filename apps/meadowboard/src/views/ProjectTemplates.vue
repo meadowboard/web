@@ -59,7 +59,7 @@ function summary(template: ItemTemplate): string {
   if (template.title) parts.push(t('settings.templates.startsWith', { title: template.title }));
   if (template.label_ids.length > 0)
     parts.push(t('settings.templates.labels', { count: template.label_ids.length }));
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 const deleting = ref<ItemTemplate>();

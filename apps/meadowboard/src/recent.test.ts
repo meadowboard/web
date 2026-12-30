@@ -48,7 +48,7 @@ describe('recent visits', () => {
     await wrapper.vm.$router.push('/');
     await flush();
     const rows = wrapper.findAll('section[aria-labelledby="home-opened"] li');
-    expect(rows.map((row) => row.get('a').text())).toEqual(['One', 'Website · Board']);
+    expect(rows.map((row) => row.get('a').text())).toEqual(['One', 'Board in Website']);
     expect(rows[1]!.get('a').attributes('href')).toBe('/projects/WEB/board');
     wrapper.unmount();
   });

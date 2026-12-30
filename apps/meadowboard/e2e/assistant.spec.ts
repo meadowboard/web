@@ -144,7 +144,7 @@ test('keyboard only: describe the team, wait for the draft and open it', async (
     ],
     locale: 'en',
   });
-  const draftTab = page.getByRole('tab', { name: 'Draft · 1 change' });
+  const draftTab = page.getByRole('tab', { name: 'Draft, 1 change' });
   await expect(draftTab).toBeVisible();
   await page.getByRole('tab', { name: 'Conversation' }).focus();
   await page.keyboard.press('ArrowRight');

@@ -294,7 +294,7 @@ test('keyboard only: switch tabs and open a change set', async ({ page }) => {
   await expect(page.getByText('Nothing discarded')).toBeVisible();
   await page.keyboard.press('Home');
   const row = page.getByRole('link', { name: /Set up a support desk/ });
-  await expect(row).toContainText('Setup agent for Petr · 2 changes · 5 minutes ago');
+  await expect(row).toContainText('Setup agent for Petr, 2 changes, 5 minutes ago');
   await row.focus();
   await page.keyboard.press('Enter');
   await expect(
@@ -343,7 +343,7 @@ test('keyboard only: apply a change set after confirming, then revert it', async
   await expect(dialog.getByRole('button', { name: 'Keep reviewing' })).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  await expect(state).toHaveText(/^Applied by Jana · /);
+  await expect(state).toHaveText(/^Applied by Jana, /);
   await expect(state).toBeFocused();
   await expect(page.getByRole('button', { name: /^Apply/ })).toHaveCount(0);
   expect(mutations).toMatchObject([

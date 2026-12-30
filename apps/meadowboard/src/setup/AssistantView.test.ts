@@ -114,7 +114,7 @@ describe('AssistantView', () => {
     expect(entries[1]![1]).toContain('Read the workspace and updated the draft in 3 steps');
     expect(wrapper.get<HTMLTextAreaElement>('main textarea').element.value).toBe('');
     const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text());
-    expect(tabs).toEqual(['Conversation', 'Draft · 1 change']);
+    expect(tabs).toEqual(['Conversation', 'Draft, 1 change']);
     expect(wrapper.get('.draft h2').text()).toBe('Draft: Support desk');
     expect(wrapper.get('.draft .review-link').attributes('href')).toBe(
       '/changes/0193c9e2-0000-7000-8000-00000000c501',
@@ -221,7 +221,7 @@ describe('AssistantView', () => {
       'We are a support team',
     );
     expect(log(wrapper)).toEqual([]);
-    expect(wrapper.findAll('.send button').map((b) => b.text())).toEqual(['Send']);
+    expect(wrapper.findAll('.send button').map((b) => b.text())).toEqual(['Send message']);
 
     // Escape in the composer stops too.
     await say(wrapper, 'We are a support team');

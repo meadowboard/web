@@ -128,7 +128,7 @@ test('keyboard only: log time on an item, then delete it', async ({ page }) => {
   await worklog.getByRole('textbox', { name: 'Note' }).focus();
   await page.keyboard.type('Signed and filed');
   await page.keyboard.press('Tab');
-  await expect(worklog.getByRole('button', { name: 'Save' })).toBeFocused();
+  await expect(worklog.getByRole('button', { name: 'Save time' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Logged 1 hr 30 min');
   await expect(worklog.getByRole('heading', { level: 3 })).toHaveText('Time logged 2 hr 15 min');
@@ -150,7 +150,7 @@ test('says what is wrong with the time spent', async ({ page }) => {
   const worklog = page.getByRole('region', { name: /^Time logged/ });
   await worklog.getByRole('button', { name: 'Log time', expanded: false }).click();
   await worklog.getByRole('spinbutton', { name: 'Hours' }).fill('25');
-  await worklog.getByRole('button', { name: 'Save' }).click();
+  await worklog.getByRole('button', { name: 'Save time' }).click();
   const hours = worklog.getByRole('spinbutton', { name: 'Hours' });
   await expect(hours).toBeFocused();
   await expect(hours).toHaveAttribute('aria-invalid', 'true');

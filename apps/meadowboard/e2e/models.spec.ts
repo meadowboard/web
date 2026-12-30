@@ -123,7 +123,7 @@ test('keyboard only: set up a chat model', async ({ page }) => {
 test('keyboard only: change a model keeping its key, then remove it', async ({ page }) => {
   const writes = await fakeServer(page);
   await openModels(page);
-  await page.getByRole('button', { name: 'Change Similar items' }).focus();
+  await page.getByRole('button', { name: 'Change model for Similar items' }).focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Similar items model' });
   await expect(dialog.getByText('Leave empty to keep the stored key.')).toBeVisible();
@@ -138,7 +138,7 @@ test('keyboard only: change a model keeping its key, then remove it', async ({ p
     dimensions: 256,
   });
 
-  await page.getByRole('button', { name: 'Remove Similar items' }).focus();
+  await page.getByRole('button', { name: 'Remove model for Similar items' }).focus();
   await page.keyboard.press('Enter');
   const confirm = page.getByRole('dialog', { name: 'Remove the Similar items model?' });
   await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -155,7 +155,7 @@ for (const theme of THEMES) {
     await fakeServer(page);
     await openModels(page);
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Change Similar items' }).click();
+    await page.getByRole('button', { name: 'Change model for Similar items' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expectNoAxeViolations(page);
   });

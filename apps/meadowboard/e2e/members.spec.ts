@@ -183,7 +183,7 @@ test('keyboard only: change a role and remove a member after confirming', async 
   // Cancel has focus first, so Enter alone never removes anyone.
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('button', { name: 'Remove' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Remove member' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByText('ada@example.org')).toBeHidden();
   await expect(page.getByRole('heading', { name: '2 members' })).toBeFocused();

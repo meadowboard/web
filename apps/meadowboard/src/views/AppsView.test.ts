@@ -185,7 +185,7 @@ describe('AppsView', () => {
       body: { manifest_url: FILES_URL },
     });
     expect(wrapper.get('main h3').text()).toBe('com.example.files');
-    expect(wrapper.text()).toContain('By Example GmbH · version 1.2.0 · MIT');
+    expect(wrapper.text()).toContain('By Example GmbH, version 1.2.0, MIT');
     expect(wrapper.text()).toContain('Receives workspace events at files.example.com.');
     // Confidential access is never ticked for the admin.
     const boxes = wrapper.findAll<HTMLInputElement>('main .grant input[type="checkbox"]');
@@ -231,7 +231,7 @@ describe('AppsView', () => {
       path: '/v1/apps/p1/update',
       body: { granted_scopes: ['items:read', 'comments:write'] },
     });
-    expect(rows(wrapper)[0]!.text()).toContain('Version 2.0.0 · installed');
+    expect(rows(wrapper)[0]!.text()).toContain('Version 2.0.0, installed');
     expect(rows(wrapper)[0]!.text()).not.toContain('is available');
     wrapper.unmount();
   });
@@ -276,7 +276,7 @@ describe('AppsView', () => {
     expect(dialog.text()).toContain('Uninstall org.example.notes?');
     await dialog
       .findAll('button')
-      .find((b) => b.text() === 'Uninstall')!
+      .find((b) => b.text() === 'Uninstall app')!
       .trigger('click');
     await flush();
     expect(calls.at(-1)).toMatchObject({ path: '/v1/apps/p1', method: 'DELETE' });

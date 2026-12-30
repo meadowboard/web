@@ -67,6 +67,7 @@ useCommand({
     </div>
     <div class="actions">
       <MbButton
+        variant="secondary"
         v-if="!here.tooLong"
         :id="`${id}-stop`"
         icon="stop"

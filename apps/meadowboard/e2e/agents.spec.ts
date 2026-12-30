@@ -222,7 +222,7 @@ test('keyboard only: replace credentials and disable an agent', async ({ page })
   const disable = page.getByRole('dialog', { name: 'Disable Triage bot?' });
   await expect(disable.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(disable.getByRole('button', { name: 'Disable' })).toBeFocused();
+  await expect(disable.getByRole('button', { name: 'Disable agent' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: '1 agent' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Enable Triage bot' })).toBeVisible();
@@ -258,7 +258,7 @@ test('keyboard only: edit an agent', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Save changes' }).focus();
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
-  await expect(page.getByText('Owner: Jana · Propose everything')).toBeVisible();
+  await expect(page.getByText('Owner: Jana. Propose everything')).toBeVisible();
   expect(mutations.at(-1)).toEqual({
     name: 'updateAgent',
     args: { agent_id: TRIAGE.actor.id, fields: { autonomy_level: 'propose' } },

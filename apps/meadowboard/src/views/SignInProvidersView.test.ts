@@ -110,8 +110,8 @@ describe('SignInProvidersView', () => {
       'Company SSOhttps://sso.example.com',
     ]);
     // Only the workspace's own provider can be changed.
-    expect(button(wrapper, 'Change Company SSO')).toBeUndefined();
-    expect(button(wrapper, 'Change Staff login').exists()).toBe(true);
+    expect(button(wrapper, 'Change provider Company SSO')).toBeUndefined();
+    expect(button(wrapper, 'Change provider Staff login').exists()).toBe(true);
     wrapper.unmount();
   });
 
@@ -166,7 +166,7 @@ describe('SignInProvidersView', () => {
   it('keeps the stored secret only while the issuer stays the same', async () => {
     const calls = fakeServer();
     const { wrapper } = await open();
-    await button(wrapper, 'Change Staff login').trigger('click');
+    await button(wrapper, 'Change provider Staff login').trigger('click');
     await flush();
     expect(dialog(wrapper).text()).toContain('Leave empty to keep the stored secret.');
     await field(wrapper, 'Name').setValue('Staff');
@@ -178,7 +178,7 @@ describe('SignInProvidersView', () => {
       body: { name: 'Staff', issuer: STAFF.issuer, client_id: 'meadowboard' },
     });
 
-    await button(wrapper, 'Change Staff').trigger('click');
+    await button(wrapper, 'Change provider Staff').trigger('click');
     await flush();
     await field(wrapper, 'Issuer').setValue('https://new.example.com');
     expect(dialog(wrapper).text()).toContain("The stored secret isn't sent to a new issuer.");
@@ -205,10 +205,10 @@ describe('SignInProvidersView', () => {
   it('removes a provider after confirming', async () => {
     const calls = fakeServer();
     const { wrapper } = await open();
-    await button(wrapper, 'Remove Staff login').trigger('click');
+    await button(wrapper, 'Remove provider Staff login').trigger('click');
     await flush();
     expect(dialog(wrapper).text()).toContain('Remove Staff login?');
-    await dialogButton(wrapper, 'Remove').trigger('click');
+    await dialogButton(wrapper, 'Remove provider').trigger('click');
     await flush();
     expect(calls.at(-1)).toMatchObject({
       method: 'DELETE',

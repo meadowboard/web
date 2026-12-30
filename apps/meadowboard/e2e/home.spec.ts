@@ -60,20 +60,20 @@ test('keyboard only: what was opened shows on For you and first in the palette',
   const opened = page.getByRole('region', { name: 'Recently opened' });
   await expect(opened.getByRole('link')).toHaveText([
     'Pick the hero illustration',
-    'Website · Board',
+    'Board in Website',
   ]);
   await page.reload();
   await expect(opened.getByRole('link')).toHaveText([
     'Pick the hero illustration',
-    'Website · Board',
+    'Board in Website',
   ]);
 
   await page.keyboard.press('ControlOrMeta+k');
   const dialog = page.getByRole('dialog', { name: 'Go to' });
   const recent = dialog.getByRole('group', { name: 'Recent' });
   await expect(recent.getByRole('option')).toHaveText([
-    /^WEB-2 Pick the hero illustration Website · /,
-    'Website Board · Project WEB',
+    /^WEB-2 Pick the hero illustration Website, /,
+    'Website Board of project WEB',
   ]);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');

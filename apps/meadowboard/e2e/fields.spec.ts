@@ -192,7 +192,7 @@ test('keyboard only: create a single-choice field with two options', async ({ pa
   await expect(dialog).toBeHidden();
   await expect(rows(page)).toHaveCount(3);
   await expect(rows(page).nth(2)).toContainText('Severity level');
-  await expect(rows(page).nth(2)).toContainText('Single choice · 2 options');
+  await expect(rows(page).nth(2)).toContainText('Single choice 2 options');
   expect(mutations[0]).toMatchObject({
     name: 'createField',
     args: {

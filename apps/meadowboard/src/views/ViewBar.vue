@@ -546,7 +546,9 @@ const labelOf = (option: PickerOption) => labels.value.find((l) => l.id === opti
         <MbButton variant="secondary" autofocus @click="deletingView = false">{{
           t('savedViews.cancel')
         }}</MbButton>
-        <MbButton @click="deleteView">{{ t('savedViews.deleteConfirm') }}</MbButton>
+        <MbButton variant="danger" @click="deleteView">{{
+          t('savedViews.deleteConfirm')
+        }}</MbButton>
       </template>
     </MbDialog>
   </div>
