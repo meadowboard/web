@@ -60,6 +60,8 @@ const open = computed({
 
 async function picked(result: unknown) {
   picking.value = undefined;
+  // Closed without picking a file.
+  if (result === undefined) return;
   // The bridge has checked the pick: https links, a name and a type.
   const pick = result as { url: string; name: string; mime_type: string; preview_url?: string };
   await engine.mutate('addAttachment', {

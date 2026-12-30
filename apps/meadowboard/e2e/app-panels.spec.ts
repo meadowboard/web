@@ -149,7 +149,7 @@ window.parent.postMessage({ mb: 'app-bridge', v: 1, type: 'hello', versions: [1]
 </script>
 </body></html>`;
 
-/** A file picker: picking closes the dialog with the file. */
+/** A file picker: picking closes the dialog with the file, Escape without one. */
 const PICKER = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Pick</title></head>
 <body>
@@ -168,6 +168,9 @@ document.getElementById('pick').addEventListener('click', () => setTimeout(() =>
   send({ type: 'request', id: 'close', method: 'dialog.close', params: { result: {
     url: 'https://files.example.com/f/report.pdf', name: 'report.pdf', mime_type: 'application/pdf',
     extra: 'dropped' } } }), 100));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') send({ type: 'request', id: 'escape', method: 'dialog.close' });
+});
 window.parent.postMessage({ mb: 'app-bridge', v: 1, type: 'hello', versions: [1] }, '*');
 </script>
 </body></html>`;
@@ -383,6 +386,22 @@ test('a file picked in an app is attached to the item by the person', async ({ p
     'https://files.example.com/f/report.pdf',
   );
   await expect(trigger).toBeFocused();
+});
+
+test('Escape inside an app’s picker closes it without attaching anything', async ({ page }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  const mutations = await fakeServer(page);
+  await page.goto(`/projects/WEB/items/${ITEM_ID}`);
+  const trigger = page.getByRole('button', { name: 'Add from Files' });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Add from Files' });
+  await dialog.frameLocator('iframe').getByRole('button', { name: 'report.pdf' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(mutations).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 test('an app’s settings page opens from the apps list', async ({ page }) => {
