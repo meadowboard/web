@@ -144,6 +144,17 @@ const previewTools = computed(() => {
   return (manifest?.mcp_tools ?? []).map((tool) => `${manifest?.mcp_tool_prefix}__${tool.name}`);
 });
 
+/** Whether the app keeps its own origin in a frame, so it can keep people signed in to itself. */
+const previewKeepsSignIn = computed(() => {
+  const ui = preview.value?.manifest.ui;
+  return [
+    ui?.item_side_panel,
+    ...(ui?.item_actions ?? []),
+    ui?.settings_page,
+    ui?.attachment_source,
+  ].some((slot) => slot?.allow_same_origin);
+});
+
 function setGrant(scope: Scope, on: boolean) {
   grant.value = on ? [...grant.value, scope] : grant.value.filter((s) => s !== scope);
 }
@@ -429,6 +440,9 @@ async function uninstall() {
           </p>
           <p v-if="preview.manifest.webhook" class="hint">
             {{ t('apps.install.webhook', { host: host(preview.manifest.webhook.url) }) }}
+          </p>
+          <p v-if="previewKeepsSignIn" class="hint">
+            {{ t('apps.install.signIn', { host: host(preview.manifest.base_url) }) }}
           </p>
           <p v-if="previewTools.length > 0" class="hint">
             {{ t('apps.install.tools', { count: previewTools.length, tools: list(previewTools) }) }}

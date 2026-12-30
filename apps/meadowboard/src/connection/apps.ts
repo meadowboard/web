@@ -37,7 +37,13 @@ export interface AppUi {
   item_side_panel: AppUiSurface | null;
   item_actions: (AppUiSurface & { id: string; label_key: string; label: string })[];
   settings_page: AppUiSurface | null;
-  attachment_source: { label_key: string; label: string; picker_url: string } | null;
+  attachment_source: {
+    label_key: string;
+    label: string;
+    picker_url: string;
+    /** Missing from older servers. */
+    allow_same_origin?: boolean;
+  } | null;
 }
 
 /** A custom field an app declares; its values live on `Item.custom_fields`. */
@@ -48,6 +54,11 @@ export interface AppCustomField {
   /** The label in the requested language; the key when the app has none. */
   label?: string;
   options?: { value: string; label_key: string; label?: string }[];
+}
+
+/** An iframe slot or attachment source of a manifest, as far as the install form needs it. */
+interface ManifestSlot {
+  allow_same_origin?: boolean;
 }
 
 /** The parts of a manifest (the `AppManifest` schema) the install form shows. */
@@ -62,6 +73,13 @@ export interface ManifestPreview {
     /** Prefixes the names of the app's MCP tools; set when it has tools. */
     mcp_tool_prefix?: string;
     mcp_tools?: { name: string }[];
+    base_url: string;
+    ui?: {
+      item_side_panel?: ManifestSlot;
+      item_actions?: ManifestSlot[];
+      settings_page?: ManifestSlot;
+      attachment_source?: ManifestSlot;
+    };
   };
   installed_app_id: string | null;
 }

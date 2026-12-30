@@ -1918,6 +1918,7 @@
   "apps.install.check": "Check app",
   "apps.install.publisher": "By {publisher}, version {version}, {license}",
   "apps.install.webhook": "Receives workspace events at {host}.",
+  "apps.install.signIn": "Can keep people signed in to {host} inside Meadowboard.",
   "apps.install.tools": "{count, plural, one {Gives agents a tool: {tools}.} other {Gives agents # tools: {tools}.}}",
   "apps.install.already": "This app is already installed.",
   "apps.install.grant": "What it may do",

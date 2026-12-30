@@ -85,6 +85,7 @@ const APP = {
       label_key: 'source.files',
       label: 'Files',
       picker_url: 'https://files.example.com/ui/pick',
+      allow_same_origin: true,
     },
   },
 };
@@ -263,7 +264,10 @@ test('an app panel reads the item through the bridge', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'Apps' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'Files' })).toBeVisible();
   const frame = page.locator('[data-app-panel] iframe[title="Files"]');
-  await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
+  await expect(frame).toHaveAttribute(
+    'sandbox',
+    'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox',
+  );
   await expect(frame).toHaveAttribute(
     'src',
     /^https:\/\/files\.example\.com\/ui\/panel\?mb_locale=en&mb_theme=/,
@@ -370,6 +374,8 @@ test('a file picked in an app is attached to the item by the person', async ({ p
     'src',
     /^https:\/\/files\.example\.com\/ui\/pick\?/,
   );
+  // The app asked to keep its own origin, so a sign-in there lasts.
+  await expect(dialog.locator('iframe')).toHaveAttribute('sandbox', / allow-same-origin$/);
   await dialog.frameLocator('iframe').getByRole('button', { name: 'report.pdf' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'report.pdf' })).toHaveAttribute(

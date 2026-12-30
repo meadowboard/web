@@ -488,8 +488,12 @@ describe('BridgeHost', () => {
 
 describe('frame helpers', () => {
   it('sandboxes without same-origin unless the manifest allows it', () => {
-    expect(sandboxFor(false)).toBe('allow-scripts allow-forms allow-popups');
-    expect(sandboxFor(true)).toBe('allow-scripts allow-forms allow-popups allow-same-origin');
+    expect(sandboxFor(false)).toBe(
+      'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox',
+    );
+    expect(sandboxFor(true)).toBe(
+      'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin',
+    );
   });
 
   it('adds locale and theme hints and requires https', () => {

@@ -22,6 +22,8 @@ const PREVIEW = {
     publisher: { name: 'Example GmbH', url: 'https://example.com' },
     scopes: ['items:read', 'attachments:write', 'confidential:read'],
     webhook: { url: 'https://files.example.com/hooks' },
+    base_url: 'https://files.example.com',
+    ui: { attachment_source: { allow_same_origin: true } },
   },
   installed_app_id: null,
 };
@@ -187,6 +189,9 @@ describe('AppsView', () => {
     expect(wrapper.get('main h3').text()).toBe('com.example.files');
     expect(wrapper.text()).toContain('By Example GmbH, version 1.2.0, MIT');
     expect(wrapper.text()).toContain('Receives workspace events at files.example.com.');
+    expect(wrapper.text()).toContain(
+      'Can keep people signed in to files.example.com inside Meadowboard.',
+    );
     // Confidential access is never ticked for the admin.
     const boxes = wrapper.findAll<HTMLInputElement>('main .grant input[type="checkbox"]');
     expect(boxes.map((b) => [b.element.value, b.element.checked])).toEqual([
