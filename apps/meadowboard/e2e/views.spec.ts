@@ -39,6 +39,8 @@ test('keyboard only: save the filtered list as a view, then delete it', async ({
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/status=s4/);
   await expect(viewTabs(page).last()).toHaveAttribute('aria-current', 'page');
+  // The filter's result is announced after a moment; let it, so it doesn't follow the deletion.
+  await expect(page.getByRole('status')).toHaveText('1 item matches.');
 
   await page.getByRole('button', { name: 'View', exact: true }).focus();
   await page.keyboard.press('Enter');

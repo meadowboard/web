@@ -531,10 +531,10 @@ async function uninstall() {
               <p v-if="app.manifest_problem" class="notice">
                 {{ manifestProblem(app.manifest_problem) }}
               </p>
-              <template v-if="toolsByApp.get(app.id)?.length">
-                <p :id="`${id}-tools-${app.id}`" class="hint">
+              <details v-if="toolsByApp.get(app.id)?.length" class="hint tools-details">
+                <summary :id="`${id}-tools-${app.id}`">
                   {{ t('apps.tools.heading', { count: toolsByApp.get(app.id)!.length }) }}
-                </p>
+                </summary>
                 <ul class="tools" :aria-labelledby="`${id}-tools-${app.id}`">
                   <li v-for="tool in toolsByApp.get(app.id)" :key="tool.name">
                     <code translate="no">{{ tool.name }}</code>
@@ -543,7 +543,7 @@ async function uninstall() {
                     <span translate="no">{{ tool.description }}</span>
                   </li>
                 </ul>
-              </template>
+              </details>
               <p v-if="app.ui?.settings_page" class="settings-link">
                 <RouterLink
                   :to="{ name: 'app-settings', params: { appId: app.id } }"
@@ -907,6 +907,12 @@ legend {
   font-size: var(--mb-font-size-sm);
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+.tools-details summary {
+  inline-size: fit-content;
+  min-block-size: 24px;
+  cursor: pointer;
 }
 
 .tools {

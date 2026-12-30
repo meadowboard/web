@@ -55,7 +55,7 @@ async function toggle(next: boolean) {
     >
       {{ t('item.watch.button') }}
     </MbButton>
-    <p :id="`${id}-help`" class="help">
+    <p :id="`${id}-help`" class="help mb-visually-hidden">
       {{ t(watching ? 'item.watch.helpOn' : 'item.watch.helpOff') }}
     </p>
     <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
@@ -68,12 +68,6 @@ async function toggle(next: boolean) {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--mb-space-1);
-}
-
-.help {
-  margin: 0;
-  color: var(--mb-color-text-muted);
-  font-size: var(--mb-font-size-sm);
 }
 
 .problem {

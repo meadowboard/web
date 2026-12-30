@@ -138,6 +138,7 @@ async function save() {
         <p :id="`${id}-name-hint`" class="hint">{{ t('general.name.hint', { host }) }}</p>
         <input
           :id="`${id}-name`"
+          class="text-input"
           type="text"
           :value="draft.name ?? ''"
           :maxlength="NAME_MAX_LENGTH"
