@@ -1208,7 +1208,6 @@ h2 {
 .when {
   flex: none;
   color: var(--mb-color-text-muted);
-  font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
   font-variant-numeric: tabular-nums;
 }

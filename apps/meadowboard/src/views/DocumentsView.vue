@@ -165,9 +165,9 @@ const exactly = (iso: string) =>
         >{{ t(canWrite ? 'documents.emptyBody' : 'documents.emptyBodyReadOnly') }}</EmptyState
       >
       <ul v-else-if="load === 'ready'" ref="list" class="list">
-        <li v-for="doc in documents" :key="doc.id" :data-document="doc.id">
+        <li v-for="doc in documents" :key="doc.id" class="nav-row" :data-document="doc.id">
           <RouterLink
-            class="title"
+            class="title row-link"
             :to="{ name: 'document', params: { projectKey: project.key, documentId: doc.id } }"
             >{{ doc.title }}</RouterLink
           >
@@ -262,17 +262,6 @@ const exactly = (iso: string) =>
   color: var(--mb-color-text);
   font-weight: 550;
   text-decoration: none;
-}
-
-@media (hover: hover) {
-  .title:hover {
-    text-decoration: underline;
-  }
-}
-
-.title:focus-visible {
-  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
-  outline-offset: var(--mb-focus-ring-offset);
 }
 
 .meta {

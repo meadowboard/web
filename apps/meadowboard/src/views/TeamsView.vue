@@ -35,16 +35,23 @@ async function onCreated(key: string) {
     t('teams.emptyBody')
   }}</EmptyState>
   <ul v-else class="list">
-    <li v-for="{ team, projects } in teams" :key="team.id" class="team" :data-team="team.key">
+    <li
+      v-for="{ team, projects } in teams"
+      :key="team.id"
+      class="team nav-row"
+      :data-team="team.key"
+    >
       <span
         class="swatch"
         :style="{ backgroundColor: `var(--mb-label-${team.color_token ?? 'gray'})` }"
         aria-hidden="true"
       ></span>
       <span class="key">{{ team.key }}</span>
-      <RouterLink :to="{ name: 'team-page', params: { teamKey: team.key } }" class="name">{{
-        team.name
-      }}</RouterLink>
+      <RouterLink
+        :to="{ name: 'team-page', params: { teamKey: team.key } }"
+        class="name row-link"
+        >{{ team.name }}</RouterLink
+      >
       <span class="counts">{{
         t('teams.counts', {
           members: team.member_actor_ids?.length ?? 0,
@@ -97,12 +104,6 @@ async function onCreated(key: string) {
   color: var(--mb-color-text);
   font-weight: 600;
   text-decoration: none;
-}
-
-@media (hover: hover) {
-  .name:hover {
-    text-decoration: underline;
-  }
 }
 
 .counts {

@@ -1119,7 +1119,6 @@ router.afterEach(async (to, from, failure) => {
   border-radius: var(--mb-radius-pill);
   background-color: var(--mb-color-accent);
   color: var(--mb-color-on-accent);
-  font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
   font-weight: 600;
   line-height: 1.25rem;
@@ -1574,7 +1573,6 @@ router.afterEach(async (to, from, failure) => {
   border-radius: var(--mb-radius-pill);
   background-color: var(--mb-color-accent);
   color: var(--mb-color-on-accent);
-  font-family: var(--mb-font-mono);
   font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1rem;

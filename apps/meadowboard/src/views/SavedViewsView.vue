@@ -59,9 +59,9 @@ const groups = computed(() =>
       <span translate="no">{{ project.name }}</span>
     </h2>
     <ul class="list">
-      <li v-for="view in projectViews" :key="view.id" class="view" :data-view="view.id">
+      <li v-for="view in projectViews" :key="view.id" class="view nav-row" :data-view="view.id">
         <MbIcon :name="LAYOUT_ICONS[view.layout]" />
-        <RouterLink :to="viewLocation(view, project)" class="name" translate="no">{{
+        <RouterLink :to="viewLocation(view, project)" class="name row-link" translate="no">{{
           view.name
         }}</RouterLink>
         <span class="meta">{{
@@ -118,18 +118,12 @@ section + section {
 }
 
 .name {
-  flex: 1 1 10rem;
+  flex: 1 1 6rem;
   min-inline-size: 0;
   overflow-wrap: anywhere;
   color: var(--mb-color-text);
   font-weight: 600;
   text-decoration: none;
-}
-
-@media (hover: hover) {
-  .name:hover {
-    text-decoration: underline;
-  }
 }
 
 .meta {

@@ -113,12 +113,12 @@ async function onCreated(initiativeId: string) {
       <li
         v-for="initiative in group.initiatives"
         :key="initiative.id"
-        class="initiative"
+        class="initiative nav-row"
         :data-initiative="initiative.id"
       >
         <RouterLink
           :to="{ name: 'initiative', params: { initiativeId: initiative.id } }"
-          class="name"
+          class="name row-link"
           >{{ initiative.name }}</RouterLink
         >
         <HealthBadge v-if="concern(initiative)" :health="concern(initiative)!" />
@@ -191,12 +191,6 @@ async function onCreated(initiativeId: string) {
   color: var(--mb-color-text);
   font-weight: 600;
   text-decoration: none;
-}
-
-@media (hover: hover) {
-  .name:hover {
-    text-decoration: underline;
-  }
 }
 
 .meta {

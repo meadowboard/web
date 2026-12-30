@@ -288,7 +288,6 @@ async function deleteTeam() {
 
 .count {
   color: var(--mb-color-text-subtle);
-  font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
   font-weight: 400;
 }

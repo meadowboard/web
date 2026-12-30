@@ -8,6 +8,7 @@ import {
   openApp,
   SAMPLE_WORKSPACE,
   seedLocalData,
+  selectItem,
   THEMES,
 } from './fixtures.ts';
 
@@ -48,6 +49,8 @@ test('keyboard only: move a card to another column and keep focus on it', async 
     'To In progress',
     'To In review',
     'To Done',
+    // A touch screen shows no checkbox at rest, so the menu selects the card.
+    ...(page.viewportSize()!.width < 640 ? ['Select'] : []),
   ]);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
@@ -688,7 +691,7 @@ for (const theme of THEMES) {
   }) => {
     await page.emulateMedia(theme.media);
     await openBoard(page);
-    await page.getByRole('checkbox', { name: 'Select WEB-4 Register the domain' }).check();
+    await selectItem(page, 'WEB-4 Register the domain');
     await expect(page.getByRole('toolbar', { name: 'Change several items' })).toBeVisible();
     await expectNoAxeViolations(page);
   });

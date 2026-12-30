@@ -302,8 +302,9 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
     <section v-if="recentItems.length > 0" :aria-labelledby="`${id}-viewed`">
       <h2 :id="`${id}-viewed`">{{ t('search.recentlyViewed') }}</h2>
       <ul class="results">
-        <li v-for="result in recentItems" :key="result.item.id">
+        <li class="nav-row" v-for="result in recentItems" :key="result.item.id">
           <RouterLink
+            class="row-link"
             :to="{
               name: 'item',
               params: { projectKey: result.project.key, itemId: result.item.id },
@@ -332,8 +333,8 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
       >
         <h2 v-if="headed" :id="`${id}-projects`">{{ t('search.scope.projects') }}</h2>
         <ul class="results">
-          <li v-for="project in projectResults" :key="project.id">
-            <RouterLink @click="recordSearch(query)" :to="projectHome(project)">
+          <li class="nav-row" v-for="project in projectResults" :key="project.id">
+            <RouterLink class="row-link" @click="recordSearch(query)" :to="projectHome(project)">
               <span class="id" translate="no">{{ project.key }}</span>{{ ' '
               }}<span class="title"><MarkedText :text="project.name" :needle="needle" /></span>
             </RouterLink>
@@ -343,8 +344,14 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
       <section v-if="itemResults.length > 0" :aria-labelledby="headed ? `${id}-items` : undefined">
         <h2 v-if="headed" :id="`${id}-items`">{{ t('search.scope.items') }}</h2>
         <ul class="results">
-          <li v-for="result in itemResults" :key="result.item.id" :data-item-id="result.item.id">
+          <li
+            class="nav-row"
+            v-for="result in itemResults"
+            :key="result.item.id"
+            :data-item-id="result.item.id"
+          >
             <RouterLink
+              class="row-link"
               :aria-current="peek.peekId.value === result.item.id ? 'true' : undefined"
               @click="recordSearch(query)"
               :to="{
@@ -371,8 +378,9 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
       >
         <h2 v-if="headed" :id="`${id}-comments`">{{ t('search.scope.comments') }}</h2>
         <ul class="results">
-          <li v-for="result in commentResults" :key="result.comment.id" class="comment">
+          <li v-for="result in commentResults" :key="result.comment.id" class="comment nav-row">
             <RouterLink
+              class="row-link"
               @click="recordSearch(query)"
               :to="{
                 name: 'item',
@@ -401,8 +409,9 @@ onBeforeUnmount(() => clearTimeout(announceTimer));
       >
         <h2 v-if="headed" :id="`${id}-people`">{{ t('search.scope.people') }}</h2>
         <ul class="results">
-          <li v-for="actor in peopleResults" :key="actor.id">
+          <li class="nav-row" v-for="actor in peopleResults" :key="actor.id">
             <RouterLink
+              class="row-link"
               @click="recordSearch(query)"
               :to="{ name: 'actor', params: { actorId: actor.id } }"
             >
@@ -519,11 +528,14 @@ section {
   gap: var(--mb-space-2);
   min-block-size: var(--mb-control-md);
   align-items: center;
-  color: var(--mb-color-link);
 }
 
 .id {
-  font-family: ui-monospace, monospace;
+  flex: none;
+  color: var(--mb-color-text-muted);
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-font-size-xs);
+  white-space: nowrap;
 }
 
 .context {

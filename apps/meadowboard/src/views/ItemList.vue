@@ -11,7 +11,7 @@ import { isApple } from '../undo.ts';
 import ActorAvatar from './ActorAvatar.vue';
 import { stepMove, type ItemMove, type MoveStep } from './list-moves.ts';
 import { useRowDrag, type DropTarget } from './row-drag.ts';
-import { isMenuKey, isSelectAll } from './click-select.ts';
+import { isMenuKey, isSelectAll, selectsFromMenu } from './click-select.ts';
 import BlockedNote from './BlockedNote.vue';
 import LabelChips from './LabelChips.vue';
 import PendingMark from './PendingMark.vue';
@@ -308,6 +308,10 @@ function menuItems(item: Item, groupKey?: string) {
   const peek = props.peekable
     ? [{ id: 'peek', label: t('items.row.peek'), icon: 'peek' as const, keys: [['Space']] }]
     : [];
+  const select =
+    props.selectable && selectsFromMenu() && !props.selected.has(item.id)
+      ? [{ id: 'select', label: t('items.row.select'), icon: 'check' as const }]
+      : [];
   const copying = [
     {
       id: 'copy-reference',
@@ -322,8 +326,8 @@ function menuItems(item: Item, groupKey?: string) {
       ...COPY_KEYS['copy-link'],
     },
   ];
-  if (!props.move) return [...peek, ...copying];
-  return [...peek, ...copying, ...moveItems(item, group)];
+  if (!props.move) return [...select, ...peek, ...copying];
+  return [...select, ...peek, ...copying, ...moveItems(item, group)];
 }
 
 function moveItems(item: Item, group: Group | undefined) {
@@ -392,7 +396,8 @@ function titleOf(id: string) {
 }
 
 function onMenu(item: Item, step: string, groupKey: string) {
-  if (step === 'peek') emit('peek', item);
+  if (step === 'select') emit('toggle', item, true);
+  else if (step === 'peek') emit('peek', item);
   else if (step === 'copy-reference') void copy(item, 'reference');
   else if (step === 'copy-link') void copy(item, 'link');
   else void moveBy(item, step as MoveStep, groupKey);
@@ -706,7 +711,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
               @change="emit('toggle', item, ($event.target as HTMLInputElement).checked)"
             />
           </span>
-          <span v-if="shows('priority')" class="slot priority">
+          <span
+            v-if="shows('priority')"
+            class="slot priority"
+            :class="{ 'priority--none': !item.priority }"
+          >
             <PriorityMark :priority="item.priority ?? 0" />
             <span class="mb-visually-hidden">{{
               t('items.priority', { priority: String(item.priority ?? 0) })
@@ -718,8 +727,16 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             }}</span>
             <span v-else class="reference pending">{{ t('items.numberPending') }}</span>
           </template>
-          <span v-if="shows('status')" class="slot status">
-            <StatusGlyph :category="statusOf(item)?.category ?? ''" />
+          <!-- Under a status heading the glyph would repeat it on every row. -->
+          <span
+            v-if="shows('status')"
+            class="status"
+            :class="{ slot: group.lane !== undefined || group.cycle !== undefined }"
+          >
+            <StatusGlyph
+              v-if="group.lane !== undefined || group.cycle !== undefined"
+              :category="statusOf(item)?.category ?? ''"
+            />
             <span class="mb-visually-hidden">{{ statusName(i18n, statusOf(item)) }}</span>
           </span>
           <RouterLink
@@ -797,7 +814,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             </MbMenuButton>
             <span v-if="shows('assignee')" class="slot assignee">
               <ActorAvatar v-if="assignee(item)" :actor="assignee(item)!" size="sm" />
-              <span v-else class="unassigned" aria-hidden="true"></span>
               <span class="mb-visually-hidden">{{
                 assignee(item)?.display_name ?? t('item.unassigned')
               }}</span>
@@ -957,7 +973,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .group-count {
   color: var(--mb-color-text-subtle);
-  font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
   font-weight: 400;
 }
@@ -1103,23 +1118,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   background-color: var(--mb-color-selected);
 }
 
-/* The row open in the panel beside the list: the selected fill and an accent bar at its start. */
+/* The row open in the panel beside the list. */
 .row.peeked {
   background-color: var(--mb-color-selected);
-  box-shadow: inset 0.125rem 0 0 var(--mb-color-accent);
-}
-
-.row.peeked:dir(rtl) {
-  box-shadow: inset -0.125rem 0 0 var(--mb-color-accent);
 }
 
 @media (forced-colors: active) {
   .row.peeked {
-    box-shadow: inset 0.25rem 0 0 Highlight;
-  }
-
-  .row.peeked:dir(rtl) {
-    box-shadow: inset -0.25rem 0 0 Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 
@@ -1159,6 +1166,20 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   .item-list:not(.selecting) .row:not(:hover, :focus-within) .select {
     opacity: 0;
   }
+}
+
+/* On touch screens it takes no room until something is selected or it has focus: the row's menu
+   has Select. */
+@media (hover: none), (pointer: coarse) {
+  .item-list:not(.selecting) .select-slot:not(:focus-within) {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+/* No priority is the default: its slot stays, so titles line up, but shows nothing. */
+.priority--none :deep(svg) {
+  visibility: hidden;
 }
 
 .reference {
@@ -1282,8 +1303,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   min-inline-size: 1.5rem;
   justify-content: center;
   padding-inline: var(--mb-space-1);
-  border: 1px solid var(--mb-color-hairline);
   border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-color-surface);
 }
 
 /* Overdue shows as an icon and its words, not colour alone. */
@@ -1364,7 +1385,21 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
     inline-size: auto;
   }
 
+  .priority--none :deep(svg) {
+    display: none;
+  }
+
+  /* The menu ends the row, after the assignee, whether or not there is one. */
   .trailing .assignee {
+    order: 1;
+    margin-inline-start: auto;
+  }
+
+  .trailing .row-menu {
+    order: 2;
+  }
+
+  .trailing:not(:has(.assignee)) .row-menu {
     margin-inline-start: auto;
   }
 }

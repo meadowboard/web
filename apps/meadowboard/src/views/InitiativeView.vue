@@ -361,10 +361,15 @@ async function confirmDelete() {
       <section class="projects" :aria-labelledby="`${id}-projects`">
         <h2 :id="`${id}-projects`">{{ t('initiative.projects') }}</h2>
         <ul v-if="inIt.length > 0" ref="projectList" class="list">
-          <li v-for="project in inIt" :key="project.id" :data-initiative-project="project.key">
+          <li
+            v-for="project in inIt"
+            :key="project.id"
+            class="nav-row"
+            :data-initiative-project="project.key"
+          >
             <RouterLink
               :to="{ name: 'project-updates', params: { projectKey: project.key } }"
-              class="project"
+              class="project row-link"
               >{{ project.name }}</RouterLink
             >
             <HealthBadge v-if="health.get(project.id)" :health="health.get(project.id)!" />

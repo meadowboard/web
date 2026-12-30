@@ -238,7 +238,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
         {{ group.name }} <span class="count">{{ n(group.projects.length) }}</span>
       </h2>
       <ul class="project-list">
-        <li v-for="project in group.projects" :key="project.id" class="project-row">
+        <li v-for="project in group.projects" :key="project.id" class="project-row nav-row">
           <MbIconButton
             icon="star"
             size="sm"
@@ -249,7 +249,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
           />
           <!-- The counts describe the link rather than name it, so the name stays short. -->
           <RouterLink
-            class="project-link"
+            class="project-link row-link"
             :to="projectHome(project)"
             :aria-describedby="describedBy(project)"
           >
@@ -352,7 +352,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .group-head .count {
   color: var(--mb-color-text-subtle);
-  font-family: var(--mb-font-mono);
   font-size: var(--mb-font-size-xs);
   font-weight: 400;
 }
