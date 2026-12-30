@@ -158,6 +158,8 @@ describe('AgentsView', () => {
       'work_next_item',
       'write_release_notes',
       'triage_new_items',
+      'break_down_item',
+      'review_timesheet',
     ]);
     // Every prompt has its description from the catalogue.
     for (const dd of section.findAll('.prompts dd')) expect(dd.text()).not.toMatch(/^agents\./);
