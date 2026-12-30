@@ -44,6 +44,37 @@ describe('item list', () => {
     resetToastsForTests();
   });
 
+  it('caps a long group, shows more on request and moves focus to the first new row', async () => {
+    const many = Array.from({ length: 70 }, (_, n) =>
+      item(`m${n}`, n + 20, `Task ${n}`, 's1', `b${String(n).padStart(2, '0')}`),
+    );
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records: [...records, ...many] });
+    const backlog = () => wrapper.findAll('.item-list section')[0]!;
+    const titles = () => backlog().findAll('a.title');
+    expect(titles()).toHaveLength(50);
+    expect(backlog().get('.group-count').text()).toBe('71');
+
+    const more = () => backlog().find('.show-more button');
+    expect(more().text()).toBe('Show 21 more');
+    await more().trigger('click');
+    await flush();
+    expect(titles()).toHaveLength(71);
+    expect(document.activeElement).toBe(titles()[50]!.element);
+    expect(more().exists()).toBe(false);
+  });
+
+  it('shows a row that moved past the cap', async () => {
+    const many = Array.from({ length: 70 }, (_, n) =>
+      item(`m${n}`, n + 20, `Task ${n}`, 's1', `b${String(n).padStart(2, '0')}`),
+    );
+    const { wrapper } = await mountApp({ path: '/projects/WEB', records: [...records, ...many] });
+    const link = wrapper.findAll('.item-list a.title').find((a) => a.text() === 'Task 3')!;
+    (link.element as HTMLElement).focus();
+    await link.trigger('keydown', { key: 'ArrowDown', altKey: true, shiftKey: true });
+    await flush();
+    expect(document.activeElement?.textContent).toBe('Task 3');
+  });
+
   it('moves a row with Alt+arrows, keeps focus on it, announces it and offers Undo', async () => {
     const { wrapper, engine } = await mountApp({ path: '/projects/WEB', records });
     const link = (title: string) =>

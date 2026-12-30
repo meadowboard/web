@@ -1609,6 +1609,7 @@
   "items.group.noField": "No {field}",
   "items.group.unknownOption": "An option that was removed",
   "items.group.empty": "Nothing planned yet.",
+  "list.showMore": "Show {count, number} more",
   "items.labels.more": "+{count, number}",
   "toast.region": "Notifications",
   "toast.close": "Close",
