@@ -145,6 +145,7 @@ export const MCP_PROMPTS = [
   'write_project_update',
   'work_next_item',
   'write_release_notes',
+  'triage_new_items',
 ] as const;
 
 /** What an agent did over a window (GET /v1/agents/{id}/stats); counts only what the caller sees. */
