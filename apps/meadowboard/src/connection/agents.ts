@@ -148,6 +148,7 @@ export const MCP_PROMPTS = [
   'triage_new_items',
   'break_down_item',
   'review_timesheet',
+  'import_items',
 ] as const;
 
 /** What an agent did over a window (GET /v1/agents/{id}/stats); counts only what the caller sees. */
