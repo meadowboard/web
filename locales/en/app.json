@@ -1315,6 +1315,7 @@
   "agents.mcp.prompt.triage_new_items": "Goes through new backlog items without labels or a priority, spots likely duplicates, and suggests labels and a priority for each, applying only what you approve.",
   "agents.mcp.prompt.break_down_item": "Splits a large item into smaller sub-items with acceptance criteria, and creates the ones you approve.",
   "agents.mcp.prompt.review_timesheet": "Sums up the time you logged over recent days, finds days and work without time, and logs the time you confirm.",
+  "agents.mcp.prompt.import_items": "Turns an export from another tracker, a spreadsheet or a pasted list into items of a project, and creates them once you approve the mapping.",
   "agents.noServer": "Agents are managed on the server. Sign in to a workspace to see them.",
   "agents.loadFailed": "Agents couldn't be loaded. Check your connection and reload the page.",
   "agents.register": "Register an agent",
