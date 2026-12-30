@@ -156,10 +156,16 @@ async function deleteCycle() {
     >
       <h2 v-if="page" :id="`${headingId}-${group.key}`">{{ group.heading }}</h2>
       <ul class="list">
-        <li v-for="cycle in group.list" :key="cycle.id" class="cycle" :data-cycle="cycle.id">
+        <li
+          v-for="cycle in group.list"
+          :key="cycle.id"
+          class="cycle nav-row"
+          :data-cycle="cycle.id"
+        >
           <span class="summary">
             <span class="name">
               <RouterLink
+                class="row-link"
                 :to="{
                   name: 'project',
                   params: { projectKey: project.key },

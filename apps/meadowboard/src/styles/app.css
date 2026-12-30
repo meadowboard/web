@@ -107,6 +107,67 @@ html:has(.top-bar):has(.group-header) {
   background-image: linear-gradient(var(--mb-color-danger-soft), var(--mb-color-danger-soft));
 }
 
+/*
+ * A list row that opens a page: the link's hit area is the whole row, and a chevron at the end
+ * says so before the pointer is on it. Other controls in the row sit above the link.
+ */
+.nav-row {
+  position: relative;
+}
+
+li.nav-row {
+  padding-inline-end: 1.75rem;
+}
+
+.nav-row::after {
+  position: absolute;
+  inset-block-start: calc(50% - 0.25rem);
+  inset-inline-end: var(--mb-space-2);
+  box-sizing: border-box;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-block-start: 1.5px solid var(--mb-color-text-subtle);
+  border-inline-end: 1.5px solid var(--mb-color-text-subtle);
+  content: '';
+  pointer-events: none;
+  rotate: 45deg;
+}
+
+.nav-row:dir(rtl)::after {
+  rotate: -45deg;
+}
+
+.nav-row a.row-link {
+  color: var(--mb-color-text);
+  text-decoration: none;
+}
+
+.nav-row a.row-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.nav-row a.row-link:focus-visible {
+  outline: none;
+}
+
+.nav-row:has(a.row-link:focus-visible) {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: calc(-1 * var(--mb-focus-ring-width));
+}
+
+.nav-row :is(button, a:not(.row-link)) {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .nav-row:hover {
+    background-color: var(--mb-color-hover);
+  }
+}
+
 /* A starred thing's star is filled: the shape says it, so it needs no ring or tint. */
 button.star[aria-pressed='true'][aria-label] {
   border-color: transparent;

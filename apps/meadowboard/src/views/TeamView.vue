@@ -30,10 +30,10 @@ function workText(actorId: string): string {
     <section v-if="group.actors.length > 0" :aria-labelledby="`${id}-${group.kind}`">
       <h2 :id="`${id}-${group.kind}`">{{ t(`team.group.${group.kind}`) }}</h2>
       <ul class="actor-list">
-        <li v-for="actor in group.actors" :key="actor.id">
+        <li v-for="actor in group.actors" :key="actor.id" class="nav-row">
           <!-- The counts describe the link rather than name it, so the name stays short. -->
           <RouterLink
-            class="actor-link"
+            class="actor-link row-link"
             :to="{ name: 'actor', params: { actorId: actor.id } }"
             :aria-describedby="`${id}-${actor.id}`"
           >
@@ -85,24 +85,8 @@ h2 {
   gap: var(--mb-space-1) var(--mb-space-3);
   min-block-size: var(--mb-row-height);
   padding-block: var(--mb-space-1);
-  padding-inline: var(--mb-space-2);
   color: var(--mb-color-text);
   text-decoration: none;
-}
-
-@media (hover: hover) {
-  .actor-link:hover {
-    background-color: var(--mb-color-hover);
-  }
-
-  .actor-link:hover .actor-name {
-    text-decoration: underline;
-  }
-}
-
-.actor-link:focus-visible {
-  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
-  outline-offset: calc(-1 * var(--mb-focus-ring-width));
 }
 
 .actor-name {

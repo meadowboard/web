@@ -47,7 +47,7 @@ import RenameItemDialog from './RenameItemDialog.vue';
 import DueDateDialog from './DueDateDialog.vue';
 import BulkBar from './BulkBar.vue';
 import { useBulkBarKeys, useBulkEdit, type BulkField } from './bulk-edit.ts';
-import { isMenuKey, isSelectAll, useClickSelection } from './click-select.ts';
+import { isMenuKey, isSelectAll, selectsFromMenu, useClickSelection } from './click-select.ts';
 import { useItemActions } from './item-actions.ts';
 import { peekWidthCss, usePeek } from './peek.ts';
 import PriorityMark from './PriorityMark.vue';
@@ -475,6 +475,8 @@ function columnOf(item: Item): Item[] {
   return source.find((c) => c.status.id === item.status_id)?.items ?? [];
 }
 
+/** The menu's Select, on touch screens. */
+const SELECT = 'select';
 function moveTargets(item: Item) {
   const column = columnOf(item);
   const index = column.findIndex((i) => i.id === item.id);
@@ -484,6 +486,9 @@ function moveTargets(item: Item) {
     ...statuses.value
       .filter((s) => s.id !== item.status_id)
       .map((s) => ({ id: s.id, label: t('board.move.to', { status: statusName(i18n, s) }) })),
+    ...(selectsFromMenu() && !selected.value.has(item.id)
+      ? [{ id: SELECT, label: t('items.row.select'), icon: 'check' as const }]
+      : []),
   ];
 }
 
@@ -520,6 +525,7 @@ function focusTitle(item: Item) {
 }
 
 async function move(item: Item, statusId: string, focus = focusMoveButton) {
+  if (statusId === SELECT) return toggle(item, true);
   if (ORDERS.includes(statusId)) {
     await reorder(item, statusId as Order, focus);
     return;
@@ -1151,7 +1157,11 @@ const dropAtEnd = (groupId: string, statusId: string) =>
                   }}</span>
                 </MbMenuButton>
                 <p class="card-meta">
-                  <span v-if="shows('priority')" class="priority">
+                  <span
+                    v-if="shows('priority')"
+                    class="priority"
+                    :class="{ 'priority--none': !item.priority }"
+                  >
                     <PriorityMark :priority="item.priority ?? 0" />
                     <span class="mb-visually-hidden">{{
                       t('items.priority', { priority: String(item.priority ?? 0) })
@@ -1557,9 +1567,9 @@ const dropAtEnd = (groupId: string, statusId: string) =>
 }
 
 /*
- * The checkbox sits at the top inline-start, before line 1, and stays in the tab order. On a
- * fine pointer it shows on hover or focus, and on every card while something is selected; on
- * touch screens it always shows. Line 1 makes room for it while it shows.
+ * The checkbox sits at the top inline-start, before line 1, and stays in the tab order. It shows
+ * on hover or focus, and on every card while something is selected. It takes the place of the
+ * priority mark, so nothing on the card moves. On touch screens the card's menu has Select.
  */
 .card-select {
   position: absolute;
@@ -1583,18 +1593,33 @@ const dropAtEnd = (groupId: string, statusId: string) =>
   outline-offset: var(--mb-focus-ring-offset);
 }
 
-.card:has(.card-select) .card-meta {
+.card:has(.card-select) .card-meta:not(:has(.priority)) {
   padding-inline-start: 1.5rem;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .card:not(.selecting .card, :hover, :focus-within) .card-select {
-    opacity: 0;
+.card-select,
+.selecting .card:has(.card-select) .priority,
+.card:has(.card-select):focus-within .priority {
+  opacity: 0;
+}
+
+.selecting .card-select,
+.card:focus-within .card-select {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .card:hover .card-select {
+    opacity: 1;
   }
 
-  .card:not(.selecting .card, :hover, :focus-within) .card-meta {
-    padding-inline-start: 0;
+  .card:has(.card-select):hover .priority {
+    opacity: 0;
   }
+}
+
+.priority--none :deep(svg) {
+  visibility: hidden;
 }
 
 /* Selected: the selected fill and a 2px accent border (the inset shadow adds the second pixel). */
@@ -1631,18 +1656,24 @@ const dropAtEnd = (groupId: string, statusId: string) =>
   }
 }
 
-.card:focus-within .card-meta {
-  padding-inline-end: calc(var(--mb-control-md) + var(--mb-space-1));
+.card:has(.card-menu):focus-within .assignee {
+  opacity: 0;
 }
 
 @media (hover: hover) {
-  .card:hover .card-meta {
-    padding-inline-end: calc(var(--mb-control-md) + var(--mb-space-1));
+  .card:has(.card-menu):hover .assignee {
+    opacity: 0;
   }
 }
 
 @media (hover: none) {
-  .card-menu {
+  /* Not shown, so not in the way of a tap on the card either. */
+  .card:not(.selecting .card, :focus-within) .card-select {
+    pointer-events: none;
+  }
+
+  .card-menu,
+  .card:has(.card-menu):focus-within .assignee {
     opacity: 1;
   }
 

@@ -189,6 +189,17 @@ export async function openAllGroups(page: Page): Promise<void> {
 }
 
 /**
+ * Selects an item from its checkbox with the keyboard. On a touch screen the checkbox shows only
+ * while it has focus or something is selected, so it can't be tapped at rest.
+ */
+export async function selectItem(page: Page, name: string): Promise<void> {
+  const checkbox = page.getByRole('checkbox', { name: `Select ${name}` });
+  await checkbox.focus();
+  await page.keyboard.press('Space');
+  await expect(checkbox).toBeChecked();
+}
+
+/**
  * With a menu open, moves the highlight with the arrow keys to an item and activates it. `role`
  * picks between items of different kinds with the same name, such as an order and a property.
  */

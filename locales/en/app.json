@@ -564,6 +564,7 @@
   "items.filter.cleared": "Filters cleared. {count, plural, =0 {No items.} one {# item.} other {# items.}}",
   "items.bulk.label": "Change several items",
   "items.bulk.selectAll": "Select all shown",
+  "items.row.select": "Select",
   "items.bulk.selectItem": "Select {id} {title}",
   "items.bulk.selectGroup": "Select all {count, plural, one {# item} other {# items}} in {group}",
   "items.bulk.shown": "{count, plural, one {# item selected.} other {# items selected.}} Press F6 for bulk actions.",

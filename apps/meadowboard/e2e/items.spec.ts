@@ -10,6 +10,7 @@ import {
   openApp,
   SAMPLE_WORKSPACE,
   seedLocalData,
+  selectItem,
   THEMES,
 } from './fixtures.ts';
 
@@ -491,7 +492,7 @@ test('keyboard only: undo a bulk change from its toast or with Ctrl+Z', async ({
   await page.goto('/projects/WEB');
   const bulk = page.getByRole('toolbar', { name: 'Change several items' });
   const toasts = page.getByRole('region', { name: 'Notifications' });
-  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await selectItem(page, 'WEB-2 Pick the hero illustration');
   await expect(bulk).toBeVisible();
   await expectNoAxeViolations(page);
   await pickBulk(page, 'Priority', 'Low');
@@ -505,7 +506,7 @@ test('keyboard only: undo a bulk change from its toast or with Ctrl+Z', async ({
   await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Medium');
   await expect(undo).toHaveCount(0);
 
-  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await selectItem(page, 'WEB-2 Pick the hero illustration');
   await pickBulk(page, 'Priority', 'Urgent');
   await expect(itemRow(page, 'Pick the hero illustration')).toContainText('Urgent');
   await page.keyboard.press('ControlOrMeta+z');
@@ -820,7 +821,7 @@ test('on a phone a toast sits above the bottom bar, not over it', async ({ page 
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
   const bulk = page.getByRole('toolbar', { name: 'Change several items' });
-  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await selectItem(page, 'WEB-2 Pick the hero illustration');
   // The bulk bar floats above the bottom bar.
   const nav = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
   const floating = (await bulk.boundingBox())!;
@@ -838,14 +839,14 @@ test('a toast rises above the bulk bar instead of covering it', async ({ page })
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
   const bulk = page.getByRole('toolbar', { name: 'Change several items' });
-  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await selectItem(page, 'WEB-2 Pick the hero illustration');
   await pickBulk(page, 'Priority', 'Low');
   const toast = page.getByRole('region', { name: 'Notifications' }).getByText(/^Set 1 item/);
   await expect(toast).toBeVisible();
   // Selecting again while the toast is still up brings the bar back; the two never overlap.
   // A short viewport docks the bar at its end, where the toasts are.
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 360 });
-  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await selectItem(page, 'WEB-2 Pick the hero illustration');
   await expect(bulk).toBeVisible();
   await expect(toast).toBeVisible();
   await expect
@@ -901,7 +902,7 @@ test('on a phone the bulk bar stays on one line and its actions scroll sideways'
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
   const bulk = page.getByRole('toolbar', { name: 'Change several items' });
-  await page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).check();
+  await selectItem(page, 'WEB-2 Pick the hero illustration');
   const bar = (await bulk.boundingBox())!;
   expect(bar.height).toBeLessThan(60);
   // The select-all box keeps its name, though its label isn't shown.
@@ -922,7 +923,7 @@ test('pointer: Shift+click selects a range of rows and Ctrl+click toggles one, w
   await seedLocalData(page, SAMPLE_WORKSPACE);
   await page.goto('/projects/WEB');
   const list = itemList(page);
-  await list.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }).click();
+  await selectItem(page, 'WEB-2 Pick the hero illustration');
   await list.getByRole('link', { name: 'Write the landing page copy' }).click({
     modifiers: ['Shift'],
   });
@@ -1009,4 +1010,40 @@ test('a right-click or Shift+F10 on a row opens its menu, and Shift+right-click 
   });
   expect(prevented).toBe(false);
   await expect(menu).toBeHidden();
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('a row shows no checkbox until its menu selects it, then every row does', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await seedLocalData(page, SAMPLE_WORKSPACE);
+    await page.goto('/projects/WEB');
+    const row = itemRow(page, 'Pick the hero illustration');
+    const slots = itemList(page).locator('.select-slot');
+    await expect(slots.first()).toHaveCSS('clip-path', 'inset(50%)');
+    await expectNoAxeViolations(page);
+    await row.getByRole('button', { name: /^More/ }).tap();
+    await chooseMenuItem(page, 'Select');
+    await expect(page.getByRole('toolbar', { name: 'Change several items' })).toBeVisible();
+    await expect(
+      page.getByRole('checkbox', { name: 'Select WEB-2 Pick the hero illustration' }),
+    ).toBeChecked();
+    await expect(slots.first()).toHaveCSS('clip-path', 'none');
+    await expectNoAxeViolations(page);
+  });
+
+  test("a board card's menu selects it", async ({ page }) => {
+    await openApp(page);
+    await seedLocalData(page, SAMPLE_WORKSPACE);
+    await page.goto('/projects/WEB/board');
+    const card = page.locator('.card', { hasText: 'Draft the privacy notice' });
+    await expect(card.locator('.card-select')).toHaveCSS('opacity', '0');
+    await card.getByRole('button', { name: /^Move/ }).tap();
+    await chooseMenuItem(page, 'Select');
+    await expect(card.getByRole('checkbox')).toBeChecked();
+    await expect(card.locator('.card-select')).toHaveCSS('opacity', '1');
+  });
 });

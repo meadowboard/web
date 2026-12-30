@@ -16,6 +16,13 @@ export const isSelectAll = (event: KeyboardEvent) =>
   !event.shiftKey &&
   event.key.toLowerCase() === 'a';
 
+/**
+ * On a touch screen a row's checkbox stays out of the way until something is selected, so the
+ * row's menu offers to select it. Pointers that hover show the checkbox instead.
+ */
+export const selectsFromMenu = () =>
+  globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches === false;
+
 export interface ClickSelectionOptions {
   /** The selected item ids. */
   selected: Ref<Set<string>>;

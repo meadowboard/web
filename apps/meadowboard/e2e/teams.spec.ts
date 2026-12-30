@@ -122,3 +122,14 @@ test("keyboard only: open an item from a team's active work", async ({ page }) =
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/projects\/WEB\/items\/i3$/);
 });
+
+test('the whole team row opens the team', async ({ page }) => {
+  await openTeams(page);
+  const row = page.locator('main li', {
+    has: page.getByRole('link', { name: 'Web', exact: true }),
+  });
+  const box = (await row.boundingBox())!;
+  // Near the end of the row, on the chevron rather than the name.
+  await row.click({ position: { x: box.width - 12, y: box.height / 2 } });
+  await expect(page).toHaveURL(/\/teams\/WEB$/);
+});
