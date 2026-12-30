@@ -428,12 +428,16 @@ function toBridgeError(error: unknown, online: boolean): BridgeError {
   return { reason_key: online ? 'bridge.not_available' : 'bridge.offline' };
 }
 
-/** The iframe `sandbox` value for a slot. */
+/**
+ * The iframe `sandbox` value for a slot. Pages the app opens in a new window are ordinary pages:
+ * under the sandbox, a sign-in or another site there would not work.
+ */
 export function sandboxFor(allowSameOrigin: boolean): string {
   return [
     'allow-scripts',
     'allow-forms',
     'allow-popups',
+    'allow-popups-to-escape-sandbox',
     ...(allowSameOrigin ? ['allow-same-origin'] : []),
   ].join(' ');
 }

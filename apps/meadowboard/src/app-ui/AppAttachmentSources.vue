@@ -36,7 +36,16 @@ watch(
 const sources = computed(() =>
   apps.value.flatMap((app) => {
     const source = app.ui?.attachment_source;
-    return source ? [{ app, label: source.label, url: source.picker_url }] : [];
+    return source
+      ? [
+          {
+            app,
+            label: source.label,
+            url: source.picker_url,
+            sameOrigin: source.allow_same_origin ?? false,
+          },
+        ]
+      : [];
   }),
 );
 
@@ -86,7 +95,7 @@ async function picked(result: unknown) {
         kind="attachment_source"
         :app="picking.app"
         :url="picking.url"
-        :allow-same-origin="false"
+        :allow-same-origin="picking.sameOrigin"
         :item="item"
         :actor-id="account.account.actorId"
         @close="picked"
