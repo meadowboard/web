@@ -61,12 +61,12 @@ const SNAPSHOT = {
 type Update = { id: string; author_actor_id: string; health: string; body_md: string };
 
 /** A fake server that keeps the project's updates, newest first. */
-async function fakeServer(page: Page) {
+async function fakeServer(page: Page, health = 'on_track') {
   const updates: Update[] = [
     {
       id: '0193f000-0000-7000-8000-000000000001',
       author_actor_id: 'a2',
-      health: 'on_track',
+      health,
       body_md: 'Kick-off went well. **Design** starts next week.',
     },
   ];
@@ -169,10 +169,10 @@ test('keyboard only: draft an update from recent work', async ({ page }) => {
   await expectNoAxeViolations(page);
 });
 
-test("the project list shows the newest update's health", async ({ page }) => {
-  await fakeServer(page);
+test('the project list names the health of a project that needs attention', async ({ page }) => {
+  await fakeServer(page, 'at_risk');
   await page.goto('/projects');
-  await expect(page.locator('main .project-row').first()).toContainText('On track');
+  await expect(page.locator('main .project-row').first()).toContainText('At risk');
 });
 
 for (const theme of THEMES) {

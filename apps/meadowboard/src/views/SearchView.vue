@@ -511,7 +511,7 @@ section {
   flex-direction: column;
   align-items: flex-start;
   padding-block: var(--mb-space-1) var(--mb-space-3);
-  border-block-end: 1px solid var(--mb-color-border);
+  border-block-end: 1px solid var(--mb-color-hairline);
 }
 
 .results a {

@@ -387,11 +387,9 @@ h3:first-of-type {
 }
 
 .badge {
-  padding: 0 var(--mb-space-2);
-  border: 1px solid var(--mb-color-hairline);
-  border-radius: var(--mb-radius-pill);
   font-size: var(--mb-font-size-xs);
   font-weight: 500;
+  color: var(--mb-color-text-muted);
 }
 
 .agent {
@@ -416,8 +414,7 @@ h3:first-of-type {
 
 .problem {
   margin-block: var(--mb-space-2) 0;
-  padding-inline-start: var(--mb-space-3);
-  border-inline-start: 3px solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 
 @media (forced-colors: active) {

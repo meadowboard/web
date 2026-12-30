@@ -441,8 +441,6 @@ const hasItems = computed(() =>
 
   container-type: inline-size;
   overflow-x: auto;
-  border: 1px solid var(--mb-color-hairline);
-  border-radius: var(--mb-radius-lg);
 }
 
 .scroller:focus-visible {

@@ -243,8 +243,7 @@ async function remove(member: ProjectMember) {
 .problem {
   max-inline-size: 40rem;
   margin-block: var(--mb-space-2) 0;
-  padding-inline-start: var(--mb-space-3);
-  border-inline-start: 3px solid var(--mb-color-danger);
+  color: var(--mb-color-danger);
 }
 
 .list {
@@ -252,7 +251,7 @@ async function remove(member: ProjectMember) {
   margin: var(--mb-space-3) 0 0;
   padding: 0;
   list-style: none;
-  border-block-start: 1px solid var(--mb-color-border);
+  border-block-start: 1px solid var(--mb-color-hairline);
 }
 
 .member {
@@ -262,7 +261,7 @@ async function remove(member: ProjectMember) {
   justify-content: space-between;
   gap: var(--mb-space-2) var(--mb-space-3);
   padding-block: var(--mb-space-2);
-  border-block-end: 1px solid var(--mb-color-border);
+  border-block-end: 1px solid var(--mb-color-hairline);
 }
 
 .name {

@@ -5,9 +5,8 @@ import { useI18n } from '../i18n/index.ts';
 import MarkdownView from '../markdown/MarkdownView.vue';
 
 /**
- * Why a proposal was made, in its proposer's words: sanitised Markdown under a "Why" label, on
- * the agent surface with its bar on the inline-start edge. A long reason shows its first six
- * lines and a "Show more" button. Focus moving into the hidden part (a link in it) shows it all,
+ * Why a proposal was made, in its proposer's words: sanitised Markdown under a "Why" label.
+ * A long reason shows its first six lines and a "Show more" button. Focus moving into the hidden part (a link in it) shows it all,
  * so nothing focused is ever clipped.
  */
 defineProps<{ source: string }>();
@@ -74,10 +73,6 @@ async function onFocusIn(event: FocusEvent) {
 <style scoped>
 .why {
   margin-block-start: var(--mb-space-2);
-  padding: var(--mb-space-2) var(--mb-space-3);
-  border-inline-start: 0.1875rem solid var(--mb-color-agent-line);
-  border-radius: var(--mb-radius-sm);
-  background: var(--mb-color-agent-soft);
 }
 
 .label {

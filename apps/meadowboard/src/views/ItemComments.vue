@@ -523,8 +523,6 @@ async function deleteComment() {
 <style scoped>
 .reply {
   margin-inline-start: var(--mb-space-6);
-  padding-inline-start: var(--mb-space-3);
-  border-inline-start: 2px solid var(--mb-color-border);
 }
 
 .resolved {
@@ -612,9 +610,7 @@ async function deleteComment() {
 }
 
 .comment {
-  padding: var(--mb-space-3);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
+  padding-block: var(--mb-space-2);
 }
 
 .meta {
@@ -632,9 +628,6 @@ async function deleteComment() {
 }
 
 .kind {
-  padding-inline: var(--mb-space-2);
-  border: 1px solid var(--mb-color-border);
-  border-radius: 999px;
 }
 
 .body {

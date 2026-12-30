@@ -192,8 +192,6 @@ const labels = computed<DiffListLabels>(() => ({
   showDetails: (count) => t('diff.showDetails', { count }),
 }));
 
-const author = computed(() => actorById.value.get(set.value?.author_actor_id ?? ''));
-
 const problemCount = computed(() => described.value?.problems.length ?? 0);
 const canApply = computed(() => canApplyChanges(me.value));
 const mine = computed(() => {
@@ -580,12 +578,7 @@ const byline = computed(() => {
           }}
         </RouterLink>
       </p>
-      <section
-        v-if="set.rationale_md"
-        class="why"
-        :class="{ agent: author?.kind === 'agent' }"
-        aria-labelledby="change-set-why"
-      >
+      <section v-if="set.rationale_md" class="why" aria-labelledby="change-set-why">
         <h2 id="change-set-why">{{ t('changes.detail.why') }}</h2>
         <MarkdownView :source="set.rationale_md" translate="no" />
       </section>
@@ -762,17 +755,9 @@ const byline = computed(() => {
   font-weight: 550;
 }
 
-.why.agent {
-  padding: var(--mb-space-3) var(--mb-space-4);
-  border-inline-start: 3px solid var(--mb-color-agent-line);
-  border-radius: var(--mb-radius-sm);
-  background: var(--mb-color-agent-soft);
-}
-
 .problems {
   margin-block: var(--mb-space-4);
   padding: var(--mb-space-3) var(--mb-space-4);
-  border-inline-start: 3px solid var(--mb-color-danger);
   border-radius: var(--mb-radius-sm);
   background: var(--mb-color-danger-surface);
 }
@@ -890,7 +875,6 @@ const byline = computed(() => {
   max-inline-size: 44rem;
   margin-block: var(--mb-space-2) var(--mb-space-4);
   padding: var(--mb-space-3) var(--mb-space-4);
-  border-inline-start: 3px solid var(--mb-color-danger);
   border-radius: var(--mb-radius-sm);
   background: var(--mb-color-danger-surface);
 }

@@ -235,9 +235,6 @@ const finishedCount = computed(() =>
 }
 
 .kind {
-  padding-inline: var(--mb-space-2);
-  border: 1px solid var(--mb-color-border);
-  border-radius: 999px;
   color: var(--mb-color-text);
   font-size: var(--mb-font-size-sm);
 }
@@ -353,7 +350,7 @@ h2 {
   align-items: center;
   gap: 0 var(--mb-space-2);
   padding-block: var(--mb-space-1);
-  border-block-end: 1px solid var(--mb-color-border);
+  border-block-end: 1px solid var(--mb-color-hairline);
 }
 
 .items a {

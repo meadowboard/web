@@ -1132,21 +1132,18 @@ h2 {
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--mb-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.proposal {
-  padding: var(--mb-space-4);
-  border: 1px solid var(--mb-color-border);
-  border-radius: var(--mb-radius-md);
-  background-color: var(--mb-color-raised);
+.proposal + .proposal {
+  border-block-start: 1px solid var(--mb-color-hairline);
 }
 
 .proposal {
   display: grid;
+  padding-block: var(--mb-space-4);
   grid-template-columns: auto 1fr;
   column-gap: var(--mb-space-2);
 }

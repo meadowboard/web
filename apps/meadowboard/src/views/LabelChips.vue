@@ -23,7 +23,7 @@ const { t } = useI18n();
 .labels {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mb-space-1);
+  gap: var(--mb-space-1) var(--mb-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -33,14 +33,10 @@ const { t } = useI18n();
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding-block: 0.125rem;
-  padding-inline: var(--mb-space-2);
-  border-radius: var(--mb-radius-pill);
-  background-color: var(--mb-color-surface);
-  color: var(--mb-color-text);
   font-size: var(--mb-font-size-xs);
   font-weight: 500;
   white-space: nowrap;
+  color: var(--mb-color-text-muted);
 }
 
 .swatch {
@@ -51,10 +47,6 @@ const { t } = useI18n();
 }
 
 @media (forced-colors: active) {
-  .label {
-    border: 1px solid CanvasText;
-  }
-
   .swatch {
     forced-color-adjust: none;
     border: 1px solid CanvasText;

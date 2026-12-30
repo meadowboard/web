@@ -113,7 +113,6 @@ a {
   align-items: center;
   min-block-size: 2.75rem;
   padding-inline: var(--mb-space-3);
-  border-inline-start: 2px solid transparent;
   border-radius: var(--mb-radius-sm);
   color: var(--mb-color-text-muted);
   font-weight: 550;
@@ -128,8 +127,8 @@ a {
 }
 
 a[aria-current='page'] {
-  border-inline-start-color: var(--mb-color-accent);
   color: var(--mb-color-text);
+  background: var(--mb-color-selected);
 }
 
 .picker {
@@ -175,7 +174,8 @@ summary::-webkit-details-marker {
 
 @media (forced-colors: active) {
   a[aria-current='page'] {
-    border-inline-start-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 </style>

@@ -343,7 +343,6 @@ const submitLabel = computed(() =>
 
 .error-summary {
   padding: var(--mb-space-3) var(--mb-space-4);
-  border-inline-start: 3px solid var(--mb-color-danger);
   border-radius: var(--mb-radius-sm);
   background: var(--mb-color-danger-surface);
 }
