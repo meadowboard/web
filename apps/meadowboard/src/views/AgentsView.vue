@@ -27,6 +27,7 @@ import EmptyState from './EmptyState.vue';
 import { useInbox } from './inbox.ts';
 import SettingsLayout from './SettingsLayout.vue';
 import AgentFields, { type AgentDraft } from './AgentFields.vue';
+import PageHeading from './PageHeading.vue';
 
 const { t, list, locale } = useI18n();
 const id = useId();
@@ -370,8 +371,7 @@ async function setPaused(agent: Agent, paused: boolean) {
 
 <template>
   <SettingsLayout :show-nav="Boolean(account)">
-    <h1 tabindex="-1">{{ t('agents.heading') }}</h1>
-    <p class="intro">{{ t('agents.intro') }}</p>
+    <PageHeading :heading="t('agents.heading')" :help="t('agents.intro')" />
 
     <p v-if="!account" class="hint">{{ t('agents.noServer') }}</p>
     <template v-else>
@@ -685,12 +685,6 @@ async function setPaused(agent: Agent, paused: boolean) {
   .waiting {
     border: 1px solid LinkText;
   }
-}
-
-.intro {
-  max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-6);
-  color: var(--mb-color-text-muted);
 }
 
 section {

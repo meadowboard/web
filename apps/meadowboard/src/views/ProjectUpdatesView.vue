@@ -212,8 +212,7 @@ const exactly = (iso: string) =>
 
 <template>
   <div v-if="project">
-    <ProjectHeader :project="project" :page="t('updates.heading')" />
-    <p class="help">{{ t('updates.help') }}</p>
+    <ProjectHeader :project="project" :page="t('updates.heading')" :help="t('updates.help')" />
     <ProjectLinks v-if="account" :project-id="project.id" :read-only="archived" class="links" />
 
     <form v-if="canPost" class="compose" novalidate @submit.prevent="post">

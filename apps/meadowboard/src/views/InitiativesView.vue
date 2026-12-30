@@ -16,6 +16,7 @@ import EmptyState from './EmptyState.vue';
 import HealthBadge from './HealthBadge.vue';
 import InitiativeDialog from './InitiativeDialog.vue';
 import { formatDay } from './releases.ts';
+import PageHeading from './PageHeading.vue';
 
 /**
  * Initiatives: workspace-wide goals that group projects, by status. Each shows who leads it,
@@ -81,14 +82,12 @@ async function onCreated(initiativeId: string) {
 </script>
 
 <template>
-  <div class="head">
-    <h1 tabindex="-1">{{ t('initiatives.heading') }}</h1>
+  <PageHeading :heading="t('initiatives.heading')" :help="t('initiatives.intro')">
     <MbButton v-if="load === 'ready'" variant="highlight" @click="creating = true">
       <MbIcon name="plus" />
       {{ t('initiatives.new') }}
     </MbButton>
-  </div>
-  <p class="intro">{{ t('initiatives.intro') }}</p>
+  </PageHeading>
   <p v-if="load === 'unreachable'" class="problem">
     {{ t(account ? 'initiatives.unreachable' : 'initiatives.signedOut') }}
   </p>
@@ -141,24 +140,6 @@ async function onCreated(initiativeId: string) {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mb-space-3);
-}
-
-.head h1 {
-  margin: 0;
-}
-
-.intro {
-  max-inline-size: 40rem;
-  margin-block: var(--mb-space-2) var(--mb-space-4);
-  color: var(--mb-color-text-muted);
-}
-
 .problem {
   margin: 0;
   padding-inline-start: var(--mb-space-2);

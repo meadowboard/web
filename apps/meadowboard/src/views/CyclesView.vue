@@ -21,7 +21,11 @@ usePageTitle(() =>
 
 <template>
   <div v-if="project">
-    <ProjectHeader :project="project" :page="t('cycles.heading')" />
+    <ProjectHeader
+      :project="project"
+      :page="t('cycles.heading')"
+      :help="t('settings.cycles.help')"
+    />
     <ProjectCycles :project="project" :read-only="Boolean(project.archived_at)" page />
   </div>
   <NotFoundView v-else />

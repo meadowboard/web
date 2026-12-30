@@ -32,6 +32,7 @@ import VelocityChart from './VelocityChart.vue';
 import NotFoundView from './NotFoundView.vue';
 import ProjectHeader from './ProjectHeader.vue';
 import { formatDay, localToday, useProjectReleases } from './releases.ts';
+import PageHeading from './PageHeading.vue';
 
 /** Insights for a project, or for every project of a team. */
 const props = defineProps<{ projectKey?: string; teamKey?: string }>();
@@ -545,7 +546,12 @@ const tableDateHeading = computed(() =>
 
 <template>
   <div v-if="project || team">
-    <ProjectHeader v-if="project" :project="project" :page="t('insights.heading')" />
+    <ProjectHeader
+      v-if="project"
+      :project="project"
+      :page="t('insights.heading')"
+      :help="t('insights.help')"
+    />
     <template v-else-if="team">
       <PageCrumbs
         class="crumbs"
@@ -558,9 +564,8 @@ const tableDateHeading = computed(() =>
           },
         ]"
       />
-      <h1 tabindex="-1">{{ t('insights.heading') }}</h1>
+      <PageHeading :heading="t('insights.heading')" :help="t('insights.help.team')" />
     </template>
-    <p class="help">{{ t(team ? 'insights.help.team' : 'insights.help') }}</p>
     <p v-if="!account" class="help">{{ t('insights.noServer') }}</p>
     <template v-else>
       <div class="controls">

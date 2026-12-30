@@ -30,6 +30,7 @@ import {
   weekday,
 } from './timeline.ts';
 import ViewBar from './ViewBar.vue';
+import PageHeading from './PageHeading.vue';
 
 /**
  * A project's items on a calendar: one row per item with a start or due day, its bar spanning
@@ -240,10 +241,7 @@ const hasItems = computed(() =>
         />
       </template>
     </ProjectHeader>
-    <template v-else>
-      <h1 tabindex="-1">{{ t('roadmap.heading') }}</h1>
-      <p class="note">{{ t('roadmap.help') }}</p>
-    </template>
+    <PageHeading v-else :heading="t('roadmap.heading')" />
     <EmptyState
       v-if="!hasItems"
       :heading="t(roadmap ? 'roadmap.emptyHeading' : 'items.emptyHeading')"

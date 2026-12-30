@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/index.ts';
 import { usePageTitle } from '../page-title.ts';
 import SettingsLayout from '../views/SettingsLayout.vue';
 import FieldsEditor from './FieldsEditor.vue';
+import PageHeading from '../views/PageHeading.vue';
 
 const { t } = useI18n();
 usePageTitle(() => t('fields.heading'));
@@ -14,16 +15,9 @@ const me = useMe();
 
 <template>
   <SettingsLayout :show-nav="Boolean(account)">
-    <h1 tabindex="-1">{{ t('fields.heading') }}</h1>
-    <p class="intro">{{ t('fields.intro') }}</p>
+    <PageHeading :heading="t('fields.heading')" />
     <FieldsEditor :project-id="null" :can-edit="canApplyChanges(me)" />
   </SettingsLayout>
 </template>
 
-<style scoped>
-.intro {
-  max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-6);
-  color: var(--mb-color-text-muted);
-}
-</style>
+<style scoped></style>

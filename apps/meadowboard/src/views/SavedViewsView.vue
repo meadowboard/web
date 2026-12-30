@@ -9,6 +9,7 @@ import type { Project, SavedView } from '../workspace/records.ts';
 import EmptyState from './EmptyState.vue';
 import { useFavorites } from './favorites.ts';
 import { LAYOUT_ICONS, viewLocation } from './saved-views.ts';
+import PageHeading from './PageHeading.vue';
 
 const { t } = useI18n();
 usePageTitle(() => t('viewsPage.heading'));
@@ -42,8 +43,7 @@ const groups = computed(() =>
 </script>
 
 <template>
-  <h1 tabindex="-1">{{ t('viewsPage.heading') }}</h1>
-  <p class="intro">{{ t('viewsPage.intro') }}</p>
+  <PageHeading :heading="t('viewsPage.heading')" />
   <EmptyState v-if="groups.length === 0" :heading="t('viewsPage.emptyHeading')">{{
     t('viewsPage.emptyBody')
   }}</EmptyState>
@@ -83,16 +83,6 @@ const groups = computed(() =>
 </template>
 
 <style scoped>
-h1 {
-  margin: 0;
-}
-
-.intro {
-  max-inline-size: 40rem;
-  margin-block: var(--mb-space-2) var(--mb-space-4);
-  color: var(--mb-color-text-muted);
-}
-
 section + section {
   margin-block-start: var(--mb-space-5);
 }

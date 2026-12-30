@@ -341,7 +341,7 @@ describe('ProjectCycles', () => {
     const { wrapper } = await open('2026-01-01T00:00:00Z');
     const buttons = section(wrapper)
       .findAll('button')
-      .filter((b) => !b.element.closest('dialog'))
+      .filter((b) => !b.element.closest('dialog, .mb-help-tip'))
       .map((b) => b.text());
     expect(buttons).toEqual([]);
     expect(rows(wrapper)).toHaveLength(2);

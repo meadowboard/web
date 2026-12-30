@@ -12,6 +12,7 @@ import SettingsLayout from '../views/SettingsLayout.vue';
 import DescribeWork from './DescribeWork.vue';
 import LanguageNote from './LanguageNote.vue';
 import PlaybookCards from './PlaybookCards.vue';
+import PageHeading from '../views/PageHeading.vue';
 
 const { t, locale } = useI18n();
 usePageTitle(() => t('setup.heading'));
@@ -64,8 +65,7 @@ watch(
 
 <template>
   <SettingsLayout :show-nav="Boolean(account)">
-    <h1 tabindex="-1">{{ t('setup.heading') }}</h1>
-    <p class="intro">{{ t('setup.intro') }}</p>
+    <PageHeading :heading="t('setup.heading')" :help="t('setup.intro')" />
 
     <section v-if="hasDrafts" class="block" aria-labelledby="setup-continue">
       <h2 id="setup-continue">{{ t('setup.continue') }}</h2>
@@ -100,12 +100,6 @@ watch(
 </template>
 
 <style scoped>
-.intro {
-  max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-6);
-  color: var(--mb-color-text-muted);
-}
-
 .block {
   margin-block-end: var(--mb-space-8);
 }

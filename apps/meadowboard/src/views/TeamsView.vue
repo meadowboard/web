@@ -7,6 +7,7 @@ import { usePageTitle } from '../page-title.ts';
 import EmptyState from './EmptyState.vue';
 import TeamDialog from './TeamDialog.vue';
 import { useTeams } from './teams.ts';
+import PageHeading from './PageHeading.vue';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -24,14 +25,12 @@ async function onCreated(key: string) {
 </script>
 
 <template>
-  <div class="head">
-    <h1 tabindex="-1">{{ t('teams.heading') }}</h1>
+  <PageHeading :heading="t('teams.heading')" :help="t('teams.intro')">
     <MbButton variant="highlight" @click="creating = true">
       <MbIcon name="plus" />
       {{ t('teams.new') }}
     </MbButton>
-  </div>
-  <p class="intro">{{ t('teams.intro') }}</p>
+  </PageHeading>
   <EmptyState v-if="teams.length === 0" :heading="t('teams.emptyHeading')">{{
     t('teams.emptyBody')
   }}</EmptyState>
@@ -58,24 +57,6 @@ async function onCreated(key: string) {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mb-space-3);
-}
-
-.head h1 {
-  margin: 0;
-}
-
-.intro {
-  max-inline-size: 40rem;
-  margin-block: var(--mb-space-2) var(--mb-space-4);
-  color: var(--mb-color-text-muted);
-}
-
 .list {
   margin: 0;
   padding: 0;

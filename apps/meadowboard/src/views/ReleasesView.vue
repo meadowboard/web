@@ -143,10 +143,9 @@ const groups = computed(() => [
 
 <template>
   <div v-if="project" ref="page">
-    <ProjectHeader :project="project" :page="t('releases.heading')" />
-    <div class="intro">
-      <p class="help">{{ t('releases.help') }}</p>
-      <MbButton v-if="!archived" variant="highlight" data-release-new @click="startCreate">
+    <ProjectHeader :project="project" :page="t('releases.heading')" :help="t('releases.help')" />
+    <div v-if="!archived" class="tools">
+      <MbButton variant="highlight" data-release-new @click="startCreate">
         <MbIcon name="plus" />
         {{ t('releases.new') }}
       </MbButton>
@@ -295,19 +294,8 @@ const groups = computed(() => [
   outline-offset: var(--mb-focus-ring-offset);
 }
 
-.intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mb-space-3);
+.tools {
   margin-block-end: var(--mb-space-4);
-}
-
-.help {
-  max-inline-size: 40rem;
-  margin: 0;
-  color: var(--mb-color-text-muted);
 }
 
 .group + .group {

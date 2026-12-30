@@ -22,6 +22,7 @@ import {
   usePreferences,
   WEEK_START_CHOICES,
 } from '../preferences.ts';
+import PageHeading from './PageHeading.vue';
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -128,8 +129,7 @@ watch(i18n.locale, (locale) => {
 </script>
 
 <template>
-  <h1 tabindex="-1">{{ t('preferences.heading') }}</h1>
-  <p class="intro">{{ t('preferences.intro') }}</p>
+  <PageHeading :heading="t('preferences.heading')" />
 
   <SectionNav :sections="sections" :label="t('preferences.sections')">
     <section :id="sectionId('appearance')" tabindex="-1" :aria-labelledby="`${id}-appearance`">
@@ -367,11 +367,6 @@ watch(i18n.locale, (locale) => {
   margin: 0;
   padding-inline-start: var(--mb-space-3);
   border-inline-start: 3px solid var(--mb-color-danger);
-}
-
-.intro {
-  margin-block: 0 var(--mb-space-6);
-  color: var(--mb-color-text-muted);
 }
 
 section {

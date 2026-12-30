@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { announce, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
+import { MbHelpTip, announce, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
 import { useAccount } from '../connection/account.ts';
@@ -20,6 +20,8 @@ const props = defineProps<{
   page?: string;
   /** A section the page belongs to, such as Documents, shown as a crumb before the page. */
   section?: { label: string; to: RouteLocationRaw };
+  /** What the page is for, behind a help button beside its heading. */
+  help?: string;
 }>();
 const { t } = useI18n();
 const route = useRoute();
@@ -130,6 +132,7 @@ watch(() => route.fullPath, showCurrentTab, { flush: 'post' });
         </li>
       </ol>
     </nav>
+    <MbHelpTip v-if="page && help" :label="t('help.about', { topic: page })" :text="help" />
     <MbIconButton
       icon="star"
       size="sm"

@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { announce, MbButton, MbDialog, MbIcon, MbIconButton, MbMenuButton } from '@meadowboard/ui';
+import {
+  MbHelpTip,
+  announce,
+  MbButton,
+  MbDialog,
+  MbIcon,
+  MbIconButton,
+  MbMenuButton,
+} from '@meadowboard/ui';
 import { computed, nextTick, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../i18n/index.ts';
@@ -110,30 +118,32 @@ async function deleteCycle() {
     :aria-labelledby="page ? undefined : headingId"
   >
     <div v-if="!page" class="section-head">
-      <h2 :id="headingId">{{ t('settings.cycles.heading') }}</h2>
+      <div class="with-help">
+        <h2 :id="headingId">{{ t('settings.cycles.heading') }}</h2>
+        <MbHelpTip
+          :label="t('help.about', { topic: t('settings.cycles.heading') })"
+          :text="t('settings.cycles.help')"
+        />
+      </div>
       <MbButton v-if="!readOnly" variant="secondary" data-cycle-new @click="startCreate">{{
         t('settings.cycles.new')
       }}</MbButton>
     </div>
-    <p v-if="!page" class="help">{{ t('settings.cycles.help') }}</p>
-    <div v-else class="intro">
-      <p class="help">{{ t('settings.cycles.help') }}</p>
-      <span class="intro-actions">
-        <RouterLink
-          v-if="hasStarted"
-          class="velocity-link"
-          :to="{
-            name: 'insights',
-            params: { projectKey: project.key },
-            query: { chart: 'velocity' },
-          }"
-          >{{ t('cycles.velocity') }}</RouterLink
-        >
-        <MbButton v-if="!readOnly" variant="highlight" data-cycle-new @click="startCreate">
-          <MbIcon name="plus" />
-          {{ t('settings.cycles.new') }}
-        </MbButton>
-      </span>
+    <div v-if="page && (hasStarted || !readOnly)" class="tools">
+      <RouterLink
+        v-if="hasStarted"
+        class="velocity-link"
+        :to="{
+          name: 'insights',
+          params: { projectKey: project.key },
+          query: { chart: 'velocity' },
+        }"
+        >{{ t('cycles.velocity') }}</RouterLink
+      >
+      <MbButton v-if="!readOnly" variant="highlight" data-cycle-new @click="startCreate">
+        <MbIcon name="plus" />
+        {{ t('settings.cycles.new') }}
+      </MbButton>
     </div>
     <p v-if="cycles.length === 0" class="empty">{{ t('settings.cycles.empty') }}</p>
     <component
@@ -235,35 +245,17 @@ async function deleteCycle() {
   margin: 0;
 }
 
-.help,
 .empty,
 .dates {
   color: var(--mb-color-text-muted);
 }
 
-.help {
-  max-inline-size: 40rem;
-  margin-block: 0 var(--mb-space-3);
-}
-
-.intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mb-space-3);
-  margin-block-end: var(--mb-space-4);
-}
-
-.intro .help {
-  margin: 0;
-}
-
-.intro-actions {
+.tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mb-space-4);
+  margin-block-end: var(--mb-space-4);
 }
 
 .velocity-link {

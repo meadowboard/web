@@ -12,6 +12,7 @@ import { useRecords, useServerEvents, type Actor } from '../workspace/index.ts';
 import { ago } from './when.ts';
 import EmptyState from '../views/EmptyState.vue';
 import { singleKeyShortcuts } from '../shortcuts/state.ts';
+import PageHeading from '../views/PageHeading.vue';
 
 const { t, locale } = useI18n();
 usePageTitle(() => t('changes.heading'));
@@ -137,8 +138,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
-  <h1 tabindex="-1">{{ t('changes.heading') }}</h1>
-  <p class="intro">{{ intro }}</p>
+  <PageHeading :heading="t('changes.heading')" :help="intro" />
   <p v-if="!account" class="hint">{{ t('changes.noServer') }}</p>
   <MbTabs v-else v-model="tab" :tabs="tabs" :label="t('changes.tabs')">
     <template v-for="item in TABS" :key="item.id" #[item.id]>
@@ -175,11 +175,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 </template>
 
 <style scoped>
-.intro {
-  margin-block: 0 var(--mb-space-4);
-  color: var(--mb-color-text-muted);
-}
-
 .hint {
   color: var(--mb-color-text-muted);
 }

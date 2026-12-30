@@ -148,7 +148,6 @@ const metCount = (item: Item) => (item.criteria ?? []).filter((c) => c.met).leng
       <h2 id="queues-review">
         {{ t('queues.review') }} <span class="count">{{ review.length }}</span>
       </h2>
-      <p class="help">{{ t('queues.reviewHelp') }}</p>
       <p
         v-for="entry in reviewLimits"
         :key="entry.status.id"
@@ -188,7 +187,6 @@ const metCount = (item: Item) => (item.criteria ?? []).filter((c) => c.met).leng
       <h2 id="queues-answers">
         {{ t('queues.answers') }} <span class="count">{{ answers.length }}</span>
       </h2>
-      <p class="help">{{ t('queues.answersHelp') }}</p>
       <ul class="rows">
         <li v-for="proposal in answers" :key="proposal.id" class="row">
           <MbIcon name="review" class="icon" />

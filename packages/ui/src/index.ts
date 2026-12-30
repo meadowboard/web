@@ -14,6 +14,7 @@ export {
   type DiffOp,
   type DiffSection,
 } from './DiffList/index.ts';
+export { MbHelpTip } from './HelpTip/index.ts';
 export { ICONS, MbIcon, MIRRORED, type IconName, type IconStroke } from './Icon/index.ts';
 export { MbIconButton } from './IconButton/index.ts';
 export { MbKbd } from './Kbd/index.ts';

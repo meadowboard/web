@@ -19,6 +19,7 @@ import { useOnline } from '../online.ts';
 import { usePageTitle } from '../page-title.ts';
 import { useRecords, type Project } from '../workspace/index.ts';
 import SettingsLayout from './SettingsLayout.vue';
+import PageHeading from './PageHeading.vue';
 
 /**
  * Where owners and admins erase the text of deleted items and comments and the personal data of
@@ -234,8 +235,7 @@ async function changeHold(projectId: string, held: boolean) {
 
 <template>
   <SettingsLayout :show-nav="Boolean(account)">
-    <h1 tabindex="-1">{{ t('erasure.heading') }}</h1>
-    <p class="intro">{{ t('erasure.intro') }}</p>
+    <PageHeading :heading="t('erasure.heading')" :help="t('erasure.intro')" />
 
     <p v-if="!account" class="hint">{{ t('erasure.noServer') }}</p>
     <p v-else-if="access === 'denied'" class="hint">{{ t('erasure.denied') }}</p>
@@ -433,12 +433,6 @@ async function changeHold(projectId: string, held: boolean) {
 </template>
 
 <style scoped>
-.intro {
-  max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-6);
-  color: var(--mb-color-text-muted);
-}
-
 section {
   max-inline-size: 48rem;
 }

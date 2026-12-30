@@ -26,8 +26,8 @@ import { useFavorites } from './favorites.ts';
 import NewProjectButton from './NewProjectButton.vue';
 import { useProgress } from './progress.ts';
 import EmptyState from './EmptyState.vue';
-import IntroPanel from './IntroPanel.vue';
 import LoadingRows from './LoadingRows.vue';
+import PageHeading from './PageHeading.vue';
 
 const { t, n, locale } = useI18n();
 const id = useId();
@@ -170,7 +170,6 @@ const { isFavorite, setFavorite } = useFavorites();
 // J/K (with single-key shortcuts on) and the arrow keys on a project's link move between the
 // projects across groups; Home and End go to the first and last. Enter opens, as links do.
 const list = ref<HTMLElement>();
-const heading = ref<HTMLElement>();
 const projectLinks = () => [...(list.value?.querySelectorAll<HTMLElement>('.project-link') ?? [])];
 function onKeydown(event: KeyboardEvent) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -216,11 +215,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 </script>
 
 <template>
-  <div class="title-row">
-    <h1 ref="heading" tabindex="-1">{{ t('projects.heading') }}</h1>
-    <NewProjectButton />
-  </div>
-  <IntroPanel @dismissed="heading?.focus()" />
+  <PageHeading :heading="t('projects.heading')"><NewProjectButton /></PageHeading>
   <LoadingRows v-if="account && firstSync" :label="t('workspace.firstSync')" />
   <FirstRun v-else-if="account && sorted.length === 0" />
   <EmptyState v-else-if="projects.length === 0" :heading="t('projects.emptyHeading')">{{
@@ -333,19 +328,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .archived summary::-webkit-details-marker {
   display: none;
-}
-
-.title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mb-space-3);
-  margin-block-end: var(--mb-space-6);
-}
-
-.title-row h1 {
-  margin: 0;
-  margin-inline-end: auto;
 }
 
 .group + .group {

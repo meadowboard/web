@@ -25,6 +25,7 @@ import { useI18n } from '../i18n/index.ts';
 import { formattingLocale } from '../i18n/locales.ts';
 import { usePageTitle } from '../page-title.ts';
 import SettingsLayout from './SettingsLayout.vue';
+import PageHeading from './PageHeading.vue';
 
 const { t, d, list, locale } = useI18n();
 const id = useId();
@@ -387,8 +388,7 @@ async function uninstall() {
 
 <template>
   <SettingsLayout :show-nav="Boolean(account)">
-    <h1 tabindex="-1">{{ t('apps.heading') }}</h1>
-    <p class="intro">{{ t('apps.intro') }}</p>
+    <PageHeading :heading="t('apps.heading')" />
 
     <p v-if="!account" class="hint">{{ t('apps.noServer') }}</p>
     <template v-else>
@@ -734,12 +734,6 @@ async function uninstall() {
 </template>
 
 <style scoped>
-.intro {
-  max-inline-size: 44rem;
-  margin-block: 0 var(--mb-space-6);
-  color: var(--mb-color-text-muted);
-}
-
 section {
   max-inline-size: 48rem;
 }
