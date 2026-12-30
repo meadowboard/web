@@ -153,7 +153,10 @@ test('the sidebar leads to apps', async ({ page }) => {
 test('an app lists the tools it gives agents', async ({ page }) => {
   await fakeServer(page);
   await openApps(page);
-  const tools = page.getByRole('list', { name: 'Gives agents 1 tool:' });
+  const summary = page.locator('summary', { hasText: 'Gives agents 1 tool' });
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  const tools = page.getByRole('list', { name: 'Gives agents 1 tool' });
   await expect(tools.getByRole('listitem')).toHaveText([
     /notes__search\s*Searches the notes linked to items/,
   ]);

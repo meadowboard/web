@@ -154,9 +154,8 @@ watch(i18n.locale, (locale) => {
         </div>
       </fieldset>
 
-      <fieldset class="setting" :aria-describedby="`${id}-contrast-hint`">
+      <fieldset class="setting">
         <legend>{{ t('preferences.contrast') }}</legend>
-        <p :id="`${id}-contrast-hint`" class="hint">{{ t('preferences.contrast.hint') }}</p>
         <div class="segments">
           <label v-for="choice in CONTRAST_CHOICES" :key="choice" class="segment">
             <input

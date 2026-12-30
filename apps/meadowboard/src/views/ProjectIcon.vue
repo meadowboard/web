@@ -54,6 +54,7 @@ async function save() {
       :readonly="readOnly"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="error ? `${id}-icon-error ${id}-icon-help` : `${id}-icon-help`"
+      class="text-input"
       data-project-icon
       @change="save"
     />

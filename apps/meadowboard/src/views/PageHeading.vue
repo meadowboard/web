@@ -43,6 +43,12 @@ const { t } = useI18n();
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mb-space-2);
-  margin-inline-start: auto;
+}
+
+/* On a phone the action often wraps below the heading, where it lines up with the text. */
+@media (width >= 40rem) {
+  .actions {
+    margin-inline-start: auto;
+  }
 }
 </style>

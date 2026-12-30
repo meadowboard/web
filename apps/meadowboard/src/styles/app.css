@@ -26,7 +26,8 @@ html {
   }
 }
 
-select {
+select,
+input.text-input {
   box-sizing: border-box;
   min-block-size: var(--mb-control-md);
   padding-block: var(--mb-space-2);

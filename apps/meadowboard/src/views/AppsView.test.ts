@@ -163,7 +163,7 @@ describe('AppsView', () => {
     });
     const { wrapper } = await open();
     const [files, notes] = rows(wrapper);
-    expect(notes!.text()).toContain('Gives agents 2 tools:');
+    expect(notes!.text()).toContain('Gives agents 2 tools');
     expect(notes!.findAll('.tools li').map((li) => li.text().replace(/\s+/g, ' '))).toEqual([
       'notes__search Searches notes',
       'notes__add Adds a note',

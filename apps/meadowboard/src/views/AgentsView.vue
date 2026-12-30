@@ -783,8 +783,12 @@ h2 {
 .prompts {
   display: grid;
   gap: var(--mb-space-3);
-  margin: 0 0 var(--mb-space-4);
+  margin: var(--mb-space-3) 0 var(--mb-space-4);
   max-inline-size: 48rem;
+}
+
+.mcp-address {
+  gap: var(--mb-space-1);
 }
 
 .mcp-address dt,
@@ -814,7 +818,7 @@ h2 {
 }
 
 .mcp h3 {
-  margin-block: var(--mb-space-4) var(--mb-space-1);
+  margin-block: var(--mb-space-6) var(--mb-space-1);
   font-size: var(--mb-font-size-md);
 }
 
