@@ -13,6 +13,7 @@ import ReleaseDialog from './ReleaseDialog.vue';
 import { formatDay, formatShipped, isOverdue, localToday, useProjectReleases } from './releases.ts';
 import ShipReleaseDialog from './ShipReleaseDialog.vue';
 import EmptyState from './EmptyState.vue';
+import MarkdownView from '../markdown/MarkdownView.vue';
 
 const props = defineProps<{ projectKey: string }>();
 const i18n = useI18n();
@@ -196,6 +197,13 @@ const groups = computed(() => [
                   progressText(release)
                 }}</span>
               </div>
+              <details v-if="release.description_md?.trim()" class="notes" data-release-notes>
+                <summary>
+                  {{ t('releases.notes') }}
+                  <span class="mb-visually-hidden">{{ release.name }}</span>
+                </summary>
+                <MarkdownView :source="release.description_md" :heading-level="4" />
+              </details>
             </div>
             <div class="actions">
               <RouterLink
@@ -270,6 +278,23 @@ const groups = computed(() => [
 </template>
 
 <style scoped>
+.notes {
+  margin-block-start: var(--mb-space-2);
+}
+
+.notes summary {
+  inline-size: fit-content;
+  min-block-size: 24px;
+  color: var(--mb-color-text-muted);
+  font-size: var(--mb-font-size-sm);
+  cursor: pointer;
+}
+
+.notes summary:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-color-focus);
+  outline-offset: var(--mb-focus-ring-offset);
+}
+
 .intro {
   display: flex;
   flex-wrap: wrap;

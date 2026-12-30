@@ -108,6 +108,34 @@ test('mark a release as unreleased again and delete one, from its menu', async (
   await expect(page.getByRole('button', { name: 'New release' })).toBeFocused();
 });
 
+test('keyboard only: draft release notes from finished items and read them on the release', async ({
+  page,
+}) => {
+  await openReleases(page);
+  await page.getByRole('button', { name: 'More actions for 1.0' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Edit' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Edit release “1.0”' });
+  await dialog.getByRole('button', { name: 'Draft from finished items' }).focus();
+  await page.keyboard.press('Enter');
+  const notes = dialog.getByRole('textbox', { name: 'Release notes' });
+  await expect(notes).toBeFocused();
+  await expect(notes).toHaveValue('- Register the domain (WEB-4)');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' for good');
+  await dialog.getByRole('button', { name: 'Save release' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+
+  const summary = page.getByText('Release notes', { exact: true });
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'Register the domain (WEB-4) for good' }),
+  ).toBeVisible();
+});
+
 for (const theme of THEMES) {
   test(`releases have no axe violations (${theme.name})`, async ({ page }) => {
     await page.emulateMedia(theme.media);
@@ -115,6 +143,18 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Release 1.0' }).click();
     await expect(page.getByRole('dialog', { name: 'Release “1.0”?' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
+    // The edit dialog with its notes field, and a release with notes open.
+    await page.getByRole('button', { name: 'More actions for 1.1' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit release “1.1”' });
+    await dialog.getByRole('textbox', { name: 'Release notes' }).fill('### New\n\n- Offline mode');
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Save release' }).click();
+    await expect(dialog).toBeHidden();
+    await page.locator('[data-release-notes] summary').click();
+    await expect(page.getByRole('heading', { name: 'New', exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }
