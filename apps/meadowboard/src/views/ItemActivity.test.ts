@@ -114,7 +114,10 @@ const section = (wrapper: Awaited<ReturnType<typeof open>>['wrapper']) =>
     .find((s) => s.find('h2').exists() && s.get('h2').text() === 'Activity')!;
 
 describe('ItemActivity', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 
   it('lists what happened, newest first, with who did it for whom, and loads older events', async () => {
     const calls = fakeServer();
@@ -140,6 +143,9 @@ describe('ItemActivity', () => {
 
   it("draws each entry on a rail with the actor's shape, and folds a run of changes", async () => {
     const at = (minute: number) => `2026-12-01T10:${String(minute).padStart(2, '0')}:00Z`;
+    // Relative times depend on the clock: pin it two hours after the events.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
@@ -180,7 +186,7 @@ describe('ItemActivity', () => {
     const time = entries[1]!.get('time');
     expect(time.attributes('datetime')).toBe(at(1));
     expect(time.attributes('title')).toContain('2026');
-    expect(time.text()).toMatch(/ago|now/u);
+    expect(time.text()).toBe('2 hours ago');
     wrapper.unmount();
   });
 
