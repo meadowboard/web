@@ -424,6 +424,7 @@ test('keyboard only: jump to a section from the settings navigation', async ({ p
     'Fields',
     'Cycles',
     'Automations',
+    'Import items',
     'Archive',
   ]);
   await expect(nav.getByRole('link', { name: 'Project details' })).toHaveAttribute(

@@ -10,6 +10,7 @@ import LabelDialog from './LabelDialog.vue';
 import ProjectAccess from './ProjectAccess.vue';
 import ProjectCycles from './ProjectCycles.vue';
 import ProjectIcon from './ProjectIcon.vue';
+import ProjectImport from './ProjectImport.vue';
 import ProjectPlan from './ProjectPlan.vue';
 import ProjectStatuses from './ProjectStatuses.vue';
 import ProjectTemplates from './ProjectTemplates.vue';
@@ -30,6 +31,7 @@ const SECTIONS = [
   { key: 'fields', label: 'fields.heading' },
   { key: 'cycles', label: 'settings.cycles.heading' },
   { key: 'automations', label: 'automations.heading' },
+  { key: 'import', label: 'settings.import.heading' },
   { key: 'archive', label: 'settings.archive.heading' },
 ] as const;
 type SectionKey = (typeof SECTIONS)[number]['key'];
@@ -37,7 +39,10 @@ const anchorId = (key: SectionKey) => `settings-${key}-section`;
 const { t } = useI18n();
 const engine = useEngine();
 const sections = computed(() =>
-  SECTIONS.map((section) => ({ id: anchorId(section.key), label: t(section.label) })),
+  SECTIONS.filter((section) => section.key !== 'import' || !archived.value).map((section) => ({
+    id: anchorId(section.key),
+    label: t(section.label),
+  })),
 );
 
 const projects = useRecords<Project>('project');
@@ -330,6 +335,9 @@ async function deleteLabel() {
       </div>
       <div :id="anchorId('automations')" tabindex="-1">
         <ProjectAutomations :project="project" />
+      </div>
+      <div v-if="!archived" :id="anchorId('import')" tabindex="-1">
+        <ProjectImport :project="project" />
       </div>
       <div :id="anchorId('archive')" tabindex="-1">
         <section ref="archiveSection" class="archive" aria-labelledby="settings-archive">

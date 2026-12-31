@@ -22,6 +22,11 @@ const CATEGORY_ORDER: StatusCategory[] = [
  * the rest to do.
  */
 export function categoryFromName(name: string, index: number): StatusCategory {
+  return categoryClue(name) ?? (index === 0 ? 'backlog' : 'todo');
+}
+
+/** The status category a name points to, in English, or undefined when it gives no clue. */
+export function categoryClue(name: string): StatusCategory | undefined {
   const n = name.trim().toLowerCase();
   if (/^(done|complete|completed|finished|shipped|released|closed)\b/.test(n)) return 'done';
   if (/cancel|won.t|rejected|archive/.test(n)) return 'cancelled';
@@ -29,7 +34,7 @@ export function categoryFromName(name: string, index: number): StatusCategory {
   if (/doing|progress|working|wip|started/.test(n)) return 'in_progress';
   if (/backlog|ideas|icebox|someday|inbox/.test(n)) return 'backlog';
   if (/^(to ?do|next|up next|ready|planned)\b/.test(n)) return 'todo';
-  return index === 0 ? 'backlog' : 'todo';
+  return undefined;
 }
 
 export interface SourceItem {
