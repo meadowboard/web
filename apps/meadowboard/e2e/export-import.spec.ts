@@ -119,6 +119,14 @@ const LINEAR = {
   ),
 };
 
+const SPREADSHEET = {
+  name: 'Roadmap.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from(
+    ['Title,Status,Tags', 'Pricing page,Doing,web', 'Press kit,Ideas,'].join('\n'),
+  ),
+};
+
 async function openPage(page: Page) {
   await page.goto('/export');
   await expect(page.getByRole('heading', { level: 1, name: 'Export and import' })).toBeVisible();
@@ -182,6 +190,21 @@ test('keyboard only: import a Linear CSV after changing a taken project key', as
   await page.keyboard.type('site');
   await expect(key).toHaveValue('SITE');
   await expect(key).not.toHaveAttribute('aria-invalid');
+  await page.getByRole('button', { name: 'Check file' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByText('The file is fine. Importing adds: 1 project and 3 items.'),
+  ).toBeVisible();
+  expect(requests).toEqual(['/v1/imports?dry_run=true&id_conflict=reject']);
+});
+
+test('keyboard only: import a spreadsheet saved as CSV', async ({ page }) => {
+  const requests = await fakeServer(page);
+  await openPage(page);
+  await page.getByLabel('File to import').setInputFiles(SPREADSHEET);
+  await expect(page.getByRole('group', { name: 'Rows from a spreadsheet' })).toBeVisible();
+  await expect(page.getByText('2 rows in the file.', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('Project key for Roadmap')).toHaveValue('ROADMAP');
   await page.getByRole('button', { name: 'Check file' }).focus();
   await page.keyboard.press('Enter');
   await expect(

@@ -369,15 +369,13 @@ describe('DataView', () => {
     wrapper.unmount();
   });
 
-  it('says when a CSV is not from Linear or Jira', async () => {
+  it('says when a CSV has no title column', async () => {
     fakeServer();
     const { wrapper } = await open();
     await chooseFile(wrapper, new File(['a,b\n1,2'], 'other.csv', { type: 'text/csv' }));
     await flush();
     await flush();
-    expect(wrapper.get('[role="alert"]').text()).toContain(
-      "This CSV isn't an issue export from Linear or Jira.",
-    );
+    expect(wrapper.get('[role="alert"]').text()).toContain('This CSV has no Title column.');
     expect(wrapper.find('fieldset.keys').exists()).toBe(false);
     wrapper.unmount();
   });
