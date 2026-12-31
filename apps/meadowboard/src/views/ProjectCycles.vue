@@ -175,8 +175,7 @@ async function deleteCycle() {
                   query: { cycle: cycle.id },
                 }"
                 :aria-describedby="`${headingId}-${cycle.id}-dates ${headingId}-${cycle.id}-progress`"
-                >{{ cycle.name }}</RouterLink
-              >{{ ' ' }}
+                >{{ cycle.name }}</RouterLink>{{ ' ' }}
               <span :id="`${headingId}-${cycle.id}-dates`" class="dates">{{
                 cycleDates(i18n, cycle)
               }}</span>

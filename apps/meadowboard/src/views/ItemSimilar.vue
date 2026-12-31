@@ -97,8 +97,7 @@ async function markDuplicate(result: SimilarItem) {
           <span class="target">
             <span v-if="reference(result)" class="reference" translate="no">{{
               reference(result)
-            }}</span
-            >{{ ' ' }}
+            }}</span>{{ ' ' }}
             <RouterLink
               v-if="projectsById.get(result.item.project_id)"
               :to="{
