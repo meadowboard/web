@@ -154,8 +154,7 @@ async function stopChoosing() {
       <span class="target">
         <span v-if="reference(parent)" class="reference" translate="no">{{
           reference(parent)
-        }}</span
-        >{{ ' ' }}
+        }}</span>{{ ' ' }}
         <RouterLink
           :to="{ name: 'item', params: { projectKey: project.key, itemId: parent.id } }"
           >{{ parent.title }}</RouterLink
@@ -214,8 +213,7 @@ async function stopChoosing() {
         <span class="target">
           <span v-if="reference(child)" class="reference" translate="no">{{
             reference(child)
-          }}</span
-          >{{ ' ' }}
+          }}</span>{{ ' ' }}
           <RouterLink
             :to="{ name: 'item', params: { projectKey: project.key, itemId: child.id } }"
             >{{ child.title }}</RouterLink

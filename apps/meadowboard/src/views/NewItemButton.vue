@@ -404,8 +404,7 @@ defineExpose({ start, startWith, startFrom });
               <li v-for="result in duplicates" :key="result.item.id">
                 <span v-if="duplicateRef(result)" class="reference" translate="no">{{
                   duplicateRef(result)
-                }}</span
-                >{{ ' ' }}<span translate="no">{{ result.item.title }}</span>{{ ' '
+                }}</span>{{ ' ' }}<span translate="no">{{ result.item.title }}</span>{{ ' '
                 }}<span class="hint">{{
                   t('similar.score', { score: percent.format(result.score) })
                 }}</span>

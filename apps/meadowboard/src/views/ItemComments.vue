@@ -324,8 +324,7 @@ async function deleteComment() {
             <span class="author">{{ author(comment).name }}</span>{{ ' ' }}
             <span v-if="author(comment).kind" class="kind">{{
               t(`comments.kind.${author(comment).kind}`)
-            }}</span
-            >{{ ' ' }}
+            }}</span>{{ ' ' }}
             <time v-if="comment.created_at" :datetime="comment.created_at">{{
               i18n.d(new Date(comment.created_at), { dateStyle: 'medium', timeStyle: 'short' })
             }}</time>

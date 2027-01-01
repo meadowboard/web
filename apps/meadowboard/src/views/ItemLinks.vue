@@ -198,8 +198,7 @@ async function remove(row: Row) {
           <span class="target">
             <span v-if="reference(row.other)" class="reference" translate="no">{{
               reference(row.other)
-            }}</span
-            >{{ ' ' }}
+            }}</span>{{ ' ' }}
             <RouterLink
               v-if="projectsById.get(row.other.project_id)"
               :to="{
