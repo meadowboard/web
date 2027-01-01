@@ -53,7 +53,10 @@ const deleted = (n: string, fields: Record<string, unknown>) => ({
 type Mutation = { name: string; args: Record<string, string | boolean> };
 
 /** A fake server that applies erasures and holds, for a person with `role`. */
-async function fakeServer(page: Page, options: { role?: string; reject?: string } = {}) {
+async function fakeServer(
+  page: Page,
+  options: { role?: string; reject?: string; extra?: ReturnType<typeof deleted>[] } = {},
+) {
   const role = options.role ?? 'owner';
   const mutations: Mutation[] = [];
   const queries: string[] = [];
@@ -61,6 +64,7 @@ async function fakeServer(page: Page, options: { role?: string; reject?: string 
     deleted('c1', {}),
     deleted('c2', { kind: 'comment', item_id: id('c9'), reference: 'WEB-3', title: null }),
     deleted('c3', { project_id: LAW.id, reference: 'LAW-1', title: 'Evidence', held: true }),
+    ...(options.extra ?? []),
   ];
   let holds = [{ project_id: LAW.id, held_by: OLGA.id, held_at: '2026-12-01T10:00:00Z' }];
   const json = (status: number, body: unknown) => ({
@@ -117,7 +121,9 @@ async function fakeServer(page: Page, options: { role?: string; reject?: string 
         const { name, args } = route.request().postDataJSON() as Mutation;
         mutations.push({ name, args });
         if (options.reject) return route.fulfill(json(422, { reason_key: options.reject }));
-        const entry = content.find((c) => c.id === (args.item_id ?? args.comment_id));
+        const entry = content.find(
+          (c) => c.id === (args.item_id ?? args.comment_id ?? args.document_id ?? args.update_id),
+        );
         if (entry) {
           entry.title = null;
           entry.erased_at = '2026-12-29T10:00:00Z';
@@ -145,7 +151,7 @@ async function fakeServer(page: Page, options: { role?: string; reject?: string 
 }
 
 const list = (page: Page, name: string) => page.getByRole('list', { name });
-const CONTENT = 'Deleted items and comments';
+const CONTENT = 'Deleted content';
 
 async function openErasure(page: Page) {
   await page.goto('/erasure');
@@ -303,4 +309,33 @@ test('erasing is fully translated in the pseudo-locale', async ({ page }) => {
     return found;
   });
   expect(untranslated).toEqual([]);
+});
+
+test('keyboard only: erase a deleted document and a deleted project update', async ({ page }) => {
+  const { mutations } = await fakeServer(page, {
+    extra: [
+      deleted('c4', { kind: 'document', reference: 'WEB', title: 'Launch plan' }),
+      deleted('c5', { kind: 'project_update', reference: 'WEB', title: null }),
+    ],
+  });
+  await page.goto('/erasure');
+  await expect(list(page, CONTENT).getByRole('listitem')).toHaveCount(5);
+
+  const erase = async (name: string, body: RegExp) => {
+    await page.getByRole('button', { name: `Erase ${name}` }).focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: `Erase ${name}?` });
+    await expect(dialog).toContainText(body);
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Erase for good' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+  };
+  await erase('Document “Launch plan” in Website', /Every version of the document/);
+  await erase('Project update in Website', /Its health stays/);
+  await expect(list(page, CONTENT).getByRole('listitem')).toHaveCount(3);
+  expect(mutations).toEqual([
+    { name: 'eraseDocument', args: { document_id: id('c4') } },
+    { name: 'eraseProjectUpdate', args: { update_id: id('c5') } },
+  ]);
 });
