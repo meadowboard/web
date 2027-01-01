@@ -22,7 +22,7 @@ import SettingsLayout from './SettingsLayout.vue';
 import PageHeading from './PageHeading.vue';
 
 /**
- * Where owners and admins erase the text of deleted items and comments and the personal data of
+ * Where owners and admins erase the text of deleted content and the personal data of
  * people who left, and where owners keep a project's content from being erased.
  */
 const { t, d, locale } = useI18n();
@@ -93,7 +93,7 @@ onMounted(() => {
   if (account) void load();
 });
 
-// Deleted items and comments.
+// Deleted content.
 const project = ref('');
 const author = ref('');
 const show = ref<'open' | 'erased' | 'all'>('open');
@@ -131,6 +131,15 @@ async function loadContent(more = false) {
 
 function titleOf(entry: DeletedContent): string {
   if (entry.kind === 'comment') return t('erasure.content.comment', { reference: entry.reference });
+  if (entry.kind === 'project_update')
+    return t('erasure.content.update', { project: projectName(entry.project_id) });
+  if (entry.kind === 'document')
+    return entry.title
+      ? t('erasure.content.document', {
+          title: entry.title,
+          project: projectName(entry.project_id),
+        })
+      : t('erasure.content.documentErased', { project: projectName(entry.project_id) });
   return entry.title
     ? t('activity.itemName', { reference: entry.reference, title: entry.title })
     : entry.reference;

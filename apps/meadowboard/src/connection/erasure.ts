@@ -8,14 +8,15 @@ import { readAll } from './members.ts';
  * erasure at once.
  */
 
-/** A deleted item or comment the event log remembers (the `DeletedContent` schema). */
+/** Deleted content the event log remembers (the `DeletedContent` schema). */
 export interface DeletedContent {
-  kind: 'item' | 'comment';
+  kind: 'item' | 'comment' | 'document' | 'project_update';
   id: string;
   project_id: string;
   item_id: string | null;
+  /** The item's reference, or the project's key for a document or project update. */
   reference: string;
-  /** The item's last title; null for a comment and once the text was erased. */
+  /** The last title of an item or document; null for others and once the text was erased. */
   title: string | null;
   author_id: string;
   deleted_at: string;
@@ -53,7 +54,7 @@ export interface DeletedPage {
   next_cursor: string | null;
 }
 
-/** A page of deleted items and comments, latest deletion first. */
+/** A page of deleted content, latest deletion first. */
 export function listDeletedContent(
   filter: DeletedFilter,
   cursor: string | null = null,
@@ -75,13 +76,21 @@ export const listErasureHolds = (
 export const listAllActors = (fetchFn: typeof fetch = fetch) =>
   readAll<ListedActor>('/actors', 'actors', fetchFn, { include_disabled: 'true' });
 
-export const eraseContent = (
+/** The mutation that erases each kind of content, and the name of its argument. */
+const ERASE: Record<DeletedContent['kind'], [name: string, arg: string]> = {
+  item: ['eraseItem', 'item_id'],
+  comment: ['eraseComment', 'comment_id'],
+  document: ['eraseDocument', 'document_id'],
+  project_update: ['eraseProjectUpdate', 'update_id'],
+};
+
+export function eraseContent(
   entry: Pick<DeletedContent, 'kind' | 'id'>,
   fetchFn: typeof fetch = fetch,
-) =>
-  entry.kind === 'item'
-    ? submitDirect('eraseItem', { item_id: entry.id }, fetchFn)
-    : submitDirect('eraseComment', { comment_id: entry.id }, fetchFn);
+) {
+  const [name, arg] = ERASE[entry.kind];
+  return submitDirect(name, { [arg]: entry.id }, fetchFn);
+}
 
 export const erasePerson = (actorId: string, fetchFn: typeof fetch = fetch) =>
   submitDirect('erasePerson', { actor_id: actorId }, fetchFn);
